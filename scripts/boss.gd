@@ -198,6 +198,7 @@ func _physics_process(delta: float) -> void:
 				state = "intro"
 				state_time = 0.0
 				fight_started.emit()
+				RoomFx.sfx("boss_roar")   # 효과음 (보스가 깨어난다)
 		"intro":
 			velocity.x = 0.0
 			_face_player()
@@ -871,6 +872,7 @@ func take_damage(amount: int, _knock: Vector2) -> void:
 		_hit_done = false
 		stance = false
 		flash = 0.1
+		RoomFx.sfx("parry", 0.8)   # 효과음 (방패에 막힘)
 		return
 
 	hp = maxi(hp - amount, 0)
@@ -879,6 +881,7 @@ func take_damage(amount: int, _knock: Vector2) -> void:
 	# 맞은 자리 불꽃 (pixelfx): 때린 플레이어 쪽에서 날아온 방향으로
 	var from_right: bool = _player != null and _player.global_position.x > global_position.x
 	RoomFx.fx_spawn_centered(get_parent(), "hit_spark", global_position + Vector2(body_size.x * (0.3 if from_right else -0.3), 0.0), from_right)
+	RoomFx.sfx("boss_hit")   # 효과음
 
 	# 체력 비율이 기준 이하로 내려가면 페이즈가 오른다
 	var new_phase := 1
@@ -900,6 +903,7 @@ func _die() -> void:
 	velocity.x = 0.0
 	remove_from_group("enemies")
 	defeated.emit(global_position)
+	RoomFx.sfx("boss_die")   # 효과음
 	RoomFx.fx_spawn_at(get_parent(), "boss_death", global_position + Vector2(0.0, body_size.y / 2.0), false, maxf(_s(), 1.0))   # 어둠의 폭발 (pixelfx)
 	var tw := create_tween()
 	tw.tween_property(self, "modulate:a", 0.0, 1.5)
