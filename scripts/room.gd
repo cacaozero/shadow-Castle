@@ -1,0 +1,576 @@
+extends Node2D
+## 한 개의 방 (9단계): 문자열 지도에서 벽(충돌)과 그림을 만들고,
+## 적/세이브/입구/보스/상자/조각/문/부술 수 있는 벽의 위치를 읽는다.
+
+signal wall_broken(key: String)
+
+const TILE := 32
+
+# 구역별 색 (1~8구역)
+const PALETTES := [
+	{"bg": Color(0.07, 0.05, 0.11), "pillar": Color(0.10, 0.08, 0.15), "tile": Color(0.20, 0.17, 0.26), "edge": Color(0.38, 0.32, 0.48), "line": Color(0.12, 0.10, 0.17)},
+	{"bg": Color(0.10, 0.05, 0.07), "pillar": Color(0.15, 0.08, 0.10), "tile": Color(0.28, 0.17, 0.20), "edge": Color(0.50, 0.30, 0.34), "line": Color(0.16, 0.09, 0.11)},
+	{"bg": Color(0.05, 0.08, 0.07), "pillar": Color(0.08, 0.12, 0.10), "tile": Color(0.18, 0.25, 0.22), "edge": Color(0.32, 0.45, 0.40), "line": Color(0.09, 0.14, 0.12)},
+	{"bg": Color(0.09, 0.08, 0.04), "pillar": Color(0.13, 0.12, 0.06), "tile": Color(0.28, 0.25, 0.14), "edge": Color(0.50, 0.45, 0.25), "line": Color(0.15, 0.13, 0.07)},
+	{"bg": Color(0.08, 0.05, 0.12), "pillar": Color(0.12, 0.08, 0.18), "tile": Color(0.24, 0.17, 0.32), "edge": Color(0.45, 0.32, 0.60), "line": Color(0.13, 0.09, 0.19)},
+	{"bg": Color(0.06, 0.07, 0.09), "pillar": Color(0.09, 0.10, 0.13), "tile": Color(0.20, 0.22, 0.27), "edge": Color(0.35, 0.40, 0.48), "line": Color(0.10, 0.11, 0.14)},
+	{"bg": Color(0.05, 0.07, 0.10), "pillar": Color(0.08, 0.10, 0.15), "tile": Color(0.17, 0.22, 0.30), "edge": Color(0.30, 0.42, 0.58), "line": Color(0.09, 0.12, 0.17)},
+	{"bg": Color(0.04, 0.03, 0.07), "pillar": Color(0.07, 0.05, 0.11), "tile": Color(0.16, 0.12, 0.22), "edge": Color(0.34, 0.24, 0.48), "line": Color(0.08, 0.06, 0.12)},
+]
+
+var room_id: String = ""
+var display_name: String = ""
+var map: Array = []
+var exits: Dictionary = {}
+# 구역별 몬스터: pool = 일반 적 (E 순서대로 돌아가며 나온다, 정예 e 는 마지막 종류), ranged = 궁수 자리(a)에 나오는 적
+const ZONE_ENEMIES := {
+	1: {"pool": ["grunt"], "ranged": "archer"},                                   # 성문: 저주받은 병사
+	2: {"pool": ["soldier", "thief", "thief"], "ranged": "knifer"},               # 도적(암행대)
+	3: {"pool": ["skeleton", "ghoul", "skeleton"], "ranged": "bonethrower"},      # 언데드 묘지
+	4: {"pool": ["automaton", "automaton", "sentinel"], "ranged": "turret"},      # 기계 시계탑
+	5: {"pool": ["spellblade", "acolyte", "spellblade"], "ranged": "mage"},       # 마법 도서관
+	6: {"pool": ["guard", "prisoner", "guard"], "ranged": "crossbow"},            # 감옥
+	7: {"pool": ["gargoyle", "imp", "imp"], "ranged": "firedrake"},               # 용의 둥지
+	8: {"pool": ["shade", "spellblade", "shade"], "ranged": "mage"},              # 왕좌
+}
+
+var zone: int = 1
+var boss_id: String = ""
+var intro: Array = []            # 처음 들어왔을 때 나오는 대화
+var unlock_char: String = ""     # 대화가 끝나면 동료로 합류하는 캐릭터
+var enemy_variant: String = "grunt"
+var width_px: float = 0.0
+var height_px: float = 0.0
+var enemy_spawns: Array = []     # {pos, variant, elite}
+var save_stands: Array = []
+var warp_stands: Array = []      # 워프 석상 위치
+var door_stands: Dictionary = {} # 문 번호 -> 서는 위치
+var door_dest: Dictionary = {}   # 문 번호 -> {to, at, dir}
+var hints: Array = []            # 튜토리얼 안내문 [칸x, 칸y, "글"]
+var kind: String = ""            # "hub" (세이브 석상 + 워프 석상 방) / "" (일반)
+var _t: float = 0.0
+var _enemy_counter: int = 0
+var boss_spawn: Vector2 = Vector2.INF
+var pickup_spawns: Array = []    # 오브/상자/조각 {kind, id, pos, key}
+var gate_tiles: Dictionary = {"left": [], "right": []}
+var gate_closed: Dictionary = {"left": false, "right": false}
+var ability_tiles: Dictionary = {"seal_break": [], "key": []}
+var ability_open: Dictionary = {"seal_break": false, "key": false}
+var breakable_tiles: Array = []
+var broken_keys: Dictionary = {}   # 이미 부순 벽 (main이 add_child 전에 넣어 준다)
+var abilities: Dictionary = {}     # 파티가 얻은 능력 (main이 add_child 전에 넣어 준다)
+
+var _entries: Dictionary = {}
+var _gate_shapes: Dictionary = {"left": [], "right": []}
+var _ability_shapes: Dictionary = {"seal_break": [], "key": []}
+var _boss_cleared: bool = false
+var _chest_items: Array = []
+var _chest_count: int = 0
+var _shard_count: int = 0
+
+
+func setup(id: String, data: Dictionary, cleared: bool = false) -> void:
+	_boss_cleared = cleared
+	room_id = id
+	display_name = data["name"]
+	map = data["map"]
+	exits = data["exits"]
+	zone = data.get("zone", 1)
+	kind = data.get("kind", "")
+	door_dest = data.get("doors", {})
+	hints = data.get("hints", [])
+	boss_id = data.get("boss", "")
+	intro = data.get("intro", [])
+	unlock_char = data.get("unlock", "")
+	enemy_variant = data.get("enemy", "grunt")
+	_chest_items = data.get("chests", [])
+	var zinfo: Dictionary = ZONE_ENEMIES.get(zone, ZONE_ENEMIES[1])
+	var zpool: Array = zinfo["pool"]
+	enemy_variant = String(zpool[1]) if zpool.size() > 1 else String(zpool[0])   # 보스가 부르는 졸개
+
+
+func _ready() -> void:
+	var rows := map.size()
+	var cols: int = (map[0] as String).length()
+	width_px = float(cols * TILE)
+	height_px = float(rows * TILE)
+	_parse()
+	_build_collision()
+	_build_gates()
+	_build_breakables()
+	set_ability_gates(abilities)
+	queue_redraw()
+
+
+func get_entry(key: String) -> Vector2:
+	return _entries.get(key, _entries.get("P", Vector2(64, 64)))
+
+
+func _parse() -> void:
+	for r in range(map.size()):
+		var line: String = map[r]
+		for c in range(line.length()):
+			var ch: String = line[c]
+			var stand := Vector2(c * TILE + TILE / 2.0, (r + 1) * TILE - 28.0)
+			var foot := Vector2(c * TILE + TILE / 2.0, (r + 1) * TILE - 20.0)
+			var center := Vector2(c * TILE + TILE / 2.0, r * TILE + TILE / 2.0)
+			match ch:
+				"P":
+					_entries["P"] = stand
+				"l":
+					_entries["l"] = stand
+				"r":
+					_entries["r"] = stand
+				"E":
+					var pool: Array = ZONE_ENEMIES.get(zone, ZONE_ENEMIES[1])["pool"]
+					enemy_spawns.append({"pos": foot, "variant": String(pool[_enemy_counter % pool.size()]), "elite": false})
+					_enemy_counter += 1
+				"e":
+					var pool2: Array = ZONE_ENEMIES.get(zone, ZONE_ENEMIES[1])["pool"]
+					enemy_spawns.append({"pos": foot, "variant": String(pool2[pool2.size() - 1]), "elite": true})
+				"a":
+					var rv: String = String(ZONE_ENEMIES.get(zone, ZONE_ENEMIES[1])["ranged"])
+					enemy_spawns.append({"pos": foot, "variant": rv, "elite": false})
+				"S":
+					save_stands.append(stand)
+				"W":
+					warp_stands.append(stand)
+				"1", "2", "3", "4", "5", "6", "7", "8", "9":
+					door_stands[ch] = stand
+					_entries["d" + ch] = stand
+				"B":
+					boss_spawn = Vector2(c * TILE + TILE / 2.0, (r + 1) * TILE - 36.0)
+				"g":
+					gate_tiles["left"].append(Vector2i(c, r))
+				"G":
+					gate_tiles["right"].append(Vector2i(c, r))
+				"M":
+					ability_tiles["seal_break"].append(Vector2i(c, r))
+				"L":
+					ability_tiles["key"].append(Vector2i(c, r))
+				"b":
+					var key := "%s:b%d_%d" % [room_id, c, r]
+					if not broken_keys.has(key):
+						breakable_tiles.append({"tile": Vector2i(c, r), "key": key})
+				"D":
+					pickup_spawns.append({"kind": "ability", "id": "dash", "pos": center, "key": "%s:D" % room_id})
+				"J":
+					pickup_spawns.append({"kind": "ability", "id": "double_jump", "pos": center, "key": "%s:J" % room_id})
+				"H":
+					pickup_spawns.append({"kind": "shard", "id": "shard", "pos": Vector2(center.x, center.y + 4.0),
+						"key": "%s:H%d" % [room_id, _shard_count]})
+					_shard_count += 1
+				"C":
+					if _chest_count < _chest_items.size():
+						pickup_spawns.append({"kind": "chest", "id": _chest_items[_chest_count],
+							"pos": Vector2(c * TILE + TILE / 2.0, (r + 1) * TILE - 14.0),
+							"key": "%s:C%d" % [room_id, _chest_count]})
+					_chest_count += 1
+
+
+# 같은 모양으로 이어진 벽 칸을 큰 직사각형 하나로 합쳐서 충돌체를 만든다
+func _build_collision() -> void:
+	var rows := map.size()
+	var cols: int = (map[0] as String).length()
+	var open: Dictionary = {}
+	for r in range(rows + 1):
+		var current_keys: Array = []
+		if r < rows:
+			var line: String = map[r]
+			var c := 0
+			while c < cols:
+				if line[c] == "#":
+					var start := c
+					while c < cols and line[c] == "#":
+						c += 1
+					var key := "%d:%d" % [start, c - start]
+					current_keys.append(key)
+					if not open.has(key):
+						open[key] = r
+				else:
+					c += 1
+		for key in open.keys():
+			if not current_keys.has(key):
+				var parts: PackedStringArray = (key as String).split(":")
+				var sx := int(parts[0])
+				var sl := int(parts[1])
+				var sr: int = open[key]
+				_add_block(Rect2(sx * TILE, sr * TILE, sl * TILE, (r - sr) * TILE))
+				open.erase(key)
+
+
+# 문(g, G)과 능력 문(M, L)에 충돌체를 만들어 두고, 켜고 끄는 방식으로 열고 닫는다
+func _build_gates() -> void:
+	for side in ["left", "right"]:
+		for t in gate_tiles[side]:
+			_gate_shapes[side].append(_make_gate_shape(t))
+	# 오른쪽 문은 보스를 쓰러뜨리기 전까지 닫혀 있다
+	var right_closed: bool = gate_tiles["right"].size() > 0 and not _boss_cleared
+	set_gate("right", right_closed)
+	set_gate("left", false)
+	for ab in ["seal_break", "key"]:
+		for t in ability_tiles[ab]:
+			_ability_shapes[ab].append(_make_gate_shape(t))
+
+
+func _make_gate_shape(t: Vector2i) -> CollisionShape2D:
+	var body := StaticBody2D.new()
+	body.position = Vector2(t.x * TILE + TILE / 2.0, t.y * TILE + TILE / 2.0)
+	var shape := CollisionShape2D.new()
+	var box := RectangleShape2D.new()
+	box.size = Vector2(TILE, TILE)
+	shape.shape = box
+	shape.disabled = true
+	body.add_child(shape)
+	add_child(body)
+	return shape
+
+
+func set_gate(side: String, closed: bool) -> void:
+	gate_closed[side] = closed
+	for s in _gate_shapes[side]:
+		s.set_deferred("disabled", not closed)
+	queue_redraw()
+
+
+# 파티가 능력을 얻으면 해당 문이 열린다
+func set_ability_gates(owned: Dictionary) -> void:
+	for ab in ["seal_break", "key"]:
+		var open: bool = bool(owned.get(ab, false))
+		ability_open[ab] = open
+		for s in _ability_shapes[ab]:
+			s.set_deferred("disabled", open)
+	queue_redraw()
+
+
+func _build_breakables() -> void:
+	for b in breakable_tiles:
+		var wall := Breakable.new()
+		wall.key = b["key"]
+		wall.position = Vector2(b["tile"].x * TILE + TILE / 2.0, b["tile"].y * TILE + TILE / 2.0)
+		wall.broken.connect(_on_wall_broken)
+		add_child(wall)
+
+
+func _on_wall_broken(key: String) -> void:
+	broken_keys[key] = true
+	wall_broken.emit(key)
+
+
+func _add_block(rect: Rect2) -> void:
+	var body := StaticBody2D.new()
+	body.position = rect.position + rect.size / 2.0
+	var shape := CollisionShape2D.new()
+	var box := RectangleShape2D.new()
+	box.size = rect.size
+	shape.shape = box
+	body.add_child(shape)
+	add_child(body)
+
+
+func _draw() -> void:
+	var cols: int = (map[0] as String).length()
+	var pal: Dictionary = PALETTES[clampi(zone - 1, 0, PALETTES.size() - 1)]
+
+	# 배경
+	draw_rect(Rect2(0, 0, width_px, height_px), pal["bg"])
+	for x in range(2, cols, 10):
+		draw_rect(Rect2(x * TILE, 0, 24, height_px), pal["pillar"])
+	if boss_id != "":
+		_draw_boss_decor(pal)
+
+	# 벽 타일
+	for r in range(map.size()):
+		var line: String = map[r]
+		for c in range(line.length()):
+			if line[c] == "#":
+				var rect := Rect2(c * TILE, r * TILE, TILE, TILE)
+				draw_rect(rect, pal["tile"])
+				draw_rect(rect, pal["line"], false, 1.0)
+				var above_empty: bool = (r == 0) or ((map[r - 1] as String)[c] != "#")
+				if above_empty:
+					draw_rect(Rect2(c * TILE, r * TILE, TILE, 4), pal["edge"])
+
+	# 보스 문 (닫히면 쇠창살, 열리면 희미한 윤곽)
+	for side in ["left", "right"]:
+		for t in gate_tiles[side]:
+			var grect := Rect2(t.x * TILE, t.y * TILE, TILE, TILE)
+			if gate_closed[side]:
+				draw_rect(grect, Color(0.28, 0.24, 0.34))
+				for i in range(4):
+					draw_rect(Rect2(grect.position.x + 4 + i * 8, grect.position.y, 3, TILE), Color(0.6, 0.55, 0.7))
+			else:
+				draw_rect(grect, Color(0.5, 0.5, 0.7, 0.06))
+
+	# 능력 문: 마법 봉인(보라색)과 잠긴 문(금색). 해당 능력이 있으면 열린다.
+	for ab in ["seal_break", "key"]:
+		var base: Color = Color(0.6, 0.3, 0.9) if ab == "seal_break" else Color(0.9, 0.75, 0.3)
+		for t in ability_tiles[ab]:
+			var arect := Rect2(t.x * TILE, t.y * TILE, TILE, TILE)
+			if ability_open[ab]:
+				draw_rect(arect, Color(base.r, base.g, base.b, 0.08))
+			else:
+				draw_rect(arect, Color(base.r * 0.45, base.g * 0.45, base.b * 0.45))
+				draw_rect(arect, base, false, 2.0)
+				draw_line(arect.position + Vector2(6, 6), arect.position + Vector2(26, 26), base, 2.0)
+				draw_line(arect.position + Vector2(26, 6), arect.position + Vector2(6, 26), base, 2.0)
+
+	if kind == "hub":
+		_draw_save_decor()
+		_draw_warp_decor()
+	_draw_doors()
+	_draw_hints()
+
+	# 세이브 지점 (파란 수정)
+	for s in save_stands:
+		draw_circle(Vector2(s.x, s.y + 8.0), 22.0, Color(0.4, 0.7, 1.0, 0.18))
+		draw_colored_polygon(PackedVector2Array([
+			Vector2(s.x, s.y - 10.0), Vector2(s.x + 10.0, s.y + 8.0),
+			Vector2(s.x, s.y + 26.0), Vector2(s.x - 10.0, s.y + 8.0),
+		]), Color(0.5, 0.8, 1.0))
+
+
+# ---------------------------------------------------------------- 부술 수 있는 벽 (보르크의 힘으로 부순다)
+class Breakable extends StaticBody2D:
+	signal broken(key: String)
+	var key: String = ""
+	var hp: int = 2
+	var _flash: float = 0.0
+
+	func _ready() -> void:
+		add_to_group("breakables")
+		var shape := CollisionShape2D.new()
+		var box := RectangleShape2D.new()
+		box.size = Vector2(32, 32)
+		shape.shape = box
+		add_child(shape)
+
+	func _physics_process(delta: float) -> void:
+		if _flash > 0.0:
+			_flash = maxf(_flash - delta, 0.0)
+			queue_redraw()
+
+	func rect() -> Rect2:
+		return Rect2(global_position - Vector2(16, 16), Vector2(32, 32))
+
+	func hit() -> void:
+		hp -= 1
+		_flash = 0.12
+		queue_redraw()
+		if hp <= 0:
+			broken.emit(key)
+			queue_free()
+
+	func _draw() -> void:
+		var base := Color(1, 1, 1) if _flash > 0.0 else Color(0.42, 0.32, 0.30)
+		draw_rect(Rect2(-16, -16, 32, 32), base)
+		draw_rect(Rect2(-16, -16, 32, 32), Color(0.2, 0.14, 0.12), false, 2.0)
+		draw_line(Vector2(-10, -4), Vector2(2, 6), Color(0.2, 0.14, 0.12), 2.0)
+		draw_line(Vector2(4, -12), Vector2(10, 2), Color(0.2, 0.14, 0.12), 2.0)
+		if hp < 2:
+			draw_line(Vector2(-12, 10), Vector2(8, -10), Color(0.15, 0.1, 0.08), 3.0)
+
+
+# ---------------------------------------------------------------- 세이브 룸 / 워프 룸 장식
+func _process(delta: float) -> void:
+	if kind != "" or boss_id != "" or not door_stands.is_empty():
+		_t += delta
+		queue_redraw()
+
+
+# 세이브 룸: 날개 달린 여신상과 떠오르는 푸른 빛 알갱이
+func _draw_save_decor() -> void:
+	var s: Vector2 = save_stands[0] if save_stands.size() > 0 else Vector2(width_px * 0.5, height_px - 130.0)
+	var floor_y := s.y + 28.0
+	var stone := Color(0.16, 0.18, 0.28)
+	var light := Color(0.28, 0.32, 0.46)
+	# 양쪽 기둥
+	for dx in [-250.0, 250.0]:
+		draw_rect(Rect2(s.x + dx - 22, 120, 44, floor_y - 120), Color(0.12, 0.13, 0.21))
+		draw_rect(Rect2(s.x + dx - 30, 120, 60, 14), light)
+		draw_rect(Rect2(s.x + dx - 30, floor_y - 14, 60, 14), light)
+	# 받침대 계단
+	draw_rect(Rect2(s.x - 70, floor_y - 20, 140, 20), light)
+	draw_rect(Rect2(s.x - 50, floor_y - 40, 100, 20), stone)
+	# 여신상 몸통 / 머리 / 날개 / 팔
+	draw_colored_polygon(PackedVector2Array([
+		Vector2(s.x - 26, floor_y - 40), Vector2(s.x + 26, floor_y - 40),
+		Vector2(s.x + 14, floor_y - 170), Vector2(s.x - 14, floor_y - 170)]), stone)
+	draw_circle(Vector2(s.x, floor_y - 188), 15.0, light)
+	for sd in [-1.0, 1.0]:
+		draw_colored_polygon(PackedVector2Array([
+			Vector2(s.x + sd * 12, floor_y - 160), Vector2(s.x + sd * 96, floor_y - 230),
+			Vector2(s.x + sd * 78, floor_y - 120), Vector2(s.x + sd * 14, floor_y - 100)]), Color(0.2, 0.23, 0.36))
+		draw_line(Vector2(s.x + sd * 14, floor_y - 150), Vector2(s.x + sd * 40, floor_y - 118), light, 4.0)
+	# 푸른 빛 알갱이가 천천히 떠오른다
+	for i in range(18):
+		var ph := fposmod(_t * 0.35 + float(i) * 0.137, 1.0)
+		var px := s.x + sin(float(i) * 2.3 + _t * 0.6) * (60.0 + float(i % 5) * 28.0)
+		var py := floor_y - 20.0 - ph * 260.0
+		var a := sin(ph * PI) * 0.9
+		var sz := 3.0 + float(i % 3) * 1.5
+		var c := Color(0.5, 0.8, 1.0, a)
+		draw_colored_polygon(PackedVector2Array([
+			Vector2(px, py - sz * 1.6), Vector2(px + sz, py), Vector2(px, py + sz * 1.6), Vector2(px - sz, py)]), c)
+	draw_string(ThemeDB.fallback_font, Vector2(s.x - 60.0, floor_y - 262.0), "SAVE", HORIZONTAL_ALIGNMENT_CENTER, 120.0, 20, Color(0.6, 0.85, 1.0, 0.9))
+
+
+# 워프 룸: 아치 문, 양쪽의 그리핀 석상, 일렁이는 빛의 문
+func _draw_warp_decor() -> void:
+	var s: Vector2 = warp_stands[0] if warp_stands.size() > 0 else Vector2(width_px * 0.5, height_px - 130.0)
+	var floor_y := s.y + 28.0
+	var stone := Color(0.20, 0.17, 0.12)
+	var light := Color(0.38, 0.32, 0.22)
+	# 아치 문틀
+	draw_rect(Rect2(s.x - 90, floor_y - 250, 28, 250), stone)
+	draw_rect(Rect2(s.x + 62, floor_y - 250, 28, 250), stone)
+	draw_rect(Rect2(s.x - 100, floor_y - 270, 200, 26), light)
+	# 빛의 문 (천천히 일렁임)
+	var pulse := 0.5 + 0.5 * sin(_t * 2.0)
+	draw_rect(Rect2(s.x - 62, floor_y - 244, 124, 244), Color(0.35, 0.2, 0.7, 0.35 + 0.15 * pulse))
+	for i in range(5):
+		var w := 14.0 + float(i) * 18.0
+		draw_arc(Vector2(s.x, floor_y - 120), w + pulse * 4.0, 0.0, TAU, 28, Color(0.7, 0.55, 1.0, 0.5 - float(i) * 0.08), 2.0)
+	# 바닥 마법진
+	draw_arc(Vector2(s.x, floor_y - 2), 46.0, 0.0, TAU, 32, Color(0.7, 0.55, 1.0, 0.6), 2.0)
+	# 그리핀 석상 (양쪽)
+	for sd in [-1.0, 1.0]:
+		var gx: float = s.x + sd * 190.0
+		draw_rect(Rect2(gx - 36, floor_y - 30, 72, 30), light)
+		draw_colored_polygon(PackedVector2Array([
+			Vector2(gx - 26, floor_y - 30), Vector2(gx + 26, floor_y - 30),
+			Vector2(gx + 18, floor_y - 90), Vector2(gx - 18, floor_y - 90)]), stone)
+		# 머리(문을 향해 있다)
+		draw_circle(Vector2(gx - sd * 6.0, floor_y - 104), 14.0, stone)
+		draw_colored_polygon(PackedVector2Array([
+			Vector2(gx - sd * 16.0, floor_y - 108), Vector2(gx - sd * 34.0, floor_y - 100),
+			Vector2(gx - sd * 16.0, floor_y - 96)]), Color(0.45, 0.36, 0.2))
+		# 날개
+		draw_colored_polygon(PackedVector2Array([
+			Vector2(gx + sd * 8.0, floor_y - 84), Vector2(gx + sd * 62.0, floor_y - 150),
+			Vector2(gx + sd * 50.0, floor_y - 70)]), Color(0.26, 0.22, 0.15))
+	# 일렁이는 빛 알갱이
+	for i in range(12):
+		var ph := fposmod(_t * 0.5 + float(i) * 0.19, 1.0)
+		var px := s.x + sin(float(i) * 1.7 + _t) * 50.0
+		draw_circle(Vector2(px, floor_y - 10.0 - ph * 220.0), 2.5, Color(0.8, 0.7, 1.0, sin(ph * PI) * 0.8))
+	draw_string(ThemeDB.fallback_font, Vector2(s.x - 60.0, floor_y - 284.0), "WARP", HORIZONTAL_ALIGNMENT_CENTER, 120.0, 20, Color(0.8, 0.7, 1.0, 0.9))
+
+
+# 문: 서 있는 자리에서 E를 누르면 다른 방으로 이동한다 (화살표는 위/아래 방향)
+func _draw_doors() -> void:
+	for d in door_stands.keys():
+		var s: Vector2 = door_stands[d]
+		var fy := s.y + 28.0
+		var info: Dictionary = door_dest.get(d, {})
+		var up: bool = String(info.get("dir", "down")) == "up"
+		var pulse := 0.5 + 0.5 * sin(_t * 2.5)
+		draw_rect(Rect2(s.x - 22.0, fy - 72.0, 44.0, 72.0), Color(0.06, 0.05, 0.11))
+		draw_rect(Rect2(s.x - 22.0, fy - 72.0, 44.0, 72.0), Color(0.55, 0.5, 0.82), false, 3.0)
+		draw_rect(Rect2(s.x - 15.0, fy - 65.0, 30.0, 65.0), Color(0.35, 0.3, 0.75, 0.2 + 0.2 * pulse))
+		var cy := fy - 38.0
+		var sgn := -1.0 if up else 1.0
+		draw_colored_polygon(PackedVector2Array([
+			Vector2(s.x, cy + sgn * 10.0), Vector2(s.x - 9.0, cy - sgn * 6.0), Vector2(s.x + 9.0, cy - sgn * 6.0)]),
+			Color(0.85, 0.8, 1.0, 0.65 + 0.3 * pulse))
+
+
+# ---------------------------------------------------------------- 보스방 장식: 보스의 성격에 맞는 배경
+func _draw_boss_decor(pal: Dictionary) -> void:
+	var floor_y := height_px - 3.0 * TILE
+	var w := width_px
+	match boss_id:
+		"knight":   # 기사: 늘어진 군기
+			for i in range(4):
+				var x := w * (0.15 + 0.23 * float(i))
+				draw_colored_polygon(PackedVector2Array([Vector2(x, 40), Vector2(x + 40, 40), Vector2(x + 40, 260), Vector2(x + 20, 236), Vector2(x, 260)]), Color(0.45, 0.12, 0.16))
+				draw_rect(Rect2(x + 16, 60, 8, 140), Color(0.9, 0.75, 0.3, 0.7))
+		"captain":   # 도적: 흔들리는 등불과 밧줄
+			for i in range(5):
+				var x2 := w * (0.1 + 0.2 * float(i))
+				var sw := sin(_t * 1.6 + float(i)) * 10.0
+				draw_line(Vector2(x2, 0), Vector2(x2 + sw, 150), Color(0.3, 0.22, 0.16), 2.0)
+				draw_circle(Vector2(x2 + sw, 160), 34.0, Color(1.0, 0.7, 0.3, 0.10))
+				draw_rect(Rect2(x2 + sw - 8, 150, 16, 22), Color(1.0, 0.75, 0.35))
+			for i in range(3):
+				draw_rect(Rect2(w * (0.2 + 0.3 * float(i)), floor_y - 36, 44, 36), Color(0.22, 0.15, 0.12))
+		"gravekeeper":   # 사령술사: 비석과 떠다니는 안개, 도깨비불
+			for i in range(7):
+				var x3 := w * (0.06 + 0.14 * float(i))
+				var hh := 56.0 + float(i % 3) * 16.0
+				draw_rect(Rect2(x3, floor_y - hh, 34, hh), Color(0.20, 0.24, 0.20))
+				draw_circle(Vector2(x3 + 17, floor_y - hh), 17.0, Color(0.20, 0.24, 0.20))
+				draw_line(Vector2(x3 + 17, floor_y - hh + 8), Vector2(x3 + 17, floor_y - hh + 30), Color(0.35, 0.4, 0.35), 3.0)
+			for i in range(3):
+				var fx := fposmod(_t * 14.0 + float(i) * 300.0, w + 200.0) - 100.0
+				draw_rect(Rect2(fx, floor_y - 60 - float(i) * 40, 220, 22), Color(0.6, 0.8, 0.6, 0.07))
+			for i in range(5):
+				var wp := Vector2(w * (0.12 + 0.19 * float(i)) + sin(_t + float(i)) * 14.0, floor_y - 120 - sin(_t * 1.3 + float(i)) * 20.0)
+				draw_circle(wp, 7.0, Color(0.5, 1.0, 0.6, 0.55))
+		"clockwarden":   # 기계: 거대한 톱니바퀴
+			for i in range(3):
+				var c := Vector2(w * (0.2 + 0.3 * float(i)), 190.0 + float(i % 2) * 120.0)
+				var rr := 110.0 - float(i) * 12.0
+				var dirn := 1.0 if i % 2 == 0 else -1.0
+				draw_circle(c, rr, Color(pal["pillar"].r + 0.05, pal["pillar"].g + 0.04, pal["pillar"].b, 1.0))
+				for k in range(12):
+					var a := _t * 0.25 * dirn + float(k) * TAU / 12.0
+					draw_line(c + Vector2.from_angle(a) * rr, c + Vector2.from_angle(a) * (rr + 16.0), Color(0.3, 0.26, 0.12), 14.0)
+				draw_circle(c, rr * 0.35, Color(0.05, 0.04, 0.03))
+			var pend := sin(_t * 1.5) * 0.5
+			draw_line(Vector2(w * 0.5, 0), Vector2(w * 0.5, 0) + Vector2(sin(pend), cos(pend)) * 300.0, Color(0.6, 0.5, 0.2), 4.0)
+			draw_circle(Vector2(w * 0.5, 0) + Vector2(sin(pend), cos(pend)) * 300.0, 22.0, Color(0.75, 0.6, 0.25))
+		"librarian":   # 마법사: 책장과 떠다니는 마법서
+			for i in range(5):
+				var bx := w * (0.04 + 0.2 * float(i))
+				draw_rect(Rect2(bx, 120, 70, floor_y - 120), Color(0.16, 0.10, 0.20))
+				for r in range(6):
+					for k in range(5):
+						var bc := Color(0.35 + 0.1 * float((r + k) % 3), 0.2, 0.5 - 0.08 * float(k % 2))
+						draw_rect(Rect2(bx + 6 + float(k) * 12, 134 + float(r) * 70, 9, 56), bc)
+			for i in range(6):
+				var bp := Vector2(w * (0.12 + 0.15 * float(i)), 200.0 + sin(_t * 1.2 + float(i) * 1.7) * 36.0)
+				draw_rect(Rect2(bp.x - 12, bp.y - 9, 24, 18), Color(0.55, 0.35, 0.8, 0.8))
+				draw_rect(Rect2(bp.x - 1, bp.y - 9, 2, 18), Color(0.2, 0.1, 0.3))
+				draw_circle(bp + Vector2(0, 22), 4.0, Color(0.8, 0.6, 1.0, 0.35))
+		"warden":   # 간수: 쇠창살과 늘어진 사슬
+			for i in range(6):
+				var gx := w * (0.05 + 0.17 * float(i))
+				for k in range(5):
+					draw_line(Vector2(gx + float(k) * 12.0, 90), Vector2(gx + float(k) * 12.0, floor_y), Color(0.25, 0.27, 0.32), 4.0)
+				draw_line(Vector2(gx - 4, 90), Vector2(gx + 52, 90), Color(0.3, 0.32, 0.38), 6.0)
+			for i in range(4):
+				var cx := w * (0.15 + 0.23 * float(i))
+				for k in range(9):
+					draw_circle(Vector2(cx + sin(_t * 1.1 + float(k) * 0.3 + float(i)) * 3.0, float(k) * 16.0), 5.0, Color(0.4, 0.42, 0.48))
+		"wyrm":   # 용: 뼈 갈비뼈와 불씨
+			for i in range(4):
+				var rx := w * (0.12 + 0.24 * float(i))
+				draw_arc(Vector2(rx, floor_y), 120.0, PI, TAU, 20, Color(0.55, 0.5, 0.42, 0.6), 10.0)
+			for i in range(14):
+				var ph := fposmod(_t * 0.18 + float(i) * 0.073, 1.0)
+				draw_circle(Vector2(w * fposmod(float(i) * 0.137 + sin(_t + float(i)) * 0.01, 1.0), floor_y - ph * (floor_y - 40.0)), 2.5, Color(1.0, 0.55, 0.2, sin(ph * PI) * 0.8))
+			draw_circle(Vector2(w * 0.5, floor_y), 240.0, Color(1.0, 0.4, 0.1, 0.05))
+		"king":   # 왕: 옥좌와 높은 기둥
+			for i in range(5):
+				var px := w * (0.08 + 0.21 * float(i))
+				draw_rect(Rect2(px, 60, 36, floor_y - 60), Color(pal["pillar"].r + 0.04, pal["pillar"].g + 0.02, pal["pillar"].b + 0.06))
+				draw_rect(Rect2(px - 8, 60, 52, 14), Color(0.35, 0.25, 0.5))
+			var tx := w * 0.5
+			draw_rect(Rect2(tx - 50, floor_y - 150, 100, 150), Color(0.14, 0.08, 0.2))
+			draw_rect(Rect2(tx - 36, floor_y - 210, 72, 70), Color(0.2, 0.12, 0.3))
+			draw_colored_polygon(PackedVector2Array([Vector2(tx - 36, floor_y - 210), Vector2(tx - 24, floor_y - 240), Vector2(tx - 8, floor_y - 214), Vector2(tx, floor_y - 246), Vector2(tx + 8, floor_y - 214), Vector2(tx + 24, floor_y - 240), Vector2(tx + 36, floor_y - 210)]), Color(0.85, 0.7, 0.3, 0.7))
+			for i in range(10):
+				var ph2 := fposmod(_t * 0.15 + float(i) * 0.1, 1.0)
+				draw_circle(Vector2(w * (0.05 + 0.09 * float(i)), floor_y - ph2 * 500.0), 3.0, Color(0.7, 0.4, 1.0, sin(ph2 * PI) * 0.7))
+
+
+# 튜토리얼 안내문: 바닥 위 벽에 떠 있는 글자
+func _draw_hints() -> void:
+	var font := ThemeDB.fallback_font
+	for h in hints:
+		var text := String(h[2])
+		var pos := Vector2(float(h[0]) * TILE, float(h[1]) * TILE + 18.0)
+		var sz := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 18)
+		draw_rect(Rect2(pos.x - 8.0, pos.y - 20.0, sz.x + 16.0, 28.0), Color(0.02, 0.02, 0.06, 0.55))
+		draw_string(font, pos, text, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color(0.95, 0.92, 0.7, 0.95))

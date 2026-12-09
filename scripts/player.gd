@@ -1,0 +1,1757 @@
+extends CharacterBody2D
+## 플레이어 (8단계): 캐릭터 4종(아르덴, 보르크, 리젤, 이안)이 각자의 기본 콤보·방향 기술·특수 기술을 가진다.
+## 입력: 공격 / W+공격(올려베기) / 방향키를 막 누르며 공격(돌진) / 공중에서 S+공격(내려찍기)
+##       K(1번 특수) / W+K(2번 특수) / S+K(3번 특수) / Q(캐릭터 교체)
+## 최대 4인 코옵을 고려해 player_id별로 입력을 따로 만든다.
+
+signal hp_changed(current: int, maximum: int)
+signal energy_changed(current: int, maximum: int)
+signal mp_changed(current: int, maximum: int)
+signal combo_changed(count: int)
+signal died
+signal xp_changed(level: int, current: int, needed: int)
+signal level_up(level: int)
+signal stats_changed
+
+# ---------------------------------------------------------------- 아이템 데이터 (별도 파일 없이 이 파일에 포함)
+## slot: weapon 무기 / shield 방패 / helmet 헬멧 / armor 상의 / pants 하의 / gloves 장갑 / boots 신발 / ring 반지 / earring 귀걸이
+## wtype(무기 종류): sword 검, greatsword 대검, axe 도끼, mace 둔기, dagger 단검, staff 지팡이, wand 완드
+## atype(방어구 재질): cloth 천, leather 가죽, mail 사슬, plate 판금
+## 능력치: atk 물리 공격력, mag 마법 공격력, def 방어력, hp/mp 최대치,
+##   str 힘(공격력), con 체질(방어력), int 지능(마법 공격력/MP), mnd 정신력(마법 방어력), lck 행운(드롭/치명타)
+## hands: 2 이면 양손 무기 (방패 칸 사용 불가). drop: 일반 적의 드롭 가중치 (0이면 상자/보스 전용). 0인 능력치는 적지 않는다.
+const ITEMS := {
+	"wanderer_sword": {"name": "Wanderer's Sword", "slot": "weapon", "wtype": "sword", "atk": 2, "drop": 0},
+	"iron_sword": {"name": "Iron Sword", "slot": "weapon", "wtype": "sword", "atk": 5, "drop": 6},
+	"knight_blade": {"name": "Knight's Blade", "slot": "weapon", "wtype": "sword", "atk": 9, "drop": 0},
+	"silver_sword": {"name": "Silver Sword", "slot": "weapon", "wtype": "sword", "atk": 12, "drop": 0},
+	"arcane_blade": {"name": "Arcane Blade", "slot": "weapon", "wtype": "sword", "atk": 12, "mag": 6, "mp": 10, "int": 2, "drop": 0},
+	"royal_blade": {"name": "Royal Blade", "slot": "weapon", "wtype": "sword", "atk": 17, "str": 2, "drop": 0},
+	"dragon_fang": {"name": "Dragon Fang", "slot": "weapon", "wtype": "sword", "atk": 20, "str": 3, "drop": 0},
+	"greatsword": {"name": "Greatsword", "slot": "weapon", "wtype": "greatsword", "atk": 10, "str": 2, "drop": 4, "hands": 2},
+	"knight_greatsword": {"name": "Knight's Greatsword", "slot": "weapon", "wtype": "greatsword", "atk": 15, "str": 3, "drop": 1, "hands": 2},
+	"doom_greatsword": {"name": "Doom Greatsword", "slot": "weapon", "wtype": "greatsword", "atk": 25, "str": 5, "drop": 1, "hands": 2},
+	"rusty_axe": {"name": "Rusty Axe", "slot": "weapon", "wtype": "axe", "atk": 3, "drop": 0},
+	"hand_axe": {"name": "Hand Axe", "slot": "weapon", "wtype": "axe", "atk": 6, "str": 1, "drop": 5},
+	"battle_axe": {"name": "Battle Axe", "slot": "weapon", "wtype": "axe", "atk": 16, "str": 3, "drop": 2, "hands": 2},
+	"iron_mace": {"name": "Iron Mace", "slot": "weapon", "wtype": "mace", "atk": 6, "con": 1, "drop": 5},
+	"morning_star": {"name": "Morning Star", "slot": "weapon", "wtype": "mace", "atk": 12, "con": 2, "drop": 2},
+	"war_hammer": {"name": "War Hammer", "slot": "weapon", "wtype": "mace", "atk": 18, "str": 3, "con": 2, "drop": 1, "hands": 2},
+	"rusty_dagger": {"name": "Rusty Dagger", "slot": "weapon", "wtype": "dagger", "atk": 2, "lck": 1, "drop": 0},
+	"iron_dagger": {"name": "Iron Dagger", "slot": "weapon", "wtype": "dagger", "atk": 4, "lck": 1, "drop": 6},
+	"steel_dagger": {"name": "Steel Dagger", "slot": "weapon", "wtype": "dagger", "atk": 8, "str": 1, "lck": 2, "drop": 3},
+	"shadow_dagger": {"name": "Shadow Dagger", "slot": "weapon", "wtype": "dagger", "atk": 13, "str": 2, "lck": 4, "drop": 1},
+	"oak_staff": {"name": "Oak Staff", "slot": "weapon", "wtype": "staff", "mag": 5, "mp": 8, "int": 2, "drop": 6, "hands": 2},
+	"crystal_staff": {"name": "Crystal Staff", "slot": "weapon", "wtype": "staff", "mag": 10, "mp": 15, "int": 4, "drop": 2, "hands": 2},
+	"arcane_staff": {"name": "Arcane Staff", "slot": "weapon", "wtype": "staff", "mag": 16, "mp": 25, "int": 6, "mnd": 2, "drop": 1, "hands": 2},
+	"apprentice_wand": {"name": "Apprentice's Wand", "slot": "weapon", "wtype": "wand", "mag": 2, "int": 1, "drop": 0},
+	"silver_wand": {"name": "Silver Wand", "slot": "weapon", "wtype": "wand", "mag": 7, "mp": 8, "int": 2, "drop": 5},
+	"rune_wand": {"name": "Rune Wand", "slot": "weapon", "wtype": "wand", "mag": 12, "int": 4, "mnd": 2, "drop": 2},
+
+	"wooden_shield": {"name": "Wooden Shield", "slot": "shield", "def": 2, "drop": 6},
+	"iron_shield": {"name": "Iron Shield", "slot": "shield", "def": 4, "hp": 5, "con": 1, "drop": 4},
+	"knight_shield": {"name": "Knight's Shield", "slot": "shield", "def": 6, "hp": 10, "con": 2, "drop": 2},
+	"tower_shield": {"name": "Tower Shield", "slot": "shield", "def": 9, "hp": 15, "con": 3, "drop": 1},
+
+	"cloth1_helmet": {"name": "Apprentice Hood", "slot": "helmet", "atype": "cloth", "mp": 4, "int": 1, "mnd": 1, "drop": 3},
+	"cloth2_helmet": {"name": "Mystic Hood", "slot": "helmet", "atype": "cloth", "def": 1, "mp": 7, "int": 2, "mnd": 2, "drop": 2},
+	"cloth3_helmet": {"name": "Archmage Hood", "slot": "helmet", "atype": "cloth", "def": 2, "mp": 12, "int": 4, "mnd": 4, "drop": 1},
+	"leather1_helmet": {"name": "Hunter Cap", "slot": "helmet", "atype": "leather", "def": 1, "hp": 2, "str": 1, "lck": 1, "drop": 3},
+	"leather2_helmet": {"name": "Shadow Cap", "slot": "helmet", "atype": "leather", "def": 2, "hp": 4, "str": 1, "lck": 1, "drop": 2},
+	"leather3_helmet": {"name": "Nightstalker Cap", "slot": "helmet", "atype": "leather", "def": 3, "hp": 6, "str": 2, "lck": 2, "drop": 1},
+	"mail1_helmet": {"name": "Chain Coif", "slot": "helmet", "atype": "mail", "def": 1, "hp": 4, "con": 1, "drop": 3},
+	"mail2_helmet": {"name": "Veteran Coif", "slot": "helmet", "atype": "mail", "def": 3, "hp": 7, "str": 1, "con": 2, "drop": 2},
+	"mail3_helmet": {"name": "Knight Coif", "slot": "helmet", "atype": "mail", "def": 5, "hp": 12, "str": 1, "con": 4, "drop": 1},
+	"plate1_helmet": {"name": "Steel Helm", "slot": "helmet", "atype": "plate", "def": 2, "hp": 5, "str": 1, "con": 2, "drop": 3},
+	"plate2_helmet": {"name": "Guardian Helm", "slot": "helmet", "atype": "plate", "def": 4, "hp": 10, "str": 2, "con": 3, "drop": 2},
+	"plate3_helmet": {"name": "Dragon Helm", "slot": "helmet", "atype": "plate", "def": 7, "hp": 16, "str": 3, "con": 5, "drop": 1},
+
+	"cloth1_armor": {"name": "Apprentice Robe", "slot": "armor", "atype": "cloth", "def": 1, "mp": 6, "int": 2, "mnd": 2, "drop": 3},
+	"cloth2_armor": {"name": "Mystic Robe", "slot": "armor", "atype": "cloth", "def": 2, "mp": 12, "int": 4, "mnd": 4, "drop": 2},
+	"cloth3_armor": {"name": "Archmage Robe", "slot": "armor", "atype": "cloth", "def": 3, "mp": 20, "int": 7, "mnd": 7, "drop": 1},
+	"leather1_armor": {"name": "Hunter Jerkin", "slot": "armor", "atype": "leather", "def": 2, "hp": 3, "str": 1, "lck": 1, "drop": 3},
+	"leather2_armor": {"name": "Shadow Jerkin", "slot": "armor", "atype": "leather", "def": 3, "hp": 6, "str": 2, "lck": 2, "drop": 2},
+	"leather3_armor": {"name": "Nightstalker Jerkin", "slot": "armor", "atype": "leather", "def": 5, "hp": 10, "str": 4, "lck": 4, "drop": 1},
+	"mail1_armor": {"name": "Chain Hauberk", "slot": "armor", "atype": "mail", "def": 2, "hp": 6, "str": 1, "con": 2, "drop": 3},
+	"mail2_armor": {"name": "Veteran Hauberk", "slot": "armor", "atype": "mail", "def": 5, "hp": 12, "str": 1, "con": 4, "drop": 2},
+	"mail3_armor": {"name": "Knight Hauberk", "slot": "armor", "atype": "mail", "def": 8, "hp": 20, "str": 2, "con": 7, "drop": 1},
+	"plate1_armor": {"name": "Steel Plate", "slot": "armor", "atype": "plate", "def": 3, "hp": 8, "str": 2, "con": 3, "drop": 3},
+	"plate2_armor": {"name": "Guardian Plate", "slot": "armor", "atype": "plate", "def": 6, "hp": 16, "str": 3, "con": 5, "drop": 2},
+	"plate3_armor": {"name": "Dragon Plate", "slot": "armor", "atype": "plate", "def": 11, "hp": 27, "str": 5, "con": 9, "drop": 1},
+	"worn_tunic": {"name": "Worn Tunic", "slot": "armor", "atype": "leather", "def": 1, "drop": 0},
+	"leather_armor": {"name": "Leather Armor", "slot": "armor", "atype": "leather", "def": 2, "str": 1, "lck": 1, "hp": 10, "drop": 0},
+	"chain_mail": {"name": "Chain Mail", "slot": "armor", "atype": "mail", "def": 4, "con": 2, "hp": 15, "drop": 0},
+	"rusty_mail": {"name": "Rusty Mail", "slot": "armor", "atype": "mail", "def": 2, "con": 1, "drop": 0},
+	"novice_robe": {"name": "Novice Robe", "slot": "armor", "atype": "cloth", "mp": 5, "int": 1, "mnd": 1, "drop": 0},
+	"knight_armor": {"name": "Knight's Armor", "slot": "armor", "atype": "mail", "def": 6, "hp": 30, "str": 1, "con": 3, "drop": 0},
+	"guardian_plate": {"name": "Guardian Plate", "slot": "armor", "atype": "plate", "def": 9, "hp": 40, "str": 2, "con": 4, "drop": 0},
+
+	"cloth1_pants": {"name": "Apprentice Trousers", "slot": "pants", "atype": "cloth", "def": 1, "mp": 4, "int": 1, "mnd": 1, "drop": 3},
+	"cloth2_pants": {"name": "Mystic Trousers", "slot": "pants", "atype": "cloth", "def": 1, "mp": 8, "int": 3, "mnd": 3, "drop": 2},
+	"cloth3_pants": {"name": "Archmage Trousers", "slot": "pants", "atype": "cloth", "def": 2, "mp": 14, "int": 5, "mnd": 5, "drop": 1},
+	"leather1_pants": {"name": "Hunter Pants", "slot": "pants", "atype": "leather", "def": 1, "hp": 2, "str": 1, "lck": 1, "drop": 3},
+	"leather2_pants": {"name": "Shadow Pants", "slot": "pants", "atype": "leather", "def": 2, "hp": 4, "str": 2, "lck": 2, "drop": 2},
+	"leather3_pants": {"name": "Nightstalker Pants", "slot": "pants", "atype": "leather", "def": 4, "hp": 7, "str": 3, "lck": 3, "drop": 1},
+	"mail1_pants": {"name": "Chain Chausses", "slot": "pants", "atype": "mail", "def": 2, "hp": 4, "con": 1, "drop": 3},
+	"mail2_pants": {"name": "Veteran Chausses", "slot": "pants", "atype": "mail", "def": 3, "hp": 8, "str": 1, "con": 3, "drop": 2},
+	"mail3_pants": {"name": "Knight Chausses", "slot": "pants", "atype": "mail", "def": 6, "hp": 14, "str": 1, "con": 5, "drop": 1},
+	"plate1_pants": {"name": "Steel Greaves", "slot": "pants", "atype": "plate", "def": 2, "hp": 6, "str": 1, "con": 2, "drop": 3},
+	"plate2_pants": {"name": "Guardian Greaves", "slot": "pants", "atype": "plate", "def": 4, "hp": 11, "str": 2, "con": 4, "drop": 2},
+	"plate3_pants": {"name": "Dragon Greaves", "slot": "pants", "atype": "plate", "def": 8, "hp": 19, "str": 4, "con": 6, "drop": 1},
+
+	"cloth1_gloves": {"name": "Apprentice Gloves", "slot": "gloves", "atype": "cloth", "mp": 3, "int": 1, "mnd": 1, "drop": 3},
+	"cloth2_gloves": {"name": "Mystic Gloves", "slot": "gloves", "atype": "cloth", "def": 1, "mp": 5, "int": 2, "mnd": 2, "drop": 2},
+	"cloth3_gloves": {"name": "Archmage Gloves", "slot": "gloves", "atype": "cloth", "def": 1, "mp": 9, "int": 3, "mnd": 3, "drop": 1},
+	"leather1_gloves": {"name": "Hunter Gloves", "slot": "gloves", "atype": "leather", "def": 1, "hp": 1, "str": 1, "lck": 1, "drop": 3},
+	"leather2_gloves": {"name": "Shadow Gloves", "slot": "gloves", "atype": "leather", "def": 1, "hp": 3, "str": 1, "lck": 1, "drop": 2},
+	"leather3_gloves": {"name": "Nightstalker Gloves", "slot": "gloves", "atype": "leather", "def": 2, "hp": 5, "str": 2, "lck": 2, "drop": 1},
+	"mail1_gloves": {"name": "Chain Gauntlets", "slot": "gloves", "atype": "mail", "def": 1, "hp": 3, "con": 1, "drop": 3},
+	"mail2_gloves": {"name": "Veteran Gauntlets", "slot": "gloves", "atype": "mail", "def": 2, "hp": 5, "str": 1, "con": 2, "drop": 2},
+	"mail3_gloves": {"name": "Knight Gauntlets", "slot": "gloves", "atype": "mail", "def": 4, "hp": 9, "str": 1, "con": 3, "drop": 1},
+	"plate1_gloves": {"name": "Steel Gauntlets", "slot": "gloves", "atype": "plate", "def": 1, "hp": 4, "str": 1, "con": 1, "drop": 3},
+	"plate2_gloves": {"name": "Guardian Gauntlets", "slot": "gloves", "atype": "plate", "def": 3, "hp": 7, "str": 1, "con": 2, "drop": 2},
+	"plate3_gloves": {"name": "Dragon Gauntlets", "slot": "gloves", "atype": "plate", "def": 5, "hp": 12, "str": 2, "con": 4, "drop": 1},
+
+	"cloth1_boots": {"name": "Apprentice Shoes", "slot": "boots", "atype": "cloth", "mp": 3, "int": 1, "mnd": 1, "drop": 3},
+	"cloth2_boots": {"name": "Mystic Shoes", "slot": "boots", "atype": "cloth", "def": 1, "mp": 5, "int": 2, "mnd": 2, "drop": 2},
+	"cloth3_boots": {"name": "Archmage Shoes", "slot": "boots", "atype": "cloth", "def": 1, "mp": 9, "int": 3, "mnd": 3, "drop": 1},
+	"leather1_boots": {"name": "Hunter Boots", "slot": "boots", "atype": "leather", "def": 1, "hp": 1, "str": 1, "lck": 1, "drop": 3},
+	"leather2_boots": {"name": "Shadow Boots", "slot": "boots", "atype": "leather", "def": 1, "hp": 3, "str": 1, "lck": 1, "drop": 2},
+	"leather3_boots": {"name": "Nightstalker Boots", "slot": "boots", "atype": "leather", "def": 2, "hp": 5, "str": 2, "lck": 2, "drop": 1},
+	"mail1_boots": {"name": "Chain Boots", "slot": "boots", "atype": "mail", "def": 1, "hp": 3, "con": 1, "drop": 3},
+	"mail2_boots": {"name": "Veteran Boots", "slot": "boots", "atype": "mail", "def": 2, "hp": 5, "str": 1, "con": 2, "drop": 2},
+	"mail3_boots": {"name": "Knight Boots", "slot": "boots", "atype": "mail", "def": 4, "hp": 9, "str": 1, "con": 3, "drop": 1},
+	"plate1_boots": {"name": "Steel Sabatons", "slot": "boots", "atype": "plate", "def": 1, "hp": 4, "str": 1, "con": 1, "drop": 3},
+	"plate2_boots": {"name": "Guardian Sabatons", "slot": "boots", "atype": "plate", "def": 3, "hp": 7, "str": 1, "con": 2, "drop": 2},
+	"plate3_boots": {"name": "Dragon Sabatons", "slot": "boots", "atype": "plate", "def": 5, "hp": 12, "str": 2, "con": 4, "drop": 1},
+
+	"power_band": {"name": "Power Band", "slot": "ring", "str": 3, "drop": 7},
+	"iron_ring": {"name": "Iron Ring", "slot": "ring", "def": 1, "con": 2, "drop": 6},
+	"mana_ring": {"name": "Mana Ring", "slot": "ring", "mp": 15, "int": 2, "drop": 0},
+	"clock_gear": {"name": "Clock Gear", "slot": "ring", "atk": 2, "mp": 10, "str": 2, "drop": 0},
+	"scholar_ring": {"name": "Scholar's Ring", "slot": "ring", "mp": 20, "int": 4, "drop": 0},
+	"ruby_ring": {"name": "Ruby Ring", "slot": "ring", "hp": 10, "str": 2, "drop": 3},
+	"mind_ring": {"name": "Mind Ring", "slot": "ring", "mnd": 3, "drop": 4},
+	"lightning_orb": {"name": "Lightning Orb", "slot": "ring", "int": 2, "mp": 10, "ranged": "lightning_ball", "drop": 2},
+	"flame_orb": {"name": "Flame Orb", "slot": "ring", "str": 2, "mp": 10, "ranged": "fireball", "drop": 2},
+	"frost_orb": {"name": "Frost Orb", "slot": "ring", "mnd": 2, "mp": 10, "ranged": "frost_shard", "drop": 2},
+
+	"lucky_charm": {"name": "Lucky Charm", "slot": "earring", "lck": 6, "drop": 8},
+	"vital_pendant": {"name": "Vital Pendant", "slot": "earring", "hp": 25, "con": 1, "drop": 8},
+	"silver_earring": {"name": "Silver Earring", "slot": "earring", "mp": 8, "int": 1, "mnd": 2, "drop": 6},
+	"ruby_earring": {"name": "Ruby Earring", "slot": "earring", "hp": 10, "str": 1, "drop": 3},
+	"grave_charm": {"name": "Grave Charm", "slot": "earring", "hp": 30, "mnd": 2, "lck": 2, "drop": 0},
+	"phoenix_charm": {"name": "Phoenix Charm", "slot": "earring", "hp": 40, "con": 2, "lck": 4, "drop": 0},
+}
+
+# 장비 칸 (착용 위치). 반지와 귀걸이는 두 칸씩.
+const EQUIP_KEYS := ["helmet", "armor", "pants", "gloves", "boots", "ear1", "ear2", "ring1", "ring2", "weapon", "shield"]
+const EQUIP_LABELS := {"helmet": "헬멧", "armor": "상의", "pants": "하의", "gloves": "장갑", "boots": "신발",
+	"ear1": "귀걸이", "ear2": "귀걸이", "ring1": "반지", "ring2": "반지", "weapon": "무기", "shield": "방패"}
+const SLOT_KEYS := {"weapon": ["weapon"], "shield": ["shield"], "helmet": ["helmet"], "armor": ["armor"],
+	"pants": ["pants"], "gloves": ["gloves"], "boots": ["boots"], "ring": ["ring1", "ring2"], "earring": ["ear1", "ear2"]}
+const SLOT_LABELS := {"weapon": "무기", "shield": "방패", "helmet": "헬멧", "armor": "상의", "pants": "하의",
+	"gloves": "장갑", "boots": "신발", "ring": "반지", "earring": "귀걸이"}
+const WTYPE_LABELS := {"sword": "검", "greatsword": "대검", "axe": "도끼", "mace": "둔기", "dagger": "단검", "staff": "지팡이", "wand": "완드"}
+const ATYPE_LABELS := {"cloth": "천", "leather": "가죽", "mail": "사슬", "plate": "판금"}
+# 원거리 공격 (K 키). 캐릭터마다 기본이 다르고, "ranged" 항목이 있는 장비를 착용하면 그 공격으로 바뀐다.
+# magic: true 이면 마법력(MAG), false 이면 공격력(ATK)으로 피해가 늘어난다. shape: 탄의 모양.
+const RANGED := {
+	"arrow": {"label": "화살", "type": "proj", "mp": 8, "cd": 0.5, "damage": 14, "speed": 800.0, "life": 0.9,
+		"pierce": false, "size": 7.0, "shape": "arrow", "magic": false, "color": Color(0.92, 0.86, 0.68)},
+	"throwing_axe": {"label": "투척 도끼", "type": "proj", "mp": 10, "cd": 0.7, "damage": 20, "speed": 430.0, "life": 1.2,
+		"pierce": false, "size": 11.0, "shape": "axe", "magic": false, "gravity": 650.0, "vy": -250.0, "color": Color(0.78, 0.8, 0.85)},
+	"magic_bolt": {"label": "마탄", "type": "proj", "mp": 8, "cd": 0.35, "damage": 11, "speed": 640.0, "life": 1.0,
+		"pierce": false, "homing": true, "size": 8.0, "shape": "orb", "magic": true, "color": Color(0.8, 0.5, 1.0)},
+	"dagger": {"label": "단검 투척", "type": "proj", "mp": 5, "cd": 0.25, "damage": 9, "speed": 840.0, "life": 0.6,
+		"pierce": false, "size": 7.0, "shape": "dagger", "magic": false, "color": Color(0.9, 0.92, 0.95)},
+	"lightning_ball": {"label": "라이트닝 볼", "type": "proj", "mp": 18, "cd": 0.9, "damage": 22, "speed": 380.0, "life": 1.4,
+		"pierce": true, "size": 16.0, "shape": "lightning", "magic": true, "color": Color(1.0, 0.95, 0.35)},
+	"fireball": {"label": "파이어볼", "type": "proj", "mp": 16, "cd": 0.8, "damage": 26, "speed": 460.0, "life": 1.2,
+		"pierce": false, "size": 15.0, "shape": "fire", "magic": true, "color": Color(1.0, 0.5, 0.2)},
+	"frost_shard": {"label": "얼음 파편", "type": "proj", "mp": 12, "cd": 0.4, "damage": 15, "speed": 700.0, "life": 1.0,
+		"pierce": true, "size": 9.0, "shape": "ice", "magic": true, "color": Color(0.55, 0.85, 1.0)},
+}
+
+
+# 지금 쓰는 원거리 공격의 번호: 장비에 "ranged"가 있으면 그것, 없으면 캐릭터 기본
+static func ranged_id_for(char_id: String, gear: Dictionary) -> String:
+	for key in EQUIP_KEYS:
+		var id: String = String(gear.get(String(key), ""))
+		if id != "" and ITEMS[id].has("ranged"):
+			return String(ITEMS[id]["ranged"])
+	return String(CHARS[char_id].get("ranged", "arrow"))
+
+
+const BASE_STAT_KEYS := ["str", "con", "int", "mnd", "lck"]
+const BASE_HP := 100
+const BASE_MP := 50
+
+# 캐릭터(직업)별 장비 보관함: 캐릭터를 바꿔도 각자 착용한 장비가 유지된다.
+static var GEAR: Dictionary = {}
+
+
+static func gear_of(char_id: String) -> Dictionary:
+	if not GEAR.has(char_id):
+		var g := {}
+		for k in EQUIP_KEYS:
+			g[k] = ""
+		var start: Dictionary = CHARS[char_id].get("start", {})
+		for k in start.keys():
+			g[k] = start[k]
+		GEAR[char_id] = g
+	return GEAR[char_id]
+
+
+static func item_stat(id: String, k: String) -> int:
+	if id == "":
+		return 0
+	return int(ITEMS[id].get(k, 0))
+
+
+# 점수: 등급 색 / 정렬에 쓴다
+static func item_score(id: String) -> float:
+	var s: float = 0.0
+	for k in ["atk", "mag", "def"]:
+		s += float(item_stat(id, String(k))) * 3.0
+	for k in ["str", "con", "int", "mnd"]:
+		s += float(item_stat(id, String(k))) * 2.0
+	if ITEMS[id].has("ranged"):
+		s += 20.0   # 원거리 공격을 바꿔 주는 특수 장비
+	s += float(item_stat(id, "hp")) * 0.2 + float(item_stat(id, "mp")) * 0.2 + float(item_stat(id, "lck")) * 1.5
+	return s
+
+
+static func is_two_handed(id: String) -> bool:
+	return id != "" and int(ITEMS[id].get("hands", 1)) == 2
+
+
+# 이 캐릭터가 이 아이템을 쓸 수 있는가. 쓸 수 있으면 "", 아니면 이유.
+static func can_use(char_id: String, id: String) -> String:
+	var kit: Dictionary = CHARS[char_id]
+	var it: Dictionary = ITEMS[id]
+	var slot: String = String(it["slot"])
+	if slot == "weapon":
+		if not (kit["weapons"] as Array).has(String(it["wtype"])):
+			return "%s은(는) %s 계열 무기를 쓸 수 없습니다" % [kit["job"], WTYPE_LABELS[it["wtype"]]]
+	elif slot == "shield":
+		if not bool(kit["shield"]):
+			return "%s은(는) 방패를 쓸 수 없습니다" % kit["job"]
+	elif it.has("atype"):
+		if not (kit["armors"] as Array).has(String(it["atype"])):
+			return "%s은(는) %s 방어구를 입을 수 없습니다" % [kit["job"], ATYPE_LABELS[it["atype"]]]
+	return ""
+
+
+static func usable_by_any(chars: Array, id: String) -> bool:
+	for c in chars:
+		if can_use(String(c), id) == "":
+			return true
+	return false
+
+
+# 양손 무기를 들면 방패 칸은 막힌다
+static func slot_blocked_in(gear: Dictionary, key: String) -> bool:
+	return key == "shield" and is_two_handed(String(gear.get("weapon", "")))
+
+
+# 이 아이템이 들어갈 칸: 빈 칸 우선, 모두 차 있으면 첫 칸, 막혀 있으면 ""
+static func target_key_in(gear: Dictionary, id: String) -> String:
+	var keys: Array = SLOT_KEYS[ITEMS[id]["slot"]]
+	for k in keys:
+		var ks: String = String(k)
+		if String(gear.get(ks, "")) == "" and not slot_blocked_in(gear, ks):
+			return ks
+	var first: String = String(keys[0])
+	if slot_blocked_in(gear, first):
+		return ""
+	return first
+
+
+# 착용하고, 벗겨진 아이템 목록(가방으로 들어갈 것)을 돌려준다
+static func equip_in(gear: Dictionary, id: String, key: String) -> Array:
+	var removed: Array = []
+	var old: String = String(gear.get(key, ""))
+	if old != "":
+		removed.append(old)
+	gear[key] = id
+	if key == "weapon" and is_two_handed(id):
+		var sh: String = String(gear.get("shield", ""))
+		if sh != "":
+			removed.append(sh)
+			gear["shield"] = ""
+	return removed
+
+
+# 레벨 + 장비로 모든 능력치를 계산한다 (화면 비교에도 쓴다)
+## 공격력 ATK = 힘/2 + 무기 공격력 / 마법력 MAG = 지능/2 + 무기 마법력
+## 방어력 DEF = 체질/2 + 방어구 방어력 / 마법 방어 MDEF = 정신력/2
+static func stats_for(char_id: String, level: int, gear: Dictionary) -> Dictionary:
+	var kit: Dictionary = CHARS[char_id]
+	var base: Dictionary = kit["stats"]
+	var grow: Dictionary = kit["grow"]
+	var tot := {"atk": 0, "mag": 0, "def": 0, "hp": 0, "mp": 0, "str": 0, "con": 0, "int": 0, "mnd": 0, "lck": 0}
+	for key in gear.keys():
+		var id: String = String(gear[key])
+		if id == "":
+			continue
+		for k in tot.keys():
+			tot[k] += item_stat(id, String(k))
+	var s := {}
+	for k in BASE_STAT_KEYS:
+		var ks: String = String(k)
+		s[ks] = int(base[ks]) + int(floor(float(grow[ks]) * float(level - 1))) + int(tot[ks])
+	var out := {}
+	for k in BASE_STAT_KEYS:
+		out[String(k)] = s[String(k)]
+	out["atk"] = int(floor(float(s["str"]) * 0.5)) + int(tot["atk"])
+	out["mag"] = int(floor(float(s["int"]) * 0.5)) + int(tot["mag"])
+	out["def"] = int(floor(float(s["con"]) * 0.5)) + int(kit.get("def", 0)) + int(tot["def"])
+	out["mdef"] = int(floor(float(s["mnd"]) * 0.5))
+	out["max_hp"] = int(round(float(BASE_HP + (level - 1) * 12) * float(kit.get("hp", 1.0)))) + int(tot["hp"])
+	out["max_mp"] = int(round(float(BASE_MP + (level - 1) * 4) * float(kit.get("mp", 1.0)))) + int(tot["mp"]) \
+		+ int(floor(float(s["int"]) * 0.5))
+	out["luck"] = int(s["lck"])
+	out["crit"] = minf(0.3, float(s["lck"]) * 0.004)
+	return out
+
+
+# 일반 적의 드롭 목록에서 가중치에 따라 하나를 뽑는다.
+# chars: 지금 파티가 쓰는 캐릭터들 - 쓸 수 없는 장비는 덜 나온다.
+static func roll_drop(chars: Array = []) -> String:
+	var total := 0.0
+	var weights := {}
+	for id in ITEMS.keys():
+		var w: float = float(ITEMS[id].get("drop", 0))
+		if w > 0.0 and not chars.is_empty() and not usable_by_any(chars, String(id)):
+			w *= 0.2
+		weights[id] = w
+		total += w
+	var r := randf() * total
+	for id in weights.keys():
+		r -= float(weights[id])
+		if float(weights[id]) > 0.0 and r <= 0.0:
+			return String(id)
+	return "iron_sword"
+
+
+static func slot_color(slot: String) -> Color:
+	match slot:
+		"weapon":
+			return Color(1.0, 0.55, 0.3)
+		"shield":
+			return Color(0.9, 0.8, 0.4)
+		"helmet", "armor", "pants", "gloves", "boots":
+			return Color(0.5, 0.7, 1.0)
+	return Color(0.6, 1.0, 0.6)
+
+
+# 등급 색: 점수가 높을수록 회색 -> 초록 -> 파랑 -> 보라
+static func rarity_color(id: String) -> Color:
+	var s := item_score(id)
+	if s < 10.0:
+		return Color(0.7, 0.7, 0.75)
+	if s < 25.0:
+		return Color(0.45, 0.9, 0.5)
+	if s < 45.0:
+		return Color(0.4, 0.65, 1.0)
+	return Color(0.8, 0.5, 1.0)
+# ----------------------------------------------------------------
+
+@export var player_id: int = 1
+@export var char_id: String = "arden"
+@export var move_speed: float = 300.0
+@export var jump_velocity: float = -600.0
+@export var gravity: float = 1500.0
+@export var fall_gravity_mult: float = 1.6   # 내려올 때 중력 배수 (묵직한 낙하)
+@export var max_fall_speed: float = 900.0
+@export var jump_cut: float = 0.45           # 점프 버튼을 일찍 떼면 상승 속도에 곱함
+@export var coyote_time: float = 0.10
+@export var jump_buffer_time: float = 0.12
+@export var base_hp: int = 100   # 1레벨 기본 체력
+@export var base_mp: int = 50    # 1레벨 기본 마나
+@export var max_energy: int = 100
+@export var body_color: Color = Color(0.85, 0.85, 0.9)
+
+# 플레이어별 키 설정 (3, 4번은 게임패드 전용)
+const KEYS := {
+	1: {"left": KEY_A, "right": KEY_D, "jump": KEY_SPACE, "attack": KEY_J,
+		"interact": KEY_E, "up": KEY_W, "down": KEY_S, "dodge": KEY_SHIFT, "skill": KEY_K, "switch": KEY_Q},
+	2: {"left": KEY_LEFT, "right": KEY_RIGHT, "jump": KEY_CTRL, "attack": KEY_PERIOD,
+		"interact": KEY_ENTER, "up": KEY_UP, "down": KEY_DOWN, "dodge": KEY_SLASH, "skill": KEY_COMMA,
+		"switch": KEY_BRACKETRIGHT},
+}
+# 게임패드: 1번 = 패드 0, 2번 = 패드 1, 3번 = 패드 2, 4번 = 패드 3
+# A 점프, X 공격, B 회피, Y 특수기(K), RB 저장/상호작용, LB 캐릭터 교체, 십자키/왼쪽 스틱 이동 (위/아래 = W/S)
+
+# ---------------------------------------------------------------- 캐릭터 정의
+# basic: 기본 콤보, skills: uplift(위+공격) / thrust(방향+공격, 기력) / plunge(공중 아래+공격, 기력)
+# sp: k / upk / downk 특수기 (MP 소모, cd: 재사용 대기)
+# 공격 데이터: active_start~active_end 사이에만 판정이 켜지고, cancel_from 이후에는 다음 공격으로 이어갈 수 있다.
+# armor: 공격 중에 맞아도 경직되지 않음, breaker: 부술 수 있는 벽을 부순다, proj: 기본 공격이 탄을 쏜다
+const CHARS := {
+	"arden": {
+		"name": "Arden", "color": Color(0.85, 0.85, 0.9), "hp": 1.0, "mp": 1.0, "speed": 1.0, "jump": 1.0, "def": 0,
+		"ranged": "arrow",
+		"job": "나이트", "weapons": ["sword", "greatsword"], "armors": ["leather", "mail"], "shield": true, "caster": false,
+		"stats": {"str": 6, "con": 6, "int": 4, "mnd": 4, "lck": 4},
+		"grow": {"str": 1.6, "con": 1.2, "int": 0.5, "mnd": 0.5, "lck": 0.3},
+		"start": {"weapon": "wanderer_sword", "armor": "worn_tunic"},
+		"basic": [
+			{"duration": 0.30, "active_start": 0.06, "active_end": 0.16, "cancel_from": 0.16,
+			 "damage": 10, "knockback": 70.0, "launch": -40.0, "reach": 52.0, "lunge": 220.0, "lunge_time": 0.12},
+			{"duration": 0.30, "active_start": 0.06, "active_end": 0.16, "cancel_from": 0.16,
+			 "damage": 10, "knockback": 80.0, "launch": -40.0, "reach": 52.0, "lunge": 220.0, "lunge_time": 0.12},
+			{"duration": 0.50, "active_start": 0.12, "active_end": 0.24, "cancel_from": 0.50,
+			 "damage": 18, "knockback": 340.0, "launch": -260.0, "reach": 64.0, "lunge": 300.0, "lunge_time": 0.15},
+		],
+		"skills": {
+			"uplift": {"duration": 0.45, "active_start": 0.08, "active_end": 0.20, "cancel_from": 0.28,
+				"damage": 14, "knockback": 30.0, "launch": -480.0, "reach": 50.0, "extra_up": 44.0,
+				"lunge": 0.0, "lunge_time": 0.0, "hop": -300.0, "cost": 0},
+			"thrust": {"duration": 0.40, "active_start": 0.05, "active_end": 0.26, "cancel_from": 0.32,
+				"damage": 20, "knockback": 300.0, "launch": -100.0, "reach": 84.0, "extra_up": 0.0,
+				"lunge": 640.0, "lunge_time": 0.22, "hop": 0.0, "cost": 30, "pierce": true, "iframes": 0.26},
+			"plunge": {"type": "plunge", "duration": 1.2, "active_start": 0.0, "active_end": 0.0, "cancel_from": 9.0,
+				"damage": 16, "knockback": 220.0, "launch": -220.0, "reach": 0.0, "lunge": 0.0, "lunge_time": 0.0,
+				"cost": 20, "radius": 100.0},
+		},
+		"sp": {
+			"k": {"type": "proj"},   # 실제 탄은 RANGED 표에서 (캐릭터 기본 또는 장비로 변경)
+			"upk": {"type": "guard", "mp": 20, "cd": 6.0, "radius": 220.0, "mult": 0.5, "duration": 4.0},
+			"downk": {"type": "parry", "mp": 8, "cd": 2.0, "duration": 0.5, "damage": 20},
+		},
+	},
+	"borg": {
+		"name": "Borg", "color": Color(0.78, 0.58, 0.42), "hp": 1.4, "mp": 0.8, "speed": 0.85, "jump": 0.95, "def": 2,
+		"ranged": "throwing_axe",
+		"job": "워리어", "weapons": ["greatsword", "axe", "mace"], "armors": ["mail", "plate"], "shield": true, "caster": false,
+		"stats": {"str": 9, "con": 8, "int": 2, "mnd": 3, "lck": 3},
+		"grow": {"str": 1.9, "con": 1.6, "int": 0.2, "mnd": 0.4, "lck": 0.2},
+		"start": {"weapon": "rusty_axe", "armor": "rusty_mail"},
+		"basic": [
+			{"duration": 0.50, "active_start": 0.16, "active_end": 0.30, "cancel_from": 0.30,
+			 "damage": 16, "knockback": 160.0, "launch": -30.0, "reach": 62.0, "lunge": 140.0, "lunge_time": 0.15,
+			 "breaker": true, "armor": true},
+			{"duration": 0.65, "active_start": 0.20, "active_end": 0.36, "cancel_from": 0.65,
+			 "damage": 26, "knockback": 320.0, "launch": -160.0, "reach": 72.0, "lunge": 160.0, "lunge_time": 0.20,
+			 "breaker": true, "armor": true},
+		],
+		"skills": {
+			"uplift": {"duration": 0.60, "active_start": 0.14, "active_end": 0.28, "cancel_from": 0.35,
+				"damage": 18, "knockback": 30.0, "launch": -380.0, "reach": 56.0, "extra_up": 40.0,
+				"lunge": 0.0, "lunge_time": 0.0, "hop": -200.0, "cost": 0, "breaker": true, "armor": true},
+			"thrust": {"duration": 0.55, "active_start": 0.06, "active_end": 0.32, "cancel_from": 0.40,
+				"damage": 22, "knockback": 420.0, "launch": -80.0, "reach": 58.0, "extra_up": 0.0,
+				"lunge": 520.0, "lunge_time": 0.28, "hop": 0.0, "cost": 25, "breaker": true, "armor": true},
+			"plunge": {"type": "plunge", "duration": 1.2, "active_start": 0.0, "active_end": 0.0, "cancel_from": 9.0,
+				"damage": 26, "knockback": 260.0, "launch": -260.0, "reach": 0.0, "lunge": 0.0, "lunge_time": 0.0,
+				"cost": 25, "radius": 130.0, "breaker": true},
+		},
+		"sp": {
+			"k": {"type": "proj"},   # 실제 탄은 RANGED 표에서 (캐릭터 기본 또는 장비로 변경)
+			"upk": {"type": "guard", "mp": 15, "cd": 8.0, "radius": 0.0, "mult": 0.3, "duration": 3.0, "taunt_radius": 420.0, "taunt_time": 3.0},
+			"downk": {"type": "proj", "mp": 15, "cd": 1.0, "damage": 24, "speed": 380.0, "life": 1.2,
+				"pierce": true, "homing": false, "ground": true, "size": 18.0, "color": Color(1.0, 0.6, 0.25)},
+		},
+	},
+	"lisel": {
+		"name": "Lisel", "color": Color(0.72, 0.58, 0.95), "hp": 0.75, "mp": 1.6, "speed": 1.0, "jump": 1.0, "def": 0,
+		"ranged": "magic_bolt",
+		"job": "메이지", "weapons": ["staff", "wand"], "armors": ["cloth"], "shield": false, "caster": true,
+		"stats": {"str": 2, "con": 4, "int": 10, "mnd": 8, "lck": 5},
+		"grow": {"str": 0.2, "con": 0.6, "int": 1.8, "mnd": 1.4, "lck": 0.3},
+		"start": {"weapon": "apprentice_wand", "armor": "novice_robe"},
+		"basic": [
+			{"duration": 0.35, "active_start": 0.08, "active_end": 0.08, "cancel_from": 0.20,
+			 "damage": 8, "knockback": 40.0, "launch": -20.0, "reach": 0.0, "lunge": 0.0, "lunge_time": 0.0,
+			 "proj": {"speed": 520.0, "life": 0.6, "pierce": false, "size": 10.0, "color": Color(0.8, 0.55, 1.0)}},
+			{"duration": 0.35, "active_start": 0.08, "active_end": 0.08, "cancel_from": 0.20,
+			 "damage": 8, "knockback": 40.0, "launch": -20.0, "reach": 0.0, "lunge": 0.0, "lunge_time": 0.0,
+			 "proj": {"speed": 520.0, "life": 0.6, "pierce": false, "size": 10.0, "color": Color(0.8, 0.55, 1.0)}},
+			{"duration": 0.50, "active_start": 0.12, "active_end": 0.12, "cancel_from": 0.50,
+			 "damage": 14, "knockback": 220.0, "launch": -120.0, "reach": 0.0, "lunge": 0.0, "lunge_time": 0.0,
+			 "proj": {"speed": 480.0, "life": 0.8, "pierce": true, "size": 15.0, "color": Color(0.9, 0.6, 1.0)}},
+		],
+		"skills": {
+			"uplift": {"duration": 0.50, "active_start": 0.12, "active_end": 0.28, "cancel_from": 0.30,
+				"damage": 16, "knockback": 20.0, "launch": -400.0, "reach": 60.0, "extra_up": 70.0,
+				"lunge": 0.0, "lunge_time": 0.0, "hop": 0.0, "cost": 0},
+			"thrust": {"duration": 0.50, "active_start": 0.08, "active_end": 0.26, "cancel_from": 0.32,
+				"damage": 20, "knockback": 200.0, "launch": -80.0, "reach": 170.0, "extra_up": 0.0,
+				"lunge": 0.0, "lunge_time": 0.0, "hop": 0.0, "cost": 25},
+			"plunge": {"type": "plunge", "duration": 1.2, "active_start": 0.0, "active_end": 0.0, "cancel_from": 9.0,
+				"damage": 18, "knockback": 200.0, "launch": -240.0, "reach": 0.0, "lunge": 0.0, "lunge_time": 0.0,
+				"cost": 20, "radius": 110.0},
+		},
+		"sp": {
+			"k": {"type": "proj"},   # 실제 탄은 RANGED 표에서 (캐릭터 기본 또는 장비로 변경)
+			"upk": {"type": "blink", "mp": 8, "cd": 1.0, "dist": 190.0},
+			"downk": {"type": "heal", "mp": 25, "cd": 4.0, "radius": 260.0, "amount": 30},
+		},
+	},
+	"ian": {
+		"name": "Ian", "color": Color(0.60, 0.85, 0.62), "hp": 0.85, "mp": 1.0, "speed": 1.2, "jump": 1.05, "def": 0,
+		"ranged": "dagger",
+		"job": "도적", "weapons": ["dagger", "sword"], "armors": ["cloth", "leather"], "shield": false, "caster": false,
+		"stats": {"str": 5, "con": 4, "int": 4, "mnd": 4, "lck": 9},
+		"grow": {"str": 1.3, "con": 0.8, "int": 0.4, "mnd": 0.5, "lck": 0.8},
+		"start": {"weapon": "rusty_dagger", "armor": "worn_tunic"},
+		"wall_climb": true,
+		"basic": [
+			{"duration": 0.22, "active_start": 0.04, "active_end": 0.12, "cancel_from": 0.12,
+			 "damage": 6, "knockback": 50.0, "launch": -20.0, "reach": 46.0, "lunge": 200.0, "lunge_time": 0.08},
+			{"duration": 0.22, "active_start": 0.04, "active_end": 0.12, "cancel_from": 0.12,
+			 "damage": 6, "knockback": 50.0, "launch": -20.0, "reach": 46.0, "lunge": 200.0, "lunge_time": 0.08},
+			{"duration": 0.22, "active_start": 0.04, "active_end": 0.12, "cancel_from": 0.12,
+			 "damage": 6, "knockback": 50.0, "launch": -20.0, "reach": 46.0, "lunge": 200.0, "lunge_time": 0.08},
+			{"duration": 0.38, "active_start": 0.06, "active_end": 0.18, "cancel_from": 0.38,
+			 "damage": 10, "knockback": 220.0, "launch": -140.0, "reach": 52.0, "lunge": 260.0, "lunge_time": 0.10},
+		],
+		"skills": {
+			"uplift": {"duration": 0.40, "active_start": 0.06, "active_end": 0.18, "cancel_from": 0.22,
+				"damage": 10, "knockback": 20.0, "launch": -300.0, "reach": 46.0, "extra_up": 50.0,
+				"lunge": 0.0, "lunge_time": 0.0, "hop": -380.0, "cost": 0},
+			"thrust": {"duration": 0.40, "active_start": 0.04, "active_end": 0.22, "cancel_from": 0.28,
+				"damage": 14, "knockback": 200.0, "launch": -100.0, "reach": 70.0, "extra_up": 0.0,
+				"lunge": 760.0, "lunge_time": 0.20, "hop": 0.0, "cost": 20, "pierce": true, "iframes": 0.22},
+			"plunge": {"type": "plunge", "duration": 1.2, "active_start": 0.0, "active_end": 0.0, "cancel_from": 9.0,
+				"damage": 14, "knockback": 180.0, "launch": -220.0, "reach": 0.0, "lunge": 0.0, "lunge_time": 0.0,
+				"cost": 15, "radius": 70.0},
+		},
+		"sp": {
+			"k": {"type": "proj"},   # 실제 탄은 RANGED 표에서 (캐릭터 기본 또는 장비로 변경)
+			"upk": {"type": "smoke", "mp": 15, "cd": 8.0, "radius": 200.0, "duration": 1.6},
+			"downk": {"type": "trap", "mp": 12, "cd": 3.0, "damage": 5, "duration": 6.0},
+		},
+	},
+}
+
+const MAX_LEVEL := 20
+const DASH_SPEED := 760.0           # 대시 능력을 얻으면 회피가 대시로 바뀐다 (약 228px)
+const DASH_DURATION := 0.30
+const DOUBLE_JUMP_POWER := 0.95     # 이단 점프의 힘 (첫 점프 대비)
+const MP_REGEN := 3.0               # 초당 MP 회복
+const DODGE_DURATION := 0.28        # 회피(구르기) 지속 시간
+const DODGE_SPEED := 520.0          # 회피 속도 (약 145px 이동)
+const DODGE_COOLDOWN := 0.55        # 다시 회피할 수 있을 때까지 시간
+const DODGE_INVINCIBLE := 0.30      # 회피 중 무적 시간
+const TAP_TIME := 0.25              # 방향키를 누른 직후 이 시간 안에 공격하면 '방향 + 공격'
+const BUFFER_TIME := 0.15           # 공격 입력 선행
+const ASSIST_RANGE := 160.0         # 공격 시작 시 이 거리 안의 적 쪽으로 자동으로 돌아봄
+const COMBO_TIMEOUT := 1.5          # 이 시간 동안 못 맞히면 콤보가 끊긴다
+
+var hp: int = 100
+var max_hp: int = 100
+var max_mp: int = 50
+var atk: int = 0
+var mag: int = 0         # 마법 공격력 (지능 기반)
+var defense: int = 0
+var mdef: int = 0        # 마법 방어력 (정신력 기반)
+var luck: int = 0        # 행운 LCK
+var crit: float = 0.0    # 치명타 확률
+var stats: Dictionary = {}   # 힘/체질/지능/정신력/행운 등 최종 능력치
+var level: int = 1
+var xp: int = 0
+var energy: int = 0
+var mp: int = 50
+var combo_count: int = 0
+var facing: int = 1
+var equipment: Dictionary = {}   # 지금 캐릭터의 장비 (GEAR 보관함과 같은 사전)
+var abilities: Dictionary = {"dash": false, "double_jump": false, "air_dash": false, "glide": false, "seal_break": false, "key": false}
+
+var attacking: bool = false
+var atk_kind: String = "basic"    # "basic" 또는 기술 이름
+var atk_index: int = 0            # 기본 공격일 때 몇 타인지
+var atk_data: Dictionary = {}
+var atk_time: float = 0.0
+var buffer: float = 0.0
+var stun: float = 0.0
+var invincible: float = 0.0
+var is_down: bool = false   # 쓰러진 상태 (코옵에서 동료가 살아 있으면 잠시 뒤 부활)
+var dodge_time: float = 0.0
+var dodge_cooldown: float = 0.0
+var parry_time: float = 0.0
+var guard_time: float = 0.0
+var guard_mult: float = 1.0
+var spawn_point: Vector2 = Vector2.ZERO
+
+var _kit: Dictionary = {}
+var _buffered_kind: String = "basic"
+var _buffered_face: int = 0   # 공격 입력 때 기억한 방향 (-1 왼쪽, 1 오른쪽, 0 없음)
+var _fx_done: bool = false
+var _combo_timer: float = 0.0
+var _hit_list: Array = []
+var _coyote: float = 0.0
+var _jump_buffer: float = 0.0
+var _prev_dir: float = 0.0
+var _tap_timer: float = 0.0
+var _tap_dir: int = 0
+var _dodge_dir: int = 1
+var _dodge_speed: float = 520.0
+var _air_dashes: int = 0
+var _double_used: bool = false
+var _wall_lock: float = 0.0
+var _parry_damage: int = 20
+var _sp_cd: Dictionary = {}
+var _mp_acc: float = 0.0
+var _act_left: StringName
+var _act_right: StringName
+var _act_jump: StringName
+var _act_attack: StringName
+var _act_interact: StringName
+var _act_up: StringName
+var _act_down: StringName
+var _act_dodge: StringName
+var _act_skill: StringName
+var _act_switch: StringName
+static var _reg_done: Dictionary = {}  # 입력 등록이 끝난 플레이어 번호
+
+
+func _ready() -> void:
+	_act_left = StringName("p%d_left" % player_id)
+	_act_right = StringName("p%d_right" % player_id)
+	_act_jump = StringName("p%d_jump" % player_id)
+	_act_attack = StringName("p%d_attack" % player_id)
+	_act_interact = StringName("p%d_interact" % player_id)
+	_act_up = StringName("p%d_up" % player_id)
+	_act_down = StringName("p%d_down" % player_id)
+	_act_dodge = StringName("p%d_dodge" % player_id)
+	_act_skill = StringName("p%d_skill" % player_id)
+	_act_switch = StringName("p%d_switch" % player_id)
+	_register_actions()
+
+	add_to_group("players")
+	collision_layer = 2  # 플레이어
+	collision_mask = 1   # 땅과만 충돌 (적과는 겹쳐서 지나감)
+
+	if not CHARS.has(char_id):
+		char_id = "arden"
+	_kit = CHARS[char_id]
+	equipment = gear_of(char_id)
+	body_color = _kit["color"]
+	recalc_stats()
+	hp = max_hp
+	mp = max_mp
+	energy = 0
+	spawn_point = global_position
+
+	var shape := CollisionShape2D.new()
+	var rect := RectangleShape2D.new()
+	rect.size = Vector2(24, 56)
+	shape.shape = rect
+	add_child(shape)
+
+	hp_changed.emit(hp, max_hp)
+	energy_changed.emit(energy, max_energy)
+	mp_changed.emit(mp, max_mp)
+	combo_changed.emit(0)
+	_emit_xp()
+	stats_changed.emit()
+
+
+func _register_actions() -> void:
+	if _reg_done.has(player_id):
+		return
+	_reg_done[player_id] = true
+
+	if KEYS.has(player_id):
+		var keys: Dictionary = KEYS[player_id]
+		_add_key_action(_act_left, keys["left"])
+		_add_key_action(_act_right, keys["right"])
+		_add_key_action(_act_jump, keys["jump"])
+		_add_key_action(_act_attack, keys["attack"])
+		_add_key_action(_act_interact, keys["interact"])
+		_add_key_action(_act_up, keys["up"])
+		_add_key_action(_act_down, keys["down"])
+		_add_key_action(_act_dodge, keys["dodge"])
+		_add_key_action(_act_skill, keys["skill"])
+		_add_key_action(_act_switch, keys["switch"])
+	# 1번 플레이어는 마우스 왼쪽 클릭으로도 공격
+	if player_id == 1:
+		var mev := InputEventMouseButton.new()
+		mev.button_index = MOUSE_BUTTON_LEFT
+		InputMap.action_add_event(_act_attack, mev)
+
+	# 게임패드 (번호 순서대로 패드를 하나씩 쓴다)
+	var dev := player_id - 1
+	_pad_button(_act_jump, dev, JOY_BUTTON_A)
+	_pad_button(_act_attack, dev, JOY_BUTTON_X)
+	_pad_button(_act_dodge, dev, JOY_BUTTON_B)
+	_pad_button(_act_skill, dev, JOY_BUTTON_Y)
+	_pad_button(_act_interact, dev, JOY_BUTTON_RIGHT_SHOULDER)
+	_pad_button(_act_switch, dev, JOY_BUTTON_LEFT_SHOULDER)
+	_pad_button(_act_left, dev, JOY_BUTTON_DPAD_LEFT)
+	_pad_button(_act_right, dev, JOY_BUTTON_DPAD_RIGHT)
+	_pad_button(_act_up, dev, JOY_BUTTON_DPAD_UP)
+	_pad_button(_act_down, dev, JOY_BUTTON_DPAD_DOWN)
+	_pad_axis(_act_left, dev, JOY_AXIS_LEFT_X, -1.0)
+	_pad_axis(_act_right, dev, JOY_AXIS_LEFT_X, 1.0)
+	_pad_axis(_act_up, dev, JOY_AXIS_LEFT_Y, -1.0)
+	_pad_axis(_act_down, dev, JOY_AXIS_LEFT_Y, 1.0)
+
+
+func _pad_button(action: StringName, dev: int, button: int) -> void:
+	if not InputMap.has_action(action):
+		InputMap.add_action(action)
+	var ev := InputEventJoypadButton.new()
+	ev.device = dev
+	ev.button_index = button as JoyButton
+	InputMap.action_add_event(action, ev)
+
+
+func _pad_axis(action: StringName, dev: int, axis: int, value: float) -> void:
+	if not InputMap.has_action(action):
+		InputMap.add_action(action)
+	var ev := InputEventJoypadMotion.new()
+	ev.device = dev
+	ev.axis = axis as JoyAxis
+	ev.axis_value = value
+	InputMap.action_add_event(action, ev)
+
+
+func _add_key_action(action: StringName, keycode: int) -> void:
+	if InputMap.has_action(action):
+		return
+	InputMap.add_action(action)
+	var ev := InputEventKey.new()
+	ev.physical_keycode = keycode as Key
+	InputMap.action_add_event(action, ev)
+
+
+# ---------------------------------------------------------------- 매 프레임
+func _physics_process(delta: float) -> void:
+	stun = maxf(stun - delta, 0.0)
+	invincible = maxf(invincible - delta, 0.0)
+	parry_time = maxf(parry_time - delta, 0.0)
+	guard_time = maxf(guard_time - delta, 0.0)
+	_wall_lock = maxf(_wall_lock - delta, 0.0)
+	for k in _sp_cd.keys():
+		_sp_cd[k] = maxf(_sp_cd[k] - delta, 0.0)
+
+	if dodge_time > 0.0:
+		modulate.a = 0.45
+	elif invincible > 0.0 and int(invincible * 20.0) % 2 == 0:
+		modulate.a = 0.4
+	else:
+		modulate.a = 1.0
+
+	# 콤보 유지 시간
+	if combo_count > 0:
+		_combo_timer -= delta
+		if _combo_timer <= 0.0:
+			_set_combo(0)
+
+	# MP 자연 회복
+	if mp < max_mp:
+		_mp_acc += MP_REGEN * delta
+		if _mp_acc >= 1.0:
+			var gain := int(_mp_acc)
+			_mp_acc -= float(gain)
+			mp = mini(mp + gain, max_mp)
+			mp_changed.emit(mp, max_mp)
+
+	var has_input := InputMap.has_action(_act_left)
+	var wall_climber: bool = bool(_kit.get("wall_climb", false))
+	var on_wall := is_on_wall() and not is_on_floor()
+
+	# 중력 (내려올 때는 더 빠르게 떨어진다)
+	if not is_on_floor():
+		var g := gravity
+		if velocity.y > 0.0:
+			g *= fall_gravity_mult
+		velocity.y = minf(velocity.y + g * delta, max_fall_speed)
+		# 활공: 떨어지는 동안 점프를 누르고 있으면 천천히 내려온다
+		if bool(abilities.get("glide", false)) and has_input and velocity.y > 90.0 and Input.is_action_pressed(_act_jump):
+			velocity.y = 90.0
+		# 이안의 벽 타기: 벽에 붙으면 천천히 미끄러진다
+		if wall_climber and on_wall and velocity.y > 90.0:
+			velocity.y = 90.0
+
+	var dir := 0.0
+	if has_input:
+		dir = Input.get_axis(_act_left, _act_right)
+		# 스틱의 미세한 기울기는 무시하고 좌/우 두 방향으로만 쓴다
+		if absf(dir) < 0.5:
+			dir = 0.0
+		else:
+			dir = signf(dir)
+
+	# 방향키를 새로 누른 순간을 기억해 둔다 ('방향 + 공격' 기술 판정용)
+	if dir != 0.0 and dir != _prev_dir:
+		_tap_timer = TAP_TIME
+		_tap_dir = int(dir)
+	_prev_dir = dir
+	_tap_timer = maxf(_tap_timer - delta, 0.0)
+
+	# 공격 입력은 짧게 저장해 둔다 (입력 선행). 어떤 기술 입력이었는지도 함께 기억한다.
+	buffer = maxf(buffer - delta, 0.0)
+	if has_input and Input.is_action_just_pressed(_act_attack):
+		buffer = BUFFER_TIME
+		_buffered_kind = _read_skill_input()
+		# 공격 버튼을 누른 순간 누르고 있던(또는 방금 눌렀던) 방향을 기억해 두었다가 다음 타에 적용한다
+		_buffered_face = 0
+		var held_dir: float = Input.get_axis(_act_left, _act_right)
+		if absf(held_dir) > 0.3:
+			_buffered_face = 1 if held_dir > 0.0 else -1
+		elif _tap_timer > 0.0:
+			_buffered_face = _tap_dir
+
+	# 점프 여유: 코요테 타임과 점프 입력 선행
+	if is_on_floor():
+		_coyote = coyote_time
+		_air_dashes = 0
+		_double_used = false
+	else:
+		_coyote = maxf(_coyote - delta, 0.0)
+	_jump_buffer = maxf(_jump_buffer - delta, 0.0)
+	if has_input and Input.is_action_just_pressed(_act_jump):
+		_jump_buffer = jump_buffer_time
+
+	# 피격 경직 중에는 조작 불가
+	if stun > 0.0:
+		velocity.x = move_toward(velocity.x, 0.0, 1200.0 * delta)
+		move_and_slide()
+		queue_redraw()
+		return
+
+	# 회피(구르기) / 대시: 짧은 시간 무적. 공격 후딜 중에도 사용할 수 있다
+	dodge_cooldown = maxf(dodge_cooldown - delta, 0.0)
+	if has_input and Input.is_action_just_pressed(_act_dodge) and dodge_cooldown <= 0.0 and dodge_time <= 0.0:
+		var max_air := 2 if bool(abilities.get("air_dash", false)) else 1
+		var can_air: bool = bool(abilities.get("dash", false)) and _air_dashes < max_air
+		if (is_on_floor() or can_air) and (not attacking or atk_time >= float(atk_data.get("active_end", 0.0))):
+			if not is_on_floor():
+				_air_dashes += 1
+			_start_dodge(dir)
+	if dodge_time > 0.0:
+		dodge_time = maxf(dodge_time - delta, 0.0)
+		velocity.x = _dodge_dir * _dodge_speed
+		if not is_on_floor():
+			velocity.y = 0.0
+		move_and_slide()
+		queue_redraw()
+		return
+
+	_update_attack(delta)
+
+	# 특수기: K / W+K / S+K
+	if has_input and Input.is_action_just_pressed(_act_skill):
+		var which := "k"
+		if Input.is_action_pressed(_act_up):
+			which = "upk"
+		elif Input.is_action_pressed(_act_down):
+			which = "downk"
+		_try_special(which)
+
+	# 점프 (누르는 동안 높이 올라가고, 일찍 떼면 낮게 뛴다)
+	var jump_mult: float = float(_kit.get("jump", 1.0))
+	if has_input and wall_climber and not is_on_floor() and is_on_wall() and Input.is_action_just_pressed(_act_jump):
+		# 벽 점프: 벽을 박차고 반대쪽으로 뛴다 (연속으로 벽을 타고 올라갈 수 있다)
+		velocity.y = jump_velocity * 0.95 * jump_mult
+		velocity.x = get_wall_normal().x * 320.0
+		_wall_lock = 0.18
+		facing = 1 if get_wall_normal().x > 0.0 else -1
+		_jump_buffer = 0.0
+	elif has_input and _jump_buffer > 0.0 and _coyote > 0.0:
+		velocity.y = jump_velocity * jump_mult
+		_jump_buffer = 0.0
+		_coyote = 0.0
+	elif has_input and bool(abilities.get("double_jump", false)) and not is_on_floor() and not _double_used \
+			and Input.is_action_just_pressed(_act_jump):
+		velocity.y = jump_velocity * DOUBLE_JUMP_POWER * jump_mult
+		_double_used = true
+		_jump_buffer = 0.0
+	if has_input and velocity.y < 0.0 and Input.is_action_just_released(_act_jump):
+		velocity.y *= jump_cut
+
+	# 좌우 이동 (공격 중에는 느려지고, 공격 초반에는 바라보는 방향으로 전진한다)
+	var speed := move_speed * float(_kit.get("speed", 1.0))
+	if _wall_lock > 0.0:
+		pass  # 벽 점프 직후에는 잠깐 입력을 무시하고 튕겨 나간다
+	elif attacking and atk_kind != "plunge":
+		var lunge_ok: bool = bool(atk_data.get("pierce", false)) or not _enemy_near_front(16.0)
+		if atk_time < float(atk_data.get("lunge_time", 0.0)) and lunge_ok:
+			velocity.x = facing * float(atk_data.get("lunge", 0.0))
+		else:
+			velocity.x = dir * speed * 0.3
+	elif attacking:
+		velocity.x = 0.0
+	else:
+		velocity.x = dir * speed
+
+	# 바라보는 방향: 공격 중에는 바꾸지 않지만, 기본 공격의 타격 구간이 끝난 뒤에는 방향키로 몸을 돌릴 수 있다
+	# (1타를 왼쪽으로 치고 오른쪽 키를 누르면 바로 돌아서서 2타, 3타를 오른쪽으로 이어 칠 수 있다)
+	var can_turn: bool = not attacking
+	if attacking and atk_kind == "basic" and atk_time >= float(atk_data.get("active_end", 0.0)):
+		can_turn = true
+	if dir != 0.0 and can_turn and _wall_lock <= 0.0:
+		var new_facing := 1 if dir > 0.0 else -1
+		if new_facing != facing:
+			facing = new_facing
+			queue_redraw()
+
+	move_and_slide()
+
+
+# 방향키를 누르고 있으면 그 방향으로, 아니면 뒤로 물러나며 회피한다
+func _start_dodge(dir: float) -> void:
+	if dir != 0.0:
+		_dodge_dir = 1 if dir > 0.0 else -1
+		facing = _dodge_dir
+	else:
+		_dodge_dir = -facing
+	attacking = false
+	atk_index = 0
+	atk_kind = "basic"
+	buffer = 0.0
+	if bool(abilities.get("dash", false)):
+		dodge_time = DASH_DURATION
+		_dodge_speed = DASH_SPEED
+	else:
+		dodge_time = DODGE_DURATION
+		_dodge_speed = DODGE_SPEED
+	dodge_cooldown = DODGE_COOLDOWN
+	invincible = maxf(invincible, DODGE_INVINCIBLE)
+	queue_redraw()
+
+
+# 공격 버튼을 누른 순간의 방향 입력으로 어떤 공격인지 정한다
+func _read_skill_input() -> String:
+	var skills: Dictionary = _kit["skills"]
+	if not is_on_floor() and InputMap.has_action(_act_down) and Input.is_action_pressed(_act_down) and skills.has("plunge"):
+		return "plunge"
+	if InputMap.has_action(_act_up) and Input.is_action_pressed(_act_up):
+		return "uplift"
+	if _tap_timer > 0.0:
+		# 콤보 도중에 반대 방향을 눌러 몸을 돌리는 것은 돌진 찌르기가 아니라 기본 공격 (방향 전환 공격)
+		if attacking and atk_kind == "basic" and _tap_dir != facing:
+			return "basic"
+		return "thrust"
+	return "basic"
+
+
+# ---------------------------------------------------------------- 공격
+func _update_attack(delta: float) -> void:
+	if attacking:
+		atk_time += delta
+		var data: Dictionary = atk_data
+
+		if atk_kind == "plunge":
+			_update_plunge()
+			queue_redraw()
+			return
+
+		# 공격 시작 효과 (올려베기의 점프, 기본 공격의 탄 발사 등)
+		if not _fx_done and atk_time >= float(data["active_start"]):
+			_fx_done = true
+			var hop: float = float(data.get("hop", 0.0))
+			if hop != 0.0:
+				velocity.y = hop
+			if data.has("proj"):
+				_spawn_proj(data["proj"], int(data["damage"]) + _power(data), false)
+
+		if float(data.get("reach", 0.0)) > 0.0 and atk_time >= float(data["active_start"]) and atk_time <= float(data["active_end"]):
+			_check_hits(data)
+
+		# 캔슬: 정해진 시점 이후 입력이 있으면 다음 공격(기본 → 기술, 기술 → 기술 포함)으로 이어 간다
+		var chained := false
+		if buffer > 0.0 and atk_time >= float(data["cancel_from"]):
+			chained = _try_chain()
+		if not chained and atk_time >= float(data["duration"]):
+			attacking = false
+			atk_index = 0
+			atk_kind = "basic"
+		queue_redraw()
+	elif buffer > 0.0:
+		_start_by_kind(_buffered_kind, 0)
+
+
+# 현재 공격에서 입력된 다음 공격으로 이어 간다
+func _try_chain() -> bool:
+	var from_index := atk_index if atk_kind == "basic" else 0
+	return _start_by_kind(_buffered_kind, from_index)
+
+
+# kind: "basic" 또는 기술 이름. 기력이 모자라거나 조건이 안 맞으면 기본 공격으로 바꾼다.
+func _start_by_kind(kind: String, from_index: int) -> bool:
+	var skills: Dictionary = _kit["skills"]
+	if skills.has(kind):
+		var cost: int = int(skills[kind].get("cost", 0))
+		var air_ok: bool = kind != "plunge" or not is_on_floor()
+		if energy >= cost and air_ok:
+			if cost > 0:
+				_add_energy(-cost)
+			_start_attack(kind, 0)
+			return true
+	var basic: Array = _kit["basic"]
+	var next_index := from_index + 1
+	if next_index > basic.size():
+		return false
+	_start_attack("basic", next_index)
+	return true
+
+
+func _start_attack(kind: String, index: int) -> void:
+	if kind == "thrust" and _tap_dir != 0:
+		facing = _tap_dir
+	elif kind != "plunge":
+		if _buffered_face != 0:
+			facing = _buffered_face   # 입력한 방향으로 돌아서서 공격
+		else:
+			_auto_face()
+	_buffered_face = 0
+	attacking = true
+	atk_kind = kind
+	atk_index = index
+	if kind == "basic":
+		var basic: Array = _kit["basic"]
+		atk_data = basic[index - 1]
+	else:
+		var skills: Dictionary = _kit["skills"]
+		atk_data = skills[kind]
+	var iframes: float = float(atk_data.get("iframes", 0.0))
+	if iframes > 0.0:
+		invincible = maxf(invincible, iframes)
+	atk_time = 0.0
+	buffer = 0.0
+	_fx_done = false
+	_hit_list.clear()
+	if kind == "plunge":
+		velocity = Vector2(0.0, 900.0)
+	queue_redraw()
+
+
+# 내려찍기: 아래로 급강하하며 아래에 있는 적을 치고, 착지하면 주변에 충격을 준다
+func _update_plunge() -> void:
+	velocity.x = 0.0
+	velocity.y = maxf(velocity.y, 900.0)
+	var data: Dictionary = atk_data
+	var gp := global_position
+	var dmg := int(data["damage"]) + _power(data)
+
+	var fall_box := Rect2(gp + Vector2(-26.0, 10.0), Vector2(52.0, 56.0))
+	_hit_in_box(fall_box, dmg, Vector2(0.0, float(data["launch"])), bool(data.get("breaker", false)), 0.0)
+
+	if is_on_floor() and atk_time > 0.05:
+		var rad: float = float(data["radius"])
+		_hit_list.clear()
+		var land_box := Rect2(gp + Vector2(-rad, -20.0), Vector2(rad * 2.0, 90.0))
+		_hit_in_box(land_box, dmg, Vector2(0.0, float(data["launch"])), bool(data.get("breaker", false)), float(data["knockback"]))
+		attacking = false
+		atk_index = 0
+		atk_kind = "basic"
+	elif atk_time > 1.2:
+		attacking = false
+		atk_index = 0
+		atk_kind = "basic"
+
+
+# 방향키를 누르고 있지 않으면 가까운 적 쪽으로 돌아본다 (거리가 벌어져도 콤보가 맞도록)
+func _auto_face() -> void:
+	if InputMap.has_action(_act_left):
+		var held: float = Input.get_axis(_act_left, _act_right)
+		if absf(held) > 0.3:
+			facing = 1 if held > 0.0 else -1   # 누르고 있는 방향으로 돌아선다 (콤보 중에도 방향 전환 가능)
+			return
+	var best_dist := ASSIST_RANGE
+	var target = null
+	for e in get_tree().get_nodes_in_group("enemies"):
+		var dx: float = e.global_position.x - global_position.x
+		var dy: float = absf(e.global_position.y - global_position.y)
+		if dy < 100.0 and absf(dx) < best_dist:
+			best_dist = absf(dx)
+			target = e
+	if target != null:
+		facing = 1 if target.global_position.x > global_position.x else -1
+
+
+# 앞에 적이 있으면 몸이 닿기 전에 전진을 멈춘다 (적의 몸 크기 기준, 겹쳐서 피해를 입지 않게)
+func _enemy_near_front(gap_limit: float) -> bool:
+	var me := hurt_rect()
+	for e in get_tree().get_nodes_in_group("enemies"):
+		var r: Rect2 = e.hurt_rect()
+		if absf(r.get_center().y - me.get_center().y) > 60.0:
+			continue
+		var dxc := (r.get_center().x - me.get_center().x) * facing
+		if dxc <= 0.0:
+			continue  # 뒤쪽에 있는 적
+		var gap: float
+		if facing > 0:
+			gap = r.position.x - (me.position.x + me.size.x)
+		else:
+			gap = me.position.x - (r.position.x + r.size.x)
+		if gap < gap_limit:
+			return true
+	return false
+
+
+func _hitbox_local(reach: float, extra_up: float) -> Rect2:
+	var y := -24.0 - extra_up
+	var h := 48.0 + extra_up
+	if facing > 0:
+		return Rect2(Vector2(12.0, y), Vector2(reach, h))
+	return Rect2(Vector2(-12.0 - reach, y), Vector2(reach, h))
+
+
+func _check_hits(data: Dictionary) -> void:
+	var local := _hitbox_local(float(data["reach"]), float(data.get("extra_up", 0.0)))
+	var box := Rect2(global_position + local.position, local.size)
+	var dmg := int(data["damage"]) + _power(data)
+	_hit_in_box(box, dmg, Vector2(facing * float(data["knockback"]), float(data["launch"])), bool(data.get("breaker", false)), 0.0)
+
+
+# 상자 안의 적(과 부술 수 있는 벽)에게 피해를 준다. knock_x가 0이 아니면 가운데에서 바깥쪽으로 밀어낸다.
+func _hit_in_box(box: Rect2, base_dmg: int, knock: Vector2, breaker: bool, radial_knock: float) -> void:
+	# 콤보가 쌓일수록 피해가 최대 50%까지 늘어난다
+	var bonus := 1.0 + 0.05 * minf(float(combo_count), 10.0)
+	var dmg := int(round(float(base_dmg) * bonus))
+	if randf() < crit:
+		dmg = int(round(float(dmg) * 1.5))   # 치명타 (행운이 높을수록 잘 터진다)
+	for e in get_tree().get_nodes_in_group("enemies"):
+		if e in _hit_list:
+			continue
+		if box.intersects(e.hurt_rect()):
+			_hit_list.append(e)
+			var k := knock
+			if radial_knock != 0.0:
+				k.x = signf(e.global_position.x - global_position.x) * radial_knock
+			e.take_damage(dmg, k)
+			_on_hit_landed()
+	if breaker:
+		for b in get_tree().get_nodes_in_group("breakables"):
+			if b in _hit_list:
+				continue
+			if box.intersects(b.rect()):
+				_hit_list.append(b)
+				b.hit()
+
+
+func _on_hit_landed() -> void:
+	_set_combo(combo_count + 1)
+	_combo_timer = COMBO_TIMEOUT
+	# 콤보가 높을수록 기력이 더 많이 찬다 (6 ~ 16)
+	_add_energy(6 + mini(combo_count - 1, 5) * 2)
+
+
+func _set_combo(n: int) -> void:
+	combo_count = n
+	combo_changed.emit(n)
+
+
+func _add_energy(n: int) -> void:
+	energy = clampi(energy + n, 0, max_energy)
+	energy_changed.emit(energy, max_energy)
+
+
+# ---------------------------------------------------------------- 특수기 (K / W+K / S+K)
+func _try_special(which: String) -> void:
+	var sps: Dictionary = _kit["sp"]
+	if not sps.has(which):
+		return
+	var sp: Dictionary = sps[which]
+	if which == "k":
+		sp = RANGED[ranged_id_for(char_id, equipment)]   # 캐릭터 기본 원거리 또는 장비가 바꾼 원거리
+	if stun > 0.0 or dodge_time > 0.0 or float(_sp_cd.get(which, 0.0)) > 0.0:
+		return
+	var mp_cost: int = int(sp.get("mp", 0))
+	if mp < mp_cost:
+		return
+	mp -= mp_cost
+	mp_changed.emit(mp, max_mp)
+	_sp_cd[which] = float(sp.get("cd", 0.5))
+
+	match String(sp["type"]):
+		"proj":
+			_spawn_proj(sp, int(sp["damage"]) + _power(sp), true)
+		"guard":
+			_cast_guard(sp)
+		"parry":
+			parry_time = float(sp["duration"])
+			_parry_damage = int(sp["damage"])
+		"taunt":
+			for e in get_tree().get_nodes_in_group("enemies"):
+				if e.global_position.distance_to(global_position) <= float(sp["radius"]) and e.has_method("set_taunt"):
+					e.set_taunt(self, float(sp["duration"]))
+		"blink":
+			_cast_blink(sp)
+		"heal":
+			var amount := int(sp["amount"]) + level * 2 + mag / 2
+			for p in get_tree().get_nodes_in_group("players"):
+				if p.global_position.distance_to(global_position) <= float(sp["radius"]):
+					p.heal(amount)
+		"smoke":
+			for e in get_tree().get_nodes_in_group("enemies"):
+				if e.global_position.distance_to(global_position) <= float(sp["radius"]) and e.has_method("apply_stun"):
+					e.apply_stun(float(sp["duration"]))
+		"trap":
+			var t := Trap.new()
+			t.damage = int(sp["damage"]) + _power(sp) / 2
+			t.life = float(sp["duration"])
+			t.position = global_position + Vector2(facing * 22.0, 22.0)
+			get_parent().add_child(t)
+	queue_redraw()
+
+
+# 탄 발사. special이면 sp 딕셔너리(damage는 이미 계산됨), 기본 공격이면 proj 딕셔너리를 쓴다.
+func _spawn_proj(p: Dictionary, dmg: int, special: bool) -> void:
+	var w := Wave.new()
+	w.shooter = self
+	w.velocity = Vector2(facing * float(p["speed"]), 0.0)
+	w.damage = dmg
+	w.life = float(p.get("life", 0.9))
+	w.pierce = bool(p.get("pierce", false))
+	w.homing = bool(p.get("homing", false))
+	w.ground = bool(p.get("ground", false))
+	w.radius = float(p.get("size", 14.0))
+	w.color = p.get("color", Color(0.5, 0.95, 1.0))
+	w.shape = String(p.get("shape", "orb"))
+	w.gravity = float(p.get("gravity", 0.0))
+	w.velocity.y = float(p.get("vy", 0.0))
+	var y := -4.0
+	if w.ground:
+		y = 20.0
+	w.position = global_position + Vector2(facing * 28.0, y)
+	get_parent().add_child(w)
+
+
+# 범위 안(자신 포함)의 동료가 받는 피해를 줄인다
+func _cast_guard(sp: Dictionary) -> void:
+	var radius: float = float(sp["radius"])
+	for p in get_tree().get_nodes_in_group("players"):
+		if p == self or p.global_position.distance_to(global_position) <= radius:
+			p.apply_guard(float(sp["mult"]), float(sp["duration"]))
+	if sp.has("taunt_radius"):   # 방어 자세를 취하며 주변 적의 시선을 끈다 (보르크)
+		for e in get_tree().get_nodes_in_group("enemies"):
+			if e.global_position.distance_to(global_position) <= float(sp["taunt_radius"]) and e.has_method("set_taunt"):
+				e.set_taunt(self, float(sp["taunt_time"]))
+
+
+func apply_guard(mult: float, duration: float) -> void:
+	if guard_time <= 0.0 or mult < guard_mult:
+		guard_mult = mult
+	guard_time = maxf(guard_time, duration)
+	queue_redraw()
+
+
+# 그림자 이동: 벽을 통과해 바라보는 방향으로 순간이동한다 (벽 바로 너머의 빈 공간에 도착)
+func _cast_blink(sp: Dictionary) -> void:
+	var dist: float = float(sp["dist"])
+	var bounds := _blink_bounds()
+	var space := get_world_2d().direct_space_state
+	var shape := RectangleShape2D.new()
+	shape.size = Vector2(22.0, 54.0)
+	var seen_block := false
+	var best_free := -1.0
+	var landing := -1.0
+	var d := 32.0
+	while d <= dist:
+		var target := global_position + Vector2(facing * d, 0.0)
+		var free: bool = target.x >= bounds.x and target.x <= bounds.y
+		if free:
+			var q := PhysicsShapeQueryParameters2D.new()
+			q.shape = shape
+			q.collision_mask = 1
+			q.transform = Transform2D(0.0, target)
+			free = space.intersect_shape(q, 1).is_empty()
+		if not free:
+			seen_block = true
+		elif seen_block:
+			landing = d  # 벽을 지나 처음 만나는 빈 공간
+			break
+		else:
+			best_free = d
+		d += 16.0
+	var chosen := landing if landing > 0.0 else best_free
+	if chosen > 0.0:
+		global_position += Vector2(facing * chosen, 0.0)
+		invincible = maxf(invincible, 0.3)
+
+
+# 방 밖으로 나가 출입문을 건너뛰지 못하게 방 안쪽으로 제한한다
+func _blink_bounds() -> Vector2:
+	var parent = get_parent()
+	if parent != null and parent.get("room") != null:
+		var rm = parent.get("room")
+		return Vector2(20.0, float(rm.width_px) - 20.0)
+	return Vector2(-INF, INF)
+
+
+func heal(amount: int) -> void:
+	if is_down:
+		return
+	hp = mini(hp + amount, max_hp)
+	hp_changed.emit(hp, max_hp)
+
+
+# ---------------------------------------------------------------- 캐릭터 / 능력치 / 경험치 / 장비
+func set_character(id: String) -> void:
+	if not CHARS.has(id):
+		return
+	var ratio := float(hp) / float(maxi(max_hp, 1))
+	char_id = id
+	_kit = CHARS[id]
+	equipment = gear_of(id)
+	body_color = _kit["color"]
+	attacking = false
+	atk_index = 0
+	atk_kind = "basic"
+	dodge_time = 0.0
+	parry_time = 0.0
+	buffer = 0.0
+	_sp_cd.clear()
+	recalc_stats()
+	if hp > 0:
+		hp = maxi(int(float(max_hp) * ratio), 1)
+	hp_changed.emit(hp, max_hp)
+	queue_redraw()
+
+
+func char_name() -> String:
+	return String(_kit.get("name", "?"))
+
+
+func recalc_stats() -> void:
+	stats = stats_for(char_id, level, equipment)
+	max_hp = int(stats["max_hp"])
+	max_mp = int(stats["max_mp"])
+	atk = int(stats["atk"])
+	mag = int(stats["mag"])
+	defense = int(stats["def"])
+	mdef = int(stats["mdef"])
+	luck = int(stats["luck"])
+	crit = float(stats["crit"])
+	hp = mini(hp, max_hp)
+	mp = mini(mp, max_mp)
+	hp_changed.emit(hp, max_hp)
+	mp_changed.emit(mp, max_mp)
+	stats_changed.emit()
+
+
+# 공격에 더해지는 능력치: 마법사는 마법력, 나머지는 공격력
+func _power(_data: Dictionary) -> int:
+	if _data.has("magic"):
+		return mag if bool(_data["magic"]) else atk
+	if bool(_kit.get("caster", false)):
+		return mag
+	return atk
+
+
+func xp_needed() -> int:
+	return 40 + (level - 1) * 30
+
+
+func gain_xp(amount: int) -> void:
+	if level >= MAX_LEVEL:
+		return
+	xp += amount
+	var leveled := false
+	while level < MAX_LEVEL and xp >= xp_needed():
+		xp -= xp_needed()
+		level += 1
+		leveled = true
+	if leveled:
+		recalc_stats()
+		hp = max_hp  # 레벨이 오르면 체력과 마나가 가득 찬다
+		mp = max_mp
+		hp_changed.emit(hp, max_hp)
+		mp_changed.emit(mp, max_mp)
+		level_up.emit(level)
+	_emit_xp()
+
+
+func _emit_xp() -> void:
+	xp_changed.emit(level, xp, xp_needed())
+
+
+# ---------------------------------------------------------------- 장비 착용
+# 줍는 아이템: 이 캐릭터가 쓸 수 있고 알맞은 칸이 비어 있으면 바로 착용한다. 아니면 "" (가방은 호출한 쪽에서)
+func auto_equip(id: String) -> String:
+	if can_use(char_id, id) != "":
+		return ""
+	var key: String = target_key_in(equipment, id)
+	if key == "" or String(equipment.get(key, "")) != "":
+		return ""
+	if is_two_handed(id) and String(equipment.get("shield", "")) != "":
+		return ""
+	equip_in(equipment, id, key)
+	recalc_stats()
+	queue_redraw()
+	return "Equipped: %s" % ITEMS[id]["name"]
+
+
+func unlock_ability(id: String) -> String:
+	abilities[id] = true
+	stats_changed.emit()
+	match id:
+		"dash":
+			return "Ability acquired: DASH  (Shift roll goes farther, and works once in the air)"
+		"double_jump":
+			return "Ability acquired: DOUBLE JUMP  (press Jump again in the air)"
+		"air_dash":
+			return "Ability acquired: AIR DASH  (two dashes in the air)"
+		"glide":
+			return "Ability acquired: GLIDE  (hold Jump while falling)"
+		"seal_break":
+			return "Ability acquired: SEAL BREAK  (purple seals open)"
+		"key":
+			return "Ability acquired: PRISON KEY  (locked doors open)"
+	return "Ability acquired: %s" % id
+
+
+func wants_interact() -> bool:
+	return InputMap.has_action(_act_interact) and Input.is_action_just_pressed(_act_interact)
+
+
+func wants_switch() -> bool:
+	return InputMap.has_action(_act_switch) and Input.is_action_just_pressed(_act_switch)
+
+
+# ---------------------------------------------------------------- 피격 / 쓰러짐 / 부활
+func hurt_rect() -> Rect2:
+	return Rect2(global_position - Vector2(12, 28), Vector2(24, 56))
+
+
+func take_damage(amount: int, knock: Vector2, magic: bool = false) -> void:
+	if invincible > 0.0 or hp <= 0:
+		return
+
+	# 받아치기: 자세를 취한 동안 맞으면 피해를 받지 않고 바로 반격한다
+	if parry_time > 0.0:
+		parry_time = 0.0
+		invincible = 0.5
+		_do_parry()
+		return
+
+	# 보호막: 받는 피해가 줄어든다
+	if guard_time > 0.0:
+		amount = int(ceil(float(amount) * guard_mult))
+	# 물리 피해는 방어력(체질), 마법 피해는 마법 방어(정신력)만큼 줄어든다 (최소 1)
+	var final_amount := maxi(amount - (mdef if magic else defense), 1)
+	hp = maxi(hp - final_amount, 0)
+
+	# 슈퍼 아머: 공격 중에는 맞아도 경직되지 않고 밀려나지 않는다 (보르크)
+	if attacking and bool(atk_data.get("armor", false)):
+		invincible = 0.5
+		hp_changed.emit(hp, max_hp)
+		if hp <= 0:
+			_die()
+		return
+
+	velocity = knock
+	stun = 0.25
+	invincible = 1.0
+	attacking = false
+	atk_index = 0
+	atk_kind = "basic"
+	_set_combo(0)  # 맞으면 콤보가 끊긴다
+	hp_changed.emit(hp, max_hp)
+	if hp <= 0:
+		_die()
+
+
+func _do_parry() -> void:
+	var box := Rect2(global_position + Vector2(-70.0 if facing < 0 else -10.0, -40.0), Vector2(80.0, 80.0))
+	_hit_list.clear()
+	_hit_in_box(box, _parry_damage + _power({}), Vector2(facing * 300.0, -250.0), false, 0.0)
+	_add_energy(10)
+	queue_redraw()
+
+
+func _die() -> void:
+	# 부활 처리는 메인(마지막 세이브 위치)에서 한다
+	died.emit()
+
+
+func revive() -> void:
+	is_down = false
+	visible = true
+	if not is_in_group("players"):
+		add_to_group("players")
+	hp = max_hp
+	stun = 0.0
+	invincible = 1.5
+	dodge_time = 0.0
+	attacking = false
+	atk_index = 0
+	atk_kind = "basic"
+	buffer = 0.0
+	velocity = Vector2.ZERO
+	_set_combo(0)
+	hp_changed.emit(hp, max_hp)
+	queue_redraw()
+
+
+# 코옵: 쓰러진 상태로 만든다 (보이지 않고, 적의 목표가 되지 않는다)
+func down() -> void:
+	is_down = true
+	attacking = false
+	atk_index = 0
+	atk_kind = "basic"
+	dodge_time = 0.0
+	buffer = 0.0
+	_set_combo(0)
+	set_physics_process(false)
+	visible = false
+	remove_from_group("players")
+
+
+# 코옵: 동료 옆에서 일부 체력으로 되살아난다
+func revive_at(pos: Vector2, hp_ratio: float) -> void:
+	is_down = false
+	visible = true
+	if not is_in_group("players"):
+		add_to_group("players")
+	global_position = pos
+	velocity = Vector2.ZERO
+	hp = maxi(int(float(max_hp) * hp_ratio), 1)
+	stun = 0.0
+	invincible = 1.5
+	dodge_time = 0.0
+	attacking = false
+	atk_index = 0
+	atk_kind = "basic"
+	buffer = 0.0
+	set_physics_process(true)
+	hp_changed.emit(hp, max_hp)
+	queue_redraw()
+
+
+func restore_full() -> void:
+	hp = max_hp
+	mp = max_mp
+	hp_changed.emit(hp, max_hp)
+	mp_changed.emit(mp, max_mp)
+
+
+# ---------------------------------------------------------------- 그리기 (임시 도형, 나중에 도트 스프라이트로 교체)
+func _draw() -> void:
+	# 회피 중 잔상
+	if dodge_time > 0.0:
+		for i in range(1, 3):
+			var off := -_dodge_dir * 16.0 * float(i)
+			var ghost := Color(1, 1, 1, 0.18 / float(i))
+			draw_rect(Rect2(off - 10.0, -8.0, 20.0, 22.0), ghost)
+			draw_circle(Vector2(off, -18.0), 10.0, ghost)
+
+	draw_rect(Rect2(-9, 12, 8, 16), body_color)
+	draw_rect(Rect2(1, 12, 8, 16), body_color)
+	draw_rect(Rect2(-10, -8, 20, 22), body_color.darkened(0.15))
+	draw_circle(Vector2(0, -18), 10.0, body_color)
+	draw_rect(Rect2(facing * 4 - 1.5, -20, 3, 3), Color(0.1, 0.1, 0.15))
+
+	# 캐릭터 구분용 장식
+	match char_id:
+		"borg":
+			draw_rect(Rect2(-14, -10, 28, 6), body_color.lightened(0.2))      # 넓은 어깨 갑옷
+			draw_rect(Rect2(-12, -30, 4, 6), Color(0.9, 0.85, 0.7))           # 뿔
+			draw_rect(Rect2(8, -30, 4, 6), Color(0.9, 0.85, 0.7))
+		"lisel":
+			draw_colored_polygon(PackedVector2Array([Vector2(-12, -26), Vector2(12, -26), Vector2(0, -44)]), body_color.darkened(0.3))  # 뾰족 모자
+		"ian":
+			draw_line(Vector2(-facing * 8.0, -10.0), Vector2(-facing * 22.0, -4.0), Color(0.9, 0.4, 0.4), 4.0)  # 목도리
+		_:
+			draw_rect(Rect2(-facing * 12.0 - 2.0, -8.0, 4.0, 18.0), Color(0.45, 0.55, 0.9))  # 망토
+
+	# 플레이어 번호만큼 머리 위에 점을 찍는다
+	for i in range(player_id):
+		draw_circle(Vector2((float(i) - float(player_id - 1) / 2.0) * 9.0, -50.0), 2.5, body_color)
+
+	if guard_time > 0.0:
+		draw_arc(Vector2(0, 0), 36.0, 0.0, TAU, 28, Color(0.5, 0.8, 1.0, 0.7), 3.0)
+	if parry_time > 0.0:
+		draw_arc(Vector2(facing * 14.0, 0), 26.0, -1.2, 1.2, 12, Color(1.0, 0.9, 0.4, 0.9), 5.0)
+
+	if not attacking:
+		return
+	var data: Dictionary = atk_data
+	var t := atk_time
+	var in_active: bool = t >= float(data["active_start"]) and t <= float(data["active_end"])
+
+	match atk_kind:
+		"uplift":
+			# 위로 올려 베는 궤적
+			if in_active:
+				var sa := deg_to_rad(-140.0)
+				var ea := deg_to_rad(-20.0)
+				if facing < 0:
+					sa = PI - deg_to_rad(-20.0)
+					ea = PI - deg_to_rad(-140.0)
+				var r: float = float(data["reach"]) + 14.0
+				draw_arc(Vector2(facing * 6.0, -4.0), r, sa, ea, 16, Color(0.6, 0.9, 1.0, 0.95), 8.0)
+		"thrust":
+			# 앞으로 길게 찌르는 창 모양
+			if t <= float(data["active_end"]) + 0.04:
+				var reach: float = float(data["reach"])
+				var from := Vector2(facing * 8.0, -4.0)
+				var to := Vector2(facing * (8.0 + reach), -4.0)
+				draw_line(from, to, Color(1.0, 0.85, 0.4, 0.9), 8.0)
+				draw_line(from, to, Color(1.0, 1.0, 1.0, 0.95), 3.0)
+		"plunge":
+			draw_rect(Rect2(-8, 20, 16, 40), Color(1.0, 1.0, 1.0, 0.35))
+		_:
+			# 기본 베기 (탄을 쏘는 기본 공격은 별도로 그리지 않는다)
+			if in_active and float(data.get("reach", 0.0)) > 0.0:
+				var reach2: float = float(data["reach"])
+				var spread := deg_to_rad(60.0)
+				var start_a := -spread
+				var end_a := spread
+				if facing < 0:
+					start_a = PI - spread
+					end_a = PI + spread
+				var col := Color(1, 1, 1, 0.9)
+				var width := 6.0
+				if atk_index >= _kit["basic"].size():
+					col = Color(1.0, 0.85, 0.4, 0.95)
+					width = 9.0
+				draw_arc(Vector2(facing * 4.0, -6.0), reach2 * 0.9, start_a, end_a, 16, col, width)
+
+
+# ---------------------------------------------------------------- 탄 (기본 공격과 특수기가 쏘는 것)
+class Wave extends Node2D:
+	var velocity: Vector2 = Vector2.ZERO
+	var damage: int = 12
+	var life: float = 0.9
+	var shooter = null
+	var pierce: bool = false
+	var homing: bool = false
+	var ground: bool = false
+	var radius: float = 14.0
+	var color: Color = Color(0.5, 0.95, 1.0)
+	var shape: String = "orb"    # orb 구슬 / arrow 화살 / axe 투척 도끼 / dagger 단검 / lightning 번개 / fire 불 / ice 얼음
+	var gravity: float = 0.0     # 포물선으로 날아가는 탄 (투척 도끼)
+	var _hit: Array = []
+	var _t: float = 0.0
+	var _rot: float = 0.0
+
+	func _physics_process(delta: float) -> void:
+		life -= delta
+		_t += delta
+		_rot += delta * 18.0 * signf(velocity.x if velocity.x != 0.0 else 1.0)
+		if life <= 0.0:
+			queue_free()
+			return
+		if homing:
+			_steer(delta)
+		if gravity > 0.0:
+			velocity.y += gravity * delta
+
+		var next_pos := global_position + velocity * delta
+		var q := PhysicsRayQueryParameters2D.create(global_position, next_pos, 1)
+		if not get_world_2d().direct_space_state.intersect_ray(q).is_empty():
+			queue_free()
+			return
+		global_position = next_pos
+
+		var h := radius * (1.6 if ground else 2.4)
+		var box := Rect2(global_position - Vector2(radius, h / 2.0), Vector2(radius * 2.0, h))
+		for e in get_tree().get_nodes_in_group("enemies"):
+			if e in _hit:
+				continue
+			if box.intersects(e.hurt_rect()):
+				_hit.append(e)
+				e.take_damage(damage, Vector2(signf(velocity.x) * 120.0, -60.0))
+				if shooter != null and is_instance_valid(shooter):
+					shooter._on_hit_landed()
+				if not pierce:
+					queue_free()
+					return
+		queue_redraw()
+
+	func _steer(delta: float) -> void:
+		var best = null
+		var best_d := 450.0
+		for e in get_tree().get_nodes_in_group("enemies"):
+			var d := global_position.distance_to(e.global_position)
+			if d < best_d:
+				best_d = d
+				best = e
+		if best != null:
+			var spd := velocity.length()
+			var want: Vector2 = (best.global_position - global_position).normalized() * spd
+			velocity = velocity.lerp(want, minf(5.0 * delta, 1.0))
+
+	func _draw() -> void:
+		var dir := signf(velocity.x)
+		if dir == 0.0:
+			dir = 1.0
+		if ground:
+			draw_rect(Rect2(-radius, -radius * 0.8, radius * 2.0, radius * 1.6), Color(color.r, color.g, color.b, 0.85))
+			return
+		var r := radius
+		match shape:
+			"arrow":
+				draw_set_transform(Vector2.ZERO, 0.0, Vector2(dir, 1.0))
+				draw_line(Vector2(-16, 0), Vector2(8, 0), Color(0.6, 0.45, 0.28), 3.0)
+				draw_colored_polygon(PackedVector2Array([Vector2(8, -5), Vector2(18, 0), Vector2(8, 5)]), color)
+				draw_line(Vector2(-16, 0), Vector2(-21, -5), Color(0.9, 0.9, 0.9), 2.0)
+				draw_line(Vector2(-16, 0), Vector2(-21, 5), Color(0.9, 0.9, 0.9), 2.0)
+				draw_line(Vector2(-12, 0), Vector2(-17, -5), Color(0.9, 0.9, 0.9), 2.0)
+				draw_line(Vector2(-12, 0), Vector2(-17, 5), Color(0.9, 0.9, 0.9), 2.0)
+				draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+			"axe":
+				draw_set_transform(Vector2.ZERO, _rot, Vector2.ONE)
+				draw_line(Vector2(0, r * 1.1), Vector2(0, -r * 0.9), Color(0.6, 0.45, 0.28), 4.0)
+				draw_colored_polygon(PackedVector2Array([Vector2(-1, -r * 0.9), Vector2(r * 1.1, -r * 1.2),
+					Vector2(r * 1.2, r * 0.1), Vector2(-1, -r * 0.1)]), color)
+				draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+			"dagger":
+				draw_set_transform(Vector2.ZERO, velocity.angle(), Vector2.ONE)
+				draw_colored_polygon(PackedVector2Array([Vector2(-2, -3.5), Vector2(15, 0), Vector2(-2, 3.5)]), color)
+				draw_line(Vector2(-3, -6), Vector2(-3, 6), Color(0.85, 0.7, 0.4), 3.0)
+				draw_line(Vector2(-3, 0), Vector2(-11, 0), Color(0.5, 0.35, 0.25), 3.0)
+				draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+			"lightning":
+				draw_circle(Vector2.ZERO, r * 1.5, Color(color.r, color.g, color.b, 0.2))
+				draw_circle(Vector2.ZERO, r, Color(color.r, color.g, color.b, 0.9))
+				draw_circle(Vector2.ZERO, r * 0.5, Color(1, 1, 1, 0.95))
+				for i in range(6):
+					var ang: float = float(i) * TAU / 6.0 + _t * 9.0
+					var p1: Vector2 = Vector2(cos(ang), sin(ang)) * r
+					var p2: Vector2 = Vector2(cos(ang + 0.35), sin(ang + 0.35)) * r * 1.5
+					var p3: Vector2 = Vector2(cos(ang - 0.1), sin(ang - 0.1)) * r * 1.95
+					draw_line(p1, p2, Color(1, 1, 0.8), 2.0)
+					draw_line(p2, p3, Color(1, 1, 0.8), 2.0)
+				draw_circle(Vector2(-dir * r * 1.3, 0.0), r * 0.7, Color(color.r, color.g, color.b, 0.25))
+			"fire":
+				draw_circle(Vector2(-dir * r * 1.2, 0.0), r * 0.9, Color(1.0, 0.3, 0.1, 0.35))
+				draw_circle(Vector2(-dir * r * 0.6, 0.0), r * 1.05, Color(1.0, 0.45, 0.15, 0.55))
+				draw_circle(Vector2.ZERO, r, color)
+				draw_circle(Vector2.ZERO, r * 0.55, Color(1.0, 0.9, 0.5))
+			"ice":
+				draw_set_transform(Vector2.ZERO, velocity.angle(), Vector2.ONE)
+				draw_colored_polygon(PackedVector2Array([Vector2(-r, 0), Vector2(0, -r * 0.55), Vector2(r * 1.5, 0), Vector2(0, r * 0.55)]), color)
+				draw_colored_polygon(PackedVector2Array([Vector2(-r * 0.3, 0), Vector2(0.2 * r, -r * 0.25), Vector2(r * 1.0, 0)]), Color(1, 1, 1, 0.8))
+				draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+			_:
+				draw_circle(Vector2.ZERO, r, Color(color.r, color.g, color.b, 0.9))
+				draw_circle(Vector2.ZERO, r * 0.5, Color(1, 1, 1, 0.9))
+				draw_circle(Vector2(-dir * r * 0.9, 0.0), r * 0.7, Color(color.r, color.g, color.b, 0.35))
+
+
+# ---------------------------------------------------------------- 독 함정 (이안)
+class Trap extends Node2D:
+	var damage: int = 5
+	var life: float = 6.0
+	var _tick: float = 0.0
+
+	func _physics_process(delta: float) -> void:
+		life -= delta
+		if life <= 0.0:
+			queue_free()
+			return
+		_tick -= delta
+		if _tick <= 0.0:
+			_tick = 0.5
+			var box := Rect2(global_position - Vector2(30.0, 24.0), Vector2(60.0, 30.0))
+			for e in get_tree().get_nodes_in_group("enemies"):
+				if box.intersects(e.hurt_rect()) and e.has_method("take_dot"):
+					e.take_dot(damage)
+		queue_redraw()
+
+	func _draw() -> void:
+		var a := clampf(life / 1.0, 0.0, 1.0)
+		for i in range(5):
+			var x := -24.0 + float(i) * 12.0
+			draw_colored_polygon(PackedVector2Array([Vector2(x - 5.0, 6.0), Vector2(x + 5.0, 6.0), Vector2(x, -8.0)]), Color(0.4, 0.85, 0.4, 0.4 + 0.5 * a))
+		draw_circle(Vector2(0, 6), 28.0, Color(0.3, 0.8, 0.3, 0.12))

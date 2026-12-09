@@ -1,0 +1,2143 @@
+extends Node2D
+## 9단계 최종 빌드 메인: 로컬 코옵(최대 4인) + 캐릭터 4종 + 22개 방 + 보스 8종 + 대화/스토리 + 엔딩
+
+const PlayerScript := preload("res://scripts/player.gd")
+const EnemyScript := preload("res://scripts/enemy.gd")
+const RoomScript := preload("res://scripts/room.gd")
+const RoomsData := preload("res://scripts/rooms_data.gd")
+const BossScript := preload("res://scripts/boss.gd")
+
+const START_ROOM := "room1"
+const MAX_PLAYERS := 4
+const REVIVE_TIME := 3.0          # 쓰러진 동료가 되살아나기까지 시간
+const ENEMY_HP_PER_EXTRA := 0.5   # 인원이 1명 늘 때마다 적 체력이 늘어나는 비율
+const BOSS_HP_PER_EXTRA := 0.6    # 인원이 1명 늘 때마다 보스 체력이 늘어나는 비율
+const SHARD_TOTAL := 5            # 그림자 조각 개수 (모두 모으면 진 엔딩)
+const ROSTER := ["arden", "borg", "lisel", "ian"]
+const ZONE_NAMES := ["Castle Entrance", "Great Hall", "Catacombs", "Clock Tower", "Grand Library", "Prison", "Ramparts", "Throne Approach"]
+
+const PROLOGUE := [
+	["내레이션", "빛의 왕이 다스리던 왕국은 하룻밤 사이 그림자에 잠겼다."],
+	["내레이션", "왕은 백성을 구하려 그림자와 계약했고, 그 대가로 성은 밤마다 모습을 바꾸는 저주의 성이 되었다."],
+	["아르덴", "…이 저주는 내가 끝낸다."],
+]
+const ENDING_NORMAL := [
+	["내레이션", "왕이 쓰러지자 성을 뒤덮던 어둠이 걷히기 시작했다."],
+	["내레이션", "하지만 그림자의 본체는 사라지지 않았다. 성의 깊은 곳에서 그것은 다시 조용히 숨을 쉬고 있었다."],
+	["리젤", "…끝난 게 아니야. 흩어진 그림자의 조각들이 아직 이 성 어딘가에 남아 있어."],
+	["아르덴", "그렇다면 다시 돌아와야겠군."],
+]
+const ENDING_TRUE := [
+	["내레이션", "아르덴이 모아 온 다섯 개의 그림자 조각이 왕의 유해 곁에서 빛나기 시작했다."],
+	["내레이션", "조각들은 하나로 합쳐졌고, 성을 짓누르던 그림자의 본체가 부드러운 빛 속에서 정화되었다."],
+	["그림자의 왕", "…이제야 약속을 지킬 수 있겠군. 백성들이여, 이제 돌아가도 좋다."],
+	["내레이션", "그리고 오랜 밤이 끝나고, 왕국에 아침이 찾아왔다."],
+]
+
+var players: Array = [null, null, null, null]  # 1~4번 플레이어 (인덱스 0~3)
+var cam: Camera2D
+var room = null
+var current_room_id: String = ""
+
+var _font: SystemFont
+var _dialogue = null
+var _body_colors: Array = [Color(0.85, 0.85, 0.9), Color(1.0, 0.6, 0.6), Color(0.6, 1.0, 0.65), Color(0.6, 0.8, 1.0)]
+var _huds: Dictionary = {}       # 번호별 체력/기력/MP 바
+var _xp_bar: Dictionary = {}
+var _name_label1: Label
+var _shard_label: Label
+var _combo_label: Label
+var _boss_root: Control
+var _boss_bar: Dictionary = {}
+var _status_panel: ColorRect
+var _status_label: Label
+var _room_label: Label
+var _msg_label: Label
+var _prompt_label: Label
+var _fade: ColorRect
+
+var _unlocked: Array = ["arden"]  # 파티에 합류한 캐릭터
+var _party_abilities: Dictionary = {"dash": false, "double_jump": false, "air_dash": false, "glide": false, "seal_break": false, "key": false}
+var _collected: Dictionary = {}  # 이미 얻은 상자/조각/보스 보상 (이번 실행 동안만 기억)
+var _broken: Dictionary = {}     # 이미 부순 벽
+var _cleared: Dictionary = {}    # 쓰러뜨린 보스방
+var _seen: Dictionary = {}       # 이미 본 방 소개 대화
+var _shards: int = 0
+var _entry_pos: Vector2 = Vector2.ZERO
+var _transitioning: bool = false
+var _save_room_id: String = START_ROOM
+var _save_pos: Vector2 = Vector2.ZERO
+var _msg_token: int = 0
+var _warps: Array = []           # 지금까지 찾은 워프 룸 (방 번호 순서대로)
+var _warp_menu = null
+var _inv_menu = null
+var _bag: Array = []   # 파티 공용 가방 (아이템 번호 목록)
+const BAG_MAX := 48
+var _map_view = null
+var _visited: Dictionary = {}    # 들어가 본 방 (지도에 표시된다)
+var _warp_block_until: int = 0   # 메뉴를 닫은 직후 바로 다시 열리지 않게
+
+
+func _ready() -> void:
+	RenderingServer.set_default_clear_color(Color(0.05, 0.04, 0.08))
+
+	# 한글이 깨지지 않도록 시스템 글꼴을 쓴다
+	_font = SystemFont.new()
+	_font.font_names = PackedStringArray(["Malgun Gothic", "Apple SD Gothic Neo", "Noto Sans CJK KR", "NanumGothic", "sans-serif"])
+
+	# 카메라는 살아 있는 플레이어들의 가운데를 따라간다
+	cam = Camera2D.new()
+	cam.position_smoothing_enabled = true
+	cam.position_smoothing_speed = 8.0
+	add_child(cam)
+	cam.make_current()
+
+	_make_hud()
+	_dialogue = DialogueBox.new()
+	add_child(_dialogue)
+	_dialogue.build(_font)
+	_warp_menu = WarpMenu.new()
+	add_child(_warp_menu)
+	_warp_menu.build(_font)
+	_warp_menu.chosen.connect(_on_warp_chosen)
+	_inv_menu = InvMenu.new()
+	add_child(_inv_menu)
+	_inv_menu.build(_font)
+	_map_view = MapView.new()
+	add_child(_map_view)
+	_map_view.build(_font)
+
+	_spawn_player(1)
+	_load_room(START_ROOM, "P")
+	_save_room_id = START_ROOM
+	_save_pos = players[0].global_position
+	_begin_game()
+
+
+func _begin_game() -> void:
+	await get_tree().process_frame
+	await _say(PROLOGUE)
+	await _room_intro()
+
+
+# ---------------------------------------------------------------- 대화
+func _say(lines: Array) -> void:
+	if lines.is_empty():
+		return
+	_dialogue.start(lines)
+	await _dialogue.finished
+
+
+# 방에 처음 들어왔을 때의 대화와 동료 합류
+func _room_intro() -> void:
+	if room == null or _seen.has(current_room_id):
+		return
+	_seen[current_room_id] = true
+	if not room.intro.is_empty():
+		await _say(room.intro)
+	if room.unlock_char != "":
+		_unlock_char(room.unlock_char)
+
+
+# ---------------------------------------------------------------- 캐릭터 / 플레이어 관리
+func _actives() -> Array:
+	var out: Array = []
+	for p in players:
+		if p != null:
+			out.append(p)
+	return out
+
+
+func _alive() -> Array:
+	var out: Array = []
+	for p in players:
+		if p != null and not p.is_down:
+			out.append(p)
+	return out
+
+
+func _party_level() -> int:
+	var best := 1
+	for p in _actives():
+		best = maxi(best, p.level)
+	return best
+
+
+func _tag(slot: int) -> String:
+	return "P%d: " % slot if _actives().size() > 1 else ""
+
+
+func _unlock_char(id: String) -> void:
+	if _unlocked.has(id):
+		return
+	_unlocked.append(id)
+	var cname: String = PlayerScript.CHARS[id]["name"]
+	_show_message("%s joined the party!   (Q / LB: switch character)" % cname)
+	_refresh_status()
+
+
+# 다른 플레이어가 쓰고 있지 않은 캐릭터를 고른다 (없으면 첫 번째 캐릭터)
+func _free_char(exclude) -> String:
+	var used: Array = []
+	for p in _actives():
+		if p != exclude:
+			used.append(p.char_id)
+	for id in ROSTER:
+		if _unlocked.has(id) and not used.has(id):
+			return id
+	return _unlocked[0]
+
+
+func _switch_char(p) -> void:
+	var used: Array = []
+	for q in _actives():
+		if q != p:
+			used.append(q.char_id)
+	var start: int = ROSTER.find(p.char_id)
+	for i in range(1, ROSTER.size()):
+		var id: String = ROSTER[(start + i) % ROSTER.size()]
+		if _unlocked.has(id) and not used.has(id):
+			p.set_character(id)
+			_set_name(p)
+			_show_message("%s%s" % [_tag(p.player_id), p.char_name()])
+			_refresh_status()
+			return
+	_show_message("No other character available")
+
+
+func _set_name(p) -> void:
+	var slot: int = p.player_id
+	if slot == 1:
+		_name_label1.text = p.char_name()
+		_name_label1.modulate = p.body_color
+	else:
+		_huds[slot]["name"].text = "P%d  %s" % [slot, p.char_name()]
+		_huds[slot]["name"].modulate = p.body_color
+
+
+func _spawn_player(slot: int) -> Node:
+	var p = PlayerScript.new()
+	p.player_id = slot
+	p.char_id = _free_char(null)
+	# 늦게 합류해도 파티의 레벨과 얻은 능력에 맞춘다
+	p.level = _party_level()
+	p.abilities = _party_abilities.duplicate()
+	p.hp_changed.connect(_on_hp_changed.bind(slot))
+	p.energy_changed.connect(_on_energy_changed.bind(slot))
+	p.mp_changed.connect(_on_mp_changed.bind(slot))
+	p.combo_changed.connect(_on_combo_changed.bind(slot))
+	p.xp_changed.connect(_on_xp_changed.bind(slot))
+	p.level_up.connect(_on_level_up.bind(slot))
+	p.stats_changed.connect(_refresh_status)
+	p.died.connect(_on_player_died.bind(slot))
+
+	var start := Vector2(200, 540)
+	if room != null:
+		var alive: Array = _alive()
+		if alive.size() > 0:
+			start = alive[0].global_position + Vector2(0, -10)
+		else:
+			start = room.get_entry("P")
+	p.position = start
+	add_child(p)
+	players[slot - 1] = p
+	if slot > 1:
+		_huds[slot]["root"].visible = true
+	_set_name(p)
+	_refresh_status()
+	return p
+
+
+func _try_join(slot: int) -> void:
+	if slot < 2 or slot > MAX_PLAYERS or players[slot - 1] != null:
+		return
+	if _transitioning or room == null or _alive().is_empty():
+		return
+	var p = _spawn_player(slot)
+	_show_message("P%d joined as %s  (Lv %d)" % [slot, p.char_name(), p.level])
+
+
+func _leave(slot: int) -> void:
+	if slot < 2 or slot > MAX_PLAYERS:
+		return
+	var p = players[slot - 1]
+	if p == null:
+		return
+	p.queue_free()
+	players[slot - 1] = null
+	_huds[slot]["root"].visible = false
+	_show_message("P%d left" % slot)
+	_refresh_status()
+	if _alive().is_empty() and not _actives().is_empty():
+		_party_wipe()
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed and not event.echo:
+		if event.keycode == KEY_M:
+			_open_map()
+			get_viewport().set_input_as_handled()
+		elif event.keycode == KEY_I:
+			_open_inventory(1)
+			get_viewport().set_input_as_handled()
+		elif event.keycode == KEY_BRACKETLEFT:
+			_open_inventory(2)
+			get_viewport().set_input_as_handled()
+		elif event.keycode == KEY_TAB:
+			_status_panel.visible = not _status_panel.visible
+			if _status_panel.visible:
+				_refresh_status()
+			get_viewport().set_input_as_handled()
+		elif event.keycode == KEY_ENTER or event.keycode == KEY_KP_ENTER:
+			_try_join(2)   # 2번: 키보드 오른쪽 영역(방향키)
+		elif event.keycode == KEY_BACKSPACE:
+			_leave(2)
+	elif event is InputEventJoypadButton and event.pressed:
+		var slot: int = event.device + 1  # 패드 1번 = 2번 플레이어 ...
+		if event.button_index == JOY_BUTTON_START and players[slot - 1] != null:
+			_open_map()
+		elif event.button_index == JOY_BUTTON_RIGHT_STICK and players[slot - 1] != null:
+			_open_inventory(slot)
+		elif slot >= 2 and slot <= MAX_PLAYERS:
+			if event.button_index == JOY_BUTTON_BACK:
+				_leave(slot)
+			elif players[slot - 1] == null:
+				_try_join(slot)
+
+
+# ---------------------------------------------------------------- 매 프레임
+func _physics_process(_delta: float) -> void:
+	if _transitioning or room == null:
+		return
+	var alive: Array = _alive()
+	if alive.is_empty():
+		return
+
+	_update_camera(alive)
+	_constrain_players(alive)
+
+	# 캐릭터 교체
+	for p in alive:
+		if p.wants_switch():
+			_switch_char(p)
+
+	# 방 가장자리: 한 명이라도 출구에 닿으면 모두 함께 이동한다
+	for p in alive:
+		var px: float = p.global_position.x
+		if px > room.width_px - 6.0 and room.exits.has("right"):
+			_go(room.exits["right"], "l")
+			return
+		if px < 6.0 and room.exits.has("left"):
+			_go(room.exits["left"], "r")
+			return
+
+	# 구덩이에 떨어지면 방 입구로 돌아온다
+	for p in alive:
+		if p.global_position.y > room.height_px + 40.0:
+			_on_player_fell(p)
+			if _transitioning:
+				return
+
+	# 세이브 지점 근처에서 상호작용 키
+	var near_any := false
+	for p in alive:
+		var sp := _save_stand_near(p)
+		if sp != Vector2.INF:
+			near_any = true
+			_prompt_label.text = "Press E (Enter / RB) to save"
+			if p.wants_interact():
+				_save_game(sp)
+				break
+		elif _warp_stand_near(p) != Vector2.INF:
+			near_any = true
+			_prompt_label.text = "Press E (Enter / RB) to warp"
+			if p.wants_interact() and Time.get_ticks_msec() >= _warp_block_until:
+				_open_warp_menu()
+				break
+		else:
+			var dg := _door_near(p)
+			if dg != "":
+				near_any = true
+				_prompt_label.text = "Press E (Enter / RB) to enter the door"
+				if p.wants_interact() and Time.get_ticks_msec() >= _warp_block_until:
+					_use_door(dg)
+					break
+	_prompt_label.visible = near_any
+
+
+func _update_camera(alive: Array) -> void:
+	var sum := Vector2.ZERO
+	for p in alive:
+		sum += p.global_position
+	cam.global_position = sum / float(alive.size())
+
+
+# 둘 이상일 때는 화면 밖으로 혼자 멀리 가지 못하게 화면 안으로 붙잡아 둔다
+func _constrain_players(alive: Array) -> void:
+	if alive.size() < 2:
+		return
+	var c := cam.get_screen_center_position()
+	var half := get_viewport_rect().size * 0.5 / cam.zoom
+	var left := c.x - half.x
+	var right := c.x + half.x
+	for p in alive:
+		var gp: Vector2 = p.global_position
+		var v: Vector2 = p.velocity
+		if gp.x < left:
+			gp.x = left
+			v.x = maxf(v.x, 0.0)
+		elif gp.x > right:
+			gp.x = right
+			v.x = minf(v.x, 0.0)
+		else:
+			continue
+		p.global_position = gp
+		p.velocity = v
+
+
+# ---------------------------------------------------------------- 방 불러오기
+func _load_room(id: String, entry: String) -> void:
+	if room != null:
+		remove_child(room)
+		room.queue_free()
+
+	current_room_id = id
+	room = RoomScript.new()
+	room.setup(id, RoomsData.ROOMS[id], _cleared.get(id, false))
+	room.broken_keys = _broken            # 같은 사전을 공유해서 부순 벽이 기억된다
+	room.abilities = _party_abilities     # 능력이 있으면 마법 봉인/잠긴 문이 열린다
+	add_child(room)
+	move_child(room, 0)  # 맨 뒤에 그려지도록
+
+	for entry_data in room.enemy_spawns:
+		_spawn_enemy(entry_data)
+	_boss_root.visible = false
+	if room.boss_id != "" and not _cleared.get(id, false):
+		_spawn_boss(room.boss_spawn)
+	# 쓰러뜨린 보스의 보상을 아직 못 먹었다면 다시 놓아 둔다
+	if room.boss_id != "" and _cleared.get(id, false) and not _collected.has(id + ":boss_drop"):
+		var drop: String = BossScript.BOSSES[room.boss_id]["drop"]
+		if drop != "":
+			_spawn_pickup("item", drop, room.boss_spawn + Vector2(0, -10), id + ":boss_drop")
+	for sp in room.pickup_spawns:
+		if not _collected.has(sp["key"]):
+			_spawn_pickup(sp["kind"], sp["id"], sp["pos"], sp["key"])
+
+	_place_players(room.get_entry(entry))
+
+	# 카메라는 방 밖을 비추지 않는다
+	cam.limit_left = 0
+	cam.limit_top = 0
+	cam.limit_right = int(room.width_px)
+	cam.limit_bottom = int(room.height_px)
+	var alive: Array = _alive()
+	if alive.size() > 0:
+		_update_camera(alive)
+	cam.reset_smoothing()
+
+	_room_label.text = room.display_name
+	_visited[id] = true
+	if room.warp_stands.size() > 0 and not _warps.has(id):
+		_warps.append(id)
+		_show_message("Warp Room registered")
+
+
+# 살아 있는 플레이어들을 입구 근처에 나란히 세운다
+func _place_players(pos: Vector2) -> void:
+	_entry_pos = pos
+	var alive: Array = _alive()
+	var n := alive.size()
+	for i in range(n):
+		var p = alive[i]
+		p.global_position = pos + Vector2((float(i) - float(n - 1) / 2.0) * 28.0, 0.0)
+		p.velocity = Vector2.ZERO
+
+
+func _spawn_enemy(data: Dictionary) -> void:
+	var enemy = EnemyScript.new()
+	enemy.position = data["pos"]
+	enemy.variant = data["variant"]
+	enemy.elite = bool(data["elite"])
+	enemy.zone = room.zone
+	# 인원이 많을수록 적 체력이 늘어난다
+	var extra := float(maxi(_actives().size() - 1, 0))
+	enemy.hp_scale = 1.0 + ENEMY_HP_PER_EXTRA * extra
+	enemy.killed.connect(_on_enemy_killed)
+	room.add_child(enemy)
+
+
+func _spawn_boss(pos: Vector2) -> void:
+	var boss = BossScript.new()
+	boss.boss_id = room.boss_id
+	boss.position = pos
+	var extra := float(maxi(_actives().size() - 1, 0))
+	boss.hp_scale = 1.0 + BOSS_HP_PER_EXTRA * extra
+	boss.fight_started.connect(_on_boss_fight_started)
+	boss.defeated.connect(_on_boss_defeated)
+	boss.hp_changed.connect(_on_boss_hp_changed)
+	boss.summon.connect(_on_boss_summon)
+	room.add_child(boss)
+
+
+func _on_boss_fight_started() -> void:
+	var bname: String = BossScript.BOSSES[room.boss_id]["name"]
+	room.set_gate("left", true)  # 전투 중에는 들어온 문이 닫힌다
+	_boss_bar["label"].text = bname
+	_boss_root.visible = true
+	_prompt_label.visible = false
+	_show_message("BOSS  %s" % bname)
+
+
+func _on_boss_defeated(pos: Vector2) -> void:
+	_cleared[current_room_id] = true
+	var boss_id: String = room.boss_id
+	var cfg: Dictionary = BossScript.BOSSES[boss_id]
+	room.set_gate("left", false)
+	room.set_gate("right", false)
+	_boss_root.visible = false
+	_transitioning = true   # 연출이 끝날 때까지 방 이동/세이브를 막는다
+
+	for p in _actives():
+		p.gain_xp(int(cfg["xp"]))
+		if p.is_down:
+			p.revive_at(pos, 1.0)  # 보스를 쓰러뜨리면 쓰러진 동료도 일어난다
+		else:
+			p.restore_full()
+	var drop: String = cfg["drop"]
+	if drop != "":
+		_spawn_pickup("item", drop, pos + Vector2(0, -10), current_room_id + ":boss_drop")
+	_show_message("%s Defeated!" % cfg["name"])
+
+	await get_tree().create_timer(1.6).timeout
+	var outro: Array = RoomsData.ROOMS[current_room_id].get("outro", [])
+	await _say(outro)
+
+	var reward: String = cfg["reward"]
+	if reward != "":
+		_grant_ability(reward)
+	if boss_id == "king":
+		await _run_ending()
+		return
+	_transitioning = false
+
+
+# 파티 전체가 능력을 얻는다
+func _grant_ability(id: String) -> void:
+	var msg := ""
+	for p in _actives():
+		msg = p.unlock_ability(id)
+	_party_abilities[id] = true
+	if room != null:
+		room.set_ability_gates(_party_abilities)
+	_show_message(msg)
+	_refresh_status()
+
+
+func _on_boss_hp_changed(current: int, maximum: int) -> void:
+	_boss_bar["fill"].size.x = _boss_bar["width"] * float(current) / float(maxi(maximum, 1))
+
+
+# 보스가 졸개를 소환한다 (너무 많으면 소환하지 않는다)
+func _on_boss_summon(positions: Array) -> void:
+	if room == null or get_tree().get_nodes_in_group("enemies").size() >= 7:
+		return
+	for pos in positions:
+		_spawn_enemy({"pos": pos, "variant": room.enemy_variant, "elite": false})
+
+
+func _on_enemy_killed(pos: Vector2, xp: int) -> void:
+	var best_luck := 0
+	for p in _actives():
+		p.gain_xp(xp)  # 경험치는 모두에게 똑같이 들어간다
+		if not p.is_down:
+			best_luck = maxi(best_luck, p.luck)
+	# 행운이 높을수록 아이템이 더 자주 떨어진다
+	var chance := 0.15 + float(best_luck) * 0.005
+	if randf() < chance:
+		var party_chars: Array = []
+		for pp in _actives():
+			party_chars.append(pp.char_id)
+		_spawn_pickup("item", PlayerScript.roll_drop(party_chars), pos + Vector2(0, -8), "")
+
+
+func _spawn_pickup(kind: String, id: String, pos: Vector2, key: String) -> void:
+	if room == null:
+		return
+	var pk := Pickup.new()
+	pk.kind = kind
+	pk.id = id
+	pk.key = key
+	pk.position = pos
+	if kind == "item":
+		pk.color = PlayerScript.slot_color(PlayerScript.ITEMS[id]["slot"])
+	pk.collected.connect(_on_pickup_collected)
+	room.add_child(pk)
+
+
+func _on_pickup_collected(pk, who) -> void:
+	var msg := ""
+	match String(pk.kind):
+		"ability":
+			_grant_ability(pk.id)
+			msg = ""
+		"shard":
+			_shards += 1
+			_shard_label.text = "Shadow Shards  %d / %d" % [_shards, SHARD_TOTAL]
+			msg = "Shadow Shard  %d / %d" % [_shards, SHARD_TOTAL]
+		_:
+			msg = who.auto_equip(pk.id)
+			if msg == "":
+				if _bag.size() < BAG_MAX:
+					_bag.append(pk.id)
+					msg = "Found: %s  (bag - I key)" % PlayerScript.ITEMS[pk.id]["name"]
+				else:
+					msg = "Bag full - left %s behind" % PlayerScript.ITEMS[pk.id]["name"]
+	if pk.key != "":
+		_collected[pk.key] = true
+	if msg != "":
+		_show_message(_tag(who.player_id) + msg)
+
+
+func _on_player_fell(p) -> void:
+	p.take_damage(15, Vector2.ZERO)
+	if _transitioning or p.is_down:
+		return
+	p.global_position = _entry_pos
+	p.velocity = Vector2.ZERO
+
+
+func _respawn_enemies() -> void:
+	for e in get_tree().get_nodes_in_group("enemies"):
+		if e.has_method("set_taunt") and not e.has_method("apply_stun"):
+			continue  # 보스는 건드리지 않는다
+		e.remove_from_group("enemies")
+		e.queue_free()
+	for entry_data in room.enemy_spawns:
+		_spawn_enemy(entry_data)
+
+
+# ---------------------------------------------------------------- 방 이동 (페이드)
+func _go(next_id: String, entry: String) -> void:
+	_transitioning = true
+	_prompt_label.visible = false
+	for p in _actives():
+		p.set_physics_process(false)
+
+	var tw := create_tween()
+	tw.tween_property(_fade, "color:a", 1.0, 0.25)
+	await tw.finished
+
+	_load_room(next_id, entry)
+
+	var tw2 := create_tween()
+	tw2.tween_property(_fade, "color:a", 0.0, 0.25)
+	await tw2.finished
+
+	await _room_intro()
+
+	for p in _alive():
+		p.set_physics_process(true)
+	_transitioning = false
+
+
+# ---------------------------------------------------------------- 세이브 / 쓰러짐 / 전멸
+func _save_stand_near(p) -> Vector2:
+	for sp in room.save_stands:
+		if absf(p.global_position.x - sp.x) < 48.0 and absf(p.global_position.y - sp.y) < 60.0:
+			return sp
+	return Vector2.INF
+
+
+func _warp_stand_near(p) -> Vector2:
+	for sp in room.warp_stands:
+		if absf(p.global_position.x - sp.x) < 48.0 and absf(p.global_position.y - sp.y) < 60.0:
+			return sp
+	return Vector2.INF
+
+
+func _door_near(p) -> String:
+	for d in room.door_stands.keys():
+		var sp: Vector2 = room.door_stands[d]
+		if absf(p.global_position.x - sp.x) < 30.0 and absf(p.global_position.y - sp.y) < 60.0:
+			return String(d)
+	return ""
+
+
+func _use_door(dg: String) -> void:
+	var info: Dictionary = room.door_dest.get(dg, {})
+	if info.is_empty() or _transitioning:
+		return
+	_warp_block_until = Time.get_ticks_msec() + 700
+	_go(String(info["to"]), "d" + String(info["at"]))
+
+
+func _open_map() -> void:
+	if _transitioning or room == null:
+		return
+	_map_view.open(RoomsData.ROOMS, _visited, current_room_id, _cleared)
+
+
+func _open_inventory(slot: int) -> void:
+	if _transitioning or room == null or get_tree().paused:
+		return
+	var acts: Array = _actives()
+	if acts.is_empty():
+		return
+	# 파티 캐릭터 목록 (합류한 캐릭터만) 과 레벨: 조종 중이 아닌 캐릭터는 가장 높은 레벨로 보여 준다
+	var roster: Array = []
+	for id in ROSTER:
+		if _unlocked.has(id):
+			roster.append(id)
+	var top_lv := 1
+	var levels := {}
+	for p in acts:
+		top_lv = maxi(top_lv, int(p.level))
+		levels[p.char_id] = int(p.level)
+	for id in roster:
+		if not levels.has(id):
+			levels[id] = top_lv
+	var start_char: String = String(acts[0].char_id)
+	if players[slot - 1] != null:
+		start_char = String(players[slot - 1].char_id)
+	_inv_menu.open(roster, start_char, levels, acts, _bag, BAG_MAX)
+
+
+func _open_warp_menu() -> void:
+	var entries: Array = []
+	for id in _warps:
+		var d: Dictionary = RoomsData.ROOMS[id]
+		var zi: int = clampi(int(d.get("zone", 1)) - 1, 0, ZONE_NAMES.size() - 1)
+		entries.append({"id": id, "label": "구역 %d   %s" % [int(d.get("zone", 1)), ZONE_NAMES[zi]]})
+	_prompt_label.visible = false
+	_warp_menu.open(entries, current_room_id)
+
+
+func _on_warp_chosen(id: String) -> void:
+	_warp_block_until = Time.get_ticks_msec() + 500
+	if id == "" or id == current_room_id or _transitioning:
+		return
+	_go(id, "P")
+
+
+func _save_game(sp: Vector2) -> void:
+	_save_room_id = current_room_id
+	_save_pos = sp
+	for p in _actives():
+		if p.is_down:
+			p.revive_at(sp, 1.0)  # 쉬면 쓰러진 동료도 일어난다
+		else:
+			p.restore_full()
+	_respawn_enemies()  # 쉬면 적이 다시 나타난다
+	_show_message("Game Saved  (HP restored)")
+
+
+func _on_player_died(slot: int) -> void:
+	var p = players[slot - 1]
+	if p == null:
+		return
+	p.down()
+	if _alive().is_empty():
+		_party_wipe()
+	else:
+		_revive_later(slot)
+
+
+# 동료가 살아 있으면 잠시 뒤 그 옆에서 절반 체력으로 되살아난다
+func _revive_later(slot: int) -> void:
+	await get_tree().create_timer(REVIVE_TIME).timeout
+	while _transitioning:
+		await get_tree().process_frame
+	var p = players[slot - 1]
+	if p == null or not p.is_down:
+		return
+	var alive: Array = _alive()
+	if alive.is_empty():
+		return
+	p.revive_at(alive[0].global_position + Vector2(0, -10), 0.5)
+	_show_message("P%d revived" % slot)
+
+
+# 모두 쓰러지면 마지막 세이브 지점에서 다시 시작한다
+func _party_wipe() -> void:
+	if _transitioning:
+		return
+	_transitioning = true
+	_prompt_label.visible = false
+	for p in _actives():
+		p.set_physics_process(false)
+
+	var tw := create_tween()
+	tw.tween_property(_fade, "color:a", 1.0, 0.5)
+	await tw.finished
+
+	_load_room(_save_room_id, "P")
+	for p in _actives():
+		p.revive()
+	_place_players(_save_pos)
+	var alive: Array = _alive()
+	if alive.size() > 0:
+		_update_camera(alive)
+	cam.reset_smoothing()
+
+	var tw2 := create_tween()
+	tw2.tween_property(_fade, "color:a", 0.0, 0.4)
+	await tw2.finished
+
+	for p in _alive():
+		p.set_physics_process(true)
+	_transitioning = false
+
+
+# ---------------------------------------------------------------- 엔딩
+func _run_ending() -> void:
+	var true_end := _shards >= SHARD_TOTAL
+	await _say(ENDING_TRUE if true_end else ENDING_NORMAL)
+	var title := "THE END"
+	var sub := "True Ending  -  all Shadow Shards collected"
+	if not true_end:
+		sub = "Normal Ending  -  collect all %d Shadow Shards for the true ending" % SHARD_TOTAL
+	var es := EndScreen.new()
+	add_child(es)
+	es.build(title, sub, _font)
+	get_tree().paused = true
+
+
+# ---------------------------------------------------------------- HUD
+func _make_hud() -> void:
+	var layer := CanvasLayer.new()
+	layer.layer = 10
+	add_child(layer)
+
+	var hp_bar := _make_bar(layer, Vector2(16, 14), Color(0.85, 0.25, 0.3))
+	var en_bar := _make_bar(layer, Vector2(16, 34), Color(0.95, 0.8, 0.3))
+	var mp_bar := _make_bar(layer, Vector2(16, 54), Color(0.3, 0.55, 0.95))
+	_xp_bar = _make_bar(layer, Vector2(16, 74), Color(0.45, 0.8, 0.45))
+	_huds[1] = {"hp": hp_bar, "en": en_bar, "mp": mp_bar}
+
+	_name_label1 = Label.new()
+	_name_label1.position = Vector2(350, 10)
+	_name_label1.add_theme_font_size_override("font_size", 20)
+	layer.add_child(_name_label1)
+
+	# 2~4번 플레이어용 작은 바 (합류하면 나타난다)
+	_huds[2] = _make_compact_hud(layer, "P2", Vector2(940, 14), _body_colors[1])
+	_huds[3] = _make_compact_hud(layer, "P3", Vector2(16, 536), _body_colors[2])
+	_huds[4] = _make_compact_hud(layer, "P4", Vector2(940, 536), _body_colors[3])
+
+	var hint := Label.new()
+	hint.position = Vector2(16, 98)
+	hint.text = "P1: A/D Move  Space Jump  Shift Dodge  J Attack  W+J Uplift  Tap dir+J Thrust  Air S+J Plunge  K/W+K/S+K Special  Q Switch  E Save  Tab Status"
+	hint.add_theme_font_size_override("font_size", 14)
+	hint.modulate = Color(1, 1, 1, 0.6)
+	layer.add_child(hint)
+
+	var hint2 := Label.new()
+	hint2.position = Vector2(16, 118)
+	hint2.text = "P2: Enter to join (Arrows, Ctrl Jump, . Attack, / Dodge, , Special, ] Switch)   Gamepad: any button joins (A Jump, X Attack, B Dodge, Y Special, LB Switch, RB Save)"
+	hint2.add_theme_font_size_override("font_size", 13)
+	hint2.modulate = Color(1, 1, 1, 0.45)
+	layer.add_child(hint2)
+
+	_room_label = Label.new()
+	_room_label.position = Vector2(16, 142)
+	_room_label.modulate = Color(0.8, 0.8, 1.0, 0.8)
+	layer.add_child(_room_label)
+
+	_shard_label = Label.new()
+	_shard_label.position = Vector2(16, 166)
+	_shard_label.text = "Shadow Shards  0 / %d" % SHARD_TOTAL
+	_shard_label.add_theme_font_size_override("font_size", 14)
+	_shard_label.modulate = Color(0.8, 0.6, 1.0, 0.8)
+	layer.add_child(_shard_label)
+
+	_combo_label = Label.new()
+	_combo_label.position = Vector2(900, 90)
+	_combo_label.add_theme_font_size_override("font_size", 40)
+	_combo_label.modulate = Color(1.0, 0.9, 0.5)
+	_combo_label.visible = false
+	layer.add_child(_combo_label)
+
+	# 보스 체력 바 (화면 위 가운데)
+	_boss_root = Control.new()
+	_boss_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_boss_root.visible = false
+	layer.add_child(_boss_root)
+	_boss_bar = _make_bar(_boss_root, Vector2(326, 34), Color(0.7, 0.2, 0.25), 500.0)
+	_boss_bar["label"].position = Vector2(0, -24)
+	_boss_bar["label"].text = "Boss"
+
+	# 상태창 (Tab)
+	_status_panel = ColorRect.new()
+	_status_panel.position = Vector2(160, 130)
+	_status_panel.size = Vector2(832, 300)
+	_status_panel.color = Color(0.05, 0.04, 0.1, 0.92)
+	_status_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_status_panel.visible = false
+	layer.add_child(_status_panel)
+	_status_label = Label.new()
+	_status_label.position = Vector2(24, 16)
+	_status_label.add_theme_font_size_override("font_size", 18)
+	_status_panel.add_child(_status_label)
+
+	_prompt_label = Label.new()
+	_prompt_label.position = Vector2(480, 560)
+	_prompt_label.text = "Press E (Enter / RB) to save"
+	_prompt_label.visible = false
+	layer.add_child(_prompt_label)
+
+	_msg_label = Label.new()
+	_msg_label.position = Vector2(200, 250)
+	_msg_label.add_theme_font_size_override("font_size", 20)
+	_msg_label.visible = false
+	layer.add_child(_msg_label)
+
+	_fade = ColorRect.new()
+	_fade.color = Color(0, 0, 0, 0)
+	_fade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_fade.set_anchors_preset(Control.PRESET_FULL_RECT)
+	layer.add_child(_fade)
+
+
+func _make_compact_hud(layer: CanvasLayer, title: String, pos: Vector2, color: Color) -> Dictionary:
+	var root := Control.new()
+	root.position = pos
+	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.visible = false
+	layer.add_child(root)
+
+	var name_label := Label.new()
+	name_label.text = title
+	name_label.modulate = color
+	root.add_child(name_label)
+
+	var hp := _make_bar(root, Vector2(0, 26), Color(0.85, 0.25, 0.3), 150.0)
+	var mp := _make_bar(root, Vector2(0, 42), Color(0.3, 0.55, 0.95), 150.0)
+	var en := _make_bar(root, Vector2(0, 58), Color(0.95, 0.8, 0.3), 150.0)
+	for b in [hp, mp, en]:
+		b["label"].visible = false
+	return {"root": root, "name": name_label, "hp": hp, "mp": mp, "en": en}
+
+
+func _make_bar(parent: Node, pos: Vector2, color: Color, width: float = 200.0) -> Dictionary:
+	var bg := ColorRect.new()
+	bg.position = pos
+	bg.size = Vector2(width, 12)
+	bg.color = Color(0.15, 0.12, 0.2)
+	parent.add_child(bg)
+
+	var fill := ColorRect.new()
+	fill.size = Vector2(width, 12)
+	fill.color = color
+	bg.add_child(fill)
+
+	var lab := Label.new()
+	lab.position = Vector2(width + 8.0, -7)
+	lab.add_theme_font_size_override("font_size", 14)
+	bg.add_child(lab)
+	return {"fill": fill, "label": lab, "width": width}
+
+
+func _set_bar(bar: Dictionary, current: int, maximum: int, caption: String) -> void:
+	bar["fill"].size.x = bar["width"] * float(current) / float(maxi(maximum, 1))
+	bar["label"].text = "%s %d / %d" % [caption, current, maximum]
+
+
+func _show_message(text: String) -> void:
+	_msg_token += 1
+	var token := _msg_token
+	_msg_label.text = text
+	_msg_label.visible = true
+	await get_tree().create_timer(2.2).timeout
+	if token == _msg_token:
+		_msg_label.visible = false
+
+
+func _on_hp_changed(current: int, maximum: int, slot: int) -> void:
+	_set_bar(_huds[slot]["hp"], current, maximum, "HP")
+
+
+func _on_energy_changed(current: int, maximum: int, slot: int) -> void:
+	_set_bar(_huds[slot]["en"], current, maximum, "EN")
+
+
+func _on_mp_changed(current: int, maximum: int, slot: int) -> void:
+	_set_bar(_huds[slot]["mp"], current, maximum, "MP")
+
+
+func _on_combo_changed(count: int, slot: int) -> void:
+	if slot != 1:
+		return
+	_combo_label.visible = count >= 2
+	_combo_label.text = "%d HIT" % count
+
+
+func _on_xp_changed(level: int, current: int, needed: int, slot: int) -> void:
+	if slot == 1:
+		_set_bar(_xp_bar, current, needed, "Lv %d  XP" % level)
+	_refresh_status()
+
+
+func _on_level_up(level: int, slot: int) -> void:
+	_show_message("%sLEVEL UP!  Lv %d  (HP/MP restored)" % [_tag(slot), level])
+
+
+func _item_name(id: String) -> String:
+	if id == "":
+		return "-"
+	return PlayerScript.ITEMS[id]["name"]
+
+
+func _refresh_status() -> void:
+	if _status_label == null:
+		return
+	var lines := PackedStringArray()
+	lines.append("STATUS   (Tab to close)     I : Inventory / Equipment")
+	var count := 0
+	for p in _actives():
+		count += 1
+		lines.append("")
+		lines.append("P%d  %s   Lv %d   XP %d/%d   HP %d/%d   MP %d/%d" % [
+			p.player_id, p.char_name(), p.level, p.xp, p.xp_needed(), p.hp, p.max_hp, p.mp, p.max_mp])
+		lines.append("      STR %d  CON %d  INT %d  MND %d  LCK %d      ATK %d  MAG %d  DEF %d  MDEF %d" % [
+			p.stats["str"], p.stats["con"], p.stats["int"], p.stats["mnd"], p.stats["lck"], p.atk, p.mag, p.defense, p.mdef])
+		lines.append("      %s  /  %s  /  %s" % [
+			_item_name(p.equipment["weapon"]), _item_name(p.equipment["shield"]), _item_name(p.equipment["armor"])])
+	lines.append("")
+	var ab := PackedStringArray()
+	var ab_names := {"dash": "Dash", "double_jump": "Double Jump", "air_dash": "Air Dash", "glide": "Glide", "seal_break": "Seal Break", "key": "Key"}
+	for k in ab_names.keys():
+		ab.append("%s %s" % [ab_names[k], "ON" if _party_abilities[k] else "-"])
+	lines.append("Abilities:  " + "   ".join(ab))
+	lines.append("Shadow Shards:  %d / %d" % [_shards, SHARD_TOTAL])
+	_status_label.text = "\n".join(lines)
+	_status_panel.size = Vector2(832, 130 + 62 * maxi(count, 1))
+
+
+# ---------------------------------------------------------------- 대화창
+class DialogueBox extends CanvasLayer:
+	signal finished
+	var lines: Array = []
+	var index: int = 0
+	var _panel: ColorRect
+	var _name: Label
+	var _text: Label
+	var _hint: Label
+	var _active: bool = false
+	var _opened_at: int = 0
+
+	func _init() -> void:
+		layer = 30
+		process_mode = Node.PROCESS_MODE_ALWAYS  # 게임이 멈춘 동안에도 동작한다
+		visible = false
+
+	func build(font: Font) -> void:
+		_panel = ColorRect.new()
+		_panel.color = Color(0.03, 0.02, 0.07, 0.93)
+		_panel.position = Vector2(110, 456)
+		_panel.size = Vector2(932, 170)
+		add_child(_panel)
+
+		_name = Label.new()
+		_name.position = Vector2(26, 12)
+		_name.add_theme_font_override("font", font)
+		_name.add_theme_font_size_override("font_size", 24)
+		_panel.add_child(_name)
+
+		_text = Label.new()
+		_text.position = Vector2(26, 52)
+		_text.size = Vector2(880, 90)
+		_text.autowrap_mode = TextServer.AUTOWRAP_ARBITRARY
+		_text.add_theme_font_override("font", font)
+		_text.add_theme_font_size_override("font_size", 22)
+		_panel.add_child(_text)
+
+		_hint = Label.new()
+		_hint.position = Vector2(800, 140)
+		_hint.text = "Space / J / A  >>"
+		_hint.add_theme_font_size_override("font_size", 14)
+		_hint.modulate = Color(1, 1, 1, 0.5)
+		_panel.add_child(_hint)
+
+	func start(new_lines: Array) -> void:
+		lines = new_lines
+		index = 0
+		_active = true
+		_opened_at = Time.get_ticks_msec()
+		visible = true
+		_show_line()
+		get_tree().paused = true
+
+	func _show_line() -> void:
+		var l: Array = lines[index]
+		var speaker := String(l[0])
+		_name.text = speaker
+		_text.text = String(l[1])
+		_name.modulate = _speaker_color(speaker)
+
+	func _speaker_color(s: String) -> Color:
+		match s:
+			"내레이션":
+				return Color(0.7, 0.7, 0.8)
+			"아르덴":
+				return Color(0.85, 0.9, 1.0)
+			"보르크":
+				return Color(1.0, 0.75, 0.5)
+			"리젤":
+				return Color(0.85, 0.7, 1.0)
+			"이안":
+				return Color(0.7, 1.0, 0.75)
+		return Color(1.0, 0.55, 0.55)
+
+	func _input(event: InputEvent) -> void:
+		if not _active:
+			return
+		if Time.get_ticks_msec() - _opened_at < 300:
+			return  # 열리자마자 누르고 있던 키로 넘어가 버리지 않게
+		var go := false
+		if event is InputEventKey and event.pressed and not event.echo:
+			go = event.keycode in [KEY_SPACE, KEY_ENTER, KEY_KP_ENTER, KEY_J, KEY_Z, KEY_E]
+		elif event is InputEventMouseButton and event.pressed:
+			go = true
+		elif event is InputEventJoypadButton and event.pressed:
+			go = event.button_index in [JOY_BUTTON_A, JOY_BUTTON_X]
+		if go:
+			get_viewport().set_input_as_handled()
+			_advance()
+
+	func _advance() -> void:
+		index += 1
+		if index >= lines.size():
+			_active = false
+			visible = false
+			get_tree().paused = false
+			finished.emit()
+		else:
+			_show_line()
+
+
+# ---------------------------------------------------------------- 지도 화면 (M / 패드 Start)
+# ---------------------------------------------------------------- 인벤토리 / 장비창 (I)
+# 왼쪽: 캐릭터별 장비 11칸 (헬멧 상의 하의 장갑 신발 / 귀걸이 x2 반지 x2 / 무기 방패)
+# 오른쪽: 파티 공용 가방. 직업마다 쓸 수 있는 무기/방어구가 다르고, 양손 무기를 들면 방패 칸이 막힌다.
+class InvMenu extends CanvasLayer:
+	const PS := preload("res://scripts/player.gd")
+	const ORIGIN := Vector2(40, 24)
+	const PANEL_SIZE := Vector2(1072, 620)
+	const SLOT_POS := [Vector2(40, 86), Vector2(40, 166), Vector2(40, 246), Vector2(40, 326), Vector2(40, 406),
+		Vector2(336, 86), Vector2(336, 166), Vector2(336, 246), Vector2(336, 326), Vector2(110, 490), Vector2(226, 490)]
+	const BAG_POS := Vector2(650, 86)
+	const COLS := 8
+	const ROWS := 6
+	const ITEM_STATS := ["atk", "mag", "def", "str", "con", "int", "mnd", "lck", "hp", "mp"]
+	const STAT_NAMES := {"atk": "공격력", "mag": "마법력", "def": "방어력", "str": "힘", "con": "체질", "int": "지능", "mnd": "정신력", "lck": "행운", "hp": "체력", "mp": "마나"}
+	const SLOT_ORDER := ["weapon", "shield", "helmet", "armor", "pants", "gloves", "boots", "ring", "earring"]
+
+	var font: Font
+	var _canvas: Control
+	var _active: bool = false
+	var _opened_at: int = 0
+	var _chars: Array = []
+	var _ci: int = 0
+	var _levels: Dictionary = {}
+	var _actives: Array = []
+	var _bag: Array = []
+	var _bag_max: int = 48
+	var _zone: String = "bag"
+	var _ei: int = 0
+	var _bi: int = 0
+	var _msg: String = ""
+	var _msg_until: int = 0
+	var _armed: int = -1
+	var _stick_next: int = 0
+
+	func _init() -> void:
+		layer = 30
+		process_mode = Node.PROCESS_MODE_ALWAYS
+		visible = false
+
+	func build(f: Font) -> void:
+		font = f
+		_canvas = InvCanvas.new()
+		_canvas.menu = self
+		add_child(_canvas)
+
+	func open(chars: Array, start_char: String, levels: Dictionary, actives: Array, bag: Array, bag_max: int) -> void:
+		_chars = chars
+		_levels = levels
+		_actives = actives
+		_ci = maxi(chars.find(start_char), 0)
+		_bag = bag
+		_bag_max = bag_max
+		_zone = "bag"
+		_bi = 0
+		_ei = 0
+		_armed = -1
+		_msg = ""
+		_active = true
+		_opened_at = Time.get_ticks_msec()
+		visible = true
+		get_tree().paused = true
+
+	func _close() -> void:
+		_active = false
+		visible = false
+		get_tree().paused = false
+
+	func _process(_delta: float) -> void:
+		if _active:
+			_canvas.queue_redraw()
+
+	func _char() -> String:
+		return String(_chars[_ci])
+
+	func _gear() -> Dictionary:
+		return PS.gear_of(_char())
+
+	func _level() -> int:
+		return int(_levels.get(_char(), 1))
+
+	# 장비가 바뀌면 지금 그 캐릭터를 조종 중인 플레이어의 능력치를 다시 계산한다
+	func _changed() -> void:
+		for p in _actives:
+			p.recalc_stats()
+			p.queue_redraw()
+
+	func _say(text: String) -> void:
+		_msg = text
+		_msg_until = Time.get_ticks_msec() + 2600
+
+	# ---------- 위치 계산
+	func slot_rect(i: int) -> Rect2:
+		var v: Vector2 = SLOT_POS[i]
+		return Rect2(ORIGIN + v, Vector2(64, 64))
+
+	func bag_rect(i: int) -> Rect2:
+		var col: int = i % COLS
+		var row: int = int(floor(float(i) / float(COLS)))
+		return Rect2(ORIGIN + BAG_POS + Vector2(float(col) * 50.0, float(row) * 50.0), Vector2(46, 46))
+
+	func selected_id() -> String:
+		if _zone == "equip":
+			return String(_gear().get(String(PS.EQUIP_KEYS[_ei]), ""))
+		if _bi < _bag.size():
+			return String(_bag[_bi])
+		return ""
+
+	# ---------- 입력
+	func _input(event: InputEvent) -> void:
+		if not _active:
+			return
+		if Time.get_ticks_msec() - _opened_at < 250:
+			get_viewport().set_input_as_handled()
+			return
+		var dir := Vector2i.ZERO
+		var ok := false
+		var cancel := false
+		var discard := false
+		var sort_it := false
+		var step := 0
+		if event is InputEventKey and event.pressed:
+			if event.echo and event.keycode not in [KEY_UP, KEY_DOWN, KEY_LEFT, KEY_RIGHT, KEY_W, KEY_A, KEY_S, KEY_D]:
+				get_viewport().set_input_as_handled()
+				return
+			match event.keycode:
+				KEY_UP, KEY_W:
+					dir = Vector2i(0, -1)
+				KEY_DOWN, KEY_S:
+					dir = Vector2i(0, 1)
+				KEY_LEFT, KEY_A:
+					dir = Vector2i(-1, 0)
+				KEY_RIGHT, KEY_D:
+					dir = Vector2i(1, 0)
+				KEY_ENTER, KEY_KP_ENTER, KEY_SPACE, KEY_J, KEY_Z:
+					ok = true
+				KEY_ESCAPE, KEY_BACKSPACE, KEY_I, KEY_BRACKETLEFT, KEY_TAB:
+					cancel = true
+				KEY_X, KEY_DELETE:
+					discard = true
+				KEY_T:
+					sort_it = true
+				KEY_Q, KEY_PAGEUP:
+					step = -1
+				KEY_E, KEY_PAGEDOWN:
+					step = 1
+		elif event is InputEventJoypadButton and event.pressed:
+			match event.button_index:
+				JOY_BUTTON_DPAD_UP:
+					dir = Vector2i(0, -1)
+				JOY_BUTTON_DPAD_DOWN:
+					dir = Vector2i(0, 1)
+				JOY_BUTTON_DPAD_LEFT:
+					dir = Vector2i(-1, 0)
+				JOY_BUTTON_DPAD_RIGHT:
+					dir = Vector2i(1, 0)
+				JOY_BUTTON_A:
+					ok = true
+				JOY_BUTTON_B, JOY_BUTTON_BACK, JOY_BUTTON_START, JOY_BUTTON_RIGHT_STICK:
+					cancel = true
+				JOY_BUTTON_X:
+					discard = true
+				JOY_BUTTON_Y:
+					sort_it = true
+				JOY_BUTTON_LEFT_SHOULDER:
+					step = -1
+				JOY_BUTTON_RIGHT_SHOULDER:
+					step = 1
+		elif event is InputEventJoypadMotion and absf(event.axis_value) > 0.7 \
+				and (event.axis == JOY_AXIS_LEFT_X or event.axis == JOY_AXIS_LEFT_Y):
+			if Time.get_ticks_msec() >= _stick_next:
+				_stick_next = Time.get_ticks_msec() + 180
+				if event.axis == JOY_AXIS_LEFT_X:
+					dir = Vector2i(1 if event.axis_value > 0.0 else -1, 0)
+				else:
+					dir = Vector2i(0, 1 if event.axis_value > 0.0 else -1)
+		elif event is InputEventMouseMotion:
+			if _hit(event.position):
+				_armed = -1
+			get_viewport().set_input_as_handled()
+			return
+		elif event is InputEventMouseButton and event.pressed:
+			if _hit(event.position):
+				if event.button_index == MOUSE_BUTTON_LEFT:
+					ok = true
+				elif event.button_index == MOUSE_BUTTON_RIGHT:
+					if _zone == "bag":
+						discard = true
+					else:
+						ok = true
+			get_viewport().set_input_as_handled()
+			if not (ok or discard):
+				return
+		else:
+			if event is InputEventKey or event is InputEventJoypadButton or event is InputEventJoypadMotion:
+				get_viewport().set_input_as_handled()
+			return
+		get_viewport().set_input_as_handled()
+		if cancel:
+			_close()
+		elif step != 0:
+			if _chars.size() > 1:
+				_ci = (_ci + step + _chars.size()) % _chars.size()
+				_say("%s  (%s)" % [String(PS.CHARS[_char()]["name"]), String(PS.CHARS[_char()]["job"])])
+		elif dir != Vector2i.ZERO:
+			_move(dir)
+		elif ok:
+			_confirm()
+		elif discard:
+			_discard()
+		elif sort_it:
+			_bag.sort_custom(_sort_less)
+			_say("가방을 정리했습니다")
+
+	func _sort_less(a, b) -> bool:
+		var sa: int = SLOT_ORDER.find(String(PS.ITEMS[a]["slot"]))
+		var sb: int = SLOT_ORDER.find(String(PS.ITEMS[b]["slot"]))
+		if sa != sb:
+			return sa < sb
+		return PS.item_score(String(a)) > PS.item_score(String(b))
+
+	func _hit(pos: Vector2) -> bool:
+		for i in range(PS.EQUIP_KEYS.size()):
+			if slot_rect(i).has_point(pos):
+				_zone = "equip"
+				_ei = i
+				return true
+		for i in range(_bag_max):
+			if bag_rect(i).has_point(pos):
+				_zone = "bag"
+				_bi = i
+				return true
+		return false
+
+	func _move(dir: Vector2i) -> void:
+		_armed = -1
+		if _zone == "bag":
+			var col: int = _bi % COLS
+			var row: int = int(floor(float(_bi) / float(COLS)))
+			if dir.x != 0:
+				var nc: int = col + dir.x
+				if nc < 0:
+					_zone = "equip"
+					_ei = 5 + clampi(row, 0, 3)
+				elif nc < COLS:
+					_bi = row * COLS + nc
+			else:
+				var nr: int = clampi(row + dir.y, 0, ROWS - 1)
+				_bi = nr * COLS + col
+			return
+		var c: Vector2 = slot_rect(_ei).get_center()
+		var best: int = -1
+		var best_s: float = 1000000.0
+		for i in range(PS.EQUIP_KEYS.size()):
+			if i == _ei:
+				continue
+			var d: Vector2 = slot_rect(i).get_center() - c
+			var along: float = d.x * float(dir.x) + d.y * float(dir.y)
+			if along <= 1.0:
+				continue
+			var perp: float = absf(d.x * float(dir.y) - d.y * float(dir.x))
+			var s: float = along + perp * 2.0
+			if s < best_s:
+				best_s = s
+				best = i
+		if best >= 0:
+			_ei = best
+		elif dir.x > 0:
+			_zone = "bag"
+			_bi = clampi(_ei - 5, 0, 3) * COLS
+
+	func _confirm() -> void:
+		var gear: Dictionary = _gear()
+		if _zone == "bag":
+			if _bi >= _bag.size():
+				return
+			var id: String = String(_bag[_bi])
+			var why: String = PS.can_use(_char(), id)
+			if why != "":
+				_say(why)
+				return
+			var key: String = PS.target_key_in(gear, id)
+			if key == "":
+				_say("양손 무기를 든 상태에서는 방패를 쓸 수 없습니다")
+				return
+			var displaced: int = 0
+			if String(gear.get(key, "")) != "":
+				displaced += 1
+			if key == "weapon" and PS.is_two_handed(id) and String(gear.get("shield", "")) != "":
+				displaced += 1
+			if displaced - 1 > _bag_max - _bag.size():
+				_say("가방이 가득 찼습니다")
+				return
+			var removed: Array = PS.equip_in(gear, id, key)
+			if removed.is_empty():
+				_bag.remove_at(_bi)
+			else:
+				_bag[_bi] = removed[0]
+				for k in range(1, removed.size()):
+					_bag.append(removed[k])
+			_bi = clampi(_bi, 0, maxi(_bag.size() - 1, 0))
+			if PS.is_two_handed(id):
+				_say("착용: %s   (양손 무기 - 방패 칸 사용 불가)" % PS.ITEMS[id]["name"])
+			else:
+				_say("착용: " + String(PS.ITEMS[id]["name"]))
+			_changed()
+		else:
+			var ekey: String = String(PS.EQUIP_KEYS[_ei])
+			var cur: String = String(gear.get(ekey, ""))
+			if cur == "":
+				return
+			if _bag.size() >= _bag_max:
+				_say("가방이 가득 찼습니다")
+				return
+			gear[ekey] = ""
+			_bag.append(cur)
+			_say("해제: " + String(PS.ITEMS[cur]["name"]))
+			_changed()
+
+	func _discard() -> void:
+		if _zone != "bag" or _bi >= _bag.size():
+			return
+		if _armed != _bi:
+			_armed = _bi
+			_say("한 번 더 누르면 버립니다")
+			return
+		var id: String = String(_bag[_bi])
+		_bag.remove_at(_bi)
+		_armed = -1
+		_bi = clampi(_bi, 0, maxi(_bag.size() - 1, 0))
+		_say("버림: " + String(PS.ITEMS[id]["name"]))
+
+	# ---------- 그리기
+	# 착용했을 때 달라지는 최종 능력치 (현재 장비와 비교)
+	func _derived_delta(id: String, key: String) -> Dictionary:
+		var gear: Dictionary = _gear()
+		var after: Dictionary = gear.duplicate()
+		PS.equip_in(after, id, key)
+		var a: Dictionary = PS.stats_for(_char(), _level(), gear)
+		var b: Dictionary = PS.stats_for(_char(), _level(), after)
+		var out := {}
+		for k in ["atk", "mag", "def", "mdef", "max_hp", "max_mp"]:
+			out[String(k)] = int(b[String(k)]) - int(a[String(k)])
+		return out
+
+	func paint(c: Control) -> void:
+		var ch: String = _char()
+		var kit: Dictionary = PS.CHARS[ch]
+		var gear: Dictionary = _gear()
+		var st: Dictionary = PS.stats_for(ch, _level(), gear)
+		var vs: Vector2 = c.get_viewport_rect().size
+		c.draw_rect(Rect2(Vector2.ZERO, vs), Color(0, 0, 0, 0.62))
+		var panel := Rect2(ORIGIN, PANEL_SIZE)
+		c.draw_rect(panel, Color(0.05, 0.04, 0.1, 0.98))
+		c.draw_rect(panel, Color(0.45, 0.38, 0.7), false, 2.0)
+		c.draw_string(font, ORIGIN + Vector2(0, 40), "인벤토리", HORIZONTAL_ALIGNMENT_CENTER, PANEL_SIZE.x, 26, Color(0.85, 0.8, 1.0))
+		var who := "%s  (%s)   Lv %d" % [String(kit["name"]), String(kit["job"]), _level()]
+		if _chars.size() > 1:
+			who = "◀ Q   " + who + "   E ▶"
+		c.draw_string(font, ORIGIN + Vector2(24, 40), who, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color(1.0, 0.95, 0.7))
+
+		# 가운데 캐릭터 실루엣
+		var cx: float = ORIGIN.x + 210.0
+		var top: float = ORIGIN.y + 96.0
+		var body: Color = kit["color"]
+		c.draw_circle(Vector2(cx, top + 190.0), 150.0, Color(body.r, body.g, body.b, 0.06))
+		var dark := Color(0.13, 0.11, 0.22)
+		var edge := Color(body.r, body.g, body.b, 0.8)
+		c.draw_circle(Vector2(cx, top + 44.0), 26.0, dark)
+		c.draw_arc(Vector2(cx, top + 44.0), 26.0, 0.0, TAU, 28, edge, 2.0)
+		var shapes := [Rect2(cx - 34.0, top + 76.0, 68.0, 120.0), Rect2(cx - 54.0, top + 80.0, 18.0, 100.0),
+			Rect2(cx + 36.0, top + 80.0, 18.0, 100.0), Rect2(cx - 32.0, top + 198.0, 28.0, 130.0),
+			Rect2(cx + 4.0, top + 198.0, 28.0, 130.0)]
+		for r in shapes:
+			c.draw_rect(r, dark)
+			c.draw_rect(r, edge, false, 2.0)
+		var wid: String = String(gear.get("weapon", ""))
+		if wid != "":
+			_icon(c, Vector2(cx + 70.0, top + 150.0), "weapon", PS.rarity_color(wid), PS.is_two_handed(wid), 30.0, _wt(wid))
+		var sid: String = String(gear.get("shield", ""))
+		if sid != "":
+			_icon(c, Vector2(cx - 70.0, top + 140.0), "shield", PS.rarity_color(sid), false, 26.0)
+
+		# 장비 칸
+		for i in range(PS.EQUIP_KEYS.size()):
+			var key: String = String(PS.EQUIP_KEYS[i])
+			var r2: Rect2 = slot_rect(i)
+			var id: String = String(gear.get(key, ""))
+			var blocked: bool = PS.slot_blocked_in(gear, key)
+			var hint_slot: String = key
+			if key.begins_with("ring"):
+				hint_slot = "ring"
+			elif key.begins_with("ear"):
+				hint_slot = "earring"
+			_slot_box(c, r2, id, hint_slot, blocked, _zone == "equip" and _ei == i)
+			c.draw_string(font, r2.position + Vector2(0, 82), String(PS.EQUIP_LABELS[key]), HORIZONTAL_ALIGNMENT_CENTER, 64.0, 14, Color(1, 1, 1, 0.65))
+
+		# 능력치
+		var sx: float = ORIGIN.x + 440.0
+		var sy: float = ORIGIN.y + 100.0
+		c.draw_string(font, Vector2(sx, sy), "능력치", HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color(0.8, 0.75, 1.0))
+		var lines := [
+			["체력 HP", "%d" % int(st["max_hp"]), Color(1.0, 0.6, 0.65)],
+			["마나 MP", "%d" % int(st["max_mp"]), Color(0.6, 0.8, 1.0)],
+			["힘 STR", "%d" % int(st["str"]), Color(1, 1, 1)],
+			["체질 CON", "%d" % int(st["con"]), Color(1, 1, 1)],
+			["지능 INT", "%d" % int(st["int"]), Color(1, 1, 1)],
+			["정신력 MND", "%d" % int(st["mnd"]), Color(1, 1, 1)],
+			["행운 LCK", "%d" % int(st["lck"]), Color(1, 1, 1)],
+			["공격력 ATK", "%d" % int(st["atk"]), Color(1.0, 0.8, 0.5)],
+			["마법력 MAG", "%d" % int(st["mag"]), Color(0.8, 0.7, 1.0)],
+			["방어력 DEF", "%d" % int(st["def"]), Color(0.6, 0.9, 1.0)],
+			["마법방어 MDEF", "%d" % int(st["mdef"]), Color(0.7, 0.8, 1.0)],
+			["치명타", "%d%%" % int(round(float(st["crit"]) * 100.0)), Color(1.0, 0.9, 0.5)],
+		]
+		for i in range(lines.size()):
+			var ly: float = sy + 28.0 + float(i) * 24.0
+			c.draw_string(font, Vector2(sx, ly), String(lines[i][0]), HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(1, 1, 1, 0.7))
+			c.draw_string(font, Vector2(sx + 130.0, ly), String(lines[i][1]), HORIZONTAL_ALIGNMENT_RIGHT, 56.0, 16, lines[i][2])
+		var two: bool = PS.is_two_handed(wid)
+		var wl := PackedStringArray()
+		for w in kit["weapons"]:
+			wl.append(String(PS.WTYPE_LABELS[w]))
+		var al := PackedStringArray()
+		for a in kit["armors"]:
+			al.append(String(PS.ATYPE_LABELS[a]))
+		var rid: String = PS.ranged_id_for(ch, gear)
+		var iy: float = sy + 28.0 + 12.0 * 24.0 + 14.0
+		c.draw_string(font, Vector2(sx, iy + 66.0), "K 원거리  " + String(PS.RANGED[rid]["label"]), HORIZONTAL_ALIGNMENT_LEFT, 200.0, 14, Color(1.0, 0.95, 0.5))
+		c.draw_string(font, Vector2(sx, iy), "무기  " + " / ".join(wl), HORIZONTAL_ALIGNMENT_LEFT, 200.0, 14, Color(1, 0.85, 0.55))
+		c.draw_string(font, Vector2(sx, iy + 22.0), "방어구  " + " / ".join(al), HORIZONTAL_ALIGNMENT_LEFT, 200.0, 14, Color(0.6, 0.85, 1.0))
+		var shield_txt := "방패  " + ("사용 불가 (양손 무기)" if two else ("사용 가능" if bool(kit["shield"]) else "사용 불가 (직업)"))
+		c.draw_string(font, Vector2(sx, iy + 44.0), shield_txt, HORIZONTAL_ALIGNMENT_LEFT, 200.0,
+			14, Color(1, 0.5, 0.5) if (two or not bool(kit["shield"])) else Color(0.6, 1, 0.65))
+
+		# 가방
+		c.draw_string(font, ORIGIN + BAG_POS + Vector2(0, -12), "가방  %d / %d" % [_bag.size(), _bag_max], HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color(0.8, 0.75, 1.0))
+		for i in range(_bag_max):
+			var r3: Rect2 = bag_rect(i)
+			var bid: String = ""
+			if i < _bag.size():
+				bid = String(_bag[i])
+			c.draw_rect(r3, Color(0.09, 0.08, 0.16) if bid != "" else Color(0.07, 0.06, 0.12))
+			if bid != "":
+				var ok_use: bool = PS.can_use(ch, bid) == ""
+				var icol: Color = PS.slot_color(String(PS.ITEMS[bid]["slot"]))
+				if not ok_use:
+					icol = Color(0.5, 0.35, 0.35)
+				c.draw_rect(r3, PS.rarity_color(bid) if ok_use else Color(0.45, 0.3, 0.3), false, 2.0)
+				_icon(c, r3.get_center(), String(PS.ITEMS[bid]["slot"]), icol, PS.is_two_handed(bid), 16.0, _wt(bid))
+			else:
+				c.draw_rect(r3, Color(0.2, 0.18, 0.3), false, 1.0)
+			if _zone == "bag" and _bi == i:
+				c.draw_rect(r3.grow(2.0), Color(1.0, 0.9, 0.4), false, 3.0)
+				if _armed == i:
+					c.draw_rect(r3, Color(1.0, 0.2, 0.2, 0.3))
+
+		# 설명 칸
+		var dbox := Rect2(ORIGIN + Vector2(650, 396), Vector2(400, 188))
+		c.draw_rect(dbox, Color(0.08, 0.07, 0.15))
+		c.draw_rect(dbox, Color(0.35, 0.3, 0.55), false, 2.0)
+		var sel: String = selected_id()
+		if sel != "":
+			var it: Dictionary = PS.ITEMS[sel]
+			var tx: float = dbox.position.x + 14.0
+			var ty: float = dbox.position.y + 26.0
+			var usable: String = PS.can_use(ch, sel)
+			c.draw_string(font, Vector2(tx, ty), String(it["name"]), HORIZONTAL_ALIGNMENT_LEFT, -1, 20, PS.rarity_color(sel))
+			var kind := String(PS.SLOT_LABELS[it["slot"]])
+			if it.has("wtype"):
+				kind += " · " + String(PS.WTYPE_LABELS[it["wtype"]]) + (" · 양손" if PS.is_two_handed(sel) else " · 한손")
+			elif it.has("atype"):
+				kind += " · " + String(PS.ATYPE_LABELS[it["atype"]])
+			_icon(c, Vector2(dbox.end.x - 40.0, dbox.position.y + 40.0), String(it["slot"]), PS.slot_color(String(it["slot"])),
+				PS.is_two_handed(sel), 44.0, _wt(sel))
+			c.draw_string(font, Vector2(tx, ty + 22.0), kind, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(1, 1, 1, 0.6))
+			var n := 0
+			for k in ITEM_STATS:
+				var ks: String = String(k)
+				var v: int = PS.item_stat(sel, ks)
+				if v == 0:
+					continue
+				var col: int = n % 2
+				var rw: int = int(floor(float(n) / 2.0))
+				c.draw_string(font, Vector2(tx + float(col) * 190.0, ty + 48.0 + float(rw) * 21.0),
+					"%s  +%d" % [String(STAT_NAMES[ks]), v], HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(0.95, 0.95, 1.0))
+				n += 1
+			if it.has("ranged"):
+				c.draw_string(font, Vector2(tx, ty + 48.0 + 3.0 * 21.0 + 6.0), "착용 시 K 원거리 → " + String(PS.RANGED[it["ranged"]]["label"]),
+					HORIZONTAL_ALIGNMENT_LEFT, 372.0, 15, Color(1.0, 0.95, 0.5))
+			var by: float = dbox.end.y - 14.0
+			if usable != "":
+				c.draw_string(font, Vector2(tx, by), usable, HORIZONTAL_ALIGNMENT_LEFT, 372.0, 14, Color(1, 0.5, 0.5))
+			elif _zone == "bag":
+				var key2: String = PS.target_key_in(gear, sel)
+				if key2 == "":
+					c.draw_string(font, Vector2(tx, by), "양손 무기 착용 중에는 방패를 쓸 수 없습니다", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(1, 0.5, 0.5))
+				else:
+					var d: Dictionary = _derived_delta(sel, key2)
+					var names := {"atk": "공격력", "mag": "마법력", "def": "방어력", "mdef": "마법방어", "max_hp": "체력", "max_mp": "마나"}
+					var sx2: float = tx
+					var shown := 0
+					for k in ["atk", "mag", "def", "mdef", "max_hp", "max_mp"]:
+						var dv: int = int(d[String(k)])
+						if dv == 0:
+							continue
+						var txt := "%s %s%d" % [String(names[k]), "▲+" if dv > 0 else "▼", dv]
+						c.draw_string(font, Vector2(tx + float(shown % 3) * 126.0, by - 20.0 + float(int(floor(float(shown) / 3.0))) * 20.0),
+							txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(0.5, 1.0, 0.55) if dv > 0 else Color(1.0, 0.45, 0.45))
+						shown += 1
+					c.draw_string(font, Vector2(sx2 + 250.0, by + 0.0), "Enter / A : 착용", HORIZONTAL_ALIGNMENT_RIGHT, 122.0, 13, Color(1, 1, 1, 0.45))
+			else:
+				c.draw_string(font, Vector2(tx, by), "Enter / A : 해제", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(1, 1, 1, 0.5))
+		else:
+			var hint := "비어 있음"
+			if _zone == "equip" and PS.slot_blocked_in(gear, String(PS.EQUIP_KEYS[_ei])):
+				hint = "양손 무기를 들고 있어 방패 칸을 쓸 수 없습니다"
+			c.draw_string(font, dbox.position + Vector2(14, 34), hint, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color(1, 1, 1, 0.45))
+		if Time.get_ticks_msec() < _msg_until:
+			c.draw_string(font, ORIGIN + Vector2(0, 598), _msg, HORIZONTAL_ALIGNMENT_CENTER, PANEL_SIZE.x, 18, Color(1.0, 0.92, 0.55))
+		c.draw_string(font, ORIGIN + Vector2(0, 614), "방향키 이동    Enter / J / A  착용·해제    X / Del  버리기(두 번)    T / Y  정렬    Q E / LB RB  캐릭터 전환    I / Esc / B  닫기    마우스 클릭도 가능",
+			HORIZONTAL_ALIGNMENT_CENTER, PANEL_SIZE.x, 13, Color(1, 1, 1, 0.5))
+
+	func _slot_box(c: Control, r: Rect2, id: String, slot: String, blocked: bool, selected: bool) -> void:
+		c.draw_rect(r, Color(0.09, 0.08, 0.16))
+		if id != "":
+			c.draw_rect(r, PS.rarity_color(id), false, 3.0)
+			_icon(c, r.get_center(), slot, PS.slot_color(slot), PS.is_two_handed(id), 24.0, _wt(id))
+		else:
+			c.draw_rect(r, Color(0.35, 0.3, 0.55), false, 2.0)
+			_icon(c, r.get_center(), slot, Color(1, 1, 1, 0.13), false, 22.0)
+		if blocked:
+			c.draw_rect(r, Color(0, 0, 0, 0.62))
+			c.draw_line(r.position + Vector2(10, 10), r.end - Vector2(10, 10), Color(1, 0.35, 0.35), 4.0)
+			c.draw_line(r.position + Vector2(r.size.x - 10.0, 10.0), r.position + Vector2(10.0, r.size.y - 10.0), Color(1, 0.35, 0.35), 4.0)
+		if selected:
+			c.draw_rect(r.grow(3.0), Color(1.0, 0.9, 0.4), false, 3.0)
+
+	func _wt(id: String) -> String:
+		if id == "":
+			return ""
+		return String(PS.ITEMS[id].get("wtype", ""))
+
+	# 무기 종류마다 다른 모양: 검 / 대검 / 도끼 / 둔기 / 단검(아래로 든 칼날) / 지팡이 / 완드
+	func _weapon_icon(c: Control, ctr: Vector2, col: Color, two: bool, h: float, wtype: String) -> void:
+		var wood := Color(0.6, 0.45, 0.27)
+		var steel := col
+		var base: Vector2 = ctr + Vector2(-h * 0.85, h * 0.95)
+		var tip: Vector2 = ctr + Vector2(h * 0.55, -h * 0.65)
+		match wtype:
+			"axe":
+				c.draw_line(base, tip, wood, 4.0)
+				var heads: Array = [1.0]
+				if two:
+					heads.append(-1.0)
+				for sgn in heads:
+					var m: float = float(sgn)
+					c.draw_colored_polygon(PackedVector2Array([
+						tip + Vector2(-0.15 * h * m, -0.5 * h), tip + Vector2(0.6 * h * m, -0.85 * h),
+						tip + Vector2(0.85 * h * m, 0.1 * h), tip + Vector2(0.1 * h * m, 0.3 * h)]), steel)
+			"mace":
+				c.draw_line(base, tip, wood, 4.0)
+				if two:
+					c.draw_rect(Rect2(tip + Vector2(-h * 0.55, -h * 0.5), Vector2(h * 1.1, h * 0.8)), steel)
+					c.draw_rect(Rect2(tip + Vector2(-h * 0.55, -h * 0.5), Vector2(h * 1.1, h * 0.8)), Color(0, 0, 0, 0.35), false, 2.0)
+				else:
+					c.draw_circle(tip, h * 0.45, steel)
+					for i in range(8):
+						var ang: float = float(i) * TAU / 8.0
+						c.draw_line(tip + Vector2(cos(ang), sin(ang)) * h * 0.45, tip + Vector2(cos(ang), sin(ang)) * h * 0.75, steel, 2.0)
+			"dagger":
+				# 칼날이 아래를 향하게 거꾸로 쥔 단검
+				c.draw_line(ctr + Vector2(0, -h * 0.95), ctr + Vector2(0, -h * 0.45), wood, 4.0)
+				c.draw_line(ctr + Vector2(-h * 0.5, -h * 0.45), ctr + Vector2(h * 0.5, -h * 0.45), Color(0.85, 0.7, 0.4), 4.0)
+				c.draw_colored_polygon(PackedVector2Array([
+					ctr + Vector2(-h * 0.2, -h * 0.4), ctr + Vector2(h * 0.2, -h * 0.4), ctr + Vector2(0, h * 1.0)]), steel)
+			"staff":
+				c.draw_line(ctr + Vector2(-h * 0.8, h * 1.05), ctr + Vector2(h * 0.55, -h * 0.55), wood, 4.0)
+				c.draw_circle(ctr + Vector2(h * 0.65, -h * 0.7), h * 0.55, Color(steel.r, steel.g, steel.b, 0.28))
+				c.draw_circle(ctr + Vector2(h * 0.65, -h * 0.7), h * 0.34, steel)
+				c.draw_circle(ctr + Vector2(h * 0.6, -h * 0.76), h * 0.12, Color(1, 1, 1, 0.85))
+			"wand":
+				var wt: Vector2 = ctr + Vector2(h * 0.45, -h * 0.5)
+				c.draw_line(ctr + Vector2(-h * 0.65, h * 0.75), wt, wood, 3.0)
+				c.draw_line(wt + Vector2(-h * 0.35, 0), wt + Vector2(h * 0.35, 0), steel, 2.0)
+				c.draw_line(wt + Vector2(0, -h * 0.35), wt + Vector2(0, h * 0.35), steel, 2.0)
+				c.draw_circle(wt, h * 0.16, Color(1, 1, 1, 0.9))
+			_:
+				# 검(한손) / 대검(양손): 대검은 더 굵고 긴 칼날과 넓은 가드
+				var w: float = 8.0 if two else 4.0
+				c.draw_line(ctr + Vector2(-h * 0.7, h * 0.7), ctr + Vector2(h * 1.0, -h * 1.1), steel, w)
+				var g1: Vector2 = ctr + Vector2(-h * 0.9, h * 0.1) if not two else ctr + Vector2(-h * 1.1, -h * 0.1)
+				var g2: Vector2 = ctr + Vector2(-h * 0.1, h * 0.9) if not two else ctr + Vector2(h * 0.1, h * 1.1)
+				c.draw_line(g1, g2, Color(0.85, 0.7, 0.4), 4.0)
+				c.draw_circle(ctr + Vector2(-h * 1.0, h * 1.0), 3.0, wood)
+
+	func _icon(c: Control, ctr: Vector2, slot: String, col: Color, two: bool, s: float, wtype: String = "") -> void:
+		var h: float = s * 0.5
+		match slot:
+			"weapon":
+				_weapon_icon(c, ctr, col, two, h, wtype)
+			"shield":
+				c.draw_colored_polygon(PackedVector2Array([
+					ctr + Vector2(-h * 0.8, -h * 0.9), ctr + Vector2(h * 0.8, -h * 0.9), ctr + Vector2(h * 0.8, h * 0.1),
+					ctr + Vector2(0, h * 1.0), ctr + Vector2(-h * 0.8, h * 0.1)]), col)
+				c.draw_line(ctr + Vector2(0, -h * 0.8), ctr + Vector2(0, h * 0.8), Color(0, 0, 0, 0.3), 2.0)
+			"helmet":
+				c.draw_circle(ctr + Vector2(0, -h * 0.1), h * 0.85, col)
+				c.draw_rect(Rect2(ctr + Vector2(-h * 0.85, -h * 0.1), Vector2(h * 1.7, h * 0.8)), col)
+				c.draw_rect(Rect2(ctr + Vector2(-h * 0.5, -h * 0.05), Vector2(h * 1.0, h * 0.25)), Color(0, 0, 0, 0.45))
+			"armor":
+				c.draw_rect(Rect2(ctr + Vector2(-h * 0.6, -h * 0.8), Vector2(h * 1.2, h * 1.7)), col)
+				c.draw_rect(Rect2(ctr + Vector2(-h * 1.05, -h * 0.8), Vector2(h * 0.45, h * 0.9)), col)
+				c.draw_rect(Rect2(ctr + Vector2(h * 0.6, -h * 0.8), Vector2(h * 0.45, h * 0.9)), col)
+				c.draw_line(ctr + Vector2(0, -h * 0.8), ctr + Vector2(0, h * 0.9), Color(0, 0, 0, 0.3), 2.0)
+			"pants":
+				c.draw_rect(Rect2(ctr + Vector2(-h * 0.7, -h * 0.9), Vector2(h * 1.4, h * 0.6)), col)
+				c.draw_rect(Rect2(ctr + Vector2(-h * 0.7, -h * 0.4), Vector2(h * 0.6, h * 1.4)), col)
+				c.draw_rect(Rect2(ctr + Vector2(h * 0.1, -h * 0.4), Vector2(h * 0.6, h * 1.4)), col)
+			"gloves":
+				c.draw_rect(Rect2(ctr + Vector2(-h * 0.6, -h * 0.1), Vector2(h * 1.2, h * 1.0)), col)
+				for i in range(4):
+					c.draw_rect(Rect2(ctr + Vector2(-h * 0.6 + float(i) * h * 0.32, -h * 0.9), Vector2(h * 0.25, h * 0.9)), col)
+			"boots":
+				c.draw_colored_polygon(PackedVector2Array([
+					ctr + Vector2(-h * 0.5, -h * 0.9), ctr + Vector2(h * 0.2, -h * 0.9), ctr + Vector2(h * 0.2, h * 0.2),
+					ctr + Vector2(h * 0.9, h * 0.5), ctr + Vector2(h * 0.9, h * 0.9), ctr + Vector2(-h * 0.5, h * 0.9)]), col)
+			"ring":
+				c.draw_arc(ctr + Vector2(0, h * 0.15), h * 0.7, 0.0, TAU, 24, col, 4.0)
+				c.draw_circle(ctr + Vector2(0, -h * 0.6), h * 0.28, Color(1, 1, 1, col.a))
+			"earring":
+				c.draw_arc(ctr + Vector2(0, -h * 0.4), h * 0.38, 0.0, TAU, 20, col, 3.0)
+				c.draw_circle(ctr + Vector2(0, h * 0.5), h * 0.34, col)
+
+
+class InvCanvas extends Control:
+	var menu = null
+
+	func _init() -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	func _ready() -> void:
+		set_anchors_preset(Control.PRESET_FULL_RECT)
+
+	func _draw() -> void:
+		if menu != null and menu._active:
+			menu.paint(self)
+
+
+class MapView extends CanvasLayer:
+	var _canvas = null
+	var _active: bool = false
+	var _opened_at: int = 0
+
+	func _init() -> void:
+		layer = 32
+		process_mode = Node.PROCESS_MODE_ALWAYS
+		visible = false
+
+	func build(font: Font) -> void:
+		_canvas = MapCanvas.new()
+		_canvas.font = font
+		add_child(_canvas)
+
+	func open(rooms: Dictionary, visited: Dictionary, current: String, cleared: Dictionary) -> void:
+		_canvas.rooms = rooms
+		_canvas.visited = visited
+		_canvas.current = current
+		_canvas.cleared = cleared
+		_active = true
+		_opened_at = Time.get_ticks_msec()
+		visible = true
+		get_tree().paused = true
+
+	func _process(_delta: float) -> void:
+		if _active:
+			_canvas.queue_redraw()
+
+	func _input(event: InputEvent) -> void:
+		if not _active:
+			return
+		var close := false
+		if event is InputEventKey and event.pressed and not event.echo:
+			close = event.keycode in [KEY_M, KEY_ESCAPE, KEY_ENTER, KEY_KP_ENTER, KEY_BACKSPACE, KEY_SPACE, KEY_TAB]
+		elif event is InputEventJoypadButton and event.pressed:
+			close = event.button_index in [JOY_BUTTON_START, JOY_BUTTON_B, JOY_BUTTON_BACK, JOY_BUTTON_A]
+		if close and Time.get_ticks_msec() - _opened_at > 200:
+			get_viewport().set_input_as_handled()
+			_active = false
+			visible = false
+			get_tree().paused = false
+		elif event is InputEventKey or event is InputEventJoypadButton:
+			get_viewport().set_input_as_handled()
+
+
+class MapCanvas extends Control:
+	var rooms: Dictionary = {}
+	var visited: Dictionary = {}
+	var cleared: Dictionary = {}
+	var current: String = ""
+	var font: Font
+
+	func _known(id: String) -> bool:
+		if visited.has(id):
+			return true
+		# 가 본 방과 이어진 방은 어두운 칸으로 보인다
+		var d: Dictionary = rooms[id]
+		for side in d["exits"].keys():
+			if visited.has(String(d["exits"][side])):
+				return true
+		for dg in d.get("doors", {}).keys():
+			if visited.has(String(d["doors"][dg]["to"])):
+				return true
+		return false
+
+	func _draw() -> void:
+		var vs := get_viewport_rect().size
+		draw_rect(Rect2(Vector2.ZERO, vs), Color(0.02, 0.02, 0.06, 0.93))
+		var minp := Vector2(999, 999)
+		var maxp := Vector2(-999, -999)
+		for id in rooms.keys():
+			var p: Array = rooms[id]["pos"]
+			minp = Vector2(minf(minp.x, float(p[0])), minf(minp.y, float(p[1])))
+			maxp = Vector2(maxf(maxp.x, float(p[0])), maxf(maxp.y, float(p[1])))
+		var cw := 84.0
+		var ch := 38.0
+		var total := Vector2((maxp.x - minp.x + 1.0) * cw, (maxp.y - minp.y + 1.0) * ch)
+		var origin := Vector2((vs.x - total.x) * 0.5, 76.0 + maxf((vs.y - 150.0 - total.y) * 0.5, 0.0))
+
+		draw_string(font, Vector2(0, 40), "MAP", HORIZONTAL_ALIGNMENT_CENTER, vs.x, 26, Color(0.85, 0.8, 1.0))
+		draw_string(font, Vector2(0, 62), "M / Esc / Enter  닫기", HORIZONTAL_ALIGNMENT_CENTER, vs.x, 14, Color(1, 1, 1, 0.5))
+
+		# 연결선 (문은 초록색 선, 양옆 통로는 밝은 막대)
+		for id in rooms.keys():
+			if not _known(id):
+				continue
+			var d: Dictionary = rooms[id]
+			var p: Array = d["pos"]
+			var c0 := origin + Vector2((float(p[0]) - minp.x) * cw + cw * 0.5, (float(p[1]) - minp.y) * ch + ch * 0.5)
+			for side in d["exits"].keys():
+				var to_id := String(d["exits"][side])
+				if side == "right" and (visited.has(id) or visited.has(to_id)):
+					draw_rect(Rect2(c0.x + cw * 0.5 - 8.0, c0.y - 3.0, 16.0, 6.0), Color(0.75, 0.8, 1.0))
+			for dg in d.get("doors", {}).keys():
+				var to_id2 := String(d["doors"][dg]["to"])
+				if not (visited.has(id) or visited.has(to_id2)):
+					continue
+				var q: Array = rooms[to_id2]["pos"]
+				var c1 := origin + Vector2((float(q[0]) - minp.x) * cw + cw * 0.5, (float(q[1]) - minp.y) * ch + ch * 0.5)
+				if float(q[1]) > float(p[1]):
+					draw_line(c0 + Vector2(0, ch * 0.3), c1 - Vector2(0, ch * 0.3), Color(0.4, 0.95, 0.5), 3.0)
+
+		# 방 칸
+		for id in rooms.keys():
+			if not _known(id):
+				continue
+			var d2: Dictionary = rooms[id]
+			var p2: Array = d2["pos"]
+			var r := Rect2(origin + Vector2((float(p2[0]) - minp.x) * cw + 4.0, (float(p2[1]) - minp.y) * ch + 3.0), Vector2(cw - 8.0, ch - 6.0))
+			if not visited.has(id):
+				draw_rect(r, Color(0.12, 0.12, 0.2))
+				draw_rect(r, Color(0.3, 0.3, 0.5), false, 1.0)
+				continue
+			if String(d2.get("kind", "")) == "hub":
+				draw_rect(Rect2(r.position, Vector2(r.size.x, r.size.y * 0.5)), Color(0.9, 0.15, 0.15))
+				draw_rect(Rect2(r.position + Vector2(0, r.size.y * 0.5), Vector2(r.size.x, r.size.y * 0.5)), Color(0.95, 0.85, 0.15))
+			elif String(d2.get("boss", "")) != "":
+				var done: bool = cleared.get(id, false)
+				draw_rect(r, Color(0.35, 0.2, 0.45) if done else Color(0.65, 0.2, 0.55))
+				draw_string(font, r.position + Vector2(0, r.size.y * 0.5 + 5.0), "BOSS", HORIZONTAL_ALIGNMENT_CENTER, r.size.x, 12, Color(1, 1, 1, 0.85))
+			else:
+				draw_rect(r, Color(0.2, 0.3, 0.85))
+			draw_rect(r, Color(0.04, 0.04, 0.12), false, 2.0)
+			if id == current:
+				var blink := 0.55 + 0.45 * sin(float(Time.get_ticks_msec()) * 0.008)
+				draw_rect(r.grow(2.0), Color(1, 1, 1, blink), false, 3.0)
+
+		# 범례
+		var ly := vs.y - 44.0
+		var lx := vs.x * 0.5 - 260.0
+		draw_rect(Rect2(lx, ly, 18, 18), Color(0.9, 0.15, 0.15))
+		draw_string(font, Vector2(lx + 24, ly + 15), "세이브", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(1, 1, 1, 0.85))
+		draw_rect(Rect2(lx + 110, ly, 18, 18), Color(0.95, 0.85, 0.15))
+		draw_string(font, Vector2(lx + 134, ly + 15), "워프", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(1, 1, 1, 0.85))
+		draw_rect(Rect2(lx + 210, ly, 18, 18), Color(0.65, 0.2, 0.55))
+		draw_string(font, Vector2(lx + 234, ly + 15), "보스", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(1, 1, 1, 0.85))
+		draw_rect(Rect2(lx + 310, ly, 18, 18), Color(0.1, 0.1, 0.1), true)
+		draw_rect(Rect2(lx + 310, ly, 18, 18), Color(1, 1, 1), false, 2.0)
+		draw_string(font, Vector2(lx + 334, ly + 15), "현재 위치", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(1, 1, 1, 0.85))
+		draw_line(Vector2(lx + 440, ly + 9), Vector2(lx + 466, ly + 9), Color(0.4, 0.95, 0.5), 3.0)
+		draw_string(font, Vector2(lx + 472, ly + 15), "문", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(1, 1, 1, 0.85))
+
+
+# ---------------------------------------------------------------- 워프 메뉴
+class WarpMenu extends CanvasLayer:
+	signal chosen(id: String)
+	var entries: Array = []
+	var index: int = 0
+	var _active: bool = false
+	var _opened_at: int = 0
+	var _panel: ColorRect
+	var _title: Label
+	var _rows: Array = []
+	var _hint: Label
+	var _font: Font
+
+	func _init() -> void:
+		layer = 31
+		process_mode = Node.PROCESS_MODE_ALWAYS
+		visible = false
+
+	func build(font: Font) -> void:
+		_font = font
+		_panel = ColorRect.new()
+		_panel.color = Color(0.03, 0.02, 0.08, 0.94)
+		_panel.position = Vector2(340, 120)
+		_panel.size = Vector2(470, 400)
+		add_child(_panel)
+
+		_title = Label.new()
+		_title.text = "WARP  -  이동할 워프 룸을 고르세요"
+		_title.position = Vector2(24, 16)
+		_title.add_theme_font_override("font", font)
+		_title.add_theme_font_size_override("font_size", 20)
+		_title.modulate = Color(0.8, 0.7, 1.0)
+		_panel.add_child(_title)
+
+		for i in range(8):
+			var l := Label.new()
+			l.position = Vector2(36, 64 + i * 36)
+			l.add_theme_font_override("font", font)
+			l.add_theme_font_size_override("font_size", 20)
+			_panel.add_child(l)
+			_rows.append(l)
+
+		_hint = Label.new()
+		_hint.text = "↑↓ 선택     Enter / Space / A 이동     Esc / B 취소"
+		_hint.position = Vector2(24, 366)
+		_hint.add_theme_font_override("font", font)
+		_hint.add_theme_font_size_override("font_size", 14)
+		_hint.modulate = Color(1, 1, 1, 0.55)
+		_panel.add_child(_hint)
+
+	func open(new_entries: Array, current_id: String) -> void:
+		entries = new_entries
+		index = 0
+		for i in range(entries.size()):
+			if String(entries[i]["id"]) == current_id:
+				index = i
+		_active = true
+		_opened_at = Time.get_ticks_msec()
+		visible = true
+		_refresh(current_id)
+		get_tree().paused = true
+
+	var _current: String = ""
+
+	func _refresh(current_id: String = "") -> void:
+		if current_id != "":
+			_current = current_id
+		for i in range(_rows.size()):
+			var l: Label = _rows[i]
+			if i < entries.size():
+				var here := String(entries[i]["id"]) == _current
+				l.text = ("> " if i == index else "   ") + String(entries[i]["label"]) + ("   (현재 위치)" if here else "")
+				l.modulate = Color(1.0, 0.95, 0.6) if i == index else Color(0.75, 0.75, 0.85)
+				l.visible = true
+			else:
+				l.visible = false
+
+	func _input(event: InputEvent) -> void:
+		if not _active:
+			return
+		if Time.get_ticks_msec() - _opened_at < 250:
+			get_viewport().set_input_as_handled()
+			return
+		var up := false
+		var down := false
+		var ok := false
+		var cancel := false
+		if event is InputEventKey and event.pressed and not event.echo:
+			match event.keycode:
+				KEY_UP, KEY_W:
+					up = true
+				KEY_DOWN, KEY_S:
+					down = true
+				KEY_ENTER, KEY_KP_ENTER, KEY_SPACE, KEY_E, KEY_J, KEY_Z:
+					ok = true
+				KEY_ESCAPE, KEY_X, KEY_BACKSPACE:
+					cancel = true
+		elif event is InputEventJoypadButton and event.pressed:
+			match event.button_index:
+				JOY_BUTTON_DPAD_UP:
+					up = true
+				JOY_BUTTON_DPAD_DOWN:
+					down = true
+				JOY_BUTTON_A:
+					ok = true
+				JOY_BUTTON_B, JOY_BUTTON_BACK:
+					cancel = true
+		elif event is InputEventJoypadMotion and absf(event.axis_value) > 0.7 and event.axis == JOY_AXIS_LEFT_Y:
+			if event.axis_value < 0.0:
+				up = true
+			else:
+				down = true
+		else:
+			return
+		get_viewport().set_input_as_handled()
+		if entries.is_empty():
+			if ok or cancel:
+				_close("")
+			return
+		if up:
+			index = (index - 1 + entries.size()) % entries.size()
+			_refresh()
+		elif down:
+			index = (index + 1) % entries.size()
+			_refresh()
+		elif ok:
+			_close(String(entries[index]["id"]))
+		elif cancel:
+			_close("")
+
+	func _close(id: String) -> void:
+		_active = false
+		visible = false
+		get_tree().paused = false
+		chosen.emit(id)
+
+
+# ---------------------------------------------------------------- 엔딩 화면
+class EndScreen extends CanvasLayer:
+	var _opened_at: int = 0
+
+	func _init() -> void:
+		layer = 40
+		process_mode = Node.PROCESS_MODE_ALWAYS
+
+	func build(title: String, sub: String, font: Font) -> void:
+		_opened_at = Time.get_ticks_msec()
+		var bg := ColorRect.new()
+		bg.color = Color(0, 0, 0, 1)
+		bg.set_anchors_preset(Control.PRESET_FULL_RECT)
+		add_child(bg)
+
+		var t := Label.new()
+		t.text = title
+		t.position = Vector2(0, 230)
+		t.size = Vector2(1152, 80)
+		t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		t.add_theme_font_size_override("font_size", 64)
+		add_child(t)
+
+		var s := Label.new()
+		s.text = sub
+		s.position = Vector2(0, 330)
+		s.size = Vector2(1152, 40)
+		s.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		s.add_theme_font_size_override("font_size", 22)
+		s.modulate = Color(0.85, 0.8, 1.0)
+		add_child(s)
+
+		var h := Label.new()
+		h.text = "Enter / Space / A : back to the start"
+		h.position = Vector2(0, 520)
+		h.size = Vector2(1152, 30)
+		h.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		h.add_theme_font_size_override("font_size", 16)
+		h.modulate = Color(1, 1, 1, 0.5)
+		add_child(h)
+
+	func _input(event: InputEvent) -> void:
+		if Time.get_ticks_msec() - _opened_at < 800:
+			return
+		var go := false
+		if event is InputEventKey and event.pressed and not event.echo:
+			go = event.keycode in [KEY_ENTER, KEY_KP_ENTER, KEY_SPACE]
+		elif event is InputEventJoypadButton and event.pressed:
+			go = event.button_index == JOY_BUTTON_A
+		if go:
+			get_tree().paused = false
+			get_tree().reload_current_scene()
+
+
+# ---------------------------------------------------------------- 줍는 물건 (아이템, 능력 오브, 상자, 그림자 조각)
+class Pickup extends Node2D:
+	signal collected(pickup, who)
+	var kind: String = "item"   # item, ability, chest, shard
+	var id: String = ""
+	var key: String = ""
+	var color: Color = Color(1, 1, 1)
+	var _t: float = 0.0
+
+	func _physics_process(delta: float) -> void:
+		_t += delta
+		queue_redraw()
+		var box := Rect2(global_position - Vector2(16, 16), Vector2(32, 32))
+		for p in get_tree().get_nodes_in_group("players"):
+			if box.intersects(p.hurt_rect()):
+				collected.emit(self, p)
+				queue_free()
+				return
+
+	func _draw() -> void:
+		var bob := sin(_t * 4.0) * 3.0
+		match kind:
+			"ability":
+				draw_circle(Vector2(0, bob), 24.0, Color(1.0, 0.85, 0.3, 0.18))
+				draw_colored_polygon(PackedVector2Array([
+					Vector2(0, bob - 14), Vector2(11, bob), Vector2(0, bob + 14), Vector2(-11, bob)]),
+					Color(1.0, 0.85, 0.3))
+				draw_circle(Vector2(0, bob), 4.0, Color(1, 1, 1))
+			"shard":
+				draw_circle(Vector2(0, bob), 26.0, Color(0.7, 0.4, 1.0, 0.2))
+				draw_colored_polygon(PackedVector2Array([
+					Vector2(0, bob - 16), Vector2(9, bob - 2), Vector2(5, bob + 14), Vector2(-5, bob + 14), Vector2(-9, bob - 2)]),
+					Color(0.75, 0.45, 1.0))
+				draw_circle(Vector2(0, bob), 3.5, Color(1, 1, 1))
+			"chest":
+				draw_rect(Rect2(-14, -6, 28, 16), Color(0.5, 0.32, 0.18))
+				draw_rect(Rect2(-14, -12, 28, 7), Color(0.38, 0.24, 0.13))
+				draw_rect(Rect2(-3, -8, 6, 8), Color(0.95, 0.8, 0.3))
+			_:
+				draw_colored_polygon(PackedVector2Array([
+					Vector2(0, bob - 9), Vector2(8, bob), Vector2(0, bob + 9), Vector2(-8, bob)]), color)
+				draw_circle(Vector2(0, bob), 2.5, Color(1, 1, 1))
