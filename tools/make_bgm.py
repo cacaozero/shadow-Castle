@@ -383,7 +383,7 @@ RH_SLOW = [[4], [2, 2], [3, 1]]
 
 
 # ---------------------------------------------------------------- tracks
-def zone1():   # 성 입구: 무거운 현악과 하프시코드, 행진하듯 걷는 느낌
+def zone1_old():   # (이전 버전) 성 입구: 무거운 현악과 하프시코드, 행진하듯 걷는 느낌
 	s = Song(50, HARM, 80, 4, [0, 5, 3, 4, 0, 5, 6, 4] * 3 + [3, 3, 0, 0, 5, 3, 4, 4], seed=101)
 	s.chords("strings", R(0, 32), octave=0, gain=0.8)
 	s.bassline("bass", R(0, 32), [(0, 1.5, 0), (1.5, 0.5, 0), (2, 2, "f")])
@@ -497,7 +497,7 @@ def hub():   # 세이브·워프 석상 방: 잠깐 쉬어 가는 따뜻한 곡
 	return s
 
 
-def boss():   # 보스전: 빠르고 공격적인 오스티나토
+def boss_old():   # (이전 버전) 보스전: 빠르고 공격적인 오스티나토
 	s = Song(50, HARM, 152, 4, [0, 0, 5, 4, 0, 0, 3, 4] * 2 + [5, 5, 3, 3, 1, 1, 4, 4] * 2, seed=111)
 	for b in R(0, 32):
 		ch = s.chord(b, 0)
@@ -528,6 +528,348 @@ def boss_final():   # 최종 보스(왕): 오르간, 합창, 종, 북
 	s.drums(R(16, 32), [(p_hat, [2, 6, 10, 14], 0.7)])
 	for b in R(0, 32)[::4]:
 		s.play("bell", s.note(0, 0), b, 0, 4, 0.35, rev=0.5)
+	return s
+
+
+# ================================================================ gothic action RPG kit (악마성·이스 풍 장르 스타일)
+# Distorted lead guitar, FM brass lead, power-chord rhythm guitar, picked bass, rock drums, pipe organ, harpsichord.
+# Melodies are hand-written here in note names (original, not taken from any game).
+NOTE_PC = {"C": 0, "D": 2, "E": 4, "F": 5, "G": 7, "A": 9, "B": 11}
+
+
+def midi_of(name):   # "C#5", "Bb4", "E2"
+	acc = name[1:-1]
+	return 12 * (int(name[-1]) + 1) + NOTE_PC[name[0]] + acc.count("#") - acc.count("b")
+
+
+def chord_of(name):   # "Dm", "Bb", "C#dim", "E" -> (root midi in octave 3, intervals)
+	q = "m" if name.endswith("m") else ("dim" if name.endswith("dim") else "")
+	r = name[: len(name) - len(q)]
+	root = 48 + (NOTE_PC[r[0]] + r[1:].count("#") - r[1:].count("b")) % 12
+	return root, {"": [0, 4, 7], "m": [0, 3, 7], "dim": [0, 3, 6]}[q]
+
+
+def saw_ff(ff):
+	dt = ff / SR
+	t = np.cumsum(dt) % 1.0
+	y = 2 * t - 1
+	m = t < dt
+	x = t[m] / dt[m]; y[m] -= x + x - x * x - 1
+	m = t > 1 - dt
+	x = (t[m] - 1) / dt[m]; y[m] -= x * x + x + x + 1
+	return y
+
+
+def lead_ff(f, n, vib=0.010, scoop=0.025):
+	t = np.arange(n) / SR
+	ramp = np.clip((t - 0.28) / 0.35, 0, 1)
+	return f * (1 - scoop * np.exp(-t * 45)) * (1 + vib * ramp * np.sin(2 * np.pi * 5.6 * t))
+
+
+def i_guitar(f, dur):   # overdriven lead guitar: detuned saws -> drive -> cabinet
+	n = int(SR * (dur + 0.3))
+	ff = lead_ff(f, n)
+	y = saw_ff(ff) + 0.7 * saw_ff(ff * 1.004) + 0.5 * saw_ff(ff * 0.5)
+	y = filt(y, "low", 2200)
+	y = np.tanh(y * 7.0)
+	y = filt(y, "low", 4200) + 0.6 * filt(y, "band", (900, 2200))
+	y = filt(y, "high", 140)
+	return y * adsr(n, a=0.004, d=0.4, s=0.85, r=0.12, rel_at=dur) * 0.16
+
+
+def i_fmlead(f, dur):   # bright FM brass lead (PC 시절 RPG 느낌)
+	n = int(SR * (dur + 0.25))
+	t = np.arange(n) / SR
+	ph = np.cumsum(lead_ff(f, n, vib=0.008, scoop=0.0)) / SR
+	idx = 1.3 + 2.2 * np.exp(-t * 7)
+	y = np.sin(2 * np.pi * ph + idx * np.sin(2 * np.pi * ph))
+	y += 0.35 * np.sin(2 * np.pi * 2 * ph + 0.8 * np.sin(2 * np.pi * ph))
+	return y * adsr(n, a=0.006, d=0.3, s=0.8, r=0.12, rel_at=dur) * 0.30
+
+
+def i_power(f, dur, mute=False):   # power chord (root + fifth + octave), distorted
+	n = int(SR * (dur + (0.08 if mute else 0.2)))
+	t = np.arange(n) / SR
+	y = sum(a * saw_ff(np.full(n, f * r)) for r, a in ((1, 1.0), (1.4983, 0.8), (2, 0.5), (1.003, 0.6)))
+	y = np.tanh(filt(y, "low", 1800) * 6.0)
+	if mute:
+		y = filt(y, "low", 1100) * np.exp(-t * 14)
+	else:
+		y = filt(y, "low", 3200)
+	y = filt(y, "high", 90)
+	return y * adsr(n, a=0.003, d=0.2, s=0.9, r=0.06, rel_at=dur) * 0.22
+
+
+def i_rbass(f, dur):   # picked rock bass with a bright attack
+	n = int(SR * (dur + 0.1))
+	t = np.arange(n) / SR
+	s = saw_ff(np.full(n, f))
+	y = filt(s, "low", 1800) * np.exp(-t * 18) + filt(s, "low", 450) + 0.7 * np.sin(2 * np.pi * f * t)
+	y = np.tanh(y * 1.8)
+	return y * adsr(n, a=0.002, d=0.2, s=0.8, r=0.05, rel_at=dur) * 0.34
+
+
+def i_porgan(f, dur):   # cathedral pipe organ: full stops with a slow chorus
+	n = int(SR * (dur + 0.6))
+	t = np.arange(n) / SR
+	y = np.zeros(n)
+	for h, a in ((0.5, 0.7), (1, 1), (1.5, 0.35), (2, 0.7), (3, 0.35), (4, 0.45), (5, 0.12), (6, 0.2), (8, 0.25)):
+		y += a * (np.sin(2 * np.pi * f * h * t) + 0.6 * np.sin(2 * np.pi * f * h * 1.0016 * t + h))
+	y *= 1 + 0.05 * np.sin(2 * np.pi * 5.8 * t)
+	return y * adsr(n, a=0.06, d=0.3, s=0.95, r=0.5, rel_at=dur) * 0.08
+
+
+def i_harpsi2(f, dur):   # harpsichord with an extra 4' string an octave up
+	return 1.4 * i_pluck(f, dur, 0.993, 1.0) + 0.55 * i_pluck(f * 2, dur, 0.990, 1.0)
+
+
+INST.update(guitar=i_guitar, fmlead=i_fmlead, power=i_power, mute=lambda f, d: i_power(f, d, True),
+	rbass=i_rbass, porgan=i_porgan, harpsi2=i_harpsi2)
+
+
+def p_rkick(v=1.0):
+	n = int(SR * 0.35); t = np.arange(n) / SR
+	f = 50 + 140 * np.exp(-t * 38)
+	y = np.sin(2 * np.pi * np.cumsum(f) / SR) * np.exp(-t * 9) + filt(noise(n), "band", (2000, 6000)) * np.exp(-t * 300) * 0.5
+	return np.tanh(y * 1.5) * 0.85 * v
+
+
+def p_rsnare(v=1.0):
+	n = int(SR * 0.35); t = np.arange(n) / SR
+	body = np.sin(2 * np.pi * np.cumsum(180 + 60 * np.exp(-t * 40)) / SR) * np.exp(-t * 20)
+	y = filt(noise(n), "band", (1200, 9000)) * np.exp(-t * 13) + 0.7 * body
+	return np.tanh(y * 1.4) * 0.6 * v
+
+
+def p_crash(v=1.0):
+	n = int(SR * 2.2); t = np.arange(n) / SR
+	y = filt(noise(n), "high", 4500) * np.exp(-t * 2.2)
+	y += sum(0.08 * np.sin(2 * np.pi * fr * t) * np.exp(-t * 3) for fr in (3150, 4410, 5230, 6870))
+	return y * np.minimum(1, t / 0.002) * 0.32 * v
+
+
+def p_ride(v=1.0):
+	n = int(SR * 0.4); t = np.arange(n) / SR
+	y = filt(noise(n), "high", 6000) * np.exp(-t * 12) * 0.6 + sum(0.15 * np.sin(2 * np.pi * fr * t) for fr in (5100, 7330)) * np.exp(-t * 9)
+	return y * 0.22 * v
+
+
+def p_tom(f=110.0, v=1.0):
+	n = int(SR * 0.6); t = np.arange(n) / SR
+	ff = f * (1 + 0.5 * np.exp(-t * 25))
+	y = np.sin(2 * np.pi * np.cumsum(ff) / SR) * np.exp(-t * 7) + filt(noise(n), "low", 2500) * np.exp(-t * 60) * 0.3
+	return y * 0.65 * v
+
+
+class Tune:
+	"""A song written bar by bar with chord names and note-name melodies."""
+	def __init__(self, bpm, chords, seed=1):
+		self.bpm, self.beat = bpm, 60.0 / bpm
+		self.bar = self.beat * 4
+		self.chords = chords.split()
+		self.rng = np.random.default_rng(seed)
+		self.mix = Mix(self.bar * len(self.chords))
+
+	def t(self, bar, beat=0.0): return bar * self.bar + beat * self.beat
+
+	def play(self, inst, m, bar, beat, beats, gain=1.0, pan=0.0, rev=0.25):
+		self.mix.add(INST[inst](hz(m), beats * self.beat), self.t(bar, beat), gain, pan, rev)
+
+	def hit(self, y, bar, beat, gain=1.0, pan=0.0, rev=0.15):
+		self.mix.add(y, self.t(bar, beat), gain * 0.6, pan, rev)   # drum bus a little under the lead
+
+	def ch(self, bar):
+		return chord_of(self.chords[bar % len(self.chords)])
+
+	def line(self, inst, bar0, text, gain=1.0, pan=0.0, rev=0.25, shift=0, legato=0.96, echo=0.0):
+		pos = 0.0
+		for tok in text.split():
+			name, ln = tok.split(":")
+			ln = float(ln)
+			if name != "r":
+				m = midi_of(name) + shift
+				b = bar0 + int(pos // 4)
+				self.play(inst, m, b, pos % 4, ln * legato, gain, pan, rev)
+				if echo > 0:   # dotted-eighth echo on the other side
+					self.play(inst, m, b, pos % 4 + 0.75, ln * legato, gain * echo, -pan - 0.5, rev + 0.2)
+			pos += ln
+		return pos / 4
+
+	def twin(self, inst, bar0, text, key_pcs, gain=1.0, rev=0.25, echo=0.0):
+		# second guitar a diatonic third below (twin lead)
+		out = []
+		for tok in text.split():
+			name, ln = tok.split(":")
+			if name == "r":
+				out.append(tok); continue
+			m = midi_of(name)
+			cands = [m - k for k in (3, 4) if (m - k) % 12 in key_pcs]
+			lo = cands[0] if cands else m - 4
+			out.append("%s:%s" % (("C C# D D# E F F# G G# A A# B".split()[lo % 12]) + str(lo // 12 - 1), ln))
+		self.line(inst, bar0, text, gain, -0.35, rev, echo=echo)
+		self.line(inst, bar0, " ".join(out), gain * 0.8, 0.35, rev)
+
+	def pads(self, inst, bars, octave=1, gain=1.0, rev=0.35, top=True):
+		for b in bars:
+			r, iv = self.ch(b)
+			notes = [r + 12 * (octave - 1) + i for i in iv] + ([r + 12 * octave] if top else [])
+			for k, m in enumerate(notes):
+				self.play(inst, m, b, 0, 4, gain, pan=(k - 1.5) * 0.25, rev=rev)
+
+	def bass(self, inst, bars, pat, gain=1.0, octave=-1):
+		# pat: list of (beat, len, what) with what in r (root) o (octave) f (fifth) 3 (third) or a number of semitones
+		for b in bars:
+			r, iv = self.ch(b)
+			r += 12 * octave
+			for beat, ln, w in pat:
+				m = r + {"r": 0, "o": 12, "f": 7, "3": iv[1]}.get(w, w if isinstance(w, int) else 0)
+				self.play(inst, m, b, beat, ln, gain, rev=0.05)
+
+	def chug(self, bars, steps, gain=1.0, accent=(0, 8), mute_all=False):
+		# rhythm guitar: steps = 16 values per bar (semitones above the low root, None = rest, "P" = open power chord)
+		for b in bars:
+			r, _ = self.ch(b)
+			r -= 12
+			if r < 40:
+				r += 12
+			for i, s in enumerate(steps):
+				if s is None:
+					continue
+				if s == "P":
+					self.play("power", r, b, i * 0.25, 1.0, gain * 1.1, pan=-0.6, rev=0.15)
+					self.play("power", r, b, i * 0.25 + 0.01, 1.0, gain * 1.1, pan=0.6, rev=0.15)
+				else:
+					g = gain * (1.0 if i in accent else 0.8)
+					self.play("mute", r + s, b, i * 0.25, 0.22, g, pan=-0.6, rev=0.08)
+					self.play("mute", r + s, b, i * 0.25 + 0.008, 0.22, g, pan=0.6, rev=0.08)
+
+	def arp16(self, inst, bars, order, octave=1, gain=1.0, rev=0.25, pan=0.35):
+		for b in bars:
+			r, iv = self.ch(b)
+			tones = [r + 12 * (octave - 1) + i for i in iv] + [r + 12 * octave, r + 12 * octave + iv[1]]
+			for i in range(16):
+				o = order[i % len(order)]
+				if o is not None:
+					self.play(inst, tones[o], b, i * 0.25, 0.3, gain, pan=pan if i % 2 else -pan, rev=rev)
+
+	def drums(self, bars, pattern):
+		for b in bars:
+			for fn, hits, g in pattern:
+				for s in hits:
+					self.hit(fn(), b, s * 0.25, g * (1.0 if s % 4 == 0 else 0.85), pan=float(self.rng.uniform(-0.15, 0.15)), rev=0.12)
+
+
+ROCK = lambda k, s, h: [(p_rkick, k, 0.9), (p_rsnare, s, 0.7), (p_hat, h, 0.8)]
+
+
+# ---------------------------------------------------------------- 고딕 액션 RPG 풍 새 곡
+D_MINOR = {2, 4, 5, 7, 9, 10, 0, 1}       # D minor + C# (harmonic)
+E_MINOR = {4, 6, 7, 9, 11, 0, 2, 3}
+
+
+def zone1():   # 성 입구 "성문을 넘어": D단조 148bpm, 오르간 도입 -> 기타 리드 -> 트윈 리드 -> 하프시코드 질주
+	s = Tune(148, "Dm Dm Bb A  " + "Dm Bb C Dm Dm Bb Gm A  " + "Dm Bb C F Gm Dm Bb A  " + "Bb C Am Dm Gm C F A  " + "Dm Gm A A", seed=101)
+	INTRO, A1, A2, B, BR = R(0, 4), R(4, 12), R(12, 20), R(20, 28), R(28, 32)
+	# 도입: 파이프 오르간과 하프시코드 16분 아르페지오, 북이 점점 쌓인다
+	s.pads("porgan", INTRO, octave=1, gain=0.9, rev=0.45)
+	s.arp16("harpsi2", INTRO + BR, [0, 1, 2, 3, 4, 3, 2, 1], octave=2, gain=0.45)
+	s.bass("rbass", INTRO, [(i * 0.5, 0.45, "r") for i in range(8)], gain=0.8)
+	s.drums([0, 1], [(p_rkick, [0, 4, 8, 12], 0.8)])
+	s.drums([2], [(p_rkick, [0, 4, 8, 12], 0.85), (lambda: p_tom(98), [14], 0.8)])
+	s.drums([3], [(p_rsnare, [0, 2, 4, 6, 8, 10, 12, 13, 14, 15], 0.6), (lambda: p_tom(130), [8, 9], 0.8), (lambda: p_tom(90), [10, 11], 0.8)])
+	s.hit(p_crash(), 0, 0, 0.9)
+	# 본편 리듬: 록 드럼 + 질주하는 8분 베이스 + 기타 뮤트 리프
+	main = A1 + A2 + B
+	s.drums(A1 + A2, ROCK([0, 6, 8, 10], [4, 12], [0, 2, 4, 6, 8, 10, 12, 14]))
+	s.drums(B, [(p_rkick, [0, 3, 6, 8, 11, 14], 0.9), (p_rsnare, [4, 12], 0.7), (p_ride, [0, 2, 4, 6, 8, 10, 12, 14], 0.9)])
+	s.drums(BR, [(p_rkick, list(range(16)), 0.6), (p_rsnare, [4, 12], 0.7), (p_hat, [0, 2, 4, 6, 8, 10, 12, 14], 0.7)])
+	for b in (4, 12, 20, 28):
+		s.hit(p_crash(), b, 0, 0.8, pan=-0.3)
+	s.drums([11, 19, 27], [(lambda: p_tom(130), [12, 13], 0.7), (lambda: p_tom(95), [14, 15], 0.7)])
+	s.bass("rbass", main + BR, [(0, 0.45, "r"), (0.5, 0.45, "r"), (1, 0.45, "o"), (1.5, 0.45, "r"),
+		(2, 0.45, "r"), (2.5, 0.45, "f"), (3, 0.45, "o"), (3.5, 0.45, "r")], gain=0.9)
+	s.chug(A1 + A2, [0, None, 0, 0, None, 0, 0, None, 0, 0, None, 0, 0, 0, 0, 0], gain=0.55)
+	s.chug(B, ["P", None, None, None, None, None, None, None, "P", None, None, None, None, None, 0, 0], gain=0.6)
+	s.chug(BR, [0] * 16, gain=0.5)
+	s.pads("porgan", A2 + B, octave=1, gain=0.35, rev=0.4, top=False)
+	s.arp16("harpsi2", A2, [0, None, 2, None, 3, None, 2, None, 1, None, 2, None, 3, None, 4, None], octave=2, gain=0.3)
+	# 주선율 A: 기타 리드
+	A = ("A4:1.5 D5:0.5 E5:0.5 F5:1.5  G5:0.5 F5:0.5 E5:0.5 D5:0.5 F5:2  E5:1.5 C5:0.5 G4:1 C5:1  D5:0.5 C5:0.5 A4:3  "
+		"A4:1.5 D5:0.5 E5:0.5 F5:1 A5:0.5  Bb5:1.5 A5:0.5 G5:0.5 F5:0.5 D5:1  G5:1 F5:0.5 E5:0.5 D5:1 Bb4:1  C#5:1.5 D5:0.5 E5:2")
+	s.line("guitar", 4, A, gain=0.9, rev=0.28, echo=0.22)
+	# A': 같은 시작, 더 높이 올라가는 끝 (오르간이 한 옥타브 아래로 겹친다)
+	A2t = ("A4:1.5 D5:0.5 E5:0.5 F5:1.5  G5:0.5 F5:0.5 E5:0.5 D5:0.5 F5:2  E5:1.5 C5:0.5 G4:1 C5:1  F5:0.5 G5:0.5 A5:3  "
+		"Bb5:1.5 A5:0.5 G5:1 D5:1  F5:1.5 E5:0.5 D5:1 A4:1  Bb4:0.5 C5:0.5 D5:0.5 E5:0.5 F5:0.5 G5:0.5 A5:1  A5:0.5 G5:0.5 E5:0.5 C#5:0.5 A4:2")
+	s.line("guitar", 12, A2t, gain=0.9, rev=0.28, echo=0.22)
+	s.line("porgan", 12, A2t, gain=0.35, rev=0.4, shift=-12)
+	# B: 트윈 리드 (3도 화음), 장조 쪽으로 밝게 들어 올림
+	Bt = ("F5:3 D5:0.5 F5:0.5  G5:3 E5:0.5 G5:0.5  A5:1.5 G5:0.5 E5:1 C5:1  D5:3.5 A4:0.5  "
+		"Bb5:1.5 A5:0.5 G5:1 D5:1  C6:1.5 Bb5:0.5 G5:1 E5:1  A5:1 G5:0.5 F5:0.5 C5:1 F5:1  E5:1 C#5:1 E5:1 A5:1")
+	s.twin("guitar", 20, Bt, D_MINOR, gain=0.8, rev=0.3, echo=0.18)
+	# 다리: 바로크풍 16분 음형 (리드+하프시코드), 마지막 하행 질주 후 처음으로
+	BRt = ("A5:.25 F5:.25 D5:.25 F5:.25 " * 2 + "Bb5:.25 F5:.25 D5:.25 F5:.25 A5:.25 F5:.25 D5:.25 F5:.25 "
+		+ "Bb5:.25 G5:.25 D5:.25 G5:.25 " * 2 + "C6:.25 G5:.25 D5:.25 G5:.25 Bb5:.25 G5:.25 D5:.25 G5:.25 "
+		+ "A5:.25 E5:.25 C#5:.25 E5:.25 " * 2 + "Bb5:.25 E5:.25 C#5:.25 E5:.25 A5:.25 E5:.25 C#5:.25 E5:.25 "
+		+ "A5:.25 G5:.25 F5:.25 E5:.25 D5:.25 C#5:.25 Bb4:.25 A4:.25 E5:0.5 A4:0.5 r:1")
+	s.line("fmlead", 28, BRt, gain=0.55, rev=0.25, pan=0.2)
+	s.line("guitar", 28, BRt, gain=0.5, rev=0.25, pan=-0.2)
+	return s
+
+
+def boss():   # 보스전 "검은 왕관": E단조 168bpm, 16분 리프 -> 리드 -> 오르간과 리드 -> 합창 브레이크
+	s = Tune(168, "Em Em  " + "Em Em C D Em Em C B  " + "Em Em C D Em Em C B  " + "Am Am Em Em C D B B  " + "Em C Am B  B B", seed=111)
+	INTRO, RIFF, MA, MB, BRK, FILL = R(0, 2), R(2, 10), R(10, 18), R(18, 26), R(26, 30), R(30, 32)
+	# 도입: 합창 + 파워 코드 + 팀파니 일격
+	for b in INTRO:
+		for beat in (0, 0.75, 1.5):
+			s.play("power", 40, b, beat, 0.5, 1.2, pan=-0.5); s.play("power", 40, b, beat + 0.01, 0.5, 1.2, pan=0.5)
+			s.hit(p_timp(hz(40)), b, beat, 0.7); s.hit(p_rkick(), b, beat, 0.9)
+		s.hit(p_crash(), b, 0, 0.9)
+	s.pads("choir", INTRO + BRK, octave=1, gain=0.6, rev=0.5)
+	s.pads("porgan", INTRO, octave=1, gain=0.7, rev=0.4)
+	s.drums([1], [(p_rsnare, [8, 10, 12, 13, 14, 15], 0.7), (lambda: p_tom(100), [9, 11], 0.8)])
+	# 16분 리프 (기타와 베이스가 같이)
+	RIFF_E = [0, 0, 12, 0, 0, 10, 0, 0, 8, 0, 0, 7, 0, 0, 3, 5]
+	RIFF_X = [0, 0, 12, 0] * 4
+	for b in RIFF + MA:
+		chord = s.chords[b]
+		pat = RIFF_E if chord == "Em" else RIFF_X
+		s.chug([b], pat, gain=0.6, accent=(0, 2, 5, 8, 11, 14))
+		r, _ = s.ch(b)
+		for i, st in enumerate(pat):
+			s.play("rbass", r - 24 + st + (12 if r - 24 < 28 else 0), b, i * 0.25, 0.22, 0.75, rev=0.03)
+	s.drums(RIFF + MA, [(p_rkick, [0, 2, 4, 6, 8, 10, 12, 14], 0.85), (p_rsnare, [4, 12], 0.75), (p_hat, [0, 2, 4, 6, 8, 10, 12, 14], 0.7)])
+	for b in (2, 6, 10, 14):
+		s.hit(p_crash(), b, 0, 0.8, pan=0.3)
+	s.pads("porgan", RIFF, octave=1, gain=0.3, rev=0.4, top=False)
+	# 리드 A
+	MAt = ("B4:.5 E5:.5 F#5:.5 G5:1.5 F#5:.5 E5:.5  B5:2 A5:.5 G5:.5 F#5:1  G5:1.5 E5:.5 C5:1 E5:1  F#5:1.5 A5:.5 D6:2  "
+		"E6:1.5 D6:.5 B5:1 G5:1  A5:.5 B5:.5 G5:.5 F#5:.5 E5:2  C6:1 B5:.5 A5:.5 G5:1 E5:1  D#5:.5 E5:.5 F#5:.5 A5:.5 B5:2")
+	s.line("guitar", 10, MAt, gain=0.9, rev=0.25, echo=0.2)
+	# 리드 B: 오르간이 겹치고 크래시마다 밀어붙인다
+	MBt = ("A5:3 C6:.5 B5:.5  A5:1.5 G5:.5 E5:1 C5:1  B5:3 E6:.5 D6:.5  B5:1.5 G5:.5 E5:2  "
+		"E5:.5 G5:.5 C6:2 B5:.5 A5:.5  F#5:.5 A5:.5 D6:2 C6:.5 A5:.5  B5:.25 A5:.25 G5:.25 F#5:.25 E5:.25 D#5:.25 C5:.25 B4:.25 D#5:.5 F#5:.5 A5:1  B5:3 r:1")
+	s.twin("guitar", 18, MBt, E_MINOR, gain=0.8, rev=0.28, echo=0.15)
+	s.line("porgan", 18, MBt, gain=0.4, rev=0.4, shift=-12)
+	s.pads("porgan", MB, octave=1, gain=0.35, rev=0.4, top=False)
+	s.bass("rbass", MB, [(i * 0.5, 0.45, "r" if i % 4 != 3 else "o") for i in range(8)], gain=0.9)
+	s.chug(MB, ["P", None, None, 0, 0, None, 0, 0, "P", None, None, 0, 0, None, 0, 0], gain=0.55)
+	s.drums(MB, [(p_rkick, list(range(0, 16)), 0.6), (p_rsnare, [4, 12], 0.8), (p_ride, [0, 2, 4, 6, 8, 10, 12, 14], 0.9)])
+	for b in MB:
+		s.hit(p_crash(), b, 0, 0.55 if b % 2 else 0.8, pan=-0.3)
+	# 브레이크: 반박자 드럼, 합창, 하프시코드 16분 아르페지오
+	s.arp16("harpsi2", BRK, [0, 1, 2, 3, 4, 3, 2, 1], octave=2, gain=0.45)
+	s.pads("porgan", BRK, octave=0, gain=0.6, rev=0.45)
+	s.bass("rbass", BRK, [(0, 3.8, "r")], gain=0.9)
+	s.drums(BRK, [(p_rkick, [0, 6, 10], 0.9), (p_rsnare, [8], 0.8), (p_ride, [0, 4, 8, 12], 0.8)])
+	for b in BRK:
+		s.hit(p_timp(hz(s.ch(b)[0] - 12)), b, 0, 0.5)
+	# 필: 스네어와 탐 몰아치기 -> 다시 처음으로
+	s.drums([30], [(p_rsnare, list(range(0, 16, 2)), 0.6), (p_rkick, [0, 4, 8, 12], 0.8)])
+	s.drums([31], [(p_rsnare, list(range(0, 8)), 0.7), (lambda: p_tom(140), [8, 9], 0.8), (lambda: p_tom(110), [10, 11], 0.8), (lambda: p_tom(85), [12, 13, 14, 15], 0.8)])
+	s.bass("rbass", FILL, [(i * 0.5, 0.45, "r") for i in range(8)], gain=0.9)
+	s.chug(FILL, [0, None, 0, None] * 4, gain=0.55)
+	s.line("guitar", 30, "B4:.5 C5:.5 D#5:.5 E5:.5 F#5:.5 G5:.5 A5:.5 B5:.5  C6:.25 B5:.25 A5:.25 G5:.25 F#5:.25 E5:.25 D#5:.25 C5:.25 B4:2", gain=0.75, rev=0.25)
 	return s
 
 
