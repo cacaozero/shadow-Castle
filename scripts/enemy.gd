@@ -133,7 +133,7 @@ func _ready() -> void:
 
 	add_to_group("enemies")
 	collision_layer = 4  # 적
-	collision_mask = 1 | 8   # 땅과 얇은 발판(8)만 충돌
+	collision_mask = 1 | 8 | 16   # 땅, 얇은 발판(8), 그림자 장막(16)과 충돌
 	floor_max_angle = deg_to_rad(50.0)   # 계단(45도)을 걸어 오를 수 있게
 	floor_snap_length = 18.0
 

@@ -15,7 +15,7 @@
 - 사용자 설명은 한국어, 요청 하나씩 구현 후 간단히 보고
 
 ## 구조
-- `scripts/rooms_data.gd`: 방 데이터 45개. 문자열 지도(48x22, 보스방 40폭). 문자: `#` 벽 `.` 빈칸 `P` 시작 `l/r` 가장자리 도착 `S` 저장 `W` 워프 `E/e/a` 적 `B` 보스 `g/G` 문 `M` 봉인 `L` 잠금 `b` 부서지는 벽 `C` 상자 `H` 조각 `D/J` 오브 `1`–`9` 문 `=` 얇은 발판 `-` 난간 발판 `/` `\` 계단(지도 문자열에서는 `\\`) `f` 가짜 벽 `T` 숨겨진 상자(`secrets` 목록)
+- `scripts/rooms_data.gd`: 방 데이터 45개. 문자열 지도(48x22, 보스방 40폭). 문자: `#` 벽 `.` 빈칸 `P` 시작 `l/r` 가장자리 도착 `S` 저장 `W` 워프 `E/e/a` 적 `B` 보스 `g/G` 문 `M` 봉인 `L` 잠금 `b` 부서지는 벽 `C` 상자 `H` 조각 `D/J` 오브 `1`–`9` 문 `=` 얇은 발판 `-` 난간 발판 `/` `\` 계단(지도 문자열에서는 `\\`) `f` 가짜 벽 `T` 숨겨진 상자(`secrets` 목록) `Z` 그림자 장막(대시로만 통과)
   - 방 키: name, kind("hub"), zone, enemy, boss, unlock, pos, exits, doors, chests, secrets, hints, intro, outro, map
   - 월드는 뱀 모양 행 배치. 시작: room1(0,0) → tut1 → tut2 → rest0(허브) → tut3 → boss1(5,0)
 - `scripts/room.gd`: 방 그리기/충돌/안내문(`hints`)
@@ -33,6 +33,8 @@
 - 아이템 108종+ (`ITEMS`), 방어구는 재질 4 x 부위 5 x 3단계 자동 생성 (`cloth1_helmet`, `plate3_armor` ...)
 - 마법 피해(마법탄, 보스 비접지 투사체)는 MDEF 적용
 - 원거리(K): 아르덴 활, 보르크 투척 도끼, 리젤 마탄, 이안 단검. 오브 반지(lightning/flame/frost_orb) 착용 시 교체
+- 능력 게이트: 보스 보상 dash(boss2)→double_jump(boss3)→air_dash→seal_break→key→glide. rest2의 아래 문은 그림자 장막(Z) 안(대시 필요), rest3의 아래 문은 5칸 기둥 위(이단 점프 필요). tut2/tut3(이단 점프), hall1/loop0a(대시)에 재방문 숨은 상자. 높이 게이트는 5칸(160px): 일반 점프 최대 약 144px, 이단 점프 약 206px 이상
+- 공중 올려베기 점프는 체공 한 번에 한 번, 절반 힘(AIR_HOP_MULT). 올려베기 연타로 높이를 올리지 못하게
 - 콤보 중 방향 전환: 타격 구간 이후 방향키 + 공격 입력 시 회전 (`_buffered_face`, `can_turn`)
 
 ## 조작

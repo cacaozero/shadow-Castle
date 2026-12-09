@@ -5,6 +5,7 @@ extends Node2D
 signal wall_broken(key: String)
 
 const TILE := 32
+const VEIL_LAYER := 16        # 그림자 장막(Z)의 충돌 층. 대시 중인 플레이어만 통과한다 (player.gd 와 같은 값)
 const PLATFORM_LAYER := 8      # 얇은 발판(= -)의 충돌 층. 플레이어/적의 collision_mask 에 들어 있고, 플레이어는 S+점프로 잠깐 빼서 내려간다
 const PLATFORM_THICK := 12.0   # 얇은 발판 충돌 두께(px)
 
@@ -48,7 +49,8 @@ var save_stands: Array = []
 var warp_stands: Array = []      # 워프 석상 위치
 var door_stands: Dictionary = {} # 문 번호 -> 서는 위치
 var door_dest: Dictionary = {}   # 문 번호 -> {to, at, dir}
-var hints: Array = []            # 튜토리얼 안내문 [칸x, 칸y, "글"]
+var hints: Array = []            # 튜토리얼 안내문 [칸x, 칸y, "글"] 또는 [칸x, 칸y, "능력이 없을 때 글", 능력id, "능력이 있을 때 글"]
+var veil_tiles: Array = []       # 그림자 장막(Z) 칸: 대시(회피 중 대시 능력)로만 지나갈 수 있다
 var kind: String = ""            # "hub" (세이브 석상 + 워프 석상 방) / "" (일반)
 var _t: float = 0.0
 var _enemy_counter: int = 0
@@ -107,6 +109,7 @@ func _ready() -> void:
 	_build_platforms()
 	_build_stairs()
 	_build_gates()
+	_build_veils()
 	_build_breakables()
 	set_ability_gates(abilities)
 	queue_redraw()
@@ -158,6 +161,8 @@ func _parse() -> void:
 					ability_tiles["seal_break"].append(Vector2i(c, r))
 				"L":
 					ability_tiles["key"].append(Vector2i(c, r))
+				"Z":
+					veil_tiles.append(Vector2i(c, r))
 				"b":
 					var key := "%s:b%d_%d" % [room_id, c, r]
 					if not broken_keys.has(key):
@@ -328,6 +333,22 @@ func set_gate(side: String, closed: bool) -> void:
 	queue_redraw()
 
 
+# 그림자 장막: 따로 된 충돌 층(VEIL_LAYER)에 둔다. 플레이어는 대시하는 동안 이 층을 빼서 지나가고, 적은 늘 막힌다
+func _build_veils() -> void:
+	for t in veil_tiles:
+		var body := StaticBody2D.new()
+		body.collision_layer = VEIL_LAYER
+		body.collision_mask = 0
+		body.position = Vector2(t.x * TILE + TILE / 2.0, t.y * TILE + TILE / 2.0)
+		body.add_to_group("shadow_veil")
+		var shape := CollisionShape2D.new()
+		var box := RectangleShape2D.new()
+		box.size = Vector2(TILE, TILE)
+		shape.shape = box
+		body.add_child(shape)
+		add_child(body)
+
+
 # 파티가 능력을 얻으면 해당 문이 열린다
 func set_ability_gates(owned: Dictionary) -> void:
 	for ab in ["seal_break", "key"]:
@@ -421,6 +442,8 @@ func _draw() -> void:
 				draw_rect(arect, base, false, 2.0)
 				draw_line(arect.position + Vector2(6, 6), arect.position + Vector2(26, 26), base, 2.0)
 				draw_line(arect.position + Vector2(26, 6), arect.position + Vector2(6, 26), base, 2.0)
+
+	_draw_veils()
 
 	if kind == "hub":
 		_draw_save_decor()
@@ -574,7 +597,7 @@ class Breakable extends StaticBody2D:
 func _process(delta: float) -> void:
 	if not fake_tiles.is_empty():
 		_check_fake_walls()
-	if kind != "" or boss_id != "" or not door_stands.is_empty():
+	if kind != "" or boss_id != "" or not door_stands.is_empty() or not veil_tiles.is_empty():
 		_t += delta
 		queue_redraw()
 
@@ -766,11 +789,32 @@ func _draw_boss_decor(pal: Dictionary) -> void:
 				draw_circle(Vector2(w * (0.05 + 0.09 * float(i)), floor_y - ph2 * 500.0), 3.0, Color(0.7, 0.4, 1.0, sin(ph2 * PI) * 0.7))
 
 
+# 그림자 장막: 검보라색 막 위로 흔들리는 빛줄기와 떠오르는 알갱이
+func _draw_veils() -> void:
+	for t in veil_tiles:
+		var x0: float = float(t.x * TILE)
+		var y0: float = float(t.y * TILE)
+		draw_rect(Rect2(x0, y0, TILE, TILE), Color(0.07, 0.02, 0.12, 0.82))
+		for i in range(3):
+			var ph: float = _t * 2.6 + float(t.y) * 0.9 + float(i) * 2.1
+			var lx: float = x0 + 7.0 + float(i) * 9.0 + sin(ph) * 3.0
+			var lx2: float = x0 + 7.0 + float(i) * 9.0 + sin(ph + 1.2) * 3.0
+			draw_line(Vector2(lx, y0), Vector2(lx2, y0 + TILE), Color(0.62, 0.32, 0.95, 0.35 + 0.25 * sin(ph * 0.7)), 2.0)
+		var mote: float = fposmod(_t * 0.8 + float(t.x * 7 + t.y * 3) * 0.13, 1.0)
+		draw_circle(Vector2(x0 + 16.0 + sin(_t * 3.0 + float(t.y)) * 6.0, y0 + TILE - mote * TILE), 2.0, Color(0.85, 0.6, 1.0, sin(mote * PI) * 0.8))
+
+
 # 튜토리얼 안내문: 바닥 위 벽에 떠 있는 글자
 func _draw_hints() -> void:
 	var font := ThemeDB.fallback_font
 	for h in hints:
 		var text := String(h[2])
+		# 능력 안내문: 능력을 얻으면 다른 글(없으면 숨김)
+		if h.size() >= 4 and bool(abilities.get(String(h[3]), false)):
+			if h.size() >= 5:
+				text = String(h[4])
+			else:
+				continue
 		var pos := Vector2(float(h[0]) * TILE, float(h[1]) * TILE + 18.0)
 		var sz := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 18)
 		draw_rect(Rect2(pos.x - 8.0, pos.y - 20.0, sz.x + 16.0, 28.0), Color(0.02, 0.02, 0.06, 0.55))
