@@ -15,6 +15,7 @@ const REVIVE_TIME := 3.0          # 쓰러진 동료가 되살아나기까지 �
 const ENEMY_HP_PER_EXTRA := 0.5   # 인원이 1명 늘 때마다 적 체력이 늘어나는 비율
 const BOSS_HP_PER_EXTRA := 0.6    # 인원이 1명 늘 때마다 보스 체력이 늘어나는 비율
 const SHARD_TOTAL := 5            # 그림자 조각 개수 (모두 모으면 진 엔딩)
+const DJ_GATE_ROOMS := ["rest3", "tut2", "tut3"]   # 지도에 "이단 점프 필요" 표시를 할 방 (높은 기둥/천장 구멍은 지도 문자로 알 수 없어서 직접 적는다)
 const ROSTER := ["arden", "borg", "lisel", "ian"]
 const ZONE_NAMES := ["Castle Entrance", "Great Hall", "Catacombs", "Clock Tower", "Grand Library", "Prison", "Ramparts", "Throne Approach"]
 
@@ -77,6 +78,8 @@ var _bag: Array = []   # 파티 공용 가방 (아이템 번호 목록)
 const BAG_MAX := 48
 var _map_view = null
 var _visited: Dictionary = {}    # 들어가 본 방 (지도에 표시된다)
+var _room_info: Dictionary = {}  # 방 번호 -> 지도용 정보 (세이브/워프/상자/숨은 상자/부서지는 벽/능력 게이트). 시작할 때 한 번 만든다
+var _minimap = null
 var _warp_block_until: int = 0   # 메뉴를 닫은 직후 바로 다시 열리지 않게
 var _loaded_p1: Dictionary = {}  # 세이브 파일에서 읽은 1번 플레이어 정보 (캐릭터, 레벨, 경험치)
 var _new_game_confirm_until: int = 0  # F9를 한 번 더 누르면 새 게임
@@ -110,6 +113,7 @@ func _ready() -> void:
 	_map_view = MapView.new()
 	add_child(_map_view)
 	_map_view.build(_font)
+	_build_room_info()
 
 	# 장비 보관함은 static 이라 장면을 다시 불러와도 남는다. 새로 시작할 때 비운다
 	PlayerScript.GEAR.clear()
@@ -711,7 +715,86 @@ func _open_map() -> void:
 	if _transitioning or room == null:
 		return
 	RoomScript.sfx("ui_ok")   # 효과음
-	_map_view.open(RoomsData.ROOMS, _visited, current_room_id, _cleared)
+	_map_view.open(_map_state())
+
+
+# 지도와 미니맵이 그릴 때 쓰는 현재 상태
+func _map_state() -> Dictionary:
+	var frac := Vector2(0.5, 0.5)
+	var alive: Array = _alive()
+	if room != null and alive.size() > 0 and room.width_px > 0.0 and room.height_px > 0.0:
+		var lp: Vector2 = room.to_local(alive[0].global_position)
+		frac = Vector2(clampf(lp.x / room.width_px, 0.0, 1.0), clampf(lp.y / room.height_px, 0.0, 1.0))
+	return {
+		"rooms": RoomsData.ROOMS,
+		"info": _room_info,
+		"visited": _visited,
+		"cleared": _cleared,
+		"collected": _collected,
+		"broken": _broken,
+		"abilities": _party_abilities,
+		"current": current_room_id,
+		"frac": frac,
+		"font": _font,
+	}
+
+
+# 방 지도 문자열을 한 번 훑어서 지도에 표시할 것들을 모아 둔다 (키 형식은 room.gd _parse 와 같다)
+func _build_room_info() -> void:
+	_room_info.clear()
+	for rid in RoomsData.ROOMS.keys():
+		var id: String = String(rid)
+		var d: Dictionary = RoomsData.ROOMS[id]
+		var chests: Array = d.get("chests", [])
+		var secrets: Array = d.get("secrets", [])
+		var items: Array = []     # 눈에 보이는 상자/조각/능력 오브
+		var hidden: Array = []    # 숨겨진 상자(T)
+		var breaks: Array = []    # 부서지는 벽(b)
+		var gates: Array = []     # 지나가려면 필요한 능력
+		var has_save := false
+		var has_warp := false
+		var nc := 0
+		var ns := 0
+		var nh := 0
+		var m: Array = d.get("map", [])
+		for r in range(m.size()):
+			var line: String = String(m[r])
+			for c in range(line.length()):
+				var ch: String = line[c]
+				match ch:
+					"S":
+						has_save = true
+					"W":
+						has_warp = true
+					"C":
+						if nc < chests.size():
+							items.append("%s:C%d" % [id, nc])
+						nc += 1
+					"T":
+						if ns < secrets.size():
+							hidden.append("%s:T%d" % [id, ns])
+						ns += 1
+					"H":
+						items.append("%s:H%d" % [id, nh])
+						nh += 1
+					"D":
+						items.append("%s:D" % id)
+					"J":
+						items.append("%s:J" % id)
+					"b":
+						breaks.append("%s:b%d_%d" % [id, c, r])
+					"Z":
+						if not gates.has("dash"):
+							gates.append("dash")
+					"M":
+						if not gates.has("seal_break"):
+							gates.append("seal_break")
+					"L":
+						if not gates.has("key"):
+							gates.append("key")
+		if DJ_GATE_ROOMS.has(id) and not gates.has("double_jump"):
+			gates.append("double_jump")
+		_room_info[id] = {"save": has_save, "warp": has_warp, "items": items, "hidden": hidden, "breaks": breaks, "gates": gates}
 
 
 func _open_inventory(slot: int) -> void:
@@ -1040,6 +1123,11 @@ func _make_hud() -> void:
 	_room_label.modulate = Color(0.8, 0.8, 1.0, 0.8)
 	layer.add_child(_room_label)
 
+	# 미니맵 (오른쪽 위, 2번 플레이어 체력 바 아래)
+	_minimap = MiniMap.new()
+	_minimap.game = self
+	layer.add_child(_minimap)
+
 	_shard_label = Label.new()
 	_shard_label.position = Vector2(16, 166)
 	_shard_label.text = "Shadow Shards  0 / %d" % SHARD_TOTAL
@@ -1048,7 +1136,7 @@ func _make_hud() -> void:
 	layer.add_child(_shard_label)
 
 	_combo_label = Label.new()
-	_combo_label.position = Vector2(900, 90)
+	_combo_label.position = Vector2(900, 196)   # 미니맵 아래
 	_combo_label.add_theme_font_size_override("font_size", 40)
 	_combo_label.modulate = Color(1.0, 0.9, 0.5)
 	_combo_label.visible = false
@@ -1977,14 +2065,10 @@ class MapView extends CanvasLayer:
 
 	func build(font: Font) -> void:
 		_canvas = MapCanvas.new()
-		_canvas.font = font
 		add_child(_canvas)
 
-	func open(rooms: Dictionary, visited: Dictionary, current: String, cleared: Dictionary) -> void:
-		_canvas.rooms = rooms
-		_canvas.visited = visited
-		_canvas.current = current
-		_canvas.cleared = cleared
+	func open(st: Dictionary) -> void:
+		_canvas.st = st
 		_active = true
 		_opened_at = Time.get_ticks_msec()
 		visible = true
@@ -2012,16 +2096,92 @@ class MapView extends CanvasLayer:
 
 
 class MapCanvas extends Control:
-	var rooms: Dictionary = {}
-	var visited: Dictionary = {}
-	var cleared: Dictionary = {}
-	var current: String = ""
-	var font: Font
+	var st: Dictionary = {}
 
-	func _known(id: String) -> bool:
+	func _draw() -> void:
+		if st.is_empty():
+			return
+		var font: Font = st["font"]
+		var rooms: Dictionary = st["rooms"]
+		var vs := get_viewport_rect().size
+		draw_rect(Rect2(Vector2.ZERO, vs), Color(0.02, 0.02, 0.06, 0.93))
+		var minp := Vector2(999, 999)
+		var maxp := Vector2(-999, -999)
+		for id in rooms.keys():
+			var p: Vector2 = MapPainter.pos_of(rooms[id])
+			minp = Vector2(minf(minp.x, p.x), minf(minp.y, p.y))
+			maxp = Vector2(maxf(maxp.x, p.x), maxf(maxp.y, p.y))
+		var cw := 84.0
+		var ch := 38.0
+		var total := Vector2((maxp.x - minp.x + 1.0) * cw, (maxp.y - minp.y + 1.0) * ch)
+		var origin := Vector2((vs.x - total.x) * 0.5, 76.0 + maxf((vs.y - 190.0 - total.y) * 0.5, 0.0))
+
+		draw_string(font, Vector2(0, 40), "MAP", HORIZONTAL_ALIGNMENT_CENTER, vs.x, 26, Color(0.85, 0.8, 1.0))
+		draw_string(font, Vector2(0, 62), "M / Esc / Enter  닫기", HORIZONTAL_ALIGNMENT_CENTER, vs.x, 14, Color(1, 1, 1, 0.5))
+
+		MapPainter.paint(self, st, origin, minp, cw, ch, Rect2(minp, maxp - minp + Vector2.ONE), false)
+
+		# 탐색 현황
+		var pr: Dictionary = MapPainter.progress(st)
+		var line := "탐색한 방  %d / %d      상자와 조각  %d / %d      숨은 상자  %d / %d" % [
+			int(pr["rooms"]), int(pr["rooms_total"]), int(pr["items"]), int(pr["items_total"]), int(pr["hidden"]), int(pr["hidden_total"])]
+		draw_string(font, Vector2(0, vs.y - 92.0), line, HORIZONTAL_ALIGNMENT_CENTER, vs.x, 16, Color(0.85, 0.85, 1.0, 0.85))
+
+		# 범례 (두 줄)
+		var white := Color(1, 1, 1, 0.85)
+		var ly := vs.y - 66.0
+		var lx := vs.x * 0.5 - 300.0
+		draw_rect(Rect2(lx, ly, 18, 18), Color(0.9, 0.15, 0.15))
+		draw_string(font, Vector2(lx + 24, ly + 15), "세이브", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, white)
+		draw_rect(Rect2(lx + 100, ly, 18, 18), Color(0.95, 0.85, 0.15))
+		draw_string(font, Vector2(lx + 124, ly + 15), "워프", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, white)
+		draw_rect(Rect2(lx + 190, ly, 18, 18), Color(0.65, 0.2, 0.55))
+		draw_string(font, Vector2(lx + 214, ly + 15), "보스", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, white)
+		draw_rect(Rect2(lx + 280, ly, 18, 18), Color(0.1, 0.1, 0.1), true)
+		draw_rect(Rect2(lx + 280, ly, 18, 18), Color(1, 1, 1), false, 2.0)
+		draw_circle(Vector2(lx + 289, ly + 9), 4.0, Color(1, 1, 1))
+		draw_string(font, Vector2(lx + 304, ly + 15), "현재 위치", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, white)
+		draw_line(Vector2(lx + 400, ly + 9), Vector2(lx + 426, ly + 9), Color(0.4, 0.95, 0.5), 3.0)
+		draw_string(font, Vector2(lx + 432, ly + 15), "문", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, white)
+		draw_circle(Vector2(lx + 489, ly + 9), 5.0, MapPainter.ITEM_COLOR)
+		draw_string(font, Vector2(lx + 500, ly + 15), "남은 상자", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, white)
+
+		var ly2 := vs.y - 38.0
+		MapPainter.diamond(self, Vector2(lx + 9, ly2 + 9), 7.0, MapPainter.SECRET_COLOR)
+		draw_string(font, Vector2(lx + 24, ly2 + 15), "비밀 발견", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, white)
+		var gx := lx + 130.0
+		draw_string(font, Vector2(gx, ly2 + 15), "능력이 필요한 길:", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, white)
+		gx += 140.0
+		for ab in ["dash", "double_jump", "seal_break", "key"]:
+			MapPainter.gate_icon(self, font, Rect2(gx, ly2 + 1, 16, 16), String(ab), false)
+			var label: String = String(MapPainter.GATE_NAMES[ab])
+			draw_string(font, Vector2(gx + 21, ly2 + 15), label, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, white)
+			gx += 30.0 + font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x + 16.0
+
+
+# 큰 지도(M)와 미니맵이 같이 쓰는 그리기 함수들
+class MapPainter:
+	const ITEM_COLOR := Color(1.0, 0.82, 0.3)
+	const SECRET_COLOR := Color(0.85, 0.45, 1.0)
+	const GATE_COLORS := {
+		"dash": Color(0.62, 0.32, 0.95),
+		"double_jump": Color(0.3, 0.8, 1.0),
+		"seal_break": Color(1.0, 0.45, 0.2),
+		"key": Color(0.95, 0.8, 0.25),
+	}
+	const GATE_LETTERS := {"dash": "D", "double_jump": "J", "seal_break": "M", "key": "K"}
+	const GATE_NAMES := {"dash": "대시", "double_jump": "이단 점프", "seal_break": "봉인", "key": "열쇠"}
+
+	static func pos_of(d: Dictionary) -> Vector2:
+		var p: Array = d["pos"]
+		return Vector2(float(p[0]), float(p[1]))
+
+	# 가 본 방, 또는 가 본 방과 이어진 방(어두운 칸으로 보인다)
+	static func known(st: Dictionary, id: String) -> bool:
+		var visited: Dictionary = st["visited"]
 		if visited.has(id):
 			return true
-		# 가 본 방과 이어진 방은 어두운 칸으로 보인다
+		var rooms: Dictionary = st["rooms"]
 		var d: Dictionary = rooms[id]
 		for side in d["exits"].keys():
 			if visited.has(String(d["exits"][side])):
@@ -2031,82 +2191,181 @@ class MapCanvas extends Control:
 				return true
 		return false
 
-	func _draw() -> void:
-		var vs := get_viewport_rect().size
-		draw_rect(Rect2(Vector2.ZERO, vs), Color(0.02, 0.02, 0.06, 0.93))
-		var minp := Vector2(999, 999)
-		var maxp := Vector2(-999, -999)
-		for id in rooms.keys():
-			var p: Array = rooms[id]["pos"]
-			minp = Vector2(minf(minp.x, float(p[0])), minf(minp.y, float(p[1])))
-			maxp = Vector2(maxf(maxp.x, float(p[0])), maxf(maxp.y, float(p[1])))
-		var cw := 84.0
-		var ch := 38.0
-		var total := Vector2((maxp.x - minp.x + 1.0) * cw, (maxp.y - minp.y + 1.0) * ch)
-		var origin := Vector2((vs.x - total.x) * 0.5, 76.0 + maxf((vs.y - 150.0 - total.y) * 0.5, 0.0))
+	static func info_of(st: Dictionary, id: String) -> Dictionary:
+		var all: Dictionary = st["info"]
+		var info: Dictionary = all.get(id, {})
+		return info
 
-		draw_string(font, Vector2(0, 40), "MAP", HORIZONTAL_ALIGNMENT_CENTER, vs.x, 26, Color(0.85, 0.8, 1.0))
-		draw_string(font, Vector2(0, 62), "M / Esc / Enter  닫기", HORIZONTAL_ALIGNMENT_CENTER, vs.x, 14, Color(1, 1, 1, 0.5))
+	static func items_left(st: Dictionary, id: String) -> int:
+		var collected: Dictionary = st["collected"]
+		var n := 0
+		for k in info_of(st, id).get("items", []):
+			if not collected.has(String(k)):
+				n += 1
+		return n
+
+	# 숨은 상자를 열었거나 부서지는 벽을 부순 방
+	static func found_secret(st: Dictionary, id: String) -> bool:
+		var collected: Dictionary = st["collected"]
+		var broken: Dictionary = st["broken"]
+		var info: Dictionary = info_of(st, id)
+		for k in info.get("hidden", []):
+			if collected.has(String(k)):
+				return true
+		for k in info.get("breaks", []):
+			if broken.has(String(k)):
+				return true
+		return false
+
+	static func progress(st: Dictionary) -> Dictionary:
+		var rooms: Dictionary = st["rooms"]
+		var visited: Dictionary = st["visited"]
+		var collected: Dictionary = st["collected"]
+		var out := {"rooms": 0, "rooms_total": rooms.size(), "items": 0, "items_total": 0, "hidden": 0, "hidden_total": 0}
+		for rid in rooms.keys():
+			var id: String = String(rid)
+			if visited.has(id):
+				out["rooms"] += 1
+			var info: Dictionary = info_of(st, id)
+			for k in info.get("items", []):
+				out["items_total"] += 1
+				if collected.has(String(k)):
+					out["items"] += 1
+			for k in info.get("hidden", []):
+				out["hidden_total"] += 1
+				if collected.has(String(k)):
+					out["hidden"] += 1
+		return out
+
+	static func diamond(ci: CanvasItem, c: Vector2, r: float, col: Color) -> void:
+		ci.draw_colored_polygon(PackedVector2Array([c + Vector2(0, -r), c + Vector2(r, 0), c + Vector2(0, r), c + Vector2(-r, 0)]), col)
+
+	static func gate_icon(ci: CanvasItem, font: Font, r: Rect2, ab: String, small: bool) -> void:
+		var col: Color = GATE_COLORS.get(ab, Color(0.8, 0.8, 0.8))
+		ci.draw_rect(r, col)
+		ci.draw_rect(r, Color(0.02, 0.02, 0.06), false, 1.0)
+		if not small:
+			ci.draw_string(font, Vector2(r.position.x, r.position.y + r.size.y - 3.0), String(GATE_LETTERS.get(ab, "?")),
+				HORIZONTAL_ALIGNMENT_CENTER, r.size.x, int(r.size.y) - 3, Color(0.02, 0.02, 0.06))
+
+	# 방 칸과 연결선, 아이콘을 그린다. view(방 좌표) 안의 방만 그린다
+	static func paint(ci: CanvasItem, st: Dictionary, origin: Vector2, base: Vector2, cw: float, ch: float, view: Rect2, small: bool) -> void:
+		var rooms: Dictionary = st["rooms"]
+		var visited: Dictionary = st["visited"]
+		var cleared: Dictionary = st["cleared"]
+		var abilities: Dictionary = st["abilities"]
+		var current: String = String(st["current"])
+		var font: Font = st["font"]
+		var cell := Vector2(cw, ch)
 
 		# 연결선 (문은 초록색 선, 양옆 통로는 밝은 막대)
-		for id in rooms.keys():
-			if not _known(id):
-				continue
+		for rid in rooms.keys():
+			var id: String = String(rid)
 			var d: Dictionary = rooms[id]
-			var p: Array = d["pos"]
-			var c0 := origin + Vector2((float(p[0]) - minp.x) * cw + cw * 0.5, (float(p[1]) - minp.y) * ch + ch * 0.5)
+			var pv: Vector2 = pos_of(d)
+			if not view.has_point(pv) or not known(st, id):
+				continue
+			var c0: Vector2 = origin + (pv - base) * cell + cell * 0.5
 			for side in d["exits"].keys():
 				var to_id := String(d["exits"][side])
-				if side == "right" and (visited.has(id) or visited.has(to_id)):
-					draw_rect(Rect2(c0.x + cw * 0.5 - 8.0, c0.y - 3.0, 16.0, 6.0), Color(0.75, 0.8, 1.0))
+				if side != "right" or not rooms.has(to_id) or not view.has_point(pos_of(rooms[to_id])):
+					continue
+				if visited.has(id) or visited.has(to_id):
+					var bw: float = cw * 0.2
+					var bh: float = maxf(ch * 0.16, 2.0)
+					ci.draw_rect(Rect2(c0.x + cw * 0.5 - bw * 0.5, c0.y - bh * 0.5, bw, bh), Color(0.75, 0.8, 1.0))
 			for dg in d.get("doors", {}).keys():
 				var to_id2 := String(d["doors"][dg]["to"])
-				if not (visited.has(id) or visited.has(to_id2)):
+				if not rooms.has(to_id2) or not (visited.has(id) or visited.has(to_id2)):
 					continue
-				var q: Array = rooms[to_id2]["pos"]
-				var c1 := origin + Vector2((float(q[0]) - minp.x) * cw + cw * 0.5, (float(q[1]) - minp.y) * ch + ch * 0.5)
-				if float(q[1]) > float(p[1]):
-					draw_line(c0 + Vector2(0, ch * 0.3), c1 - Vector2(0, ch * 0.3), Color(0.4, 0.95, 0.5), 3.0)
+				var q: Vector2 = pos_of(rooms[to_id2])
+				if q.y <= pv.y or not view.has_point(q):
+					continue
+				var c1: Vector2 = origin + (q - base) * cell + cell * 0.5
+				ci.draw_line(c0 + Vector2(0, ch * 0.3), c1 - Vector2(0, ch * 0.3), Color(0.4, 0.95, 0.5), 2.0 if small else 3.0)
 
 		# 방 칸
-		for id in rooms.keys():
-			if not _known(id):
-				continue
+		for rid in rooms.keys():
+			var id: String = String(rid)
 			var d2: Dictionary = rooms[id]
-			var p2: Array = d2["pos"]
-			var r := Rect2(origin + Vector2((float(p2[0]) - minp.x) * cw + 4.0, (float(p2[1]) - minp.y) * ch + 3.0), Vector2(cw - 8.0, ch - 6.0))
+			var pv2: Vector2 = pos_of(d2)
+			if not view.has_point(pv2) or not known(st, id):
+				continue
+			var mx: float = cw * 0.05
+			var my: float = ch * 0.08
+			var r := Rect2(origin + (pv2 - base) * cell + Vector2(mx, my), cell - Vector2(mx, my) * 2.0)
 			if not visited.has(id):
-				draw_rect(r, Color(0.12, 0.12, 0.2))
-				draw_rect(r, Color(0.3, 0.3, 0.5), false, 1.0)
+				ci.draw_rect(r, Color(0.12, 0.12, 0.2))
+				ci.draw_rect(r, Color(0.3, 0.3, 0.5), false, 1.0)
 				continue
 			if String(d2.get("kind", "")) == "hub":
-				draw_rect(Rect2(r.position, Vector2(r.size.x, r.size.y * 0.5)), Color(0.9, 0.15, 0.15))
-				draw_rect(Rect2(r.position + Vector2(0, r.size.y * 0.5), Vector2(r.size.x, r.size.y * 0.5)), Color(0.95, 0.85, 0.15))
+				ci.draw_rect(Rect2(r.position, Vector2(r.size.x, r.size.y * 0.5)), Color(0.9, 0.15, 0.15))
+				ci.draw_rect(Rect2(r.position + Vector2(0, r.size.y * 0.5), Vector2(r.size.x, r.size.y * 0.5)), Color(0.95, 0.85, 0.15))
 			elif String(d2.get("boss", "")) != "":
 				var done: bool = cleared.get(id, false)
-				draw_rect(r, Color(0.35, 0.2, 0.45) if done else Color(0.65, 0.2, 0.55))
-				draw_string(font, r.position + Vector2(0, r.size.y * 0.5 + 5.0), "BOSS", HORIZONTAL_ALIGNMENT_CENTER, r.size.x, 12, Color(1, 1, 1, 0.85))
+				ci.draw_rect(r, Color(0.35, 0.2, 0.45) if done else Color(0.65, 0.2, 0.55))
+				if not small:
+					ci.draw_string(font, r.position + Vector2(0, r.size.y * 0.5 + 5.0), "BOSS", HORIZONTAL_ALIGNMENT_CENTER, r.size.x, 12, Color(1, 1, 1, 0.85))
 			else:
-				draw_rect(r, Color(0.2, 0.3, 0.85))
-			draw_rect(r, Color(0.04, 0.04, 0.12), false, 2.0)
+				ci.draw_rect(r, Color(0.2, 0.3, 0.85))
+			ci.draw_rect(r, Color(0.04, 0.04, 0.12), false, 1.0 if small else 2.0)
+
+			# 아직 없는 능력이 필요한 길 (오른쪽 위)
+			var info: Dictionary = info_of(st, id)
+			var gs: float = 6.0 if small else 13.0
+			var gi := 0
+			for ab in info.get("gates", []):
+				if bool(abilities.get(String(ab), false)):
+					continue
+				gate_icon(ci, font, Rect2(r.end.x - (gs + 2.0) * float(gi + 1), r.position.y + 2.0, gs, gs), String(ab), small)
+				gi += 1
+			# 남은 상자 (오른쪽 아래), 찾은 비밀 (왼쪽 아래)
+			if items_left(st, id) > 0:
+				ci.draw_circle(Vector2(r.end.x - (3.5 if small else 8.0), r.end.y - (3.5 if small else 8.0)), 2.0 if small else 4.5, ITEM_COLOR)
+			if found_secret(st, id):
+				diamond(ci, Vector2(r.position.x + (4.0 if small else 9.0), r.end.y - (4.0 if small else 9.0)), 2.5 if small else 5.5, SECRET_COLOR)
+
 			if id == current:
 				var blink := 0.55 + 0.45 * sin(float(Time.get_ticks_msec()) * 0.008)
-				draw_rect(r.grow(2.0), Color(1, 1, 1, blink), false, 3.0)
+				ci.draw_rect(r.grow(2.0), Color(1, 1, 1, blink), false, 2.0 if small else 3.0)
+				var frac: Vector2 = st.get("frac", Vector2(0.5, 0.5))
+				var dot: Vector2 = r.position + r.size * frac
+				ci.draw_circle(dot, 3.0 if small else 5.0, Color(0.02, 0.02, 0.06))
+				ci.draw_circle(dot, 2.0 if small else 3.5, Color(1, 1, 1))
 
-		# 범례
-		var ly := vs.y - 44.0
-		var lx := vs.x * 0.5 - 260.0
-		draw_rect(Rect2(lx, ly, 18, 18), Color(0.9, 0.15, 0.15))
-		draw_string(font, Vector2(lx + 24, ly + 15), "세이브", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(1, 1, 1, 0.85))
-		draw_rect(Rect2(lx + 110, ly, 18, 18), Color(0.95, 0.85, 0.15))
-		draw_string(font, Vector2(lx + 134, ly + 15), "워프", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(1, 1, 1, 0.85))
-		draw_rect(Rect2(lx + 210, ly, 18, 18), Color(0.65, 0.2, 0.55))
-		draw_string(font, Vector2(lx + 234, ly + 15), "보스", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(1, 1, 1, 0.85))
-		draw_rect(Rect2(lx + 310, ly, 18, 18), Color(0.1, 0.1, 0.1), true)
-		draw_rect(Rect2(lx + 310, ly, 18, 18), Color(1, 1, 1), false, 2.0)
-		draw_string(font, Vector2(lx + 334, ly + 15), "현재 위치", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(1, 1, 1, 0.85))
-		draw_line(Vector2(lx + 440, ly + 9), Vector2(lx + 466, ly + 9), Color(0.4, 0.95, 0.5), 3.0)
-		draw_string(font, Vector2(lx + 472, ly + 15), "문", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(1, 1, 1, 0.85))
+
+# 미니맵: 화면 오른쪽 위에 지금 방 둘레 5 x 5 칸을 보여 준다
+class MiniMap extends Control:
+	const W := 184.0
+	const H := 96.0
+	const COLS := 5.0
+	const ROWS := 5.0
+	var game = null
+
+	func _ready() -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		set_anchors_preset(Control.PRESET_FULL_RECT)
+
+	func _process(_delta: float) -> void:
+		queue_redraw()
+
+	func _draw() -> void:
+		if game == null or game.room == null:
+			return
+		var st: Dictionary = game._map_state()
+		var rooms: Dictionary = st["rooms"]
+		var cur: String = String(st["current"])
+		if not rooms.has(cur):
+			return
+		var vs := get_viewport_rect().size
+		var box := Rect2(vs.x - W - 18.0, 84.0, W, H)
+		draw_rect(box.grow(3.0), Color(0.02, 0.02, 0.06, 0.72))
+		var cp: Vector2 = MapPainter.pos_of(rooms[cur])
+		var base: Vector2 = cp - Vector2(floorf(COLS * 0.5), floorf(ROWS * 0.5))
+		MapPainter.paint(self, st, box.position, base, W / COLS, H / ROWS, Rect2(base, Vector2(COLS, ROWS)), true)
+		draw_rect(box.grow(3.0), Color(0.55, 0.5, 0.8, 0.8), false, 1.5)
+		var font: Font = st["font"]
+		draw_string(font, Vector2(box.position.x, box.end.y + 17.0), "M  지도", HORIZONTAL_ALIGNMENT_RIGHT, W, 12, Color(1, 1, 1, 0.5))
 
 
 # ---------------------------------------------------------------- 워프 메뉴
