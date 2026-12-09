@@ -229,8 +229,23 @@ func _physics_process(delta: float) -> void:
 				pl.take_damage(contact_damage, Vector2(kdir * 300.0, -250.0))
 
 	move_and_slide()
+	_rescue_if_lost()
 	_update_sprite()
 	queue_redraw()
+
+
+# 안전장치: 어떤 이유로든 보스가 방 밖이나 바닥 아래로 빠지면 처음 자리로 되돌린다
+func _rescue_if_lost() -> void:
+	var room = get_parent()
+	if room == null or not ("height_px" in room) or float(room.height_px) <= 0.0:
+		return
+	var w: float = float(room.width_px)
+	var h: float = float(room.height_px)
+	var p: Vector2 = global_position
+	if p.y > h + 64.0 or p.x < -64.0 or p.x > w + 64.0:
+		var home: Vector2 = room.boss_spawn if room.boss_spawn != Vector2.INF else Vector2(w / 2.0, h / 2.0)
+		global_position = home
+		velocity = Vector2.ZERO
 
 
 # ---------------------------------------------------------------- 상태별 처리
@@ -752,13 +767,49 @@ func _do_teleport() -> void:
 	var px: float = _player.global_position.x
 	var side := 1.0 if px < global_position.x else -1.0
 	var dist := 360.0 if style == "mage" else 150.0
-	for offset in [-side * dist, side * dist]:
-		var target := Vector2(px + offset, global_position.y)
-		if _spot_free(target):
-			global_position = target
-			break
+	_blink_to(px, [-side * dist, side * dist])
 	facing = 1 if px > global_position.x else -1
 	velocity = Vector2.ZERO
+
+
+# 순간이동 도착점을 고른다. 방 밖, 벽 너머, 바닥 속은 고르지 않는다.
+# offsets를 순서대로 시도하고, 쓸 수 있는 곳이 하나도 없으면 제자리에 남는다.
+func _blink_to(px: float, offsets: Array) -> void:
+	for off in offsets:
+		var spot: Vector2 = _blink_spot(px, px + float(off))
+		if spot != Vector2.INF:
+			global_position = spot
+			return
+
+
+# 도착점 하나를 검사한다. 쓸 수 없으면 Vector2.INF
+func _blink_spot(px: float, tx: float) -> Vector2:
+	var half_w: float = body_size.x / 2.0
+	var room = get_parent()
+	# 1) 방 안쪽이어야 한다 (방 밖으로 나가면 바닥이 없어 끝없이 떨어진다)
+	if room != null and "width_px" in room and float(room.width_px) > 0.0:
+		if tx - half_w < 0.0 or tx + half_w > float(room.width_px):
+			return Vector2.INF
+	var space := get_world_2d().direct_space_state
+	var py: float = _player.global_position.y if _player != null else global_position.y
+	var eye_y: float = minf(py, global_position.y) - 8.0
+	# 2) 플레이어와 도착점 사이에 벽이 없어야 한다 (벽 너머로 넘어가지 않게)
+	var los := PhysicsRayQueryParameters2D.create(Vector2(px, eye_y), Vector2(tx, eye_y), 1)
+	if not space.intersect_ray(los).is_empty():
+		return Vector2.INF
+	# 3) 아래로 바닥을 찾아 그 위에 선다 (단단한 바닥만, 얇은 발판은 보스가 밟지 못한다)
+	var down := PhysicsRayQueryParameters2D.create(Vector2(tx, eye_y), Vector2(tx, eye_y + 900.0), 1)
+	var hit: Dictionary = space.intersect_ray(down)
+	if hit.is_empty():
+		return Vector2.INF
+	var ground_y: float = hit["position"].y
+	var target := Vector2(tx, ground_y - body_size.y / 2.0 - 1.0)
+	if hover > 0.0:
+		target.y -= hover
+	# 4) 몸이 벽·천장·계단에 겹치지 않아야 한다
+	if not _spot_free(target):
+		return Vector2.INF
+	return target
 
 
 func _spot_free(pos: Vector2) -> bool:
@@ -787,11 +838,7 @@ func _do_backstab() -> void:
 		return
 	var px: float = _player.global_position.x
 	var side := 1.0 if global_position.x < px else -1.0   # 지금 있는 쪽의 반대편
-	for off in [side * 70.0, -side * 70.0]:
-		var target := Vector2(px + off, global_position.y)
-		if _spot_free(target):
-			global_position = target
-			break
+	_blink_to(px, [side * 70.0, -side * 70.0])
 	facing = 1 if px > global_position.x else -1
 	velocity = Vector2.ZERO
 
