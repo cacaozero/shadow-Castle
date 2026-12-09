@@ -47,3 +47,6 @@
 - **보스**: 체력/쉬는 시간/연속 공격/분노 가속 수치를 `boss.gd` 맨 위 상수로 조절
 
 자세한 개발 과정은 [DEVLOG.md](DEVLOG.md) 를 보세요.
+
+
+> 새 세션/협업자용 인계 문서는 [CLAUDE.md](CLAUDE.md), 단계별 개발 기록은 [DEVLOG.md](DEVLOG.md)를 보세요.

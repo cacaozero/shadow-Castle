@@ -1,0 +1,47 @@
+# 그림자 성 (Shadow Castle) — 세션 인계 문서
+
+새 세션은 이 파일과 `DEVLOG.md`, `README.md`를 먼저 읽고 이어서 작업하세요.
+
+## 프로젝트
+- 4인 코옵 PC 2D 메트로바니아 (악마성 + 이스 + 테일즈), 다크 판타지 도트 스타일(현재는 코드로 그린 도형 플레이스홀더), 스팀 출시 목표
+- 엔진: Godot 4.7, GDScript. 사용자는 한국어 사용, 바이브 코딩(고도 에디터를 직접 다루지 않음)
+- 사용자 PC 프로젝트 경로: `C:\Users\USER\OneDrive\Desktop\sexfolder\goy\새-게임-프로젝트` (이 저장소와 같은 구조)
+
+## 작업 규칙
+- AI는 고도를 실행할 수 없음. 항상 "고도에서 실행해 보지 못했다"고 밝히고, 정적 검증만 함 (괄호 균형, 탭 들여쓰기, `:=` Variant 추론 위험)
+- GDScript는 **탭 들여쓰기**. Variant가 나오는 곳은 `:=` 대신 명시 타입 또는 타입 없는 `var`
+- 스크립트 파일 세트 고정: main.gd, player.gd, enemy.gd, boss.gd, room.gd, rooms_data.gd. 새 스크립트 파일은 만들지 않음
+- 고도 에디터에서 스크립트 탭이 열려 있으면 외부 변경을 이전 내용으로 덮어씀. 수정 후 "탭을 닫고 다시 불러오세요"라고 안내하고, 커밋 후 파일 크기로 반영 여부 확인
+- 사용자 설명은 한국어, 요청 하나씩 구현 후 간단히 보고
+
+## 구조
+- `scripts/rooms_data.gd`: 방 데이터 45개. 문자열 지도(48x22, 보스방 40폭). 문자: `#` 벽 `.` 빈칸 `P` 시작 `l/r` 가장자리 도착 `S` 저장 `W` 워프 `E/e/a` 적 `B` 보스 `g/G` 문 `M` 봉인 `L` 잠금 `b` 부서지는 벽 `C` 상자 `H` 조각 `D/J` 오브 `1`–`9` 문
+  - 방 키: name, kind("hub"), zone, enemy, boss, unlock, pos, exits, doors, chests, hints, intro, outro, map
+  - 월드는 뱀 모양 행 배치. 시작: room1(0,0) → tut1 → tut2 → rest0(허브) → tut3 → boss1(5,0)
+- `scripts/room.gd`: 방 그리기/충돌/안내문(`hints`)
+- `scripts/player.gd`: 캐릭터 4종, 아이템/장비/능력치, 원거리(RANGED), 콤보와 방향 전환
+- `scripts/enemy.gd`: 몬스터 종류(KINDS). `jumper: true`인 것만 점프 추격 (도적/구울/죄수/가고일)
+- `scripts/boss.gd`: 보스 AI와 8가지 스타일. 상단 튜닝 상수 HP_MULT 1.9, COOLDOWN_MULT 0.7, RECOVER_MULT, PHASE_TEMPO, CHAIN_CHANCE
+- `scripts/main.gd`: 게임 흐름, HUD, 지도(M), 상태창(Tab), 워프 메뉴, 인벤토리 UI(InvMenu/InvCanvas 내부 클래스)
+
+## 시스템 요약
+- 직업: 아르덴=기사(검/대검, 가죽/사슬, 방패 O), 보르크=전사(대검/도끼/둔기, 사슬/판금, 방패 O), 리젤=마법사(지팡이/완드, 천, 방패 X), 이안=도적(단검/검, 천/가죽, 방패 X)
+- 능력치: STR/CON/INT/MND/LCK. ATK=STR/2+무기, MAG=INT/2+무기, DEF=CON/2+직업+방어구, MDEF=MND/2, 치명타=min(0.3, LCK*0.004) 피해 x1.5, 드롭 확률=0.15+운*0.005
+- 장비 11칸: helmet, armor, pants, gloves, boots, ear1, ear2, ring1, ring2, weapon, shield. 양손 무기(hands=2)는 방패 칸 차단
+- 아이템 108종+ (`ITEMS`), 방어구는 재질 4 x 부위 5 x 3단계 자동 생성 (`cloth1_helmet`, `plate3_armor` ...)
+- 마법 피해(마법탄, 보스 비접지 투사체)는 MDEF 적용
+- 원거리(K): 아르덴 활, 보르크 투척 도끼, 리젤 마탄, 이안 단검. 오브 반지(lightning/flame/frost_orb) 착용 시 교체
+- 콤보 중 방향 전환: 타격 구간 이후 방향키 + 공격 입력 시 회전 (`_buffered_face`, `can_turn`)
+
+## 조작
+- P1: A/D 이동, Space 점프, J 공격, K 원거리, Shift 회피, E 상호작용, Q 전환, W/S, I 인벤토리
+- P2: 방향키, Ctrl, `.`, `,`, `/`, Enter, `]`, `[` 인벤토리
+- 패드: A 점프, X 공격, Y 특수, B 회피, RB 상호작용, LB 전환, R3 인벤토리, Start 지도
+- M 지도, Tab 상태창. 인벤토리: Q/E 캐릭터, Enter/J/A 착용, X/Del 버리기(두 번), T/Y 정렬
+
+## 미완료 / 다음 후보
+- HEART/서브웨폰 미구현
+- 진행·가방·워프 저장(파일 세이브) 없음
+- 도트 에셋, 사운드, 온라인 코옵 미구현
+- 사용자 플레이 후 밸런스 조정 (보스 난이도, 드롭률 등)
+- 오류 보고 시 줄 번호와 함께 받아 수정
