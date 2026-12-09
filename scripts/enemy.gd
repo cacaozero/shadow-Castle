@@ -8,6 +8,7 @@ signal died(spawn_position: Vector2)
 signal killed(pos: Vector2, xp: int)
 
 const SIZE := Vector2(28, 40)
+const RoomFx := preload("res://scripts/room.gd")   # pixelfx 이펙트 재생 (fx_ 로 시작하는 함수)
 const OBSTACLE_JUMP := -480.0
 const CLIMB_JUMP := -600.0
 
@@ -465,6 +466,7 @@ func take_damage(amount: int, knock: Vector2) -> void:
 		velocity = knock
 		stun = maxf(stun, 0.3)
 	flash = 0.12
+	RoomFx.fx_spawn_centered(get_parent(), "hit_spark", global_position, knock.x < 0.0)   # 맞은 자리 불꽃 (pixelfx)
 	if hp <= 0:
 		_die()
 
@@ -482,6 +484,7 @@ func _die() -> void:
 		return
 	died.emit(spawn_position)
 	killed.emit(global_position, xp_reward)
+	RoomFx.fx_spawn_at(get_parent(), "enemy_death", global_position + Vector2(0.0, SIZE.y / 2.0))   # 보랏빛 연기로 사라짐 (pixelfx)
 	queue_free()
 
 
@@ -627,6 +630,17 @@ class Bolt extends Node2D:
 	var radius: float = 0.0       # 0이면 화살 모양, 아니면 구슬
 	var gravity: float = 0.0
 	var homing: float = 0.0
+	var _fx = null   # pixelfx 탄 그림 (시트가 없으면 null 이고 아래 _draw 로 그린다)
+
+	func _ready() -> void:
+		if radius > 0.0:
+			_fx = RoomFx.fx_attach(self, "proj_orb", clampf(radius / 12.0, 0.6, 1.2))
+			if _fx != null:
+				_fx.self_modulate = color.lightened(0.25)
+		else:
+			_fx = RoomFx.fx_attach(self, "proj_arrow", 0.6)
+		if _fx != null:
+			_fx.rotation = velocity.angle()
 
 	func _physics_process(delta: float) -> void:
 		life -= delta
@@ -660,9 +674,13 @@ class Bolt extends Node2D:
 				p.take_damage(damage, Vector2(signf(velocity.x) * 200.0, -150.0), radius > 0.0 and gravity <= 0.0)  # 구슬 모양 마법탄은 마법 피해
 				queue_free()
 				return
+		if _fx != null:
+			_fx.rotation = velocity.angle()
 		queue_redraw()
 
 	func _draw() -> void:
+		if _fx != null:
+			return
 		if radius > 0.0:
 			draw_circle(Vector2.ZERO, radius, Color(color.r, color.g, color.b, 0.9))
 			draw_circle(Vector2.ZERO, radius * 0.5, Color(1, 1, 1, 0.9))
