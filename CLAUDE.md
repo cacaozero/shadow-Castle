@@ -15,10 +15,12 @@
 - 사용자 설명은 한국어, 요청 하나씩 구현 후 간단히 보고
 
 ## 구조
-- `scripts/rooms_data.gd`: 방 데이터 45개. 문자열 지도(48x22, 보스방 40폭). 문자: `#` 벽 `.` 빈칸 `P` 시작 `l/r` 가장자리 도착 `S` 저장 `W` 워프 `E/e/a` 적 `B` 보스 `g/G` 문 `M` 봉인 `L` 잠금 `b` 부서지는 벽 `C` 상자 `H` 조각 `D/J` 오브 `1`–`9` 문
-  - 방 키: name, kind("hub"), zone, enemy, boss, unlock, pos, exits, doors, chests, hints, intro, outro, map
+- `scripts/rooms_data.gd`: 방 데이터 45개. 문자열 지도(48x22, 보스방 40폭). 문자: `#` 벽 `.` 빈칸 `P` 시작 `l/r` 가장자리 도착 `S` 저장 `W` 워프 `E/e/a` 적 `B` 보스 `g/G` 문 `M` 봉인 `L` 잠금 `b` 부서지는 벽 `C` 상자 `H` 조각 `D/J` 오브 `1`–`9` 문 `=` 얇은 발판 `-` 난간 발판 `/` `\` 계단(지도 문자열에서는 `\\`) `f` 가짜 벽 `T` 숨겨진 상자(`secrets` 목록)
+  - 방 키: name, kind("hub"), zone, enemy, boss, unlock, pos, exits, doors, chests, secrets, hints, intro, outro, map
   - 월드는 뱀 모양 행 배치. 시작: room1(0,0) → tut1 → tut2 → rest0(허브) → tut3 → boss1(5,0)
 - `scripts/room.gd`: 방 그리기/충돌/안내문(`hints`)
+  - 얇은 발판은 충돌 층 8(한쪽 방향), 플레이어·적 collision_mask = 1|8. 플레이어는 S+점프로 발판 아래로 내려감(`_drop_time`). 계단은 45도 쐐기 다각형(층 1), floor_max_angle 50도·floor_snap 18
+  - 점프 높이 약 120px(3.75칸): 발판끼리 세로 3칸, 가로 4칸 이내로 배치. 보스방에는 발판을 넣지 않음
 - `scripts/player.gd`: 캐릭터 4종, 아이템/장비/능력치, 원거리(RANGED), 콤보와 방향 전환
 - `scripts/enemy.gd`: 몬스터 종류(KINDS). `jumper: true`인 것만 점프 추격 (도적/구울/죄수/가고일)
 - `scripts/boss.gd`: 보스 AI와 8가지 스타일. 상단 튜닝 상수 HP_MULT 1.9, COOLDOWN_MULT 0.7, RECOVER_MULT, PHASE_TEMPO, CHAIN_CHANCE

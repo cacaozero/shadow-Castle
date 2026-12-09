@@ -617,6 +617,8 @@ func _on_pickup_collected(pk, who) -> void:
 					msg = "Bag full - left %s behind" % PlayerScript.ITEMS[pk.id]["name"]
 	if pk.key != "":
 		_collected[pk.key] = true
+		if String(pk.key).contains(":T") and msg != "":
+			msg = "Secret found!  " + msg   # 숨겨진 상자 (가짜 벽 / 부서지는 벽 / 계단 아래)
 	if msg != "":
 		_show_message(_tag(who.player_id) + msg)
 

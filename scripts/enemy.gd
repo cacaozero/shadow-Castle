@@ -133,7 +133,9 @@ func _ready() -> void:
 
 	add_to_group("enemies")
 	collision_layer = 4  # 적
-	collision_mask = 1   # 땅과만 충돌
+	collision_mask = 1 | 8   # 땅과 얇은 발판(8)만 충돌
+	floor_max_angle = deg_to_rad(50.0)   # 계단(45도)을 걸어 오를 수 있게
+	floor_snap_length = 18.0
 
 	var shape := CollisionShape2D.new()
 	var rect := RectangleShape2D.new()
@@ -421,7 +423,11 @@ func _wall_ahead(dir: float) -> bool:
 func _ground_ahead(dir: float) -> bool:
 	var from := global_position + Vector2(signf(dir) * (SIZE.x / 2.0 + 6.0), SIZE.y / 2.0 - 2.0)
 	var q := PhysicsRayQueryParameters2D.create(from, from + Vector2(0.0, 26.0), 1)
-	return not get_world_2d().direct_space_state.intersect_ray(q).is_empty()
+	if not get_world_2d().direct_space_state.intersect_ray(q).is_empty():
+		return true
+	# 얇은 발판(한쪽 방향 충돌)은 광선에 잡히지 않을 수 있어서, 몸을 한 칸 앞으로 옮겨 아래로 움직여 보는 시험으로 확인한다
+	var ahead: Transform2D = global_transform.translated(Vector2(signf(dir) * (SIZE.x + 6.0), 0.0))
+	return test_move(ahead, Vector2(0.0, 26.0))
 
 
 func _head_clear() -> bool:

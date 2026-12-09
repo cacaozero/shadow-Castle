@@ -5,6 +5,8 @@ extends Node2D
 signal wall_broken(key: String)
 
 const TILE := 32
+const PLATFORM_LAYER := 8      # 얇은 발판(= -)의 충돌 층. 플레이어/적의 collision_mask 에 들어 있고, 플레이어는 S+점프로 잠깐 빼서 내려간다
+const PLATFORM_THICK := 12.0   # 얇은 발판 충돌 두께(px)
 
 # 구역별 색 (1~8구역)
 const PALETTES := [
@@ -66,6 +68,11 @@ var _ability_shapes: Dictionary = {"seal_break": [], "key": []}
 var _boss_cleared: bool = false
 var _chest_items: Array = []
 var _chest_count: int = 0
+var _secret_items: Array = []     # 숨겨진 상자(T)에서 나오는 아이템 ("secrets" 목록 순서대로)
+var _secret_count: int = 0
+var platform_runs: Array = []     # 얇은 발판 줄 {r, c0, c1, rail}
+var stair_chains: Array = []      # 계단 {dir(1=오른쪽으로 올라감, -1=왼쪽), poly(쐐기 다각형), steps:[Vector2i]}
+var fake_tiles: Dictionary = {}   # 가짜 벽 칸 Vector2i -> 드러났는지(bool)
 var _shard_count: int = 0
 
 
@@ -84,6 +91,7 @@ func setup(id: String, data: Dictionary, cleared: bool = false) -> void:
 	unlock_char = data.get("unlock", "")
 	enemy_variant = data.get("enemy", "grunt")
 	_chest_items = data.get("chests", [])
+	_secret_items = data.get("secrets", [])
 	var zinfo: Dictionary = ZONE_ENEMIES.get(zone, ZONE_ENEMIES[1])
 	var zpool: Array = zinfo["pool"]
 	enemy_variant = String(zpool[1]) if zpool.size() > 1 else String(zpool[0])   # 보스가 부르는 졸개
@@ -96,6 +104,8 @@ func _ready() -> void:
 	height_px = float(rows * TILE)
 	_parse()
 	_build_collision()
+	_build_platforms()
+	_build_stairs()
 	_build_gates()
 	_build_breakables()
 	set_ability_gates(abilities)
@@ -160,6 +170,15 @@ func _parse() -> void:
 					pickup_spawns.append({"kind": "shard", "id": "shard", "pos": Vector2(center.x, center.y + 4.0),
 						"key": "%s:H%d" % [room_id, _shard_count]})
 					_shard_count += 1
+				"f":
+					fake_tiles[Vector2i(c, r)] = false
+				"T":
+					# 숨겨진 상자: 일반 상자와 따로 세어서 기존 상자 번호(세이브 기록)가 바뀌지 않게 한다
+					if _secret_count < _secret_items.size():
+						pickup_spawns.append({"kind": "chest", "id": _secret_items[_secret_count],
+							"pos": Vector2(c * TILE + TILE / 2.0, (r + 1) * TILE - 14.0),
+							"key": "%s:T%d" % [room_id, _secret_count]})
+					_secret_count += 1
 				"C":
 					if _chest_count < _chest_items.size():
 						pickup_spawns.append({"kind": "chest", "id": _chest_items[_chest_count],
@@ -197,6 +216,82 @@ func _build_collision() -> void:
 				var sr: int = open[key]
 				_add_block(Rect2(sx * TILE, sr * TILE, sl * TILE, (r - sr) * TILE))
 				open.erase(key)
+
+
+# 얇은 발판(= 난간 발판 -): 가로로 이어진 칸을 하나로 합쳐 한쪽 방향 충돌체를 만든다.
+# 아래에서는 점프로 통과하고 위에서는 밟을 수 있다. 플레이어는 S+점프로 잠깐 충돌을 꺼서 아래로 내려간다.
+func _build_platforms() -> void:
+	for r in range(map.size()):
+		var line: String = map[r]
+		var c := 0
+		while c < line.length():
+			var ch: String = line[c]
+			if ch == "=" or ch == "-":
+				var start := c
+				var rail := false
+				while c < line.length() and (line[c] == "=" or line[c] == "-"):
+					if line[c] == "-":
+						rail = true
+					c += 1
+				platform_runs.append({"r": r, "c0": start, "c1": c - 1, "rail": rail})
+				var body := StaticBody2D.new()
+				body.collision_layer = PLATFORM_LAYER
+				body.collision_mask = 0
+				body.position = Vector2((start + c) * TILE / 2.0, r * TILE + PLATFORM_THICK / 2.0)
+				var shape := CollisionShape2D.new()
+				var box := RectangleShape2D.new()
+				box.size = Vector2((c - start) * TILE, PLATFORM_THICK)
+				shape.shape = box
+				shape.one_way_collision = true
+				shape.one_way_collision_margin = 6.0
+				body.add_child(shape)
+				add_child(body)
+			else:
+				c += 1
+
+
+func _map_ch(r: int, c: int) -> String:
+	if r < 0 or r >= map.size():
+		return "#"
+	var line: String = map[r]
+	if c < 0 or c >= line.length():
+		return "#"
+	return line[c]
+
+
+# 계단(/ 와 \): 비스듬히 이어진 칸을 한 줄로 묶어 경사면(쐐기 모양 단단한 벽)을 만든다.
+# 맨 아래 칸의 바닥 높이에서 시작해 맨 위 칸의 윗변까지 45도로 올라간다. 계단 아래는 막혀 있다.
+func _build_stairs() -> void:
+	for r in range(map.size()):
+		var line: String = map[r]
+		for c in range(line.length()):
+			var ch: String = line[c]
+			if ch != "/" and ch != "\\":
+				continue
+			var d: int = 1 if ch == "/" else -1
+			if _map_ch(r + 1, c - d) == ch:
+				continue   # 맨 아래 칸에서만 시작한다
+			var steps: Array = []
+			var rr := r
+			var cc := c
+			while _map_ch(rr, cc) == ch:
+				steps.append(Vector2i(cc, rr))
+				rr -= 1
+				cc += d
+			var n: int = steps.size()
+			var base_y: float = float((r + 1) * TILE)
+			var top_y: float = float((r - n + 1) * TILE)
+			var x0: float = float(c * TILE) if d == 1 else float((c + 1) * TILE)
+			var x1: float = x0 + float(d * n * TILE)
+			var poly := PackedVector2Array([Vector2(x0, base_y), Vector2(x1, top_y), Vector2(x1, base_y)])
+			if d == -1:
+				poly = PackedVector2Array([Vector2(x0, base_y), Vector2(x1, base_y), Vector2(x1, top_y)])
+			stair_chains.append({"dir": d, "poly": poly, "steps": steps})
+			var body := StaticBody2D.new()
+			var cp := CollisionPolygon2D.new()
+			cp.polygon = poly
+			body.add_child(cp)
+			add_child(body)
 
 
 # 문(g, G)과 능력 문(M, L)에 충돌체를 만들어 두고, 켜고 끄는 방식으로 열고 닫는다
@@ -283,13 +378,24 @@ func _draw() -> void:
 	for r in range(map.size()):
 		var line: String = map[r]
 		for c in range(line.length()):
-			if line[c] == "#":
+			var wall_ch: bool = line[c] == "#"
+			if line[c] == "f":
+				# 가짜 벽: 드러나기 전에는 진짜 벽과 똑같이 보이고, 드러나면 희미한 윤곽만 남는다
+				if bool(fake_tiles.get(Vector2i(c, r), false)):
+					draw_rect(Rect2(c * TILE, r * TILE, TILE, TILE), Color(pal["tile"].r, pal["tile"].g, pal["tile"].b, 0.22))
+				else:
+					wall_ch = true
+			if wall_ch:
 				var rect := Rect2(c * TILE, r * TILE, TILE, TILE)
 				draw_rect(rect, pal["tile"])
 				draw_rect(rect, pal["line"], false, 1.0)
-				var above_empty: bool = (r == 0) or ((map[r - 1] as String)[c] != "#")
+				var above_ch: String = "#" if r == 0 else (map[r - 1] as String)[c]
+				var above_empty: bool = above_ch != "#" and above_ch != "f"
 				if above_empty:
 					draw_rect(Rect2(c * TILE, r * TILE, TILE, 4), pal["edge"])
+
+	_draw_platforms(pal)
+	_draw_stairs(pal)
 
 	# 보스 문 (닫히면 쇠창살, 열리면 희미한 윤곽)
 	for side in ["left", "right"]:
@@ -328,6 +434,98 @@ func _draw() -> void:
 			Vector2(s.x, s.y - 10.0), Vector2(s.x + 10.0, s.y + 8.0),
 			Vector2(s.x, s.y + 26.0), Vector2(s.x - 10.0, s.y + 8.0),
 		]), Color(0.5, 0.8, 1.0))
+
+
+# 얇은 발판: 나무 널빤지와 받침대. 난간 발판(-)은 위에 난간을 그린다
+func _draw_platforms(pal: Dictionary) -> void:
+	var plank: Color = (pal["edge"] as Color).darkened(0.15)
+	var dark: Color = pal["line"]
+	var edge: Color = pal["edge"]
+	var rail_col: Color = Color(edge.r, edge.g, edge.b, 0.85)
+	for run in platform_runs:
+		var r: int = int(run["r"])
+		var c0: int = int(run["c0"])
+		var c1: int = int(run["c1"])
+		var x0: float = float(c0 * TILE)
+		var x1: float = float((c1 + 1) * TILE)
+		var y: float = float(r * TILE)
+		# 받침대 (두 칸마다 짧은 버팀목)
+		var k: int = c0
+		while k <= c1:
+			var bx: float = float(k * TILE) + 13.0
+			draw_colored_polygon(PackedVector2Array([Vector2(bx, y + 10.0), Vector2(bx + 6.0, y + 10.0), Vector2(bx + 3.0, y + 22.0)]), dark.lightened(0.1))
+			k += 2
+		draw_rect(Rect2(x0, y, x1 - x0, 9.0), plank)
+		draw_rect(Rect2(x0, y + 9.0, x1 - x0, 3.0), dark)
+		for i in range(c1 - c0 + 2):
+			draw_line(Vector2(x0 + float(i * TILE), y + 1.0), Vector2(x0 + float(i * TILE), y + 8.0), dark, 1.0)
+		if bool(run["rail"]):
+			# 난간: 위 손잡이 + 짧은 기둥들
+			draw_line(Vector2(x0, y - 20.0), Vector2(x1, y - 20.0), rail_col, 3.0)
+			var px: float = x0 + 2.0
+			while px <= x1 - 2.0:
+				draw_line(Vector2(px, y - 20.0), Vector2(px, y), rail_col, 2.0)
+				px += 12.0
+			draw_rect(Rect2(x0, y - 24.0, 5.0, 24.0), rail_col)
+			draw_rect(Rect2(x1 - 5.0, y - 24.0, 5.0, 24.0), rail_col)
+
+
+# 계단: 돌로 채운 쐐기 위에 계단 모양 디딤돌과 비스듬한 난간
+func _draw_stairs(pal: Dictionary) -> void:
+	var stone: Color = (pal["tile"] as Color).darkened(0.12)
+	var tread: Color = pal["edge"]
+	var line_col: Color = pal["line"]
+	var rail_col: Color = Color(tread.r, tread.g, tread.b, 0.8)
+	for ch_data in stair_chains:
+		var poly: PackedVector2Array = ch_data["poly"]
+		var d: int = int(ch_data["dir"])
+		draw_colored_polygon(poly, stone)
+		var base_y: float = poly[0].y
+		var steps: Array = ch_data["steps"]
+		for t in steps:
+			var tile: Vector2i = t
+			for k in range(2):
+				# 한 칸에 디딤돌 두 개 (경사면 높이의 가운데에 맞춘다)
+				var sx: float = float(tile.x * TILE) + (float(k) * 16.0 if d == 1 else float(1 - k) * 16.0)
+				var top: float = float((tile.y + 1) * TILE) - (float(k) * 16.0 + 8.0)
+				draw_rect(Rect2(sx, top, 16.0, base_y - top), stone)
+				draw_rect(Rect2(sx, top, 16.0, 3.0), tread)
+				draw_line(Vector2(sx, top), Vector2(sx, top + 16.0), line_col, 1.0)
+		# 난간: 경사면 위 22px 높이의 손잡이와 기둥
+		var lo: Vector2 = poly[0]
+		var hi: Vector2 = poly[1] if d == 1 else poly[2]
+		draw_line(lo + Vector2(0, -22.0), hi + Vector2(0, -22.0), rail_col, 3.0)
+		var n: int = steps.size()
+		for i in range(n + 1):
+			var p: Vector2 = lo.lerp(hi, float(i) / float(maxi(n, 1)))
+			draw_line(p, p + Vector2(0, -22.0), rail_col, 2.0)
+
+
+# 가짜 벽: 플레이어가 닿으면 이어진 가짜 벽 칸이 모두 드러난다
+func _check_fake_walls() -> void:
+	for p in get_tree().get_nodes_in_group("players"):
+		var lp: Vector2 = to_local(p.global_position)
+		var pc: int = int(floor(lp.x / TILE))
+		var pr: int = int(floor(lp.y / TILE))
+		for dr in range(-1, 2):
+			for dc in range(-1, 2):
+				var t := Vector2i(pc + dc, pr + dr)
+				if fake_tiles.has(t) and not bool(fake_tiles[t]):
+					var near := Rect2(t.x * TILE - 6, t.y * TILE - 6, TILE + 12, TILE + 12)
+					if near.has_point(lp):
+						_reveal_fake(t)
+
+
+func _reveal_fake(start: Vector2i) -> void:
+	var stack: Array = [start]
+	while stack.size() > 0:
+		var t: Vector2i = stack.pop_back()
+		if not fake_tiles.has(t) or bool(fake_tiles[t]):
+			continue
+		fake_tiles[t] = true
+		for o in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+			stack.append(t + o)
+	queue_redraw()
 
 
 # ---------------------------------------------------------------- 부술 수 있는 벽 (보르크의 힘으로 부순다)
@@ -373,6 +571,8 @@ class Breakable extends StaticBody2D:
 
 # ---------------------------------------------------------------- 세이브 룸 / 워프 룸 장식
 func _process(delta: float) -> void:
+	if not fake_tiles.is_empty():
+		_check_fake_walls()
 	if kind != "" or boss_id != "" or not door_stands.is_empty():
 		_t += delta
 		queue_redraw()

@@ -542,6 +542,8 @@ const TAP_TIME := 0.25              # 방향키를 누른 직후 이 시간 안�
 const BUFFER_TIME := 0.15           # 공격 입력 선행
 const ASSIST_RANGE := 160.0         # 공격 시작 시 이 거리 안의 적 쪽으로 자동으로 돌아봄
 const COMBO_TIMEOUT := 1.5          # 이 시간 동안 못 맞히면 콤보가 끊긴다
+const PLATFORM_LAYER := 8           # 얇은 발판 충돌 층 (room.gd 와 같은 값)
+const DROP_TIME := 0.22             # S+점프로 발판 아래로 내려갈 때 발판 충돌을 꺼 두는 시간
 
 var hp: int = 100
 var max_hp: int = 100
@@ -558,6 +560,7 @@ var xp: int = 0
 var energy: int = 0
 var mp: int = 50
 var combo_count: int = 0
+var _drop_time: float = 0.0   # 발판 아래로 내려가는 중 남은 시간
 var facing: int = 1
 var equipment: Dictionary = {}   # 지금 캐릭터의 장비 (GEAR 보관함과 같은 사전)
 var abilities: Dictionary = {"dash": false, "double_jump": false, "air_dash": false, "glide": false, "seal_break": false, "key": false}
@@ -630,7 +633,11 @@ func _ready() -> void:
 
 	add_to_group("players")
 	collision_layer = 2  # 플레이어
-	collision_mask = 1   # 땅과만 충돌 (적과는 겹쳐서 지나감)
+	collision_mask = 1 | PLATFORM_LAYER   # 땅과 얇은 발판만 충돌 (적과는 겹쳐서 지나감)
+	# 계단(45도 경사)을 걸어 오르내릴 수 있게: 바닥으로 보는 각도를 조금 넉넉하게, 내려갈 때 경사면에 붙어 있게
+	floor_max_angle = deg_to_rad(50.0)
+	floor_snap_length = 18.0
+	floor_constant_speed = true
 
 	if not CHARS.has(char_id):
 		char_id = "arden"
@@ -746,6 +753,11 @@ func _add_key_action(action: StringName, keycode: int) -> void:
 func _physics_process(delta: float) -> void:
 	stun = maxf(stun - delta, 0.0)
 	invincible = maxf(invincible - delta, 0.0)
+	# 발판에서 내려가는 중: 잠깐 지나면 다시 발판을 밟을 수 있다
+	if _drop_time > 0.0:
+		_drop_time -= delta
+		if _drop_time <= 0.0:
+			collision_mask = 1 | PLATFORM_LAYER
 	parry_time = maxf(parry_time - delta, 0.0)
 	guard_time = maxf(guard_time - delta, 0.0)
 	_wall_lock = maxf(_wall_lock - delta, 0.0)
@@ -876,6 +888,14 @@ func _physics_process(delta: float) -> void:
 		_wall_lock = 0.18
 		facing = 1 if get_wall_normal().x > 0.0 else -1
 		_jump_buffer = 0.0
+	elif has_input and _jump_buffer > 0.0 and is_on_floor() and Input.is_action_pressed(_act_down) and _on_platform():
+		# 얇은 발판 위에서 S(아래) + 점프: 발판을 뚫고 아래로 내려간다
+		_drop_time = DROP_TIME
+		collision_mask = 1
+		position.y += 2.0
+		velocity.y = maxf(velocity.y, 60.0)
+		_jump_buffer = 0.0
+		_coyote = 0.0
 	elif has_input and _jump_buffer > 0.0 and _coyote > 0.0:
 		velocity.y = jump_velocity * jump_mult
 		_jump_buffer = 0.0
@@ -915,6 +935,17 @@ func _physics_process(delta: float) -> void:
 			queue_redraw()
 
 	move_and_slide()
+
+
+# 지금 밟고 있는 것이 얇은 발판인지 (마지막 이동에서 부딪힌 바닥 중 발판 층이 있으면)
+func _on_platform() -> bool:
+	for i in range(get_slide_collision_count()):
+		var col: KinematicCollision2D = get_slide_collision(i)
+		var obj: Object = col.get_collider()
+		if obj is CollisionObject2D and col.get_normal().y < -0.5:
+			if ((obj as CollisionObject2D).collision_layer & PLATFORM_LAYER) != 0:
+				return true
+	return false
 
 
 # 방향키를 누르고 있으면 그 방향으로, 아니면 뒤로 물러나며 회피한다
