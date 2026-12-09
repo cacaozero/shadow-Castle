@@ -604,6 +604,10 @@ var _wall_lock: float = 0.0
 var _parry_damage: int = 20
 var _sp_cd: Dictionary = {}
 var _mp_acc: float = 0.0
+var _spr: Sprite2D = null        # 도트 스프라이트 (시트가 있으면 도형 대신 사용)
+var _spr_char: String = ""
+var _anim_t: float = 0.0
+var _shoot_pose: float = 0.0     # 원거리 발사 자세를 보여 줄 남은 시간
 var _act_left: StringName
 var _act_right: StringName
 var _act_jump: StringName
@@ -755,6 +759,7 @@ func _add_key_action(action: StringName, keycode: int) -> void:
 
 # ---------------------------------------------------------------- 매 프레임
 func _physics_process(delta: float) -> void:
+	_update_sprite(delta)
 	stun = maxf(stun - delta, 0.0)
 	invincible = maxf(invincible - delta, 0.0)
 	# 발판에서 내려가는 중: 잠깐 지나면 다시 발판을 밟을 수 있다
@@ -1318,6 +1323,7 @@ func _try_special(which: String) -> void:
 
 # 탄 발사. special이면 sp 딕셔너리(damage는 이미 계산됨), 기본 공격이면 proj 딕셔너리를 쓴다.
 func _spawn_proj(p: Dictionary, dmg: int, special: bool) -> void:
+	_shoot_pose = 0.25
 	var w := Wave.new()
 	w.shooter = self
 	w.velocity = Vector2(facing * float(p["speed"]), 0.0)
@@ -1659,21 +1665,91 @@ func restore_full() -> void:
 	mp_changed.emit(mp, max_mp)
 
 
-# ---------------------------------------------------------------- 그리기 (임시 도형, 나중에 도트 스프라이트로 교체)
-func _draw() -> void:
-	# 회피 중 잔상
-	if dodge_time > 0.0:
-		for i in range(1, 3):
-			var off := -_dodge_dir * 16.0 * float(i)
-			var ghost := Color(1, 1, 1, 0.18 / float(i))
-			draw_rect(Rect2(off - 10.0, -8.0, 20.0, 22.0), ghost)
-			draw_circle(Vector2(off, -18.0), 10.0, ghost)
+# ---------------------------------------------------------------- 도트 스프라이트
+# assets/sprites/player_<캐릭터>.png 가 있으면 도형 대신 그린다 (tools/make_sprites.py 로 생성)
+# 시트: 48x48 프레임, 6열 x 7행. 그림은 오른쪽을 보고, 2배로 키워 그린다
+# 행: 0 서기(4) 1 달리기(6) 2 점프(오름/내림) 3 공격(4) 4 맞음(2) 5 구르기(4) 6 원거리(2)
+const SPRITE_COLS := 6
+const SPRITE_ROWS := 7
 
-	draw_rect(Rect2(-9, 12, 8, 16), body_color)
-	draw_rect(Rect2(1, 12, 8, 16), body_color)
-	draw_rect(Rect2(-10, -8, 20, 22), body_color.darkened(0.15))
-	draw_circle(Vector2(0, -18), 10.0, body_color)
-	draw_rect(Rect2(facing * 4 - 1.5, -20, 3, 3), Color(0.1, 0.1, 0.15))
+
+func _update_sprite(delta: float) -> void:
+	_anim_t += delta
+	_shoot_pose = maxf(_shoot_pose - delta, 0.0)
+	if _spr_char != char_id:
+		_spr_char = char_id
+		var path := "res://assets/sprites/player_%s.png" % char_id
+		if ResourceLoader.exists(path):
+			if _spr == null:
+				_spr = Sprite2D.new()
+				_spr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+				_spr.scale = Vector2(2.0, 2.0)
+				_spr.show_behind_parent = true   # 베기 궤적 같은 효과는 그림 위에
+				add_child(_spr)
+			_spr.texture = load(path)
+			_spr.hframes = SPRITE_COLS
+			_spr.vframes = SPRITE_ROWS
+		elif _spr != null:
+			_spr.queue_free()
+			_spr = null
+		queue_redraw()
+	if _spr == null:
+		return
+	var row := 0
+	var col := 0
+	if dodge_time > 0.0:
+		row = 5
+		col = int(_anim_t * 16.0) % 4
+	elif stun > 0.0:
+		row = 4
+		col = 0 if stun > 0.12 else 1
+	elif attacking and atk_kind == "plunge":
+		row = 3
+		col = 2
+	elif attacking:
+		var t := atk_time
+		var a0: float = float(atk_data.get("active_start", 0.0))
+		var a1: float = float(atk_data.get("active_end", 0.0))
+		row = 3
+		if t < a0:
+			col = 0
+		elif t < (a0 + a1) * 0.5:
+			col = 1
+		elif t <= a1 + 0.04:
+			col = 2
+		else:
+			col = 3
+	elif _shoot_pose > 0.0:
+		row = 6
+		col = 0 if _shoot_pose > 0.12 else 1
+	elif not is_on_floor():
+		row = 2
+		col = 0 if velocity.y < 0.0 else 1
+	elif absf(velocity.x) > 20.0:
+		row = 1
+		col = int(_anim_t * 12.0) % 6
+	else:
+		col = int(_anim_t * 5.0) % 4
+	_spr.frame = row * SPRITE_COLS + col
+	_spr.flip_h = facing < 0
+
+
+# ---------------------------------------------------------------- 그리기 (효과와, 스프라이트가 없을 때의 임시 도형)
+func _draw() -> void:
+	if _spr == null:
+		# 회피 중 잔상
+		if dodge_time > 0.0:
+			for i in range(1, 3):
+				var off := -_dodge_dir * 16.0 * float(i)
+				var ghost := Color(1, 1, 1, 0.18 / float(i))
+				draw_rect(Rect2(off - 10.0, -8.0, 20.0, 22.0), ghost)
+				draw_circle(Vector2(off, -18.0), 10.0, ghost)
+
+		draw_rect(Rect2(-9, 12, 8, 16), body_color)
+		draw_rect(Rect2(1, 12, 8, 16), body_color)
+		draw_rect(Rect2(-10, -8, 20, 22), body_color.darkened(0.15))
+		draw_circle(Vector2(0, -18), 10.0, body_color)
+		draw_rect(Rect2(facing * 4 - 1.5, -20, 3, 3), Color(0.1, 0.1, 0.15))
 
 	# 테스트용 무적 표시: 금색 테두리와 머리 위 글자
 	if god_mode:
@@ -1683,8 +1759,11 @@ func _draw() -> void:
 			_god_font.font_names = PackedStringArray(["Malgun Gothic", "Apple SD Gothic Neo", "Noto Sans CJK KR", "NanumGothic", "sans-serif"])
 		draw_string(_god_font, Vector2(-30, -40), "무적", HORIZONTAL_ALIGNMENT_CENTER, 60.0, 14, Color(1.0, 0.85, 0.2))
 
-	# 캐릭터 구분용 장식
-	match char_id:
+	# 캐릭터 구분용 장식 (스프라이트가 없을 때만)
+	var deco := char_id if _spr == null else ""
+	match deco:
+		"":
+			pass
 		"borg":
 			draw_rect(Rect2(-14, -10, 28, 6), body_color.lightened(0.2))      # 넓은 어깨 갑옷
 			draw_rect(Rect2(-12, -30, 4, 6), Color(0.9, 0.85, 0.7))           # 뿔

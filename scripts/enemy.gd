@@ -100,6 +100,9 @@ var _burst_left: int = 0
 var _burst_t: float = 0.0
 var _burst_idx: int = 0
 var _t: float = 0.0
+var _spr: Sprite2D = null        # 도트 스프라이트 (시트가 있으면 도형 대신 사용)
+var _pose_atk: float = 0.0       # 공격 동작을 보여 줄 남은 시간
+var _near_x: float = 9999.0      # 가장 가까운 플레이어까지 가로 거리
 
 
 func _ready() -> void:
@@ -142,6 +145,7 @@ func _ready() -> void:
 	rect.size = SIZE
 	shape.shape = rect
 	add_child(shape)
+	_setup_sprite()
 
 
 func _physics_process(delta: float) -> void:
@@ -165,6 +169,8 @@ func _physics_process(delta: float) -> void:
 		velocity.y += gravity * delta
 
 	var player = _find_player()
+	_near_x = absf(player.global_position.x - global_position.x) if player != null else 9999.0
+	_pose_atk = maxf(_pose_atk - delta, 0.0)
 
 	if stun > 0.0:
 		velocity.x = move_toward(velocity.x, 0.0, 900.0 * delta)
@@ -209,6 +215,7 @@ func _physics_process(delta: float) -> void:
 		else:
 			patrol_dir = -patrol_dir
 
+	_update_sprite()
 	queue_redraw()
 
 
@@ -386,6 +393,7 @@ func _update_burst(delta: float) -> void:
 
 func _fire_one() -> void:
 	RoomFx.sfx("shoot", 0.8, -8.0)   # 효과음 (적이 쏘는 소리는 작게)
+	_pose_atk = 0.3
 	var sh: Dictionary = cfg["shot"]
 	var b := Bolt.new()
 	b.position = global_position + Vector2(facing * 18.0, -4.0)
@@ -497,7 +505,61 @@ func _die() -> void:
 	queue_free()
 
 
-# ---------------------------------------------------------------- 그리기 (임시 도형)
+# ---------------------------------------------------------------- 도트 스프라이트
+# assets/sprites/enemy_<종류>.png 가 있으면 도형 대신 그린다 (tools/make_sprites.py 로 생성)
+# 시트: 48x48 프레임, 4열 x 4행 (걷기 4, 예고 2, 공격 2, 맞음 1). 그림은 오른쪽을 본다
+const SPRITE_COLS := 4
+const SPRITE_ROWS := 4
+
+
+func _setup_sprite() -> void:
+	var path := "res://assets/sprites/enemy_%s.png" % variant
+	if not ResourceLoader.exists(path):
+		return
+	_spr = Sprite2D.new()
+	_spr.texture = load(path)
+	_spr.hframes = SPRITE_COLS
+	_spr.vframes = SPRITE_ROWS
+	_spr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_spr.scale = Vector2(2.0, 2.0)
+	_spr.show_behind_parent = true   # 체력 바와 느낌표는 그림 위에
+	add_child(_spr)
+
+
+func _update_sprite() -> void:
+	if _spr == null:
+		return
+	var row := 0
+	var col := 0
+	if stun > 0.0:
+		row = 3
+	elif _wind > 0.0:
+		row = 1
+		col = int(_t * 10.0) % 2
+	elif _pose_atk > 0.0 or _burst_left > 0 or _dash_t > 0.0:
+		row = 2
+		col = 0 if _pose_atk > 0.15 or _dash_t > 0.0 else 1
+	elif _ranged and _chasing and _shoot_cd < 0.35:
+		row = 1   # 활시위를 당기는 모습
+		col = int(_t * 10.0) % 2
+	elif not _ranged and _chasing and _near_x < 46.0:
+		row = 2   # 붙어서 휘두르기
+		col = int(_t * 6.0) % 2
+	elif absf(velocity.x) > 5.0:
+		col = int(_t * 8.0) % 4
+	_spr.frame = row * SPRITE_COLS + col
+	_spr.flip_h = facing < 0
+	var m := Color(1, 1, 1)
+	if elite:
+		m = Color(1.25, 1.15, 0.9)
+	if flash > 0.0:
+		m = Color(2.6, 2.6, 2.6)
+	elif _wind > 0.0:
+		m = m.lightened(0.2 + 0.15 * sin(_t * 40.0))
+	_spr.self_modulate = m
+
+
+# ---------------------------------------------------------------- 그리기 (임시 도형, 스프라이트가 없는 종류만)
 func _draw() -> void:
 	var tint: Color = cfg.get("tint", Color(0.7, 0.2, 0.25))
 	if elite:
@@ -508,7 +570,10 @@ func _draw() -> void:
 	if winding:
 		col = col.lightened(0.35 + 0.2 * sin(_t * 40.0))
 
-	match shape_kind:
+	var shape_name := shape_kind if _spr == null else "sprite"
+	match shape_name:
+		"sprite":
+			pass   # 몸은 _spr 이 그린다
 		"rogue":
 			draw_rect(Rect2(-10, -8, 20, 28), col)
 			draw_colored_polygon(PackedVector2Array([Vector2(-12, -8), Vector2(12, -8), Vector2(8, -22), Vector2(f * 2.0, -28), Vector2(-8, -22)]), col.darkened(0.25))
