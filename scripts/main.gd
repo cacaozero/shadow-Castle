@@ -8,6 +8,8 @@ const RoomsData := preload("res://scripts/rooms_data.gd")
 const BossScript := preload("res://scripts/boss.gd")
 
 const START_ROOM := "room1"
+const SAVE_PATH := "user://savegame.json"   # 세이브 파일 (윈도우: %APPDATA%/Godot/app_userdata/<프로젝트 이름>/)
+const SAVE_VERSION := 1
 const MAX_PLAYERS := 4
 const REVIVE_TIME := 3.0          # 쓰러진 동료가 되살아나기까지 시간
 const ENEMY_HP_PER_EXTRA := 0.5   # 인원이 1명 늘 때마다 적 체력이 늘어나는 비율
@@ -76,6 +78,8 @@ const BAG_MAX := 48
 var _map_view = null
 var _visited: Dictionary = {}    # 들어가 본 방 (지도에 표시된다)
 var _warp_block_until: int = 0   # 메뉴를 닫은 직후 바로 다시 열리지 않게
+var _loaded_p1: Dictionary = {}  # 세이브 파일에서 읽은 1번 플레이어 정보 (캐릭터, 레벨, 경험치)
+var _new_game_confirm_until: int = 0  # F9를 한 번 더 누르면 새 게임
 
 
 func _ready() -> void:
@@ -107,7 +111,22 @@ func _ready() -> void:
 	add_child(_map_view)
 	_map_view.build(_font)
 
-	_spawn_player(1)
+	# 장비 보관함은 static 이라 장면을 다시 불러와도 남는다. 새로 시작할 때 비운다
+	PlayerScript.GEAR.clear()
+	var continued := _read_save_file()
+	var p1 = _spawn_player(1)
+	_shard_label.text = "Shadow Shards  %d / %d" % [_shards, SHARD_TOTAL]
+	if continued:
+		_apply_p1_save(p1)
+		_load_room(_save_room_id, "P")
+		_place_players(_save_pos)
+		var alive: Array = _alive()
+		if alive.size() > 0:
+			_update_camera(alive)
+		cam.reset_smoothing()
+		_refresh_status()
+		_show_message("Save loaded   (F9 twice: new game)")
+		return
 	_load_room(START_ROOM, "P")
 	_save_room_id = START_ROOM
 	_save_pos = players[0].global_position
@@ -282,6 +301,9 @@ func _unhandled_input(event: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 		elif event.keycode == KEY_BRACKETLEFT:
 			_open_inventory(2)
+			get_viewport().set_input_as_handled()
+		elif event.keycode == KEY_F9:
+			_request_new_game()
 			get_viewport().set_input_as_handled()
 		elif event.keycode == KEY_TAB:
 			_status_panel.visible = not _status_panel.visible
@@ -728,7 +750,163 @@ func _save_game(sp: Vector2) -> void:
 		else:
 			p.restore_full()
 	_respawn_enemies()  # 쉬면 적이 다시 나타난다
-	_show_message("Game Saved  (HP restored)")
+	if _write_save_file():
+		_show_message("Game Saved  (HP restored)")
+
+
+# ---------------------------------------------------------------- 파일 세이브 / 로드
+# 저장하는 것: 세이브 지점(방, 위치), 1번 플레이어 캐릭터/레벨/경험치, 캐릭터별 장비, 가방,
+# 합류한 동료, 능력, 그림자 조각, 들어가 본 방, 찾은 워프 룸, 먹은 상자, 부순 벽, 쓰러뜨린 보스, 본 대화
+func _write_save_file() -> bool:
+	var gear := {}
+	for cid in PlayerScript.GEAR.keys():
+		gear[cid] = PlayerScript.GEAR[cid].duplicate()
+	var p1 = players[0]
+	var p1_char := "arden"
+	var p1_level := 1
+	var p1_xp := 0
+	if p1 != null:
+		p1_char = String(p1.char_id)
+		p1_level = int(p1.level)
+		p1_xp = int(p1.xp)
+	var data := {
+		"version": SAVE_VERSION,
+		"room": _save_room_id,
+		"pos": [_save_pos.x, _save_pos.y],
+		"p1": {"char": p1_char, "level": p1_level, "xp": p1_xp},
+		"gear": gear,
+		"bag": _bag.duplicate(),
+		"unlocked": _unlocked.duplicate(),
+		"abilities": _party_abilities.duplicate(),
+		"shards": _shards,
+		"visited": _visited.duplicate(),
+		"warps": _warps.duplicate(),
+		"collected": _collected.duplicate(),
+		"broken": _broken.duplicate(),
+		"cleared": _cleared.duplicate(),
+		"seen": _seen.duplicate(),
+	}
+	var f := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
+	if f == null:
+		_show_message("Save FAILED  (%s)" % error_string(FileAccess.get_open_error()))
+		return false
+	f.store_string(JSON.stringify(data, "\t"))
+	f.close()
+	return true
+
+
+# 세이브 파일이 있으면 읽어서 진행 상황을 되돌린다. 없거나 깨졌으면 false (새 게임)
+func _read_save_file() -> bool:
+	if not FileAccess.file_exists(SAVE_PATH):
+		return false
+	var parsed = JSON.parse_string(FileAccess.get_file_as_string(SAVE_PATH))
+	if typeof(parsed) != TYPE_DICTIONARY:
+		push_warning("Save file is broken, starting a new game: " + SAVE_PATH)
+		return false
+	var d: Dictionary = parsed
+	var rid: String = String(d.get("room", START_ROOM))
+	if not RoomsData.ROOMS.has(rid):
+		push_warning("Save room not found, starting a new game: " + rid)
+		return false
+	_save_room_id = rid
+	_save_pos = Vector2.ZERO
+	var pa = d.get("pos", [])
+	if pa is Array and pa.size() >= 2:
+		_save_pos = Vector2(float(pa[0]), float(pa[1]))
+
+	var p1d = d.get("p1", {})
+	if p1d is Dictionary:
+		_loaded_p1 = p1d
+
+	# 캐릭터별 장비 (없어진 아이템 번호는 빈칸으로)
+	var gd = d.get("gear", {})
+	if gd is Dictionary:
+		for cid in gd.keys():
+			if not PlayerScript.CHARS.has(String(cid)) or not (gd[cid] is Dictionary):
+				continue
+			var src: Dictionary = gd[cid]
+			var slots: Dictionary = PlayerScript.gear_of(String(cid))
+			for k in PlayerScript.EQUIP_KEYS:
+				if not src.has(k):
+					continue
+				var item: String = String(src[k])
+				if item == "" or PlayerScript.ITEMS.has(item):
+					slots[k] = item
+
+	_bag.clear()
+	var bd = d.get("bag", [])
+	if bd is Array:
+		for item in bd:
+			if PlayerScript.ITEMS.has(String(item)) and _bag.size() < BAG_MAX:
+				_bag.append(String(item))
+
+	var ud = d.get("unlocked", [])
+	if ud is Array:
+		_unlocked.clear()
+		for id in ROSTER:
+			if ud.has(id):
+				_unlocked.append(id)
+		if _unlocked.is_empty():
+			_unlocked.append("arden")
+
+	var ad = d.get("abilities", {})
+	if ad is Dictionary:
+		for k in _party_abilities.keys():
+			_party_abilities[k] = bool(ad.get(k, false))
+
+	_shards = clampi(int(d.get("shards", 0)), 0, SHARD_TOTAL)
+	_visited = _true_set(d.get("visited", {}))
+	_collected = _true_set(d.get("collected", {}))
+	_broken = _true_set(d.get("broken", {}))
+	_cleared = _true_set(d.get("cleared", {}))
+	_seen = _true_set(d.get("seen", {}))
+
+	_warps.clear()
+	var wd = d.get("warps", [])
+	if wd is Array:
+		for id in wd:
+			var wid: String = String(id)
+			if RoomsData.ROOMS.has(wid) and not _warps.has(wid):
+				_warps.append(wid)
+	return true
+
+
+# 저장해 둔 "키: true" 사전을 다시 만든다
+func _true_set(v) -> Dictionary:
+	var out := {}
+	if v is Dictionary:
+		for k in v.keys():
+			if bool(v[k]):
+				out[String(k)] = true
+	return out
+
+
+# 1번 플레이어의 캐릭터/레벨/경험치를 되돌린다 (체력과 마나는 가득)
+func _apply_p1_save(p) -> void:
+	var lv: int = clampi(int(_loaded_p1.get("level", 1)), 1, PlayerScript.MAX_LEVEL)
+	p.level = lv
+	p.xp = maxi(int(_loaded_p1.get("xp", 0)), 0)
+	var cid: String = String(_loaded_p1.get("char", "arden"))
+	if PlayerScript.CHARS.has(cid) and _unlocked.has(cid):
+		p.set_character(cid)
+	p.recalc_stats()
+	p.restore_full()
+	p._emit_xp()
+	_set_name(p)
+
+
+# F9 두 번: 세이브 파일을 지우고 처음부터
+func _request_new_game() -> void:
+	var now: int = Time.get_ticks_msec()
+	if now > _new_game_confirm_until:
+		_new_game_confirm_until = now + 3000
+		_show_message("Press F9 again to ERASE the save and start a new game")
+		return
+	if FileAccess.file_exists(SAVE_PATH):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE_PATH))
+	PlayerScript.GEAR.clear()
+	get_tree().paused = false
+	get_tree().reload_current_scene()
 
 
 func _on_player_died(slot: int) -> void:
