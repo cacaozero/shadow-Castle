@@ -130,6 +130,7 @@ var _pillar_xs: Array = []       # 기둥이 솟을 위치
 var _pillar_time: float = 0.0
 var _chain_time: float = 0.0
 var _anim: float = 0.0
+var _spr: Sprite2D = null        # 도트 스프라이트 (시트가 있으면 도형 대신 사용)
 
 
 func _ready() -> void:
@@ -154,6 +155,7 @@ func _ready() -> void:
 	rect.size = body_size
 	shape.shape = rect
 	add_child(shape)
+	_setup_sprite()
 
 	hp_changed.emit(hp, max_hp)
 
@@ -227,6 +229,7 @@ func _physics_process(delta: float) -> void:
 				pl.take_damage(contact_damage, Vector2(kdir * 300.0, -250.0))
 
 	move_and_slide()
+	_update_sprite()
 	queue_redraw()
 
 
@@ -918,10 +921,13 @@ func _draw() -> void:
 	elif phase >= 2:
 		body_col = cfg["rage"]
 
-	# 몸은 크기 배율만큼 키워서 그린다
+	# 몸은 크기 배율만큼 키워서 그린다 (스프라이트가 있으면 _spr 이 그린다)
 	var sc := _s()
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2(sc, sc))
-	match style:
+	var body_style := style if _spr == null else "sprite"
+	match body_style:
+		"sprite":
+			pass
 		"rogue":
 			_draw_rogue(body_col)
 		"mage":
@@ -1012,7 +1018,60 @@ func _draw() -> void:
 
 
 
-# ---------------------------------------------------------------- 유형별 몸 그리기 (임시 도형)
+# ---------------------------------------------------------------- 도트 스프라이트
+# assets/sprites/boss_<보스 id>.png 가 있으면 도형 대신 그린다 (tools/make_sprites.py 로 생성)
+# 시트: 96x96 프레임, 4열 x 4행 (서기 4, 걷기 4, 예고 2, 공격 2). 그림은 오른쪽을 본다. 2배 x 크기 배율
+const SPRITE_COLS := 4
+const SPRITE_ROWS := 4
+
+
+func _setup_sprite() -> void:
+	var path := "res://assets/sprites/boss_%s.png" % boss_id
+	if not ResourceLoader.exists(path):
+		return
+	_spr = Sprite2D.new()
+	_spr.texture = load(path)
+	_spr.hframes = SPRITE_COLS
+	_spr.vframes = SPRITE_ROWS
+	_spr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_spr.scale = Vector2(2.0, 2.0) * _s()
+	_spr.show_behind_parent = true   # 예고 표시와 기둥 같은 효과는 그림 위에
+	add_child(_spr)
+
+
+func _update_sprite() -> void:
+	if _spr == null:
+		return
+	var row := 0
+	var col := int(_anim * 5.0) % 4
+	match state:
+		"windup":
+			row = 2
+			col = int(_anim * 10.0) % 2
+		"active":
+			row = 3
+			col = 0 if state_time < 0.12 else 1
+		"recover":
+			row = 3
+			col = 1
+		"sleep":
+			col = 0
+		_:
+			if absf(velocity.x) > 5.0:
+				row = 1
+				col = int(_anim * 8.0) % 4
+	_spr.frame = row * SPRITE_COLS + col
+	_spr.flip_h = facing < 0
+	var m := Color(1, 1, 1)
+	if flash > 0.0:
+		m = Color(2.6, 2.6, 2.6)
+	elif phase >= 2:
+		var rage: Color = cfg["rage"]
+		m = Color(1, 1, 1).lerp(Color(rage.r * 1.6, rage.g * 1.6, rage.b * 1.6), 0.35)
+	_spr.self_modulate = m
+
+
+# ---------------------------------------------------------------- 유형별 몸 그리기 (임시 도형, 스프라이트가 없을 때)
 func _weapon_pose() -> Array:
 	var hand := Vector2(facing * 14.0, -2.0)
 	var tip := hand + Vector2(facing * 30.0, 18.0)

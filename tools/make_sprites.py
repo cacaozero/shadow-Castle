@@ -43,16 +43,17 @@ def poly(d, pts, col):
 
 
 def outline(img):
+    W, H = img.size
     src = img.load()
     out = img.copy()
     dst = out.load()
-    for y in range(F):
-        for x in range(F):
+    for y in range(H):
+        for x in range(W):
             if src[x, y][3] != 0:
                 continue
             for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
                 nx, ny = x + dx, y + dy
-                if 0 <= nx < F and 0 <= ny < F and src[nx, ny][3] != 0 and src[nx, ny] != OUTLINE:
+                if 0 <= nx < W and 0 <= ny < H and src[nx, ny][3] != 0 and src[nx, ny] != OUTLINE:
                     dst[x, y] = OUTLINE
                     break
     return out
@@ -60,11 +61,15 @@ def outline(img):
 
 # ------------------------------------------------------------------ 몸 그리기
 def humanoid(spec, pose):
-    img = Image.new('RGBA', (F, F), (0, 0, 0, 0))
+    fs = spec.get('F', F)
+    img = Image.new('RGBA', (fs, fs), (0, 0, 0, 0))
     d = ImageDraw.Draw(img)
     s = spec
-    g = s['ground']
-    cx = 24 + pose.get('x', 0)
+    if 'body_fn' in s:
+        s['body_fn'](d, s, pose)
+        return outline(img)
+    g = s['ground'] - pose.get('hover', s.get('hover', 0))
+    cx = fs // 2 + pose.get('x', 0)
     bob = pose.get('bob', 0)
     crouch = pose.get('crouch', 0)
     lean = pose.get('lean', 0)
@@ -77,8 +82,11 @@ def humanoid(spec, pose):
     # 뒤쪽 팔 (어둡게)
     bsh = (tx + 1, sh_y + 2)
     bh = (bsh[0] + vec(pose.get('barm', -15), s['arm'])[0], bsh[1] + vec(pose.get('barm', -15), s['arm'])[1])
-    line(d, bsh, bh, dark(s['sleeve'], 0.6), 2)
-    rect(d, bh[0] - 1, bh[1] - 1, 2, 2, dark(s['hand'], 0.7))
+    lw = s.get('limb', 2)
+    line(d, bsh, bh, dark(s['sleeve'], 0.6), lw)
+    rect(d, bh[0] - 1, bh[1] - 1, lw, lw, dark(s['hand'], 0.7))
+    if 'back_fn' in s:
+        s['back_fn'](d, s, (tx, sh_y, tw, hip_y, g, cx), pose)
 
     # 망토/목도리 (몸 뒤)
     if 'cape' in s:
@@ -108,10 +116,11 @@ def humanoid(spec, pose):
         if s.get('robe'):
             continue
         knee = ((hip[0] + foot[0]) / 2 + 1, (hip[1] + foot[1]) / 2)
-        line(d, hip, knee, col, 3)
-        line(d, knee, foot, col, 3)
-        rect(d, foot[0] - 1, foot[1], 4, 2, boot)
-        rect(d, foot[0] - 1, foot[1] - 2, 3, 2, boot)
+        lg = s.get('legw', 3)
+        line(d, hip, knee, col, lg)
+        line(d, knee, foot, col, lg)
+        rect(d, foot[0] - 1, foot[1], lg + 1, 2, boot)
+        rect(d, foot[0] - 1, foot[1] - 2, lg, 2, boot)
 
     # 몸통
     if s.get('robe'):
@@ -127,13 +136,15 @@ def humanoid(spec, pose):
     if 'tabard' in s:
         rect(d, tx + tw // 2 - 1, sh_y + 2, 3, s['torso'] - 1, s['tabard'])
     rect(d, tx, hip_y - 1, tw, 1, s['belt'])
+    if 'torso_fn' in s:
+        s['torso_fn'](d, s, (tx, sh_y, tw, hip_y, g, cx), pose)
     if 'mantle' in s:
         rect(d, tx - 2, sh_y - 1, tw + 4, 3, s['mantle'])
         rect(d, tx - 2, sh_y + 1, tw + 4, 1, dark(s['mantle'], 0.7))
 
     # 머리
-    hx = cx - 3 + lean + 1
-    hy = head_y + 1
+    hx = cx - s.get('hw', 7) // 2 + lean + 1 + s.get('head_dx', 0)
+    hy = head_y + 1 + s.get('head_dy', 0)
     s['head_fn'](d, s, hx, hy, pose)
 
     # 무기와 앞 팔
@@ -142,8 +153,10 @@ def humanoid(spec, pose):
     hand = (fsh[0] + av[0], fsh[1] + av[1])
     if pose.get('weapon', True):
         s['weapon_fn'](d, s, hand, pose.get('wpn', pose.get('arm', 20) + 50), pose)
-    line(d, fsh, hand, s['sleeve'], 2)
-    rect(d, hand[0] - 1, hand[1] - 1, 2, 2, s['hand'])
+    line(d, fsh, hand, s['sleeve'], lw)
+    rect(d, hand[0] - 1, hand[1] - 1, lw, lw, s['hand'])
+    if 'front_fn' in s:
+        s['front_fn'](d, s, hand, pose)
     return outline(img)
 
 
@@ -209,18 +222,25 @@ def head_skull_helm(d, s, x, y, pose):
 
 # ------------------------------------------------------------------ 무기
 def wpn_sword(d, s, hand, ang, pose, length=11, w=2):
+    length = s.get('wlen', length)
+    w = s.get('ww', w)
     v = vec(ang, length)
     tip = (hand[0] + v[0], hand[1] + v[1])
     pv = vec(ang + 90, 3)
     line(d, (hand[0] - pv[0], hand[1] - pv[1]), (hand[0] + pv[0], hand[1] + pv[1]), s.get('guard', C('c8a040')), 1)
     line(d, hand, tip, s['blade'], w)
     line(d, hand, tip, light(s['blade'], 0.6), 1)
+    if s.get('blade_glow'):
+        if pose.get('kind') in ('wind', 'atk') or pose.get('glow'):
+            for k in range(2, int(length), 3):
+                q = vec(ang, k)
+                rect(d, hand[0] + q[0] + 1, hand[1] + q[1] - 1, 1, 1, light(s['blade'], 0.8))
     bv = vec(ang + 180, 2)
     line(d, hand, (hand[0] + bv[0], hand[1] + bv[1]), C('5a3a22'), 1)
 
 
 def wpn_axe(d, s, hand, ang, pose):
-    v = vec(ang, 13)
+    v = vec(ang, s.get('wlen', 13))
     tip = (hand[0] + v[0], hand[1] + v[1])
     bv = vec(ang + 180, 3)
     line(d, (hand[0] + bv[0], hand[1] + bv[1]), tip, C('6a4426'), 2)
@@ -235,13 +255,14 @@ def wpn_axe(d, s, hand, ang, pose):
 
 
 def wpn_staff(d, s, hand, ang, pose):
-    v = vec(ang, 12)
-    bv = vec(ang + 180, 6)
+    v = vec(ang, s.get('wlen', 12))
+    bv = vec(ang + 180, s.get('wback', 6))
     tip = (hand[0] + v[0], hand[1] + v[1])
-    line(d, (hand[0] + bv[0], hand[1] + bv[1]), tip, C('6b4a2c'), 2)
+    line(d, (hand[0] + bv[0], hand[1] + bv[1]), tip, C('6b4a2c'), s.get('ww', 2))
     glow = s['gem']
-    rect(d, tip[0] - 2, tip[1] - 2, 4, 4, glow)
-    rect(d, tip[0] - 1, tip[1] - 1, 2, 2, light(glow, 0.7))
+    gs = s.get('gem_size', 4)
+    rect(d, tip[0] - gs // 2, tip[1] - gs // 2, gs, gs, glow)
+    rect(d, tip[0] - gs // 4, tip[1] - gs // 4, max(2, gs // 2), max(2, gs // 2), light(glow, 0.7))
     if pose.get('glow'):
         for ox, oy in ((-3, 0), (3, 0), (0, -3), (0, 3)):
             rect(d, tip[0] + ox, tip[1] + oy, 1, 1, light(glow, 0.3))
@@ -327,10 +348,11 @@ def dodge_frames(spec):
 
 
 def build_sheet(frames_rows, cols):
-    sheet = Image.new('RGBA', (F * cols, F * len(frames_rows)), (0, 0, 0, 0))
+    fs = frames_rows[0][0].size[0]
+    sheet = Image.new('RGBA', (fs * cols, fs * len(frames_rows)), (0, 0, 0, 0))
     for r, row in enumerate(frames_rows):
         for c, im in enumerate(row):
-            sheet.paste(im, (c * F, r * F))
+            sheet.paste(im, (c * fs, r * fs))
     return sheet
 
 
@@ -364,6 +386,11 @@ def make_enemy(spec, path):
         atk = [dict(arm=95, wpn=90, barm=-60, lean=2, legs=[(-5, 0), (5, 0)]),
                dict(arm=45, wpn=40, barm=-60, lean=2, legs=[(-5, 0), (5, 0)], crouch=1)]
     hurt = [dict(lean=-2, arm=-30, barm=-50, wpn=40, legs=[(-4, 0), (1, 1)], bob=1)]
+    for kind, r in (('walk', walk), ('wind', wind), ('atk', atk), ('hurt', hurt)):
+        for i, p in enumerate(r):
+            p['kind'] = kind
+            p['i'] = i
+            p.update(spec.get('pose_add', {}))
     rows = [[humanoid(spec, p) for p in r] for r in (walk, wind, atk, hurt)]
     build_sheet(rows, 4).save(path)
 
@@ -403,6 +430,575 @@ ENEMIES = {
 }
 
 
+# ================================================================== 2차: 나머지 적과 보스
+def wpn_none(d, s, hand, ang, pose):
+    pass
+
+
+def wpn_claw(d, s, hand, ang, pose):
+    c = s.get('claw', C('e8e0c8'))
+    for k in (-1, 0, 1):
+        v = vec(ang + k * 25, 4)
+        line(d, hand, (hand[0] + v[0], hand[1] + v[1]), c, 1)
+
+
+def wpn_mace(d, s, hand, ang, pose):
+    ln = s.get('wlen', 9)
+    v = vec(ang, ln)
+    tip = (hand[0] + v[0], hand[1] + v[1])
+    line(d, hand, tip, C('5a4632'), s.get('ww', 2))
+    r = s.get('mace_r', 2)
+    rect(d, tip[0] - r, tip[1] - r, r * 2 + 1, r * 2 + 1, s['blade'])
+    rect(d, tip[0] - r, tip[1] - r, r, r, light(s['blade'], 0.5))
+    for ox, oy in ((-r - 1, 0), (r + 1, 0), (0, -r - 1), (0, r + 1)):
+        rect(d, tip[0] + ox, tip[1] + oy, 1, 1, dark(s['blade'], 0.7))
+
+
+def wpn_bone(d, s, hand, ang, pose):
+    if pose.get('kind') == 'atk' and pose.get('i') == 1:
+        return   # 막 던진 순간: 손이 비었다
+    v = vec(ang, 5)
+    tip = (hand[0] + v[0], hand[1] + v[1])
+    line(d, hand, tip, C('e6e0cc'), 2)
+    rect(d, tip[0] - 1, tip[1] - 1, 3, 3, C('f4f0e0'))
+
+
+def wpn_crossbow(d, s, hand, ang, pose):
+    fw = vec(ang, 1)
+    up = vec(ang - 90, 1)
+    back = (hand[0] - fw[0] * 3, hand[1] - fw[1] * 3)
+    front = (hand[0] + fw[0] * 6, hand[1] + fw[1] * 6)
+    line(d, back, front, C('6a4a2a'), 2)
+    a = (front[0] + up[0] * 4, front[1] + up[1] * 4)
+    b = (front[0] - up[0] * 4, front[1] - up[1] * 4)
+    line(d, a, b, C('8a8e98'), 1)
+    if pose.get('kind') != 'atk':
+        line(d, hand, (front[0] + fw[0] * 2, front[1] + fw[1] * 2), C('c8c0a0'), 1)
+
+
+def wpn_knife_fan(d, s, hand, ang, pose):
+    for k in (-20, 0, 20):
+        v = vec(ang + k, 4)
+        line(d, hand, (hand[0] + v[0], hand[1] + v[1]), C('dfe4f0'), 1)
+
+
+def head_skull(d, s, x, y, pose):
+    b = s['bone']
+    rect(d, x + 1, y, 5, 1, b)
+    rect(d, x, y + 1, 7, 4, b)
+    rect(d, x + 1, y + 5, 5, 2, dark(b, 0.85))
+    rect(d, x + 3, y + 2, 2, 2, (16, 10, 14, 255))
+    rect(d, x + 5, y + 2, 2, 2, (16, 10, 14, 255))
+    rect(d, x + 6, y + 3, 1, 1, s['eye'])
+    rect(d, x + 2, y + 6, 1, 1, (40, 30, 30, 255))
+    rect(d, x + 4, y + 6, 1, 1, (40, 30, 30, 255))
+
+
+def head_bald(d, s, x, y, pose):
+    k = s['skin']
+    rect(d, x + 1, y, 5, 1, k)
+    rect(d, x, y + 1, 7, 6, k)
+    rect(d, x, y + 1, 1, 6, dark(k, 0.7))
+    rect(d, x + 4, y + 3, 2, 1, s['eye'])
+    rect(d, x + 4, y + 5, 3, 1, dark(k, 0.5))
+    if 'horn' in s:
+        poly(d, [(x + 1, y), (x - 1, y - 3), (x + 2, y - 1)], s['horn'])
+        poly(d, [(x + 5, y), (x + 7, y - 3), (x + 6, y + 1)], s['horn'])
+
+
+def head_cage(d, s, x, y, pose):
+    head_knight(d, s, x, y, pose)
+    for i in range(3):
+        rect(d, x + 2 + i * 2, y + 2, 1, 4, (14, 12, 16, 255))
+    rect(d, x + 5, y + 3, 1, 1, s['eye'])
+
+
+def head_mage(d, s, x, y, pose):
+    rect(d, x + 1, y + 2, 6, 5, s['skin'])
+    rect(d, x + 5, y + 4, 1, 1, s['eye'])
+    hat = s['hat']
+    rect(d, x - 2, y + 1, 11, 2, hat)
+    rect(d, x - 2, y + 1, 11, 1, s['trim'])
+    poly(d, [(x, y + 1), (x + 6, y + 1), (x - 1, y - 7)], hat)
+
+
+def head_cowl(d, s, x, y, pose):
+    h = s['hood']
+    rect(d, x - 1, y, 8, 8, h)
+    rect(d, x, y - 1, 6, 1, h)
+    rect(d, x - 1, y, 1, 8, dark(h, 0.7))
+    rect(d, x + 2, y + 2, 5, 5, (14, 10, 20, 255))
+    rect(d, x + 4, y + 4, 1, 1, s['eye'])
+    rect(d, x + 6, y + 4, 1, 1, s['eye'])
+
+
+def head_ragged(d, s, x, y, pose):
+    k = s['skin']
+    rect(d, x, y + 1, 7, 6, k)
+    rect(d, x - 1, y, 8, 3, s['hair'])
+    rect(d, x - 1, y + 3, 2, 3, s['hair'])
+    rect(d, x + 5, y + 4, 1, 1, s['eye'])
+    rect(d, x + 3, y + 6, 4, 1, dark(k, 0.6))
+
+
+def back_wings(d, s, box, pose):
+    tx, sh_y, tw, hip_y, g, cx = box
+    flap = [0, -2, -3, -1][pose.get('i', 0) % 4] if pose.get('kind') == 'walk' else (-4 if pose.get('kind') == 'wind' else 1)
+    w = s['wing']
+    poly(d, [(tx + 1, sh_y + 1), (tx - 6, sh_y - 4 + flap), (tx - 8, sh_y + 2 + flap), (tx - 5, sh_y + 6), (tx - 2, sh_y + 5)], w)
+    line(d, (tx + 1, sh_y + 1), (tx - 6, sh_y - 4 + flap), light(w, 0.25))
+
+
+def back_shackle(d, s, box, pose):
+    tx, sh_y, tw, hip_y, g, cx = box
+    sway = pose.get('i', 0) % 2
+    line(d, (tx, hip_y - 2), (tx - 4, hip_y + 2 + sway), C('8a8a90'), 1)
+    rect(d, tx - 6, hip_y + 2 + sway, 3, 3, C('6a6a70'))
+
+
+def front_shield(d, s, hand, pose):
+    sx, sy = hand[0] - 1, hand[1] - 5
+    rect(d, sx, sy, 4, 10, s['shield'])
+    rect(d, sx + 3, sy, 1, 10, light(s['shield'], 0.3))
+    rect(d, sx + 1, sy + 4, 2, 2, s.get('emblem', C('c8a040')))
+
+
+def torso_ribs(d, s, box, pose):
+    tx, sh_y, tw, hip_y, g, cx = box
+    for k in range(3):
+        rect(d, tx + 1, sh_y + 2 + k * 2, tw - 2, 1, (20, 16, 18, 255))
+
+
+def torso_runes(d, s, box, pose):
+    tx, sh_y, tw, hip_y, g, cx = box
+    rect(d, tx + tw // 2 - 1, sh_y + 2, 2, 2, s['gem'])
+
+
+# ---- 사람 모양이 아닌 적
+def _cx(s):
+    return s.get('F', F) // 2
+
+
+def body_machine(d, s, pose):
+    g = s['ground']
+    cx = _cx(s)
+    i = pose.get('i', 0)
+    kind = pose.get('kind', 'walk')
+    big = s.get('big', 0)
+    r = 7 + big
+    cy = g - 6 - r + (1 if kind == 'walk' and i % 2 else 0)
+    m = s['metal']
+    # 다리
+    st = [(-3, 0), (-1, 1), (3, 0), (1, 1)][i % 4] if kind == 'walk' else (-3, 0)
+    rect(d, cx - 5 + st[0] // 2, g - 7, 3, 7 - st[1], dark(m, 0.55))
+    rect(d, cx + 2 - st[0] // 2, g - 7, 3, 7, dark(m, 0.7))
+    rect(d, cx - 6 + st[0] // 2, g - 2, 5, 2, dark(m, 0.45))
+    rect(d, cx + 1 - st[0] // 2, g - 2, 5, 2, dark(m, 0.55))
+    # 톱니
+    rot = i * 11.25
+    for k in range(8):
+        v = vec(rot + k * 45, r + 2)
+        rect(d, cx + v[0] - 1, cy + v[1] - 1, 3, 3, dark(m, 0.8))
+    d.ellipse([cx - r, cy - r, cx + r, cy + r], fill=m)
+    d.ellipse([cx - r + 2, cy - r + 2, cx + r - 2, cy + r - 2], fill=dark(m, 0.75))
+    rect(d, cx - r + 2, cy - r + 1, r, 1, light(m, 0.4))
+    eye = s['eye'] if kind != 'wind' else light(s['eye'], 0.6)
+    rect(d, cx + 1, cy - 3, 5, 5, (24, 18, 10, 255))
+    rect(d, cx + 2, cy - 2, 3, 3, eye)
+    rect(d, cx + 3, cy - 2, 1, 1, (255, 255, 255, 255))
+    # 팔(망치)
+    arm = {'walk': 40, 'wind': 170, 'atk': 90 if i == 0 else 40, 'hurt': -20}[kind]
+    hand0 = (cx + r - 2, cy + 2)
+    v = vec(arm, 6 + big)
+    hnd = (hand0[0] + v[0], hand0[1] + v[1])
+    line(d, hand0, hnd, dark(m, 0.6), 2)
+    rect(d, hnd[0] - 2, hnd[1] - 2, 5 + big // 2, 5 + big // 2, light(m, 0.15))
+    if big:
+        rect(d, cx - r - 3, cy - 4, 3, 12, dark(m, 0.65))   # 등의 방열판
+
+
+def body_turret(d, s, pose):
+    g = s['ground']
+    cx = _cx(s)
+    kind = pose.get('kind', 'walk')
+    i = pose.get('i', 0)
+    m = s['metal']
+    poly(d, [(cx - 8, g - 1), (cx + 8, g - 1), (cx + 5, g - 8), (cx - 5, g - 8)], dark(m, 0.6))
+    rect(d, cx - 6, g - 4, 12, 1, dark(m, 0.4))
+    d.ellipse([cx - 6, g - 19, cx + 6, g - 7], fill=m)
+    rect(d, cx - 4, g - 18, 6, 1, light(m, 0.4))
+    recoil = -2 if (kind == 'atk' and i == 0) else 0
+    rect(d, cx + 3 + recoil, g - 15, 10, 4, light(m, 0.1))
+    rect(d, cx + 12 + recoil, g - 16, 2, 6, dark(m, 0.7))
+    core = s['eye'] if kind in ('wind', 'atk') else (60, 40, 30, 255)
+    rect(d, cx - 2, g - 14, 4, 4, core)
+    if kind == 'atk' and i == 0:
+        rect(d, cx + 14, g - 15, 3, 4, (255, 230, 140, 255))
+        rect(d, cx + 17, g - 14, 1, 2, (255, 200, 90, 255))
+
+
+def body_imp(d, s, pose):
+    cx = _cx(s)
+    i = pose.get('i', 0)
+    kind = pose.get('kind', 'walk')
+    cy = 22 + [0, -1, -2, -1][i % 4]
+    k = s['skin']
+    flap = [-5, -1, 3, -1][i % 4] if kind == 'walk' else (-6 if kind == 'wind' else 2)
+    w = s['wing']
+    for side, col in ((-1, dark(w, 0.7)), (1, w)):
+        poly(d, [(cx + side, cy - 2), (cx + side * 9, cy - 6 + flap), (cx + side * 8, cy + 2), (cx + side * 4, cy + 1)], col)
+    line(d, (cx - 3, cy + 4), (cx - 7, cy + 8), dark(k, 0.7))      # 꼬리
+    rect(d, cx - 8, cy + 8, 2, 2, dark(k, 0.7))
+    d.ellipse([cx - 4, cy - 4, cx + 4, cy + 5], fill=k)
+    rect(d, cx - 3, cy - 3, 3, 1, light(k, 0.3))
+    poly(d, [(cx - 2, cy - 3), (cx - 3, cy - 7), (cx, cy - 4)], s['horn'])
+    poly(d, [(cx + 2, cy - 3), (cx + 3, cy - 7), (cx + 4, cy - 3)], s['horn'])
+    rect(d, cx + 1, cy - 1, 2, 1, s['eye'])
+    if kind in ('atk', 'wind'):
+        wpn_claw(d, s, (cx + 4, cy + 2), 70, pose)
+    rect(d, cx - 2, cy + 5, 1, 2, dark(k, 0.6))
+    rect(d, cx + 1, cy + 5, 1, 2, dark(k, 0.6))
+
+
+def body_drake(d, s, pose):
+    g = s['ground']
+    cx = _cx(s)
+    i = pose.get('i', 0)
+    kind = pose.get('kind', 'walk')
+    k = s['skin']
+    belly = s['belly']
+    bob = 1 if kind == 'walk' and i % 2 else 0
+    by = g - 12 + bob
+    # 꼬리
+    poly(d, [(cx - 6, by + 2), (cx - 16, by + 7 - (i % 2)), (cx - 15, by + 9), (cx - 6, by + 6)], dark(k, 0.8))
+    # 다리
+    st = [(2, -2), (0, 0), (-2, 2), (0, 0)][i % 4] if kind == 'walk' else (0, 0)
+    for lx, sh, col in ((cx - 5, st[0], dark(k, 0.6)), (cx + 3, st[1], dark(k, 0.6)), (cx - 3, -st[0], k), (cx + 5, -st[1], k)):
+        rect(d, lx + sh // 2, by + 6, 2, g - by - 6, col)
+    rect(d, cx - 8, by, 16, 8, k)
+    rect(d, cx - 6, by + 5, 12, 3, belly)
+    for j in range(3):   # 등 가시
+        poly(d, [(cx - 6 + j * 4, by), (cx - 5 + j * 4, by - 3), (cx - 3 + j * 4, by)], light(k, 0.35))
+    # 목과 머리
+    open_m = kind in ('wind', 'atk')
+    hx, hy = cx + 9, by - 6 + (1 if kind == 'hurt' else 0)
+    line(d, (cx + 6, by + 2), (hx, hy + 3), k, 4)
+    rect(d, hx - 2, hy, 9, 4, k)
+    rect(d, hx + 1, hy + 1, 1, 1, s['eye'])
+    poly(d, [(hx - 1, hy), (hx - 4, hy - 3), (hx + 1, hy)], light(k, 0.35))
+    if open_m:
+        rect(d, hx + 2, hy + 4, 6, 2, dark(k, 0.6))
+        rect(d, hx + 6, hy + 3, 2, 2, (255, 150, 40, 255))
+        if kind == 'atk':
+            rect(d, hx + 8, hy + 2, 4, 4, (255, 120, 30, 255))
+            rect(d, hx + 9, hy + 3, 2, 2, (255, 230, 120, 255))
+    # 작은 날개
+    poly(d, [(cx - 2, by), (cx - 7, by - 6 - (i % 2) * 2), (cx + 2, by - 2)], dark(k, 0.7))
+
+
+def body_shade(d, s, pose):
+    g = s['ground']
+    cx = _cx(s)
+    i = pose.get('i', 0)
+    kind = pose.get('kind', 'walk')
+    c = s['cloak']
+    wob = [0, 1, 0, -1][i % 4]
+    top = g - 22 + (1 if kind == 'hurt' else 0)
+    pts = [(cx - 2, top), (cx + 4, top + 2), (cx + 7, top + 8), (cx + 8, g - 4), (cx + 5, g - 1 + wob), (cx + 2, g - 4),
+           (cx - 1, g - wob), (cx - 4, g - 4), (cx - 7, g - 2 - wob), (cx - 7, top + 8), (cx - 5, top + 2)]
+    poly(d, pts, c)
+    poly(d, [(cx - 3, top + 3), (cx + 1, top + 3), (cx - 3, g - 5)], dark(c, 0.7))
+    rect(d, cx, top + 5, 2, 2, s['eye'])
+    rect(d, cx + 4, top + 5, 2, 2, s['eye'])
+    if kind in ('wind', 'atk'):
+        reach = 6 if kind == 'atk' else 2
+        for k in range(3):
+            line(d, (cx + 6, top + 9 + k), (cx + 9 + reach, top + 7 + k * 2), light(c, 0.3))
+
+
+# ---- 보스 전용
+def boss_head_helm(d, s, x, y, pose):
+    m = s['helm']
+    rect(d, x + 1, y, 8, 1, m)
+    rect(d, x, y + 1, 10, 9, m)
+    rect(d, x, y + 1, 1, 9, dark(m, 0.7))
+    rect(d, x + 1, y, 7, 1, light(m, 0.4))
+    rect(d, x + 4, y + 4, 6, 2, (14, 10, 16, 255))
+    rect(d, x + 7, y + 4, 2, 1, s['eye'])
+    rect(d, x + 5, y + 7, 1, 2, dark(m, 0.6))
+    rect(d, x + 7, y + 7, 1, 2, dark(m, 0.6))
+    if 'plume' in s:
+        rect(d, x + 1, y - 3, 4, 3, s['plume'])
+        rect(d, x - 2, y - 2, 3, 3, dark(s['plume'], 0.8))
+    if 'crown' in s:
+        rect(d, x, y - 2, 10, 2, s['crown'])
+        for k in range(4):
+            rect(d, x + k * 3, y - 4 - (k % 2), 1, 2, s['crown'])
+
+
+def boss_head_hood(d, s, x, y, pose):
+    h = s['hood']
+    rect(d, x - 1, y + 1, 11, 10, h)
+    rect(d, x + 1, y - 1, 7, 2, h)
+    poly(d, [(x + 2, y - 1), (x + 5, y - 4), (x + 7, y - 1)], h)
+    rect(d, x - 1, y + 1, 1, 10, dark(h, 0.7))
+    rect(d, x + 3, y + 3, 7, 6, (14, 8, 14, 255))
+    rect(d, x + 6, y + 5, 1, 1, s['eye'])
+    rect(d, x + 8, y + 5, 1, 1, s['eye'])
+    rect(d, x + 3, y + 8, 7, 3, s['scarf'])
+
+
+def boss_head_skull(d, s, x, y, pose):
+    b = s['bone']
+    rect(d, x + 1, y + 1, 8, 6, b)
+    rect(d, x + 2, y, 6, 1, b)
+    rect(d, x + 2, y + 7, 6, 3, dark(b, 0.85))
+    rect(d, x + 3, y + 3, 2, 2, (10, 8, 10, 255))
+    rect(d, x + 6, y + 3, 2, 2, (10, 8, 10, 255))
+    rect(d, x + 7, y + 3, 1, 1, s['eye'])
+    rect(d, x + 4, y + 3, 1, 1, s['eye'])
+    for k in range(3):
+        rect(d, x + 3 + k * 2, y + 8, 1, 1, (40, 30, 30, 255))
+    h = s['hood']
+    rect(d, x - 2, y - 1, 13, 3, h)          # 너덜너덜한 두건
+    rect(d, x - 2, y + 2, 3, 9, h)
+    rect(d, x - 3, y + 6, 2, 4, dark(h, 0.8))
+
+
+def boss_head_mage(d, s, x, y, pose):
+    rect(d, x + 1, y + 2, 8, 8, s['skin'])
+    rect(d, x + 1, y + 7, 8, 4, s['beard'])
+    rect(d, x + 6, y + 4, 2, 1, s['eye'])
+    hat = s['hat']
+    rect(d, x - 4, y + 1, 17, 2, hat)
+    rect(d, x - 4, y + 1, 17, 1, s['trim'])
+    poly(d, [(x, y + 1), (x + 9, y + 1), (x + 2, y - 10), (x - 3, y - 13)], hat)
+    rect(d, x + 3, y - 1, 2, 2, s['trim'])
+
+
+def boss_head_cage(d, s, x, y, pose):
+    m = s['helm']
+    rect(d, x, y, 11, 11, m)
+    rect(d, x, y, 11, 1, light(m, 0.4))
+    rect(d, x, y, 1, 11, dark(m, 0.7))
+    for k in range(4):
+        rect(d, x + 2 + k * 2, y + 2, 1, 7, (12, 10, 14, 255))
+    rect(d, x + 6, y + 5, 3, 1, s['eye'])
+
+
+def body_clock(d, s, pose):
+    s2 = dict(s)
+    s2['big'] = 0
+    g = s['ground']
+    cx = _cx(s)
+    i = pose.get('i', 0)
+    kind = pose.get('kind', 'idle')
+    m = s['metal']
+    r = 13
+    cy = g - 14 - r + (1 if i % 2 else 0)
+    st = [(-3, 0), (0, 2), (3, 0), (0, 2)][i % 4] if kind == 'walk' else (0, 0)
+    for lx, sh, col in ((cx - 9, st[0], dark(m, 0.5)), (cx + 4, -st[0], dark(m, 0.65))):
+        rect(d, lx + sh, g - 14, 5, 14 - (st[1] if lx < cx else 0), col)
+        rect(d, lx + sh - 1, g - 3, 7, 3, dark(col, 0.8))
+    rot = i * 7.5 + (15 if kind == 'wind' else 0)
+    for k in range(12):
+        v = vec(rot + k * 30, r + 3)
+        rect(d, cx + v[0] - 2, cy + v[1] - 2, 4, 4, dark(m, 0.8))
+    d.ellipse([cx - r, cy - r, cx + r, cy + r], fill=m)
+    d.ellipse([cx - r + 3, cy - r + 3, cx + r - 3, cy + r - 3], fill=s['face'])
+    for k in range(12):   # 시계 눈금
+        v = vec(k * 30, r - 5)
+        rect(d, cx + v[0], cy + v[1], 1, 1, dark(m, 0.5))
+    hv = vec(180 - i * 30, 7)
+    line(d, (cx, cy), (cx + hv[0], cy + hv[1]), (30, 24, 16, 255), 1)
+    eye = s['eye']
+    rect(d, cx + 3, cy - 4, 6, 6, (20, 16, 10, 255))
+    rect(d, cx + 4, cy - 3, 4, 4, eye if kind != 'wind' else light(eye, 0.6))
+    rect(d, cx + 5, cy - 2, 1, 1, (255, 255, 255, 255))
+    rect(d, cx - r + 3, cy - r + 2, r, 1, light(m, 0.45))
+    arm = {'idle': 50, 'walk': 40 + (i % 2) * 10, 'wind': 175, 'atk': 95 if i == 0 else 45}[kind]
+    h0 = (cx + r - 3, cy + 4)
+    v = vec(arm, 9)
+    hnd = (h0[0] + v[0], h0[1] + v[1])
+    line(d, h0, hnd, dark(m, 0.6), 3)
+    bv = vec(arm, 16)
+    line(d, hnd, (hnd[0] + bv[0], hnd[1] + bv[1]), light(m, 0.3), 3)   # 시계 바늘 칼날
+    line(d, hnd, (hnd[0] + bv[0], hnd[1] + bv[1]), light(m, 0.7), 1)
+
+
+def body_wyrm(d, s, pose):
+    g = s['ground']
+    cx = _cx(s)
+    i = pose.get('i', 0)
+    kind = pose.get('kind', 'idle')
+    k = s['skin']
+    belly = s['belly']
+    bob = 1 if i % 2 else 0
+    by = g - 22 + bob
+    # 꼬리
+    poly(d, [(cx - 10, by + 10), (cx - 34, by + 18 - (i % 2) * 2), (cx - 36, by + 22), (cx - 10, by + 18)], dark(k, 0.8))
+    poly(d, [(cx - 34, by + 18), (cx - 40, by + 16), (cx - 36, by + 22)], light(k, 0.3))
+    # 뒤 날개
+    flap = [0, -3, -5, -2][i % 4] if kind != 'wind' else -7
+    w = s['wing']
+    poly(d, [(cx - 2, by + 2), (cx - 16, by - 24 + flap), (cx - 4, by - 18 + flap), (cx + 6, by - 20 + flap), (cx + 6, by + 2)], dark(w, 0.75))
+    for j in range(3):
+        line(d, (cx, by), (cx - 14 + j * 9, by - 22 + flap), light(w, 0.2))
+    # 다리
+    st = [(3, -3), (0, 0), (-3, 3), (0, 0)][i % 4] if kind == 'walk' else (0, 0)
+    for lx, sh, col in ((cx - 10, st[0], dark(k, 0.6)), (cx + 6, st[1], dark(k, 0.6)), (cx - 6, -st[0], k), (cx + 10, -st[1], k)):
+        rect(d, lx + sh // 2, by + 14, 4, g - by - 14, col)
+        rect(d, lx + sh // 2 - 1, g - 2, 6, 2, dark(col, 0.8))
+    d.ellipse([cx - 14, by, cx + 14, by + 20], fill=k)
+    d.ellipse([cx - 9, by + 8, cx + 9, by + 20], fill=belly)
+    for j in range(5):
+        poly(d, [(cx - 12 + j * 5, by + 2), (cx - 10 + j * 5, by - 3), (cx - 8 + j * 5, by + 1)], light(k, 0.35))
+    # 목과 머리
+    hx, hy = cx + 18, by - 16 + (3 if kind == 'atk' else 0) + (-2 if kind == 'wind' else 0)
+    line(d, (cx + 9, by + 6), (cx + 15, by - 4), k, 7)
+    line(d, (cx + 15, by - 4), (hx, hy + 4), k, 6)
+    rect(d, hx - 3, hy, 15, 7, k)
+    rect(d, hx - 3, hy, 15, 1, light(k, 0.3))
+    poly(d, [(hx - 2, hy), (hx - 8, hy - 5), (hx + 1, hy)], light(k, 0.45))   # 뿔
+    poly(d, [(hx + 2, hy), (hx - 2, hy - 6), (hx + 5, hy)], light(k, 0.45))
+    rect(d, hx + 3, hy + 2, 2, 1, s['eye'])
+    if kind in ('wind', 'atk'):
+        rect(d, hx + 2, hy + 7, 10, 3, dark(k, 0.55))
+        rect(d, hx + 4, hy + 7, 1, 1, (240, 240, 220, 255))
+        rect(d, hx + 8, hy + 7, 1, 1, (240, 240, 220, 255))
+        fire = s['fire']
+        if kind == 'atk':
+            rect(d, hx + 12, hy + 4, 6, 6, fire)
+            rect(d, hx + 13, hy + 5, 4, 4, light(fire, 0.6))
+        else:
+            rect(d, hx + 10, hy + 7, 3, 2, fire)
+    # 앞 날개
+    poly(d, [(cx + 2, by + 4), (cx - 8, by - 20 + flap), (cx + 12, by - 14 + flap), (cx + 10, by + 4)], w)
+    line(d, (cx + 2, by + 4), (cx - 8, by - 20 + flap), light(w, 0.3))
+
+
+def boss_frames(spec):
+    idle = [dict(bob=b, arm=30 + a, barm=-20, wpn=spec.get('idle_wpn', 70), cape=i % 2, phase=i, hem=0, kind='idle', i=i)
+            for i, (b, a) in enumerate([(0, 0), (0, -3), (1, -5), (1, -3)])]
+    walk = []
+    for i in range(4):
+        q = dict([RUN[0], RUN[1], RUN[3], RUN[4]][i])
+        q.update(lean=1, wpn=q['arm'] + 60 if not spec.get('caster') else 175, kind='walk', i=i)
+        walk.append(q)
+    if spec.get('caster'):
+        wind = [dict(arm=160, wpn=180, barm=-30, lean=-1, glow=True, kind='wind', i=i) for i in range(2)]
+        atk = [dict(arm=100, wpn=100, barm=-40, lean=1, glow=True, legs=[(-4, 0), (4, 0)], kind='atk', i=0),
+               dict(arm=80, wpn=110, barm=-50, lean=1, glow=True, legs=[(-4, 0), (4, 0)], kind='atk', i=1)]
+    else:
+        wind = [dict(arm=170, wpn=200, barm=-40, lean=-2, legs=[(-5, 0), (4, 0)], kind='wind', i=0),
+                dict(arm=175, wpn=205, barm=-45, lean=-2, legs=[(-5, 0), (4, 0)], bob=1, kind='wind', i=1)]
+        atk = [dict(arm=100, wpn=90, barm=-60, lean=3, legs=[(-6, 0), (6, 0)], crouch=1, kind='atk', i=0),
+               dict(arm=45, wpn=35, barm=-70, lean=3, legs=[(-6, 0), (6, 0)], crouch=2, kind='atk', i=1)]
+    for r in (idle, walk, wind, atk):
+        for p in r:
+            p.update(spec.get('pose_add', {}))
+    return [idle, walk, wind, atk]
+
+
+def make_boss(spec, path):
+    rows = [[humanoid(spec, p) for p in r] for r in boss_frames(spec)]
+    build_sheet(rows, 4).save(path)
+
+
+BOSS = dict(F=96, ground=66, leg=13, torso=13, head=11, hw=10, tw=14, arm=10, limb=3, legw=4, wlen=18, ww=3)
+
+ENEMIES.update({
+    # 2구역: 도적
+    'soldier': dict(ENEMIES['grunt'], tabard=C('b0602a'), helm=C('5a5248'), body=C('4a4238'), eye=C('ffb040')),
+    'thief': dict(ENEMY, head_fn=head_hood, weapon_fn=wpn_dagger, tw=7,
+                  hood=C('4a1a2c'), eye=C('ffe060'), scarf=C('c02a34'), body=C('3a2430'), belt=C('20141a'),
+                  legs=C('2a2028'), boots=C('1e1618'), sleeve=C('4a1a2c'), hand=C('6a4a40'), blade=C('e0e6f0'), guard=C('707070')),
+    'knifer': dict(ENEMY, head_fn=head_hood, weapon_fn=wpn_knife_fan, tw=7, walk_wpn=80,
+                   hood=C('6a2434'), eye=C('ffe060'), mask=C('3a1820'), body=C('4a2a2a'), belt=C('20141a'),
+                   legs=C('302428'), boots=C('1e1618'), sleeve=C('6a2434'), hand=C('7a5a4a')),
+    # 3구역: 언데드
+    'skeleton': dict(ENEMY, head_fn=head_skull, weapon_fn=wpn_sword, torso_fn=torso_ribs, tw=6, legw=2,
+                     bone=C('d8d2bc'), eye=C('ff5030'), body=C('c8c2aa'), belt=C('5a4a3a'), legs=C('c8c2aa'),
+                     boots=C('a8a28a'), sleeve=C('c8c2aa'), hand=C('d8d2bc'), blade=C('8a8478'), guard=C('5a4a3a'), wlen=9),
+    'bonethrower': dict(ENEMY, head_fn=head_skull, weapon_fn=wpn_bone, torso_fn=torso_ribs, tw=6, legw=2, walk_wpn=150,
+                        bone=C('e0d8c0'), eye=C('80ff60'), body=C('cfc8ae'), belt=C('4a3a2e'), legs=C('cfc8ae'),
+                        boots=C('aaa48c'), sleeve=C('cfc8ae'), hand=C('e0d8c0'), cape=C('3a3428')),
+    'ghoul': dict(ENEMY, head_fn=head_bald, weapon_fn=wpn_claw, tw=8, legw=3,
+                  skin=C('7a9068'), eye=C('ffe040'), body=C('5a6a48'), belt=C('3a3024'), legs=C('4a5a3a'),
+                  boots=C('3a4430'), sleeve=C('7a9068'), hand=C('8aa078'), claw=C('e8e0c8'),
+                  pose_add=dict(lean=2, crouch=2)),
+    # 4구역: 기계
+    'automaton': dict(ENEMY, body_fn=body_machine, metal=C('b0903c'), eye=C('ffd850')),
+    'sentinel': dict(ENEMY, body_fn=body_machine, metal=C('8a7c50'), eye=C('ff7040'), big=2),
+    'turret': dict(ENEMY, body_fn=body_turret, metal=C('c4a448'), eye=C('ff6030')),
+    # 5구역: 마법
+    'spellblade': dict(ENEMY, head_fn=head_knight, weapon_fn=wpn_sword, torso_fn=torso_runes, tw=9, blade_glow=True,
+                       helm=C('5a64b4'), plume=C('a0c8ff'), body=C('4a54a0'), tabard=C('2a3070'), belt=C('20203a'),
+                       legs=C('3a4078'), boots=C('20203a'), sleeve=C('4a54a0'), hand=C('3a4078'),
+                       blade=C('9cc8ff'), guard=C('c8d8ff'), gem=C('a0e0ff'), cape=C('2a2e60'), wlen=12),
+    'acolyte': dict(ENEMY, head_fn=head_cowl, weapon_fn=wpn_staff, robe=True, caster=True, walk_wpn=175,
+                    hood=C('5a2e74'), eye=C('e080ff'), body=C('4a2662'), trim=C('a070d0'), belt=C('a070d0'),
+                    legs=C('4a2662'), boots=C('2a1838'), sleeve=C('4a2662'), hand=C('d8c0b0'), gem=C('d090ff'), wlen=10),
+    'mage': dict(ENEMY, head_fn=head_mage, weapon_fn=wpn_staff, robe=True, caster=True, walk_wpn=175,
+                 skin=C('dcc8b8'), eye=C('3a2050'), hat=C('4a2088'), trim=C('e0b050'), body=C('5a30a0'),
+                 belt=C('e0b050'), legs=C('5a30a0'), boots=C('2a1848'), sleeve=C('5a30a0'), hand=C('dcc8b8'),
+                 gem=C('e090ff'), wlen=11),
+    # 6구역: 감옥
+    'guard': dict(ENEMY, head_fn=head_cage, weapon_fn=wpn_mace, front_fn=front_shield, tw=10,
+                  helm=C('6a7e98'), eye=C('ff5040'), body=C('4e6684'), tabard=C('2e3e54'), belt=C('22262e'),
+                  legs=C('3a4a60'), boots=C('22262e'), sleeve=C('4e6684'), hand=C('3a4a60'), blade=C('8a8e98'),
+                  shield=C('5a6478'), emblem=C('c8a040')),
+    'prisoner': dict(ENEMY, head_fn=head_ragged, weapon_fn=wpn_claw, back_fn=back_shackle, tw=7,
+                     skin=C('b09078'), hair=C('3a3028'), eye=C('ff4030'), body=C('8a8068'), belt=C('4a3e2e'),
+                     legs=C('6a6250'), boots=C('8a7058'), sleeve=C('b09078'), hand=C('b09078'),
+                     pose_add=dict(lean=1, crouch=1)),
+    'crossbow': dict(ENEMY, head_fn=head_cage, weapon_fn=wpn_crossbow, tw=8, bow=True, walk_wpn=90,
+                     helm=C('5a7088'), eye=C('ffd060'), body=C('4a6478'), tabard=C('2e4050'), belt=C('22262e'),
+                     legs=C('3a4a5a'), boots=C('22262e'), sleeve=C('4a6478'), hand=C('3a4a5a')),
+    # 7구역: 용의 둥지
+    'gargoyle': dict(ENEMY, head_fn=head_bald, weapon_fn=wpn_claw, back_fn=back_wings, tw=9,
+                     skin=C('7a8486'), horn=C('b8b4a8'), eye=C('ff8030'), body=C('6a7476'), belt=C('4a5052'),
+                     legs=C('5a6466'), boots=C('4a5052'), sleeve=C('7a8486'), hand=C('8a9496'), wing=C('5a6264'),
+                     claw=C('d8d4c8'), pose_add=dict(crouch=1)),
+    'imp': dict(ENEMY, body_fn=body_imp, skin=C('c05a30'), wing=C('7a2a1a'), horn=C('f0d8a0'), eye=C('fff060'), claw=C('f0e0c0')),
+    'firedrake': dict(ENEMY, body_fn=body_drake, skin=C('a8442a'), belly=C('e0a050'), eye=C('ffe040')),
+    # 8구역: 그림자
+    'shade': dict(ENEMY, body_fn=body_shade, cloak=C('3e2c5c'), eye=C('e0b0ff')),
+})
+
+BOSSES = {
+    'knight': dict(BOSS, head_fn=boss_head_helm, weapon_fn=wpn_sword, front_fn=None, tw=16,
+                   helm=C('7a86a6'), plume=C('a83040'), eye=C('ff4040'), body=C('6a7698'), tabard=C('384468'),
+                   belt=C('3a2a1e'), legs=C('4a5470'), boots=C('2e2a2a'), sleeve=C('6a7698'), hand=C('4a5470'),
+                   cape=C('2a3050'), blade=C('d0d8e8'), guard=C('c8a040'), wlen=22, mantle=C('8a96b6')),
+    'captain': dict(BOSS, head_fn=boss_head_hood, weapon_fn=wpn_sword, tw=12, wlen=10, ww=2,
+                    hood=C('7a1e30'), eye=C('ffe040'), scarf=C('d02a34'), body=C('5a1a28'), belt=C('20101a'),
+                    legs=C('3a1a22'), boots=C('1e1014'), sleeve=C('7a1e30'), hand=C('6a4a40'),
+                    blade=C('e8ecf4'), guard=C('8a8a90'), cape=C('b02030')),
+    'gravekeeper': dict(BOSS, head_fn=boss_head_skull, weapon_fn=wpn_axe, tw=16, wlen=22,
+                        bone=C('e0dccc'), eye=C('a0ff70'), hood=C('3e4634'), body=C('4e5a40'), belt=C('2a2a20'),
+                        legs=C('3a4430'), boots=C('2a2a20'), sleeve=C('3e4634'), hand=C('d0ccbc'),
+                        blade=C('8a9098'), cape=C('2e3428'), pose_add=dict(lean=2, crouch=2)),
+    'clockwarden': dict(BOSS, body_fn=body_clock, metal=C('c09a3c'), face=C('efe2c0'), eye=C('ff6030')),
+    'librarian': dict(BOSS, head_fn=boss_head_mage, weapon_fn=wpn_staff, robe=True, caster=True, tw=16,
+                      skin=C('e0ccb8'), beard=C('d8d8e0'), eye=C('402060'), hat=C('4a2a80'), trim=C('e0b850'),
+                      body=C('5a36a0'), belt=C('e0b850'), legs=C('5a36a0'), boots=C('2a1a48'), sleeve=C('5a36a0'),
+                      hand=C('e0ccb8'), gem=C('d090ff'), wlen=24, wback=10, gem_size=6, torso_fn=torso_runes),
+    'warden': dict(BOSS, head_fn=boss_head_cage, weapon_fn=wpn_mace, tw=20, wlen=16, mace_r=4, ww=3,
+                   helm=C('6a7480'), eye=C('ff4030'), body=C('56606c'), tabard=C('3a4048'), belt=C('2a2a2e'),
+                   legs=C('3e4650'), boots=C('2a2a2e'), sleeve=C('56606c'), hand=C('3e4650'), blade=C('7a7e88'),
+                   mantle=C('6a7480')),
+    'wyrm': dict(BOSS, body_fn=body_wyrm, skin=C('2e6a5a'), belly=C('a8c890'), wing=C('2a4a44'), eye=C('ffd040'), fire=C('ff8a30')),
+    'king': dict(BOSS, head_fn=boss_head_helm, weapon_fn=wpn_sword, tw=16, wlen=24,
+                 helm=C('3a3250'), crown=C('f0c850'), eye=C('c060ff'), body=C('3e3460'), tabard=C('6a2a80'),
+                 belt=C('c8a040'), legs=C('2e2848'), boots=C('1e1a2e'), sleeve=C('3e3460'), hand=C('2e2848'),
+                 cape=C('5a1a6a'), blade=C('b090ff'), guard=C('f0c850'), blade_glow=True, mantle=C('4e4470')),
+}
+for _b in BOSSES.values():
+    if _b.get('front_fn', 1) is None:
+        del _b['front_fn']
+
+
 if __name__ == '__main__':
     out = sys.argv[1] if len(sys.argv) > 1 else 'assets/sprites'
     os.makedirs(out, exist_ok=True)
@@ -410,4 +1006,6 @@ if __name__ == '__main__':
         make_player(s, os.path.join(out, 'player_%s.png' % k))
     for k, s in ENEMIES.items():
         make_enemy(s, os.path.join(out, 'enemy_%s.png' % k))
+    for k, s in BOSSES.items():
+        make_boss(s, os.path.join(out, 'boss_%s.png' % k))
     print('ok', sorted(os.listdir(out)))
