@@ -578,98 +578,104 @@ func _draw_hints() -> void:
 
 # ---------------------------------------------------------------- pixelfx 이펙트 (스프라이트 시트 재생)
 # assets/fx/<이름>.png 는 pixelfx 라이브러리로 뽑은 스프라이트 시트다 (같은 이름의 .json 은 원본 정보).
-# 다른 스크립트에서는 preload("res://scripts/room.gd").Fx 로 쓴다.
-#   Fx.spawn_at(부모, "hit_spark", 기준점(전역 좌표), 왼쪽으로 뒤집기)  -> 한 번 재생하고 사라진다
-#   Fx.attach(노드, "proj_fire")  -> 노드에 붙어서 계속 반복 재생 (탄 모양)
+# 다른 스크립트에서는 const RoomFx := preload("res://scripts/room.gd") 로 불러서 쓴다.
+#   RoomFx.fx_spawn_at(부모, "hit_spark", 기준점(전역 좌표), 왼쪽으로 뒤집기)  -> 한 번 재생하고 사라진다
+#   RoomFx.fx_attach(노드, "proj_fire")  -> 노드에 붙어서 계속 반복 재생 (탄 모양)
 # 시트 파일이 없으면 null 을 돌려주고, 그때는 예전처럼 코드로 그린 모양을 쓴다.
-class Fx extends AnimatedSprite2D:
-	const DIR := "res://assets/fx/"
-	const PIXEL := 2.0   # 시트 1픽셀을 화면 2픽셀로 키운다 (도트가 고르게 보이도록 정수 배율)
-	# [칸 너비, 칸 높이, 열 수, 프레임 수, fps, 반복, 기준점 x, 기준점 y]  기준점 = 이펙트의 발밑(원점)
-	const SHEETS := {
-		"blink": [112, 108, 7, 42, 30, false, 56, 94],  # pickups/collect-burst
-		"boss_death": [280, 248, 9, 77, 20, false, 140, 206],  # shadow/dark-explosion
-		"enemy_death": [112, 92, 7, 49, 30, false, 56, 80],  # spawn/poof
-		"heal_aoe": [256, 136, 6, 59, 20, false, 128, 104],  # holy/heal-aoe
-		"hit_spark": [136, 80, 4, 16, 30, false, 44, 64],  # impacts/hit-spark
-		"level_up": [176, 138, 8, 65, 20, false, 88, 114],  # ui/level-up
-		"parry": [200, 112, 5, 31, 30, false, 100, 96],  # impacts/parry
-		"pickup": [112, 108, 7, 42, 30, false, 56, 94],  # pickups/collect-burst
-		"proj_arrow": [112, 32, 3, 18, 30, true, 92, 16],  # projectiles/arrow
-		"proj_fire": [136, 56, 4, 36, 30, true, 112, 28],  # fire/fireball
-		"proj_ice": [176, 64, 3, 24, 30, true, 146, 32],  # ice/ice-lance
-		"proj_lightning": [144, 60, 4, 24, 30, true, 108, 30],  # projectiles/plasma-shot
-		"proj_orb": [144, 60, 4, 24, 30, true, 108, 30],  # projectiles/plasma-shot
-	}
-	# 효과 중심이 기준점보다 얼마나 위에 있는지 (시트 픽셀). 맞은 자리 한가운데에 띄울 때 쓴다
-	const CENTER_UP := {"hit_spark": 20.0, "blink": 30.0, "pickup": 30.0, "enemy_death": 17.0, "parry": 30.0}
+const FX_DIR := "res://assets/fx/"
+const FX_PIXEL := 2.0   # 시트 1픽셀을 화면 2픽셀로 키운다 (도트가 고르게 보이도록 정수 배율)
+# [칸 너비, 칸 높이, 열 수, 프레임 수, fps, 반복, 기준점 x, 기준점 y]  기준점 = 이펙트의 발밑(원점)
+const FX_SHEETS := {
+	"blink": [112, 108, 7, 42, 30, false, 56, 94],  # pickups/collect-burst
+	"boss_death": [280, 248, 9, 77, 20, false, 140, 206],  # shadow/dark-explosion
+	"enemy_death": [112, 92, 7, 49, 30, false, 56, 80],  # spawn/poof
+	"heal_aoe": [256, 136, 6, 59, 20, false, 128, 104],  # holy/heal-aoe
+	"hit_spark": [136, 80, 4, 16, 30, false, 44, 64],  # impacts/hit-spark
+	"level_up": [176, 138, 8, 65, 20, false, 88, 114],  # ui/level-up
+	"parry": [200, 112, 5, 31, 30, false, 100, 96],  # impacts/parry
+	"pickup": [112, 108, 7, 42, 30, false, 56, 94],  # pickups/collect-burst
+	"proj_arrow": [112, 32, 3, 18, 30, true, 92, 16],  # projectiles/arrow
+	"proj_fire": [136, 56, 4, 36, 30, true, 112, 28],  # fire/fireball
+	"proj_ice": [176, 64, 3, 24, 30, true, 146, 32],  # ice/ice-lance
+	"proj_lightning": [144, 60, 4, 24, 30, true, 108, 30],  # projectiles/plasma-shot
+	"proj_orb": [144, 60, 4, 24, 30, true, 108, 30],  # projectiles/plasma-shot
+}
+# 효과 중심이 기준점보다 얼마나 위에 있는지 (시트 픽셀). 맞은 자리 한가운데에 띄울 때 쓴다
+const FX_CENTER_UP := {"hit_spark": 20.0, "blink": 30.0, "pickup": 30.0, "enemy_death": 17.0, "parry": 30.0}
 
-	static var _cache: Dictionary = {}
+static var _fx_cache: Dictionary = {}
 
-	static func frames_for(id: String) -> SpriteFrames:
-		if _cache.has(id):
-			return _cache[id]
-		var path: String = DIR + id + ".png"
-		if not SHEETS.has(id) or not ResourceLoader.exists(path):
-			return null
-		var tex: Texture2D = load(path)
-		if tex == null:
-			return null
-		var m: Array = SHEETS[id]
-		var w: int = int(m[0])
-		var h: int = int(m[1])
-		var cols: int = int(m[2])
-		var sf := SpriteFrames.new()
-		sf.set_animation_speed("default", float(m[4]))
-		sf.set_animation_loop("default", bool(m[5]))
-		for i in range(int(m[3])):
-			var at := AtlasTexture.new()
-			at.atlas = tex
-			at.region = Rect2(float((i % cols) * w), float((i / cols) * h), float(w), float(h))
-			sf.add_frame("default", at)
-		_cache[id] = sf
-		return sf
 
-	# 시트 하나로 만든 이펙트 노드 (아직 어디에도 붙이지 않은 상태)
-	static func make(id: String, flip: bool = false, size_mul: float = 1.0) -> Fx:
-		var sf: SpriteFrames = frames_for(id)
-		if sf == null:
-			return null
-		var m: Array = SHEETS[id]
-		var fx := Fx.new()
-		fx.sprite_frames = sf
-		fx.centered = false
-		fx.offset = Vector2(-float(m[6]), -float(m[7]))
-		fx.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-		var s: float = PIXEL * size_mul
-		fx.scale = Vector2(-s if flip else s, s)
-		if not bool(m[5]):
-			fx.animation_finished.connect(fx.queue_free)
-		return fx
+static func fx_frames(id: String) -> SpriteFrames:
+	if _fx_cache.has(id):
+		return _fx_cache[id]
+	var path: String = FX_DIR + id + ".png"
+	if not FX_SHEETS.has(id) or not ResourceLoader.exists(path):
+		return null
+	var tex: Texture2D = load(path)
+	if tex == null:
+		return null
+	var m: Array = FX_SHEETS[id]
+	var w: int = int(m[0])
+	var h: int = int(m[1])
+	var cols: int = int(m[2])
+	var sf: SpriteFrames = SpriteFrames.new()
+	sf.set_animation_speed(&"default", float(m[4]))
+	sf.set_animation_loop(&"default", bool(m[5]))
+	for i in range(int(m[3])):
+		var at: AtlasTexture = AtlasTexture.new()
+		at.atlas = tex
+		var col: int = i % cols
+		var row: int = int(float(i) / float(cols))
+		at.region = Rect2(float(col * w), float(row * h), float(w), float(h))
+		sf.add_frame(&"default", at)
+	_fx_cache[id] = sf
+	return sf
 
-	# 한 번 재생하고 사라지는 이펙트. pos 는 이펙트 기준점(발밑)의 전역 좌표
-	static func spawn_at(parent: Node, id: String, pos: Vector2, flip: bool = false, size_mul: float = 1.0) -> Fx:
-		if parent == null or not is_instance_valid(parent):
-			return null
-		var fx: Fx = make(id, flip, size_mul)
-		if fx == null:
-			return null
-		fx.z_index = 5
-		parent.add_child(fx)
-		fx.global_position = pos
-		fx.play()
-		return fx
 
-	# 맞은 자리처럼 "효과의 한가운데"를 center 에 맞춰 띄운다
-	static func spawn_centered(parent: Node, id: String, center: Vector2, flip: bool = false, size_mul: float = 1.0) -> Fx:
-		var up: float = float(CENTER_UP.get(id, 0.0)) * PIXEL * size_mul
-		return spawn_at(parent, id, center + Vector2(0.0, up), flip, size_mul)
+# 시트 하나로 만든 이펙트 노드 (아직 어디에도 붙이지 않은 상태)
+static func fx_make(id: String, flip: bool = false, size_mul: float = 1.0) -> AnimatedSprite2D:
+	var sf: SpriteFrames = fx_frames(id)
+	if sf == null:
+		return null
+	var m: Array = FX_SHEETS[id]
+	var spr: AnimatedSprite2D = AnimatedSprite2D.new()
+	spr.sprite_frames = sf
+	spr.centered = false
+	spr.offset = Vector2(-float(m[6]), -float(m[7]))
+	spr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	var k: float = FX_PIXEL * size_mul
+	spr.scale = Vector2(-k if flip else k, k)
+	if not bool(m[5]):
+		spr.animation_finished.connect(spr.queue_free)
+	return spr
 
-	# 노드(탄 등)에 붙여 계속 재생한다
-	static func attach(owner_node: Node2D, id: String, size_mul: float = 1.0) -> Fx:
-		var fx: Fx = make(id, false, size_mul)
-		if fx == null:
-			return null
-		owner_node.add_child(fx)
-		fx.play()
-		return fx
+
+# 한 번 재생하고 사라지는 이펙트. pos 는 이펙트 기준점(발밑)의 전역 좌표
+static func fx_spawn_at(parent: Node, id: String, pos: Vector2, flip: bool = false, size_mul: float = 1.0) -> AnimatedSprite2D:
+	if parent == null or not is_instance_valid(parent):
+		return null
+	var spr: AnimatedSprite2D = fx_make(id, flip, size_mul)
+	if spr == null:
+		return null
+	spr.z_index = 5
+	parent.add_child(spr)
+	spr.global_position = pos
+	spr.play()
+	return spr
+
+
+# 맞은 자리처럼 "효과의 한가운데"를 center 에 맞춰 띄운다
+static func fx_spawn_centered(parent: Node, id: String, center: Vector2, flip: bool = false, size_mul: float = 1.0) -> AnimatedSprite2D:
+	var up: float = float(FX_CENTER_UP.get(id, 0.0)) * FX_PIXEL * size_mul
+	return fx_spawn_at(parent, id, center + Vector2(0.0, up), flip, size_mul)
+
+
+# 노드(탄 등)에 붙여 계속 재생한다
+static func fx_attach(owner_node: Node2D, id: String, size_mul: float = 1.0) -> AnimatedSprite2D:
+	var spr: AnimatedSprite2D = fx_make(id, false, size_mul)
+	if spr == null:
+		return null
+	owner_node.add_child(spr)
+	spr.play()
+	return spr

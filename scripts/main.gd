@@ -575,7 +575,7 @@ func _spawn_pickup(kind: String, id: String, pos: Vector2, key: String) -> void:
 
 
 func _on_pickup_collected(pk, who) -> void:
-	RoomScript.Fx.spawn_centered(room, "pickup", pk.global_position)   # 주울 때 반짝임 (pixelfx)
+	RoomScript.fx_spawn_centered(room, "pickup", pk.global_position)   # 주울 때 반짝임 (pixelfx)
 	var msg := ""
 	match String(pk.kind):
 		"ability":
