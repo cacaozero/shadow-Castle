@@ -606,6 +606,11 @@ var _act_dodge: StringName
 var _act_skill: StringName
 var _act_switch: StringName
 static var _reg_done: Dictionary = {}  # 입력 등록이 끝난 플레이어 번호
+# 테스트용 무적 (F4로 켜고 끔). 모든 플레이어에게 함께 적용된다
+const GOD_KEY: Key = KEY_F4
+static var god_mode: bool = false
+static var _god_frame: int = -1
+static var _god_font: SystemFont = null
 
 
 func _ready() -> void:
@@ -648,6 +653,22 @@ func _ready() -> void:
 	combo_changed.emit(0)
 	_emit_xp()
 	stats_changed.emit()
+
+
+# 테스트용 무적 키: 플레이어가 여럿이어도 한 번만 켜고 끈다
+func _input(event: InputEvent) -> void:
+	if not (event is InputEventKey):
+		return
+	var k := event as InputEventKey
+	if not k.pressed or k.echo or k.keycode != GOD_KEY:
+		return
+	var frame: int = Engine.get_process_frames()
+	if _god_frame == frame:
+		return
+	_god_frame = frame
+	god_mode = not god_mode
+	print("[테스트] 무적 ", "켜짐" if god_mode else "꺼짐")
+	get_tree().call_group("players", "queue_redraw")
 
 
 func _register_actions() -> void:
@@ -1413,7 +1434,7 @@ func hurt_rect() -> Rect2:
 
 
 func take_damage(amount: int, knock: Vector2, magic: bool = false) -> void:
-	if invincible > 0.0 or hp <= 0:
+	if god_mode or invincible > 0.0 or hp <= 0:
 		return
 
 	# 받아치기: 자세를 취한 동안 맞으면 피해를 받지 않고 바로 반격한다
@@ -1539,6 +1560,14 @@ func _draw() -> void:
 	draw_rect(Rect2(-10, -8, 20, 22), body_color.darkened(0.15))
 	draw_circle(Vector2(0, -18), 10.0, body_color)
 	draw_rect(Rect2(facing * 4 - 1.5, -20, 3, 3), Color(0.1, 0.1, 0.15))
+
+	# 테스트용 무적 표시: 금색 테두리와 머리 위 글자
+	if god_mode:
+		draw_arc(Vector2(0, 0), 36.0, 0.0, TAU, 32, Color(1.0, 0.85, 0.2, 0.8), 2.0)
+		if _god_font == null:
+			_god_font = SystemFont.new()
+			_god_font.font_names = PackedStringArray(["Malgun Gothic", "Apple SD Gothic Neo", "Noto Sans CJK KR", "NanumGothic", "sans-serif"])
+		draw_string(_god_font, Vector2(-30, -40), "무적", HORIZONTAL_ALIGNMENT_CENTER, 60.0, 14, Color(1.0, 0.85, 0.2))
 
 	# 캐릭터 구분용 장식
 	match char_id:
