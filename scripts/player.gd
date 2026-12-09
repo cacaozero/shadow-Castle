@@ -543,6 +543,8 @@ const BUFFER_TIME := 0.15           # 공격 입력 선행
 const ASSIST_RANGE := 160.0         # 공격 시작 시 이 거리 안의 적 쪽으로 자동으로 돌아봄
 const COMBO_TIMEOUT := 1.5          # 이 시간 동안 못 맞히면 콤보가 끊긴다
 const PLATFORM_LAYER := 8           # 얇은 발판 충돌 층 (room.gd 와 같은 값)
+const VEIL_LAYER := 16              # 그림자 장막(Z) 충돌 층 (room.gd 와 같은 값). 대시하는 동안만 빠진다
+const AIR_HOP_MULT := 0.5           # 공중 올려베기의 점프는 한 번 떠 있는 동안 한 번만, 절반 힘으로 (올려베기 연타로 벽을 넘지 못하게)
 const DROP_TIME := 0.22             # S+점프로 발판 아래로 내려갈 때 발판 충돌을 꺼 두는 시간
 
 var hp: int = 100
@@ -596,6 +598,8 @@ var _dodge_dir: int = 1
 var _dodge_speed: float = 520.0
 var _air_dashes: int = 0
 var _double_used: bool = false
+var _air_hop_used: bool = false   # 이번 공중 체공 중 올려베기 점프를 썼는지
+var _in_veil: bool = false        # 그림자 장막과 겹쳐 있는지 (지나가는 중)
 var _wall_lock: float = 0.0
 var _parry_damage: int = 20
 var _sp_cd: Dictionary = {}
@@ -758,6 +762,7 @@ func _physics_process(delta: float) -> void:
 		_drop_time -= delta
 		if _drop_time <= 0.0:
 			collision_mask = 1 | PLATFORM_LAYER
+	_update_veil_mask()
 	parry_time = maxf(parry_time - delta, 0.0)
 	guard_time = maxf(guard_time - delta, 0.0)
 	_wall_lock = maxf(_wall_lock - delta, 0.0)
@@ -837,6 +842,7 @@ func _physics_process(delta: float) -> void:
 		_coyote = coyote_time
 		_air_dashes = 0
 		_double_used = false
+		_air_hop_used = false
 	else:
 		_coyote = maxf(_coyote - delta, 0.0)
 	_jump_buffer = maxf(_jump_buffer - delta, 0.0)
@@ -967,7 +973,35 @@ func _start_dodge(dir: float) -> void:
 		_dodge_speed = DODGE_SPEED
 	dodge_cooldown = DODGE_COOLDOWN
 	invincible = maxf(invincible, DODGE_INVINCIBLE)
+	_update_veil_mask()
 	queue_redraw()
+
+
+# 그림자 장막(Z): 대시 중이거나 이미 장막 안에 들어와 있으면 통과, 아니면 벽처럼 막힌다
+# (대시가 장막 한가운데서 끝나도 끼이지 않도록, 겹쳐 있는 동안은 계속 통과시킨다)
+func _update_veil_mask() -> void:
+	if not is_inside_tree() or get_tree().get_first_node_in_group("shadow_veil") == null:
+		_in_veil = false
+		return
+	var dashing: bool = dodge_time > 0.0 and bool(abilities.get("dash", false))
+	var inside: bool = _overlaps_veil()
+	if inside and not _in_veil and dashing:
+		RoomFx.fx_spawn_centered(get_parent(), "blink", global_position)   # 장막을 뚫는 순간 (pixelfx)
+	_in_veil = inside
+	if dashing or inside:
+		collision_mask &= ~VEIL_LAYER
+	else:
+		collision_mask |= VEIL_LAYER
+
+
+func _overlaps_veil() -> bool:
+	var shape := RectangleShape2D.new()
+	shape.size = Vector2(20.0, 52.0)
+	var q := PhysicsShapeQueryParameters2D.new()
+	q.shape = shape
+	q.collision_mask = VEIL_LAYER
+	q.transform = Transform2D(0.0, global_position)
+	return not get_world_2d().direct_space_state.intersect_shape(q, 1).is_empty()
 
 
 # 공격 버튼을 누른 순간의 방향 입력으로 어떤 공격인지 정한다
@@ -1001,7 +1035,11 @@ func _update_attack(delta: float) -> void:
 			_fx_done = true
 			var hop: float = float(data.get("hop", 0.0))
 			if hop != 0.0:
-				velocity.y = hop
+				if is_on_floor():
+					velocity.y = hop
+				elif not _air_hop_used:
+					_air_hop_used = true
+					velocity.y = minf(velocity.y, hop * AIR_HOP_MULT)
 			if data.has("proj"):
 				_spawn_proj(data["proj"], int(data["damage"]) + _power(data), false)
 
@@ -1447,7 +1485,7 @@ func unlock_ability(id: String) -> String:
 	stats_changed.emit()
 	match id:
 		"dash":
-			return "Ability acquired: DASH  (Shift roll goes farther, and works once in the air)"
+			return "Ability acquired: DASH  (Shift roll goes farther, works once in the air, and passes through shadow veils)"
 		"double_jump":
 			return "Ability acquired: DOUBLE JUMP  (press Jump again in the air)"
 		"air_dash":
