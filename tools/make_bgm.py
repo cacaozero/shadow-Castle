@@ -410,7 +410,7 @@ def zone2():   # 대연회장: 유령들의 왈츠 (3/4), 오르간
 	return s
 
 
-def zone3():   # 지하 묘지: 낮은 드론, 합창, 물방울, 드문 종소리
+def zone3_old():   # (이전 버전) 지하 묘지: 낮은 드론, 합창, 물방울, 드문 종소리
 	s = Song(48, PHRYG, 56, 4, [0, 0, 1, 0, 0, 5, 1, 0, 3, 3, 1, 1, 0, 6, 1, 0], seed=303)
 	for b in R(0, 16)[::2]:
 		s.play("dark_pad", s.note(0, -2), b, 0, 8, 0.9, rev=0.5)
@@ -462,7 +462,7 @@ def zone6():   # 감옥: 무거운 맥박, 쇠사슬 소리, 불협 합창
 	return s
 
 
-def zone7():   # 성벽: 바람 속 영웅적인 행진, 북과 금관
+def zone7_old():   # (이전 버전) 성벽: 바람 속 영웅적인 행진, 북과 금관
 	s = Song(47, MINOR, 128, 4, [0, 5, 2, 6, 0, 5, 3, 4] * 4, seed=707)
 	for b in R(0, 32):
 		for i in range(8):
@@ -873,6 +873,119 @@ def boss():   # 보스전 "검은 왕관": E단조 168bpm, 16분 리프 -> 리�
 	return s
 
 
+# ---------------------------------------------------------------- FM 사운드 (PC 시절 액션 RPG 느낌)
+def i_fmbass(f, dur):   # punchy FM bass: bright pluck that settles into a round tone
+	n = int(SR * (dur + 0.08))
+	t = np.arange(n) / SR
+	ph = f * t
+	idx = 0.9 + 4.0 * np.exp(-t * 14)
+	y = np.sin(2 * np.pi * ph + idx * np.sin(2 * np.pi * ph)) + 0.5 * np.sin(2 * np.pi * ph)
+	return np.tanh(y * 1.3) * adsr(n, a=0.002, d=0.15, s=0.75, r=0.04, rel_at=dur) * 0.30
+
+
+def i_fmkey(f, dur):   # glassy FM keys for arpeggios
+	n = int(SR * (min(dur, 0.6) + 0.5))
+	t = np.arange(n) / SR
+	ph = f * t
+	y = np.sin(2 * np.pi * ph + (0.4 + 2.2 * np.exp(-t * 9)) * np.sin(2 * np.pi * ph))
+	y += 0.25 * np.sin(2 * np.pi * 3 * ph + 0.5 * np.sin(2 * np.pi * 7 * ph)) * np.exp(-t * 12)
+	return y * np.exp(-t * 3.5) * np.minimum(1, t / 0.002) * 0.26
+
+
+def i_fmbrass(f, dur):   # FM brass stab / pad, two voices slightly apart
+	n = int(SR * (dur + 0.2))
+	t = np.arange(n) / SR
+	y = np.zeros(n)
+	for d in (0.997, 1.003):
+		ph = np.cumsum(lead_ff(f * d, n, vib=0.004, scoop=0.0)) / SR
+		idx = 1.0 + 2.6 * (1 - np.exp(-t * 40)) * np.exp(-t * 4)
+		y += np.sin(2 * np.pi * ph + idx * np.sin(2 * np.pi * ph))
+	return y * adsr(n, a=0.02, d=0.3, s=0.75, r=0.12, rel_at=dur) * 0.16
+
+
+INST.update(fmbass=i_fmbass, fmkey=i_fmkey, fmbrass=i_fmbrass)
+F_SHARP_MINOR = {6, 8, 9, 11, 1, 2, 4, 5}
+C_MINOR = {0, 2, 3, 5, 7, 8, 10, 11, 1}
+
+
+def zone7():   # 성벽 "무너진 성벽 위에서": F#단조 160bpm, FM 금관 도입 -> FM 리드 -> 기타 겹침 -> 트윈 리드 -> 16분 질주
+	s = Tune(160, "F#m D E F#m  " + "F#m D E C# F#m D Bm C#  " + "F#m D E C# F#m D Bm C#  " + "D E C#m F#m Bm E A C#  " + "Bm C#m D C#", seed=707)
+	INTRO, A1, A2, B, BR = R(0, 4), R(4, 12), R(12, 20), R(20, 28), R(28, 32)
+	# 도입: 엇박 FM 금관 일격 + 북
+	for b in INTRO:
+		r, iv = s.ch(b)
+		for beat, ln in ((0, 0.6), (0.75, 0.6), (1.5, 0.9), (2.5, 0.4), (3, 0.9)):
+			for k, i in enumerate(iv + [12]):
+				s.play("fmbrass", r + 12 + i, b, beat, ln, 0.9, pan=(k - 1.5) * 0.3, rev=0.3)
+	s.drums(INTRO[:3], [(p_rkick, [0, 3, 6, 10, 12], 0.85), (p_rsnare, [4, 12], 0.6), (p_hat, list(range(0, 16, 2)), 0.6)])
+	s.drums([3], [(p_rsnare, [0, 2, 4, 6, 8, 9, 10, 11], 0.6), (lambda: p_tom(130), [12, 13], 0.8), (lambda: p_tom(92), [14, 15], 0.8)])
+	s.hit(p_crash(), 0, 0, 0.9)
+	# 질주하는 FM 베이스: 근음과 옥타브가 번갈아 (8분)
+	s.bass("fmbass", R(0, 32), [(i * 0.5, 0.42, "r" if i % 2 == 0 else "o") for i in range(8)], gain=1.0)
+	s.drums(A1 + A2, [(p_rkick, [0, 6, 8, 11], 0.9), (p_rsnare, [4, 12], 0.7), (p_hat, list(range(16)), 0.55)])
+	s.drums(B, [(p_rkick, [0, 3, 6, 8, 11, 14], 0.9), (p_rsnare, [4, 12], 0.75), (p_ride, list(range(0, 16, 2)), 0.9)])
+	s.drums(BR, [(p_rkick, list(range(16)), 0.55), (p_rsnare, [4, 12], 0.7), (p_hat, list(range(0, 16, 2)), 0.7)])
+	for b in (4, 12, 20, 24, 28):
+		s.hit(p_crash(), b, 0, 0.8, pan=-0.3)
+	s.drums([11, 19, 27], [(lambda: p_tom(130), [12, 13], 0.7), (lambda: p_tom(95), [14, 15], 0.7)])
+	s.pads("fmbrass", A1 + A2, octave=1, gain=0.35, rev=0.4, top=False)
+	s.chug(A2, [0, None, 0, 0, None, 0, 0, None, 0, 0, None, 0, 0, None, 0, 0], gain=0.5)
+	s.chug(B, ["P", None, None, None, None, None, None, None, "P", None, None, None, None, None, 0, 0], gain=0.55)
+	s.arp16("fmkey", B + BR, [0, 1, 2, 3, 4, 3, 2, 1], octave=2, gain=0.4, pan=0.45)
+	A = ("F#5:.5 G#5:.5 A5:2.5 G#5:.5  F#5:1 E5:.5 D5:.5 A5:2  G#5:.5 B5:1 G#5:.5 E5:1 B4:1  E#5:1.5 G#5:.5 C#6:2  ")
+	A1t = A + "C#6:1 B5:.5 A5:.5 G#5:.5 A5:.5 F#5:1  D5:.5 E5:.5 F#5:.5 A5:.5 D6:2  C#6:.5 D6:.5 C#6:.5 B5:.5 A5:1 F#5:1  G#5:1 E#5:1 C#5:2"
+	A2t = A + "A5:1.5 B5:.5 C#6:2  D6:1 C#6:.5 B5:.5 A5:1 F#5:1  B5:.5 A5:.5 G#5:.5 F#5:.5 E5:.5 D5:.5 C#5:.5 B4:.5  C#5:.5 E#5:.5 G#5:.5 B5:.5 C#6:2"
+	s.line("fmlead", 4, A1t, gain=0.75, rev=0.3, echo=0.22)
+	s.line("fmlead", 12, A2t, gain=0.6, rev=0.3, pan=0.15)
+	s.line("guitar", 12, A2t, gain=0.75, rev=0.3, pan=-0.15, echo=0.18)
+	Bt = ("A5:3 F#5:.5 A5:.5  B5:3 G#5:.5 B5:.5  C#6:1.5 B5:.5 G#5:1 E5:1  F#5:3.5 C#5:.5  "
+		"D6:1.5 C#6:.5 B5:1 F#5:1  E6:1.5 D6:.5 B5:1 G#5:1  C#6:1 B5:.5 A5:.5 E5:1 A5:1  G#5:.5 E#5:.5 G#5:.5 B5:.5 C#6:2")
+	s.twin("guitar", 20, Bt, F_SHARP_MINOR, gain=0.75, rev=0.3, echo=0.15)
+	s.line("fmlead", 20, Bt, gain=0.35, rev=0.3, shift=-12)
+	BRt = ("B5:.25 F#5:.25 D5:.25 F#5:.25 " * 4 + "C#6:.25 G#5:.25 E5:.25 G#5:.25 " * 4 + "D6:.25 A5:.25 F#5:.25 A5:.25 " * 4
+		+ "C#6:.25 B5:.25 A5:.25 G#5:.25 F#5:.25 E#5:.25 D5:.25 C#5:.25 G#4:.5 C#5:.5 E#5:.5 G#5:.5")
+	s.line("fmlead", 28, BRt, gain=0.55, rev=0.25, pan=0.2)
+	s.line("guitar", 28, BRt, gain=0.45, rev=0.25, pan=-0.2)
+	return s
+
+
+def zone3():   # 지하 묘지 "잠든 유적": C단조 132bpm, 엇박 베이스 리프, 신비로운 FM 건반, 나폴리 화음(Db)의 긴장감
+	s = Tune(132, "Cm Cm Ab G  " + "Cm Ab Fm G Cm Ab Db G  " + "Cm Ab Fm G Cm Ab Db G  " + "Ab Bb Gm Cm Fm Bb Eb G  " + "Fm G Ab G", seed=303)
+	INTRO, A1, A2, B, BR = R(0, 4), R(4, 12), R(12, 20), R(20, 28), R(28, 32)
+	# FM 건반 16분 오스티나토 (전체), 합창 패드
+	s.arp16("fmkey", R(0, 32), [0, 2, 3, 2, 1, 2, 3, 4, 0, 2, 3, 2, 4, 3, 2, 1], octave=2, gain=0.42, pan=0.4)
+	s.pads("choir_oo", INTRO + BR, octave=1, gain=0.3, rev=0.55)
+	s.pads("choir_oo", B, octave=1, gain=0.18, rev=0.55)
+	s.bass("fmbass", INTRO, [(0, 1.4, "r"), (1.5, 0.4, "r"), (2.5, 0.4, "o"), (3, 0.9, "r")], gain=0.9)
+	s.drums(INTRO, [(p_rkick, [0, 6, 10], 0.75), (lambda: p_tom(85), [14], 0.6)])
+	s.drums([3], [(p_rsnare, [12, 13, 14, 15], 0.55)])
+	# 엇박 베이스 리프 + 기타 뮤트
+	riff = [(0, 0.4, "r"), (0.75, 0.25, "r"), (1.5, 0.4, "o"), (2, 0.4, "r"), (2.5, 0.25, "r"), (2.75, 0.4, "f"), (3.5, 0.4, "o")]
+	s.bass("fmbass", A1 + A2 + B, riff, gain=1.0)
+	s.bass("fmbass", BR, [(0, 1.9, "r"), (2, 1.9, "r")], gain=0.9)
+	s.chug(A2, [0, None, None, 0, None, None, 12, None, 0, None, 0, 7, None, None, 12, None], gain=0.5, accent=(0, 6, 14))
+	s.chug(B, ["P", None, None, None, None, None, "P", None, None, None, None, None, None, None, None, None], gain=0.55)
+	s.drums(A1 + A2, [(p_rkick, [0, 3, 6, 10], 0.9), (p_rsnare, [4, 12], 0.7), (p_hat, list(range(16)), 0.45)])
+	s.drums(B, [(p_rkick, [0, 3, 6, 8, 10], 0.9), (p_rsnare, [4, 12], 0.75), (p_ride, list(range(0, 16, 2)), 0.85)])
+	s.drums(BR, [(p_rkick, [0, 10], 0.8), (p_rsnare, [8], 0.7), (p_ride, [0, 4, 8, 12], 0.7)])
+	s.drums([31], [(lambda: p_tom(130), [8, 9, 10], 0.7), (lambda: p_tom(95), [11, 12, 13], 0.7), (p_rsnare, [14, 15], 0.7)])
+	for b in (4, 12, 20, 28):
+		s.hit(p_crash(), b, 0, 0.7, pan=0.3)
+	for b in BR:
+		s.hit(p_timp(hz(s.ch(b)[0] - 12)), b, 0, 0.45)
+	A = "G4:1.5 C5:.5 Eb5:1 D5:1  C5:1.5 Ab4:.5 Eb5:2  F5:.5 G5:.5 Ab5:1 G5:.5 F5:.5 Eb5:1  D5:1 B4:1 G4:2  "
+	A1t = A + "G5:1.5 Eb5:.5 C5:1 Eb5:1  Ab5:1.5 G5:.5 F5:1 Eb5:1  Db5:.5 F5:.5 Ab5:.5 Db6:1.5 C6:.5 Ab5:.5  B5:1 D5:.5 F5:.5 G5:2"
+	A2t = A + "C6:2 Bb5:.5 G5:.5 Eb5:1  F5:.5 G5:.5 Ab5:.5 C6:.5 Eb6:2  Db6:1 C6:.5 Ab5:.5 F5:1 Db5:1  D5:.5 F5:.5 Ab5:.5 B5:.5 C6:2"
+	s.line("fmlead", 4, A1t, gain=0.7, rev=0.35, echo=0.25)
+	s.line("guitar", 12, A2t, gain=0.8, rev=0.35, echo=0.22)
+	Bt = ("C5:.5 Eb5:.5 Ab5:3  Bb5:.5 Ab5:.5 F5:3  G5:1 Bb5:1 D6:1.5 C6:.5  Bb5:.5 G5:.5 Eb5:3  "
+		"F5:.5 Ab5:.5 C6:3  D6:1 C6:.5 Bb5:.5 F5:2  G5:.5 Ab5:.5 Bb5:1 Eb6:2  D6:.5 C6:.5 B5:.5 Ab5:.5 G5:2")
+	s.twin("guitar", 20, Bt, C_MINOR, gain=0.7, rev=0.35, echo=0.15)
+	s.line("fmbrass", 20, Bt, gain=0.5, rev=0.35, shift=-12)
+	s.line("fmlead", 28, "F5:4  G5:4  Ab5:4  B5:2 D6:2", gain=0.5, rev=0.5, echo=0.3)
+	return s
+
+
 TRACKS = dict(zone1=zone1, zone2=zone2, zone3=zone3, zone4=zone4, zone5=zone5, zone6=zone6, zone7=zone7, zone8=zone8,
 	hub=hub, boss=boss, boss_final=boss_final)
 
@@ -880,4 +993,4 @@ if __name__ == "__main__":
 	for name, fn in TRACKS.items():
 		if ONLY and name not in ONLY:
 			continue
-		save(name, fn(), room=3.4 if name in ("zone3", "zone5", "hub") else 2.6)
+		save(name, fn(), room=3.4 if name in ("zone5", "hub") else 2.6)
