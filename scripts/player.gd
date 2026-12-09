@@ -13,6 +13,8 @@ signal xp_changed(level: int, current: int, needed: int)
 signal level_up(level: int)
 signal stats_changed
 
+const RoomFx := preload("res://scripts/room.gd")   # pixelfx 이펙트 재생 (fx_ 로 시작하는 함수)
+
 # ---------------------------------------------------------------- 아이템 데이터 (별도 파일 없이 이 파일에 포함)
 ## slot: weapon 무기 / shield 방패 / helmet 헬멧 / armor 상의 / pants 하의 / gloves 장갑 / boots 신발 / ring 반지 / earring 귀걸이
 ## wtype(무기 종류): sword 검, greatsword 대검, axe 도끼, mace 둔기, dagger 단검, staff 지팡이, wand 완드
@@ -606,6 +608,11 @@ var _act_dodge: StringName
 var _act_skill: StringName
 var _act_switch: StringName
 static var _reg_done: Dictionary = {}  # 입력 등록이 끝난 플레이어 번호
+# 테스트용 무적 (F4로 켜고 끔). 모든 플레이어에게 함께 적용된다
+const GOD_KEY: Key = KEY_F4
+static var god_mode: bool = false
+static var _god_frame: int = -1
+static var _god_font: SystemFont = null
 
 
 func _ready() -> void:
@@ -648,6 +655,22 @@ func _ready() -> void:
 	combo_changed.emit(0)
 	_emit_xp()
 	stats_changed.emit()
+
+
+# 테스트용 무적 키: 플레이어가 여럿이어도 한 번만 켜고 끈다
+func _input(event: InputEvent) -> void:
+	if not (event is InputEventKey):
+		return
+	var k := event as InputEventKey
+	if not k.pressed or k.echo or k.keycode != GOD_KEY:
+		return
+	var frame: int = Engine.get_process_frames()
+	if _god_frame == frame:
+		return
+	_god_frame = frame
+	god_mode = not god_mode
+	print("[테스트] 무적 ", "켜짐" if god_mode else "꺼짐")
+	get_tree().call_group("players", "queue_redraw")
 
 
 func _register_actions() -> void:
@@ -1176,6 +1199,7 @@ func _try_special(which: String) -> void:
 		"blink":
 			_cast_blink(sp)
 		"heal":
+			RoomFx.fx_spawn_at(get_parent(), "heal_aoe", global_position + Vector2(0.0, 28.0))   # 발밑에서 퍼지는 회복의 빛 (pixelfx)
 			var amount := int(sp["amount"]) + level * 2 + mag / 2
 			for p in get_tree().get_nodes_in_group("players"):
 				if p.global_position.distance_to(global_position) <= float(sp["radius"]):
@@ -1264,8 +1288,10 @@ func _cast_blink(sp: Dictionary) -> void:
 		d += 16.0
 	var chosen := landing if landing > 0.0 else best_free
 	if chosen > 0.0:
+		RoomFx.fx_spawn_centered(get_parent(), "blink", global_position)   # 사라지는 자리 (pixelfx)
 		global_position += Vector2(facing * chosen, 0.0)
 		invincible = maxf(invincible, 0.3)
+		RoomFx.fx_spawn_centered(get_parent(), "blink", global_position)   # 나타나는 자리
 
 
 # 방 밖으로 나가 출입문을 건너뛰지 못하게 방 안쪽으로 제한한다
@@ -1357,6 +1383,11 @@ func gain_xp(amount: int) -> void:
 		hp_changed.emit(hp, max_hp)
 		mp_changed.emit(mp, max_mp)
 		level_up.emit(level)
+		# 레벨 업 빛기둥 (pixelfx): 캐릭터에 붙여서 따라다니고, 몸 뒤에 그린다
+		var lv_fx = RoomFx.fx_spawn_at(self, "level_up", global_position + Vector2(0.0, 28.0))
+		if lv_fx != null:
+			lv_fx.show_behind_parent = true
+			lv_fx.z_index = 0
 	_emit_xp()
 
 
@@ -1413,7 +1444,7 @@ func hurt_rect() -> Rect2:
 
 
 func take_damage(amount: int, knock: Vector2, magic: bool = false) -> void:
-	if invincible > 0.0 or hp <= 0:
+	if god_mode or invincible > 0.0 or hp <= 0:
 		return
 
 	# 받아치기: 자세를 취한 동안 맞으면 피해를 받지 않고 바로 반격한다
@@ -1451,6 +1482,7 @@ func take_damage(amount: int, knock: Vector2, magic: bool = false) -> void:
 
 
 func _do_parry() -> void:
+	RoomFx.fx_spawn_at(get_parent(), "parry", global_position + Vector2(facing * 16.0, 28.0))   # 칼날이 부딪히는 불꽃 (pixelfx)
 	var box := Rect2(global_position + Vector2(-70.0 if facing < 0 else -10.0, -40.0), Vector2(80.0, 80.0))
 	_hit_list.clear()
 	_hit_in_box(box, _parry_damage + _power({}), Vector2(facing * 300.0, -250.0), false, 0.0)
@@ -1540,6 +1572,14 @@ func _draw() -> void:
 	draw_circle(Vector2(0, -18), 10.0, body_color)
 	draw_rect(Rect2(facing * 4 - 1.5, -20, 3, 3), Color(0.1, 0.1, 0.15))
 
+	# 테스트용 무적 표시: 금색 테두리와 머리 위 글자
+	if god_mode:
+		draw_arc(Vector2(0, 0), 36.0, 0.0, TAU, 32, Color(1.0, 0.85, 0.2, 0.8), 2.0)
+		if _god_font == null:
+			_god_font = SystemFont.new()
+			_god_font.font_names = PackedStringArray(["Malgun Gothic", "Apple SD Gothic Neo", "Noto Sans CJK KR", "NanumGothic", "sans-serif"])
+		draw_string(_god_font, Vector2(-30, -40), "무적", HORIZONTAL_ALIGNMENT_CENTER, 60.0, 14, Color(1.0, 0.85, 0.2))
+
 	# 캐릭터 구분용 장식
 	match char_id:
 		"borg":
@@ -1623,6 +1663,26 @@ class Wave extends Node2D:
 	var _hit: Array = []
 	var _t: float = 0.0
 	var _rot: float = 0.0
+	var _fx = null   # pixelfx 탄 그림 (시트가 없으면 null 이고 아래 _draw 로 그린다)
+
+	func _ready() -> void:
+		if ground:
+			return
+		match shape:
+			"arrow":
+				_fx = RoomFx.fx_attach(self, "proj_arrow")
+			"fire":
+				_fx = RoomFx.fx_attach(self, "proj_fire", clampf(radius / 8.0, 1.0, 1.6))
+			"ice":
+				_fx = RoomFx.fx_attach(self, "proj_ice", 0.75)
+			"lightning":
+				_fx = RoomFx.fx_attach(self, "proj_lightning", clampf(radius / 10.0, 0.8, 1.5))
+			"orb":
+				_fx = RoomFx.fx_attach(self, "proj_orb", clampf(radius / 10.0, 0.8, 1.5))
+				if _fx != null:
+					_fx.self_modulate = color.lightened(0.3)
+		if _fx != null:
+			_fx.rotation = velocity.angle()
 
 	func _physics_process(delta: float) -> void:
 		life -= delta
@@ -1656,6 +1716,8 @@ class Wave extends Node2D:
 				if not pierce:
 					queue_free()
 					return
+		if _fx != null:
+			_fx.rotation = velocity.angle()
 		queue_redraw()
 
 	func _steer(delta: float) -> void:
@@ -1672,6 +1734,8 @@ class Wave extends Node2D:
 			velocity = velocity.lerp(want, minf(5.0 * delta, 1.0))
 
 	func _draw() -> void:
+		if _fx != null:
+			return
 		var dir := signf(velocity.x)
 		if dir == 0.0:
 			dir = 1.0
