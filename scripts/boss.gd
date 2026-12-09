@@ -10,6 +10,7 @@ signal hp_changed(current: int, maximum: int)
 signal summon(positions: Array)
 
 const BASE_SIZE := Vector2(44, 72)
+const Fx = preload("res://scripts/room.gd").Fx   # pixelfx 이펙트 재생
 
 # base: 기본 점수, cooldown: 재사용 대기(초), windup: 예고 동작 시간(초)
 const SKILL_DEFS := {
@@ -875,6 +876,9 @@ func take_damage(amount: int, _knock: Vector2) -> void:
 	hp = maxi(hp - amount, 0)
 	flash = 0.08
 	hp_changed.emit(hp, max_hp)
+	# 맞은 자리 불꽃 (pixelfx): 때린 플레이어 쪽에서 날아온 방향으로
+	var from_right: bool = _player != null and _player.global_position.x > global_position.x
+	Fx.spawn_centered(get_parent(), "hit_spark", global_position + Vector2(body_size.x * (0.3 if from_right else -0.3), 0.0), from_right)
 
 	# 체력 비율이 기준 이하로 내려가면 페이즈가 오른다
 	var new_phase := 1
@@ -896,6 +900,7 @@ func _die() -> void:
 	velocity.x = 0.0
 	remove_from_group("enemies")
 	defeated.emit(global_position)
+	Fx.spawn_at(get_parent(), "boss_death", global_position + Vector2(0.0, body_size.y / 2.0), false, maxf(_s(), 1.0))   # 어둠의 폭발 (pixelfx)
 	var tw := create_tween()
 	tw.tween_property(self, "modulate:a", 0.0, 1.5)
 	tw.tween_callback(queue_free)
@@ -1169,6 +1174,15 @@ class Projectile extends Node2D:
 	var gear: bool = false     # 구르는 톱니바퀴 모양
 	var homing: float = 0.0    # 이 시간(초) 동안 가장 가까운 플레이어를 쫓아간다
 	var _spin: float = 0.0
+	var _fx = null             # pixelfx 탄 그림 (구슬 탄만. 시트가 없으면 null 이고 _draw 로 그린다)
+
+	func _ready() -> void:
+		if ground or gear:
+			return
+		_fx = Fx.attach(self, "proj_orb", clampf(radius / 12.0, 0.7, 1.5))
+		if _fx != null:
+			_fx.self_modulate = color.lightened(0.25)
+			_fx.rotation = velocity.angle()
 
 	func _physics_process(delta: float) -> void:
 		life -= delta
@@ -1208,9 +1222,13 @@ class Projectile extends Node2D:
 				queue_free()
 				return
 
+		if _fx != null:
+			_fx.rotation = velocity.angle()
 		queue_redraw()
 
 	func _draw() -> void:
+		if _fx != null:
+			return
 		if gear:
 			draw_circle(Vector2.ZERO, radius * 0.8, Color(color.r, color.g, color.b, 0.95))
 			for i in range(8):

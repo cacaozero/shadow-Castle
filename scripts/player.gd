@@ -13,6 +13,8 @@ signal xp_changed(level: int, current: int, needed: int)
 signal level_up(level: int)
 signal stats_changed
 
+const Fx = preload("res://scripts/room.gd").Fx   # pixelfx 이펙트 재생
+
 # ---------------------------------------------------------------- 아이템 데이터 (별도 파일 없이 이 파일에 포함)
 ## slot: weapon 무기 / shield 방패 / helmet 헬멧 / armor 상의 / pants 하의 / gloves 장갑 / boots 신발 / ring 반지 / earring 귀걸이
 ## wtype(무기 종류): sword 검, greatsword 대검, axe 도끼, mace 둔기, dagger 단검, staff 지팡이, wand 완드
@@ -1176,6 +1178,7 @@ func _try_special(which: String) -> void:
 		"blink":
 			_cast_blink(sp)
 		"heal":
+			Fx.spawn_at(get_parent(), "heal_aoe", global_position + Vector2(0.0, 28.0))   # 발밑에서 퍼지는 회복의 빛 (pixelfx)
 			var amount := int(sp["amount"]) + level * 2 + mag / 2
 			for p in get_tree().get_nodes_in_group("players"):
 				if p.global_position.distance_to(global_position) <= float(sp["radius"]):
@@ -1264,8 +1267,10 @@ func _cast_blink(sp: Dictionary) -> void:
 		d += 16.0
 	var chosen := landing if landing > 0.0 else best_free
 	if chosen > 0.0:
+		Fx.spawn_centered(get_parent(), "blink", global_position)   # 사라지는 자리 (pixelfx)
 		global_position += Vector2(facing * chosen, 0.0)
 		invincible = maxf(invincible, 0.3)
+		Fx.spawn_centered(get_parent(), "blink", global_position)   # 나타나는 자리
 
 
 # 방 밖으로 나가 출입문을 건너뛰지 못하게 방 안쪽으로 제한한다
@@ -1357,6 +1362,11 @@ func gain_xp(amount: int) -> void:
 		hp_changed.emit(hp, max_hp)
 		mp_changed.emit(mp, max_mp)
 		level_up.emit(level)
+		# 레벨 업 빛기둥 (pixelfx): 캐릭터에 붙여서 따라다니고, 몸 뒤에 그린다
+		var lv_fx = Fx.spawn_at(self, "level_up", global_position + Vector2(0.0, 28.0))
+		if lv_fx != null:
+			lv_fx.show_behind_parent = true
+			lv_fx.z_index = 0
 	_emit_xp()
 
 
@@ -1451,6 +1461,7 @@ func take_damage(amount: int, knock: Vector2, magic: bool = false) -> void:
 
 
 func _do_parry() -> void:
+	Fx.spawn_at(get_parent(), "parry", global_position + Vector2(facing * 16.0, 28.0))   # 칼날이 부딪히는 불꽃 (pixelfx)
 	var box := Rect2(global_position + Vector2(-70.0 if facing < 0 else -10.0, -40.0), Vector2(80.0, 80.0))
 	_hit_list.clear()
 	_hit_in_box(box, _parry_damage + _power({}), Vector2(facing * 300.0, -250.0), false, 0.0)
@@ -1623,6 +1634,26 @@ class Wave extends Node2D:
 	var _hit: Array = []
 	var _t: float = 0.0
 	var _rot: float = 0.0
+	var _fx = null   # pixelfx 탄 그림 (시트가 없으면 null 이고 아래 _draw 로 그린다)
+
+	func _ready() -> void:
+		if ground:
+			return
+		match shape:
+			"arrow":
+				_fx = Fx.attach(self, "proj_arrow")
+			"fire":
+				_fx = Fx.attach(self, "proj_fire", clampf(radius / 8.0, 1.0, 1.6))
+			"ice":
+				_fx = Fx.attach(self, "proj_ice", 0.75)
+			"lightning":
+				_fx = Fx.attach(self, "proj_lightning", clampf(radius / 10.0, 0.8, 1.5))
+			"orb":
+				_fx = Fx.attach(self, "proj_orb", clampf(radius / 10.0, 0.8, 1.5))
+				if _fx != null:
+					_fx.self_modulate = color.lightened(0.3)
+		if _fx != null:
+			_fx.rotation = velocity.angle()
 
 	func _physics_process(delta: float) -> void:
 		life -= delta
@@ -1656,6 +1687,8 @@ class Wave extends Node2D:
 				if not pierce:
 					queue_free()
 					return
+		if _fx != null:
+			_fx.rotation = velocity.angle()
 		queue_redraw()
 
 	func _steer(delta: float) -> void:
@@ -1672,6 +1705,8 @@ class Wave extends Node2D:
 			velocity = velocity.lerp(want, minf(5.0 * delta, 1.0))
 
 	func _draw() -> void:
+		if _fx != null:
+			return
 		var dir := signf(velocity.x)
 		if dir == 0.0:
 			dir = 1.0
