@@ -967,3 +967,100 @@ static func sfx(id: String, pitch: float = 1.0, volume_db: float = 0.0) -> void:
 	p.finished.connect(p.queue_free)
 	tree.root.add_child.call_deferred(p)
 
+
+
+# ---------- 배경 음악 (assets/bgm/*.ogg, 코드로 작곡·합성한 곡, tools/make_bgm.py) ----------
+# RoomScript.bgm("zone3")  -> 지금 곡에서 새 곡으로 겹쳐 넘어간다 (같은 곡이면 끊지 않고 그대로 이어서)
+# RoomScript.bgm("")       -> 음악을 서서히 끈다
+# 곡: zone1~zone8 (구역), hub (세이브·워프 휴식처), boss (보스전), boss_final (마지막 왕)
+# 플레이어 두 개를 번갈아 써서 크로스페이드한다. 메뉴로 게임이 멈춰 있어도 계속 흐른다.
+const BGM_DIR := "res://assets/bgm/"
+const BGM_VOLUME_DB := -12.0       # 전체 배경 음악 크기 (작게: -18, 크게: -6). 효과음 크기는 SFX_VOLUME_DB
+const BGM_FADE_SEC := 1.5          # 곡이 바뀔 때 겹쳐 넘어가는 시간(초)
+const BGM_SILENT_DB := -60.0
+
+static var _bgm_players: Array = []
+static var _bgm_tweens: Array = [null, null]
+static var _bgm_cur: int = 0
+static var _bgm_id: String = ""
+static var _bgm_cache: Dictionary = {}
+
+
+static func bgm(id: String, fade: float = BGM_FADE_SEC) -> void:
+	if id == _bgm_id:
+		return
+	var tree: SceneTree = Engine.get_main_loop() as SceneTree
+	if tree == null or tree.root == null:
+		return
+	_bgm_make_players(tree)
+	_bgm_id = id
+	_bgm_fade(tree, _bgm_cur, BGM_SILENT_DB, fade, true)   # 지금 곡은 서서히 줄이고 멈춘다
+	if id == "":
+		return
+	var stream: AudioStream = _bgm_stream(id)
+	if stream == null:
+		return
+	_bgm_cur = 1 - _bgm_cur
+	var p: AudioStreamPlayer = _bgm_players[_bgm_cur]
+	_bgm_kill(_bgm_cur)
+	p.stop()
+	p.stream = stream
+	p.volume_db = BGM_SILENT_DB
+	if p.is_inside_tree():
+		p.play()
+	else:
+		p.play.call_deferred()   # 막 만든 플레이어는 다음 프레임에 트리에 들어간다
+	_bgm_fade(tree, _bgm_cur, BGM_VOLUME_DB, fade, false)
+
+
+# 방 데이터에 맞는 곡 이름
+static func bgm_for_room(data: Dictionary) -> String:
+	if String(data.get("kind", "")) == "hub":
+		return "hub"
+	return "zone%d" % clampi(int(data.get("zone", 1)), 1, 8)
+
+
+static func _bgm_make_players(tree: SceneTree) -> void:
+	if _bgm_players.size() == 2 and is_instance_valid(_bgm_players[0]) and is_instance_valid(_bgm_players[1]):
+		return
+	_bgm_players.clear()
+	_bgm_tweens = [null, null]
+	for i in range(2):
+		var p: AudioStreamPlayer = AudioStreamPlayer.new()
+		p.name = "BgmPlayer%d" % i
+		p.volume_db = BGM_SILENT_DB
+		p.process_mode = Node.PROCESS_MODE_ALWAYS
+		tree.root.add_child.call_deferred(p)
+		_bgm_players.append(p)
+
+
+static func _bgm_fade(tree: SceneTree, idx: int, to_db: float, sec: float, stop_after: bool) -> void:
+	_bgm_kill(idx)
+	var p: AudioStreamPlayer = _bgm_players[idx]
+	var tw: Tween = tree.create_tween()
+	tw.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
+	tw.tween_property(p, "volume_db", to_db, maxf(sec, 0.01))
+	if stop_after:
+		tw.tween_callback(p.stop)
+	_bgm_tweens[idx] = tw
+
+
+static func _bgm_kill(idx: int) -> void:
+	var tw: Tween = _bgm_tweens[idx]
+	if tw != null and tw.is_valid():
+		tw.kill()
+	_bgm_tweens[idx] = null
+
+
+static func _bgm_stream(id: String) -> AudioStream:
+	if _bgm_cache.has(id):
+		return _bgm_cache[id]
+	var stream: AudioStream = null
+	var path: String = BGM_DIR + id + ".ogg"
+	if ResourceLoader.exists(path):
+		stream = load(path) as AudioStream
+		var ogg: AudioStreamOggVorbis = stream as AudioStreamOggVorbis
+		if ogg != null:
+			ogg.loop = true   # 곡 끝에서 처음으로 이음매 없이 돌아간다
+	_bgm_cache[id] = stream
+	return stream

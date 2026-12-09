@@ -459,6 +459,11 @@ func _load_room(id: String, entry: String) -> void:
 
 	_room_label.text = room.display_name
 	_visited[id] = true
+	# 배경 음악: 아직 안 쓰러뜨린 보스 방은 조용히(긴장감), 그 밖에는 구역/휴식처 곡
+	if room.boss_id != "" and not _cleared.get(id, false):
+		RoomScript.bgm("", 2.0)
+	else:
+		RoomScript.bgm(RoomScript.bgm_for_room(RoomsData.ROOMS[id]))
 	if room.warp_stands.size() > 0 and not _warps.has(id):
 		_warps.append(id)
 		_show_message("Warp Room registered")
@@ -508,6 +513,7 @@ func _on_boss_fight_started() -> void:
 	_boss_root.visible = true
 	_prompt_label.visible = false
 	_show_message("BOSS  %s" % bname)
+	RoomScript.bgm("boss_final" if room.boss_id == "king" else "boss", 0.4)
 
 
 func _on_boss_defeated(pos: Vector2) -> void:
@@ -518,6 +524,7 @@ func _on_boss_defeated(pos: Vector2) -> void:
 	room.set_gate("right", false)
 	_boss_root.visible = false
 	_transitioning = true   # 연출이 끝날 때까지 방 이동/세이브를 막는다
+	RoomScript.bgm("", 1.2)   # 보스 곡을 끄고 잠깐 조용히
 
 	for p in _actives():
 		p.gain_xp(int(cfg["xp"]))
@@ -540,6 +547,8 @@ func _on_boss_defeated(pos: Vector2) -> void:
 	if boss_id == "king":
 		await _run_ending()
 		return
+	if current_room_id != "" and RoomsData.ROOMS.has(current_room_id):
+		RoomScript.bgm(RoomScript.bgm_for_room(RoomsData.ROOMS[current_room_id]), 3.0)
 	_transitioning = false
 
 
@@ -977,6 +986,7 @@ func _party_wipe() -> void:
 
 # ---------------------------------------------------------------- 엔딩
 func _run_ending() -> void:
+	RoomScript.bgm("hub", 3.0)
 	var true_end := _shards >= SHARD_TOTAL
 	await _say(ENDING_TRUE if true_end else ENDING_NORMAL)
 	var title := "THE END"
