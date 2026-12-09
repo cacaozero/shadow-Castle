@@ -47,7 +47,8 @@
 ## 미완료 / 다음 후보
 - HEART/서브웨폰 미구현
 - 파일 세이브: `user://savegame.json` (main.gd `_write_save_file`/`_read_save_file`), 세이브 지점에서 저장, 시작 시 자동 이어하기, F9 두 번 = 새 게임. 타이틀 화면 없음
-- 도트 에셋, 배경 음악, 온라인 코옵 미구현
+- 도트 스프라이트: `tools/make_sprites.py`(PIL)로 `assets/sprites/player_<id>.png`(6열x7행), `enemy_<variant>.png`(4열x4행, 48x48), `boss_<id>.png`(4열x4행 서기/걷기/예고/공격, 96x96, 2배x보스 scale) 생성. 오른쪽 보기+flip_h. player.gd/enemy.gd/boss.gd `_update_sprite`, 시트 없으면 옛 `_draw` 도형. 플레이어 4, 적 21, 보스 8 모두 있음
+- 배경 음악, 온라인 코옵 미구현
 - 효과음: `assets/sfx/*.wav` 24종(합성, `tools/make_sfx.py`), 재생은 `RoomFx.sfx("이름", 음높이, dB)` (room.gd 맨 아래, 전체 볼륨 `SFX_VOLUME_DB`)
 - 사용자 플레이 후 밸런스 조정 (보스 난이도, 드롭률 등)
 - 오류 보고 시 줄 번호와 함께 받아 수정
