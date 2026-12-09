@@ -369,6 +369,7 @@ func _build_breakables() -> void:
 
 
 func _on_wall_broken(key: String) -> void:
+	sfx("wall_break")   # 효과음
 	broken_keys[key] = true
 	wall_broken.emit(key)
 
@@ -923,3 +924,46 @@ static func fx_attach(owner_node: Node2D, id: String, size_mul: float = 1.0) -> 
 	owner_node.add_child(spr)
 	spr.play()
 	return spr
+
+
+# ---------- 효과음 (assets/sfx/*.wav, 코드로 합성한 소리) ----------
+# 어디서든 이렇게 부른다:  RoomFx.sfx("hit")  /  RoomFx.sfx("jump", 1.2)  (음높이 배율)  /  RoomFx.sfx("save", 1.0, -4.0)  (볼륨 dB)
+# 파일이 없으면 아무 소리도 내지 않는다. 같은 소리가 아주 짧은 간격으로 겹치면 한 번만 낸다.
+const SFX_DIR := "res://assets/sfx/"
+const SFX_VOLUME_DB := -6.0        # 전체 효과음 크기 (작게: -12, 크게: 0)
+const SFX_PITCH_JITTER := 0.06     # 같은 소리가 단조롭지 않게 음높이를 조금씩 흔든다
+const SFX_MIN_GAP_MS := 45         # 같은 소리의 최소 간격 (여러 적이 동시에 맞을 때 귀가 아프지 않게)
+const SFX_MAX_VOICES := 16         # 동시에 울리는 효과음 최대 개수
+
+static var _sfx_cache: Dictionary = {}
+static var _sfx_last: Dictionary = {}
+
+
+static func sfx(id: String, pitch: float = 1.0, volume_db: float = 0.0) -> void:
+	var tree: SceneTree = Engine.get_main_loop() as SceneTree
+	if tree == null or tree.root == null:
+		return
+	var now: int = Time.get_ticks_msec()
+	if now - int(_sfx_last.get(id, -100000)) < SFX_MIN_GAP_MS or tree.get_nodes_in_group(&"sfx_voice").size() >= SFX_MAX_VOICES:
+		return
+	var stream: AudioStream = null
+	if _sfx_cache.has(id):
+		stream = _sfx_cache[id]
+	else:
+		var path: String = SFX_DIR + id + ".wav"
+		if ResourceLoader.exists(path):
+			stream = load(path) as AudioStream
+		_sfx_cache[id] = stream
+	if stream == null:
+		return
+	_sfx_last[id] = now
+	var p: AudioStreamPlayer = AudioStreamPlayer.new()
+	p.stream = stream
+	p.volume_db = SFX_VOLUME_DB + volume_db
+	p.pitch_scale = maxf(0.1, pitch * (1.0 + randf_range(-SFX_PITCH_JITTER, SFX_PITCH_JITTER)))
+	p.process_mode = Node.PROCESS_MODE_ALWAYS   # 메뉴로 게임이 멈춰 있어도 울린다
+	p.autoplay = true
+	p.add_to_group(&"sfx_voice")
+	p.finished.connect(p.queue_free)
+	tree.root.add_child.call_deferred(p)
+

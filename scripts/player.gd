@@ -890,6 +890,7 @@ func _physics_process(delta: float) -> void:
 	if has_input and wall_climber and not is_on_floor() and is_on_wall() and Input.is_action_just_pressed(_act_jump):
 		# 벽 점프: 벽을 박차고 반대쪽으로 뛴다 (연속으로 벽을 타고 올라갈 수 있다)
 		velocity.y = jump_velocity * 0.95 * jump_mult
+		RoomFx.sfx("jump", 1.1)   # 효과음
 		velocity.x = get_wall_normal().x * 320.0
 		_wall_lock = 0.18
 		facing = 1 if get_wall_normal().x > 0.0 else -1
@@ -904,11 +905,13 @@ func _physics_process(delta: float) -> void:
 		_coyote = 0.0
 	elif has_input and _jump_buffer > 0.0 and _coyote > 0.0:
 		velocity.y = jump_velocity * jump_mult
+		RoomFx.sfx("jump")   # 효과음
 		_jump_buffer = 0.0
 		_coyote = 0.0
 	elif has_input and bool(abilities.get("double_jump", false)) and not is_on_floor() and not _double_used \
 			and Input.is_action_just_pressed(_act_jump):
 		velocity.y = jump_velocity * DOUBLE_JUMP_POWER * jump_mult
+		RoomFx.sfx("jump", 1.3)   # 효과음 (이단 점프는 조금 높게)
 		_double_used = true
 		_jump_buffer = 0.0
 	if has_input and velocity.y < 0.0 and Input.is_action_just_released(_act_jump):
@@ -956,6 +959,7 @@ func _on_platform() -> bool:
 
 # 방향키를 누르고 있으면 그 방향으로, 아니면 뒤로 물러나며 회피한다
 func _start_dodge(dir: float) -> void:
+	RoomFx.sfx("dodge")   # 효과음
 	if dir != 0.0:
 		_dodge_dir = 1 if dir > 0.0 else -1
 		facing = _dodge_dir
@@ -1084,6 +1088,20 @@ func _start_by_kind(kind: String, from_index: int) -> bool:
 	return true
 
 
+# 공격을 시작할 때 휘두르는 소리. 탄을 쏘는 기본 공격(리젤의 지팡이 등)은 마법 소리, 양손 무기는 낮고 묵직하게
+func _play_swing_sfx() -> void:
+	if atk_data.has("proj"):
+		RoomFx.sfx("magic", 1.15, -3.0)
+		return
+	var pitch: float = 1.0
+	var w: String = String(equipment.get("weapon", ""))
+	if w != "" and ITEMS.has(w) and int(ITEMS[w].get("hands", 1)) == 2:
+		pitch = 0.75
+	if atk_kind == "plunge":
+		pitch *= 0.8
+	RoomFx.sfx("swing", pitch)
+
+
 func _start_attack(kind: String, index: int) -> void:
 	if kind == "thrust" and _tap_dir != 0:
 		facing = _tap_dir
@@ -1109,6 +1127,7 @@ func _start_attack(kind: String, index: int) -> void:
 	buffer = 0.0
 	_fx_done = false
 	_hit_list.clear()
+	_play_swing_sfx()   # 효과음
 	if kind == "plunge":
 		velocity = Vector2(0.0, 900.0)
 	queue_redraw()
@@ -1198,7 +1217,8 @@ func _hit_in_box(box: Rect2, base_dmg: int, knock: Vector2, breaker: bool, radia
 	# 콤보가 쌓일수록 피해가 최대 50%까지 늘어난다
 	var bonus := 1.0 + 0.05 * minf(float(combo_count), 10.0)
 	var dmg := int(round(float(base_dmg) * bonus))
-	if randf() < crit:
+	var is_crit: bool = randf() < crit
+	if is_crit:
 		dmg = int(round(float(dmg) * 1.5))   # 치명타 (행운이 높을수록 잘 터진다)
 	for e in get_tree().get_nodes_in_group("enemies"):
 		if e in _hit_list:
@@ -1209,6 +1229,8 @@ func _hit_in_box(box: Rect2, base_dmg: int, knock: Vector2, breaker: bool, radia
 			if radial_knock != 0.0:
 				k.x = signf(e.global_position.x - global_position.x) * radial_knock
 			e.take_damage(dmg, k)
+			if is_crit:
+				RoomFx.sfx("crit")   # 효과음 (치명타)
 			_on_hit_landed()
 	if breaker:
 		for b in get_tree().get_nodes_in_group("breakables"):
@@ -1217,6 +1239,7 @@ func _hit_in_box(box: Rect2, base_dmg: int, knock: Vector2, breaker: bool, radia
 			if box.intersects(b.rect()):
 				_hit_list.append(b)
 				b.hit()
+				RoomFx.sfx("hit", 0.6, -3.0)   # 효과음 (벽을 치는 둔탁한 소리)
 
 
 func _on_hit_landed() -> void:
@@ -1255,29 +1278,36 @@ func _try_special(which: String) -> void:
 
 	match String(sp["type"]):
 		"proj":
+			RoomFx.sfx("magic" if bool(sp.get("magic", false)) else "shoot")   # 효과음 (마법탄 / 활·도끼·단검)
 			_spawn_proj(sp, int(sp["damage"]) + _power(sp), true)
 		"guard":
+			RoomFx.sfx("parry", 0.7, -4.0)   # 효과음
 			_cast_guard(sp)
 		"parry":
 			parry_time = float(sp["duration"])
 			_parry_damage = int(sp["damage"])
 		"taunt":
+			RoomFx.sfx("boss_roar", 1.7, -8.0)   # 효과음 (기합)
 			for e in get_tree().get_nodes_in_group("enemies"):
 				if e.global_position.distance_to(global_position) <= float(sp["radius"]) and e.has_method("set_taunt"):
 					e.set_taunt(self, float(sp["duration"]))
 		"blink":
+			RoomFx.sfx("warp", 1.6, -2.0)   # 효과음
 			_cast_blink(sp)
 		"heal":
+			RoomFx.sfx("heal")   # 효과음
 			RoomFx.fx_spawn_at(get_parent(), "heal_aoe", global_position + Vector2(0.0, 28.0))   # 발밑에서 퍼지는 회복의 빛 (pixelfx)
 			var amount := int(sp["amount"]) + level * 2 + mag / 2
 			for p in get_tree().get_nodes_in_group("players"):
 				if p.global_position.distance_to(global_position) <= float(sp["radius"]):
 					p.heal(amount)
 		"smoke":
+			RoomFx.sfx("dodge", 0.6)   # 효과음
 			for e in get_tree().get_nodes_in_group("enemies"):
 				if e.global_position.distance_to(global_position) <= float(sp["radius"]) and e.has_method("apply_stun"):
 					e.apply_stun(float(sp["duration"]))
 		"trap":
+			RoomFx.sfx("door", 1.6, -4.0)   # 효과음
 			var t := Trap.new()
 			t.damage = int(sp["damage"]) + _power(sp) / 2
 			t.life = float(sp["duration"])
@@ -1452,6 +1482,7 @@ func gain_xp(amount: int) -> void:
 		hp_changed.emit(hp, max_hp)
 		mp_changed.emit(mp, max_mp)
 		level_up.emit(level)
+		RoomFx.sfx("level_up")   # 효과음
 		# 레벨 업 빛기둥 (pixelfx): 캐릭터에 붙여서 따라다니고, 몸 뒤에 그린다
 		var lv_fx = RoomFx.fx_spawn_at(self, "level_up", global_position + Vector2(0.0, 28.0))
 		if lv_fx != null:
@@ -1529,6 +1560,7 @@ func take_damage(amount: int, knock: Vector2, magic: bool = false) -> void:
 	# 물리 피해는 방어력(체질), 마법 피해는 마법 방어(정신력)만큼 줄어든다 (최소 1)
 	var final_amount := maxi(amount - (mdef if magic else defense), 1)
 	hp = maxi(hp - final_amount, 0)
+	RoomFx.sfx("hurt")   # 효과음
 
 	# 슈퍼 아머: 공격 중에는 맞아도 경직되지 않고 밀려나지 않는다 (보르크)
 	if attacking and bool(atk_data.get("armor", false)):
@@ -1551,6 +1583,7 @@ func take_damage(amount: int, knock: Vector2, magic: bool = false) -> void:
 
 
 func _do_parry() -> void:
+	RoomFx.sfx("parry")   # 효과음
 	RoomFx.fx_spawn_at(get_parent(), "parry", global_position + Vector2(facing * 16.0, 28.0))   # 칼날이 부딪히는 불꽃 (pixelfx)
 	var box := Rect2(global_position + Vector2(-70.0 if facing < 0 else -10.0, -40.0), Vector2(80.0, 80.0))
 	_hit_list.clear()
@@ -1560,6 +1593,7 @@ func _do_parry() -> void:
 
 
 func _die() -> void:
+	RoomFx.sfx("player_die")   # 효과음
 	# 부활 처리는 메인(마지막 세이브 위치)에서 한다
 	died.emit()
 

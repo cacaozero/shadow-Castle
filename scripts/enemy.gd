@@ -385,6 +385,7 @@ func _update_burst(delta: float) -> void:
 
 
 func _fire_one() -> void:
+	RoomFx.sfx("shoot", 0.8, -8.0)   # 효과음 (적이 쏘는 소리는 작게)
 	var sh: Dictionary = cfg["shot"]
 	var b := Bolt.new()
 	b.position = global_position + Vector2(facing * 18.0, -4.0)
@@ -473,6 +474,7 @@ func take_damage(amount: int, knock: Vector2) -> void:
 		stun = maxf(stun, 0.3)
 	flash = 0.12
 	RoomFx.fx_spawn_centered(get_parent(), "hit_spark", global_position, knock.x < 0.0)   # 맞은 자리 불꽃 (pixelfx)
+	RoomFx.sfx("hit", 0.85 if ai == "heavy" else 1.0)   # 효과음
 	if hp <= 0:
 		_die()
 
@@ -491,6 +493,7 @@ func _die() -> void:
 	died.emit(spawn_position)
 	killed.emit(global_position, xp_reward)
 	RoomFx.fx_spawn_at(get_parent(), "enemy_death", global_position + Vector2(0.0, SIZE.y / 2.0))   # 보랏빛 연기로 사라짐 (pixelfx)
+	RoomFx.sfx("enemy_die")   # 효과음
 	queue_free()
 
 

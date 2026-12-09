@@ -598,6 +598,7 @@ func _spawn_pickup(kind: String, id: String, pos: Vector2, key: String) -> void:
 
 func _on_pickup_collected(pk, who) -> void:
 	RoomScript.fx_spawn_centered(room, "pickup", pk.global_position)   # 주울 때 반짝임 (pixelfx)
+	RoomScript.sfx("chest" if String(pk.kind) == "chest" else ("level_up" if String(pk.kind) == "ability" else "pickup"))   # 효과음
 	var msg := ""
 	match String(pk.kind):
 		"ability":
@@ -693,12 +694,14 @@ func _use_door(dg: String) -> void:
 	if info.is_empty() or _transitioning:
 		return
 	_warp_block_until = Time.get_ticks_msec() + 700
+	RoomScript.sfx("door")   # 효과음
 	_go(String(info["to"]), "d" + String(info["at"]))
 
 
 func _open_map() -> void:
 	if _transitioning or room == null:
 		return
+	RoomScript.sfx("ui_ok")   # 효과음
 	_map_view.open(RoomsData.ROOMS, _visited, current_room_id, _cleared)
 
 
@@ -724,6 +727,7 @@ func _open_inventory(slot: int) -> void:
 	var start_char: String = String(acts[0].char_id)
 	if players[slot - 1] != null:
 		start_char = String(players[slot - 1].char_id)
+	RoomScript.sfx("ui_ok")   # 효과음
 	_inv_menu.open(roster, start_char, levels, acts, _bag, BAG_MAX)
 
 
@@ -741,6 +745,7 @@ func _on_warp_chosen(id: String) -> void:
 	_warp_block_until = Time.get_ticks_msec() + 500
 	if id == "" or id == current_room_id or _transitioning:
 		return
+	RoomScript.sfx("warp")   # 효과음
 	_go(id, "P")
 
 
@@ -753,6 +758,7 @@ func _save_game(sp: Vector2) -> void:
 		else:
 			p.restore_full()
 	_respawn_enemies()  # 쉬면 적이 다시 나타난다
+	RoomScript.sfx("save")   # 효과음
 	if _write_save_file():
 		_show_message("Game Saved  (HP restored)")
 
@@ -1302,6 +1308,7 @@ class DialogueBox extends CanvasLayer:
 # 오른쪽: 파티 공용 가방. 직업마다 쓸 수 있는 무기/방어구가 다르고, 양손 무기를 들면 방패 칸이 막힌다.
 class InvMenu extends CanvasLayer:
 	const PS := preload("res://scripts/player.gd")
+	const RS := preload("res://scripts/room.gd")   # 효과음 (RS.sfx)
 	const ORIGIN := Vector2(40, 24)
 	const PANEL_SIZE := Vector2(1072, 620)
 	const SLOT_POS := [Vector2(40, 86), Vector2(40, 166), Vector2(40, 246), Vector2(40, 326), Vector2(40, 406),
@@ -1531,6 +1538,7 @@ class InvMenu extends CanvasLayer:
 		return false
 
 	func _move(dir: Vector2i) -> void:
+		RS.sfx("ui_move")   # 효과음
 		_armed = -1
 		if _zone == "bag":
 			var col: int = _bi % COLS
@@ -1568,6 +1576,7 @@ class InvMenu extends CanvasLayer:
 			_bi = clampi(_ei - 5, 0, 3) * COLS
 
 	func _confirm() -> void:
+		RS.sfx("ui_ok")   # 효과음
 		var gear: Dictionary = _gear()
 		if _zone == "bag":
 			if _bi >= _bag.size():
@@ -1618,6 +1627,7 @@ class InvMenu extends CanvasLayer:
 	func _discard() -> void:
 		if _zone != "bag" or _bi >= _bag.size():
 			return
+		RS.sfx("ui_move", 0.7)   # 효과음
 		if _armed != _bi:
 			_armed = _bi
 			_say("한 번 더 누르면 버립니다")
@@ -2091,6 +2101,7 @@ class MapCanvas extends Control:
 
 # ---------------------------------------------------------------- 워프 메뉴
 class WarpMenu extends CanvasLayer:
+	const RS := preload("res://scripts/room.gd")   # 효과음 (RS.sfx)
 	signal chosen(id: String)
 	var entries: Array = []
 	var index: int = 0
@@ -2209,9 +2220,11 @@ class WarpMenu extends CanvasLayer:
 				_close("")
 			return
 		if up:
+			RS.sfx("ui_move")   # 효과음
 			index = (index - 1 + entries.size()) % entries.size()
 			_refresh()
 		elif down:
+			RS.sfx("ui_move")   # 효과음
 			index = (index + 1) % entries.size()
 			_refresh()
 		elif ok:
