@@ -76,6 +76,10 @@ var _secret_count: int = 0
 var platform_runs: Array = []     # 얇은 발판 줄 {r, c0, c1, rail}
 var stair_chains: Array = []      # 계단 {dir(1=오른쪽으로 올라감, -1=왼쪽), poly(쐐기 다각형), steps:[Vector2i]}
 var fake_tiles: Dictionary = {}   # 가짜 벽 칸 Vector2i -> 드러났는지(bool)
+var _cover_tiles: Dictionary = {}  # 숨은 상자(T)가 든 막힌 구멍 칸: 드러나기 전에는 벽으로 덮어 그린다 (fake_tiles 에도 들어 있다)
+var _broken_tiles: Dictionary = {} # 이미 부서진 b 벽 칸
+var _cover_node: FakeCover = null     # 아직 안 드러난 가짜 벽/구멍을 맨 위에 덮어 그리는 노드 (상자·사람이 비쳐 보이지 않게)
+const SECRET_POCKET_MAX := 24      # 이보다 큰 빈 공간은 숨은 구멍으로 보지 않는다
 var _shard_count: int = 0
 
 # ---------------------------------------------------------------- 부술 수 있는 장식 (횃불·촛대·통·나무 상자)
@@ -121,6 +125,7 @@ func _ready() -> void:
 	_build_gates()
 	_build_veils()
 	_build_breakables()
+	_cover_secret_pockets()
 	_place_props()
 	set_ability_gates(abilities)
 	queue_redraw()
@@ -178,6 +183,8 @@ func _parse() -> void:
 					var key := "%s:b%d_%d" % [room_id, c, r]
 					if not broken_keys.has(key):
 						breakable_tiles.append({"tile": Vector2i(c, r), "key": key})
+					else:
+						_broken_tiles[Vector2i(c, r)] = true
 				"D":
 					pickup_spawns.append({"kind": "ability", "id": "dash", "pos": center, "key": "%s:D" % room_id})
 				"J":
@@ -375,17 +382,34 @@ func set_ability_gates(owned: Dictionary) -> void:
 
 
 func _build_breakables() -> void:
+	var pal: Dictionary = PALETTES[clampi(zone - 1, 0, PALETTES.size() - 1)]
 	for b in breakable_tiles:
 		var wall := Breakable.new()
+		var t: Vector2i = b["tile"]
 		wall.key = b["key"]
-		wall.position = Vector2(b["tile"].x * TILE + TILE / 2.0, b["tile"].y * TILE + TILE / 2.0)
-		wall.broken.connect(_on_wall_broken)
+		wall.position = Vector2(t.x * TILE + TILE / 2.0, t.y * TILE + TILE / 2.0)
+		# 보통 벽과 똑같은 색으로 그린다 (맞기 전에는 티가 안 난다)
+		wall.tile_col = pal["tile"]
+		wall.line_col = pal["line"]
+		wall.edge_col = pal["edge"]
+		wall.top_edge = not _looks_solid(t.x, t.y - 1)
+		wall.broken.connect(_on_wall_broken.bind(t))
 		add_child(wall)
 
 
-func _on_wall_broken(key: String) -> void:
+func _on_wall_broken(key: String, tile: Vector2i) -> void:
 	sfx("wall_break")   # 효과음
 	broken_keys[key] = true
+	_broken_tiles[tile] = true
+	# 돌 부스러기 이펙트 (pixelfx). 아래가 벽이면 그 바닥에 맞춘다
+	var foot := Vector2(tile.x * TILE + TILE / 2.0, (tile.y + 1) * TILE)
+	fx_spawn_at(self, "wall_crumble", to_global(foot), false, 0.5)
+	# 벽 뒤에 숨은 구멍이 붙어 있으면 같이 드러낸다
+	for o in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+		var n: Vector2i = tile + o
+		if _cover_tiles.has(n):
+			_reveal_fake(n)
+	queue_redraw()
 	wall_broken.emit(key)
 
 
@@ -416,6 +440,8 @@ func _place_props() -> void:
 		for c in range(2, cols - 2):
 			if line[c] != "." or not (below[c] in ["#", "=", "-"]):
 				continue
+			if _cover_tiles.has(Vector2i(c, r)):
+				continue   # 가짜 벽으로 덮인 숨은 구멍에는 장식을 두지 않는다
 			if String(map[r - 1])[c] != ".":
 				continue
 			var spot := Vector2(c * TILE + TILE / 2.0, (r + 1) * TILE)
@@ -487,6 +513,81 @@ func _on_prop_broken(pr) -> void:
 	else:
 		sfx("hit", 1.6, -4.0)          # 쇠 받침대가 떨어지는 소리
 	prop_broken.emit(at + Vector2(0.0, -20.0), String(pr.kind), String(pr.sub))
+# 숨은 상자(T)가 들어 있는 작은 막힌 구멍(벽, 가짜 벽, 부서지는 벽으로 둘러싸인 빈칸)을 찾아
+# 드러나기 전에는 벽으로 덮는다. 열린 공간과 이어져 있으면 덮지 않는다
+func _cover_secret_pockets() -> void:
+	var rows: int = map.size()
+	var cols: int = (map[0] as String).length()
+	for r in range(rows):
+		for c in range(cols):
+			if (map[r] as String)[c] != "T" or _cover_tiles.has(Vector2i(c, r)):
+				continue
+			var seen: Dictionary = {}
+			var stack: Array = [Vector2i(c, r)]
+			var closed: bool = true
+			while stack.size() > 0:
+				var t: Vector2i = stack.pop_back()
+				if seen.has(t):
+					continue
+				if t.x < 0 or t.y < 0 or t.x >= cols or t.y >= rows:
+					closed = false
+					break
+				var ch: String = (map[t.y] as String)[t.x]
+				if ch != "." and ch != "T":
+					continue
+				if t.x == 0 or t.y == 0 or t.x == cols - 1 or t.y == rows - 1:
+					closed = false   # 방 가장자리(출구)와 이어져 있다
+					break
+				seen[t] = true
+				if seen.size() > SECRET_POCKET_MAX:
+					closed = false
+					break
+				for o in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+					stack.append(t + o)
+			if not closed:
+				continue
+			for t in seen:
+				_cover_tiles[t] = true
+				fake_tiles[t] = false
+	if fake_tiles.is_empty():
+		return
+	# 이미 부서진 벽 옆의 구멍은 처음부터 드러나 있다
+	for t in _broken_tiles:
+		for o in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+			if _cover_tiles.has(t + o):
+				_reveal_fake(t + o)
+	_cover_node = FakeCover.new()
+	_cover_node.room = self
+	_cover_node.z_index = 4
+	add_child(_cover_node)
+
+
+# 그릴 때 이 칸을 벽으로 볼지 (위 칸이 벽처럼 보이면 윗면 테두리를 그리지 않는다)
+func _looks_solid(c: int, r: int) -> bool:
+	if r < 0:
+		return true
+	if r >= map.size() or c < 0 or c >= (map[r] as String).length():
+		return false
+	var ch: String = (map[r] as String)[c]
+	if ch == "#" or ch == "f":
+		return true
+	if ch == "b" and not _broken_tiles.has(Vector2i(c, r)):
+		return true
+	var t: Vector2i = Vector2i(c, r)
+	return _cover_tiles.has(t) and not bool(fake_tiles.get(t, true))
+
+
+# 덮개 노드가 부른다: 아직 안 드러난 가짜 벽/숨은 구멍을 진짜 벽과 똑같이 그린다
+func draw_fake_cover(canvas: CanvasItem) -> void:
+	var pal: Dictionary = PALETTES[clampi(zone - 1, 0, PALETTES.size() - 1)]
+	for t in fake_tiles:
+		if bool(fake_tiles[t]):
+			continue
+		var rect: Rect2 = Rect2(t.x * TILE, t.y * TILE, TILE, TILE)
+		canvas.draw_rect(rect, pal["tile"])
+		canvas.draw_rect(rect, pal["line"], false, 1.0)
+		if not _looks_solid(t.x, t.y - 1):
+			canvas.draw_rect(Rect2(t.x * TILE, t.y * TILE, TILE, 4), pal["edge"])
 
 
 func _add_block(rect: Rect2) -> void:
@@ -526,8 +627,7 @@ func _draw() -> void:
 				var rect := Rect2(c * TILE, r * TILE, TILE, TILE)
 				draw_rect(rect, pal["tile"])
 				draw_rect(rect, pal["line"], false, 1.0)
-				var above_ch: String = "#" if r == 0 else (map[r - 1] as String)[c]
-				var above_empty: bool = above_ch != "#" and above_ch != "f"
+				var above_empty: bool = not _looks_solid(c, r - 1)
 				if above_empty:
 					draw_rect(Rect2(c * TILE, r * TILE, TILE, 4), pal["edge"])
 
@@ -656,15 +756,39 @@ func _check_fake_walls() -> void:
 
 
 func _reveal_fake(start: Vector2i) -> void:
+	if not fake_tiles.has(start) or bool(fake_tiles[start]):
+		return
 	var stack: Array = [start]
+	var opened: Array = []
 	while stack.size() > 0:
 		var t: Vector2i = stack.pop_back()
 		if not fake_tiles.has(t) or bool(fake_tiles[t]):
 			continue
 		fake_tiles[t] = true
+		opened.append(t)
 		for o in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
 			stack.append(t + o)
+	# 드러날 때 작은 돌 부스러기와 소리 (방에 들어오자마자 이미 드러난 구멍은 조용히)
+	if is_inside_tree() and _cover_node != null:
+		sfx("wall_break", 1.35, -9.0)
+		var bottom: Vector2i = start
+		for t in opened:
+			if t.y > bottom.y:
+				bottom = t
+		var foot := Vector2(start.x * TILE + TILE / 2.0, (bottom.y + 1) * TILE)
+		fx_spawn_at(self, "wall_crumble", to_global(foot), false, 0.35)
 	queue_redraw()
+	if _cover_node != null:
+		_cover_node.queue_redraw()
+
+
+# 아직 안 드러난 가짜 벽을 사람·상자보다 위에 덮어 그리는 노드
+class FakeCover extends Node2D:
+	var room = null   # 방 (room.gd). 타입을 안 붙여야 draw_fake_cover 를 부를 수 있다
+
+	func _draw() -> void:
+		if room != null:
+			room.draw_fake_cover(self)
 
 
 # ---------------------------------------------------------------- 부술 수 있는 벽 (보르크의 힘으로 부순다)
@@ -673,6 +797,11 @@ class Breakable extends StaticBody2D:
 	var key: String = ""
 	var hp: int = 2
 	var _flash: float = 0.0
+	# 방이 넣어 주는 벽 색 (보통 벽과 똑같이 보이게)
+	var tile_col: Color = Color(0.42, 0.32, 0.30)
+	var line_col: Color = Color(0.2, 0.14, 0.12)
+	var edge_col: Color = Color(0.5, 0.4, 0.35)
+	var top_edge: bool = false
 
 	func _ready() -> void:
 		add_to_group("breakables")
@@ -699,13 +828,17 @@ class Breakable extends StaticBody2D:
 			queue_free()
 
 	func _draw() -> void:
-		var base := Color(1, 1, 1) if _flash > 0.0 else Color(0.42, 0.32, 0.30)
+		# 맞기 전에는 보통 벽과 똑같다. 한 번 맞으면 금이 가서 부서지는 벽인 걸 알 수 있다
+		var base: Color = Color(1, 1, 1) if _flash > 0.0 else tile_col
 		draw_rect(Rect2(-16, -16, 32, 32), base)
-		draw_rect(Rect2(-16, -16, 32, 32), Color(0.2, 0.14, 0.12), false, 2.0)
-		draw_line(Vector2(-10, -4), Vector2(2, 6), Color(0.2, 0.14, 0.12), 2.0)
-		draw_line(Vector2(4, -12), Vector2(10, 2), Color(0.2, 0.14, 0.12), 2.0)
+		draw_rect(Rect2(-16, -16, 32, 32), line_col, false, 1.0)
+		if top_edge:
+			draw_rect(Rect2(-16, -16, 32, 4), edge_col)
 		if hp < 2:
-			draw_line(Vector2(-12, 10), Vector2(8, -10), Color(0.15, 0.1, 0.08), 3.0)
+			var crack: Color = line_col.darkened(0.4)
+			draw_line(Vector2(-12, 10), Vector2(-2, 0), crack, 2.0)
+			draw_line(Vector2(-2, 0), Vector2(8, -10), crack, 2.0)
+			draw_line(Vector2(-2, 0), Vector2(6, 8), crack, 2.0)
 
 
 # ---------------------------------------------------------------- 부술 수 있는 장식 (횃불·촛대·통·나무 상자)
@@ -1044,6 +1177,7 @@ const FX_SHEETS := {
 	"title_sky": [320, 180, 9, 144, 12, true, 160, 180],  # weather/clouds (타이틀/엔딩 밤하늘)
 	"title_torch": [72, 120, 9, 40, 20, true, 36, 94],  # fire/torch (타이틀 횃불)
 	"end_firework": [240, 248, 9, 73, 20, false, 120, 100],  # explosions/firework-burst (엔딩 불꽃놀이)
+	"wall_crumble": [224, 112, 7, 51, 30, false, 68, 90],  # ice/ice-shatter (돌 색, 부서지는 순간부터)
 }
 # 효과 중심이 기준점보다 얼마나 위에 있는지 (시트 픽셀). 맞은 자리 한가운데에 띄울 때 쓴다
 const FX_CENTER_UP := {"boss_rage": 30.0, "hit_spark": 20.0, "blink": 30.0, "pickup": 30.0, "enemy_death": 17.0, "parry": 30.0}

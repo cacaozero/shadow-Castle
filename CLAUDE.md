@@ -19,6 +19,7 @@
   - 방 키: name, kind("hub"), zone, enemy, boss, unlock, pos, exits, doors, chests, secrets, hints, intro, outro, map
   - 월드는 뱀 모양 행 배치. 시작: room1(0,0) → tut1 → tut2 → rest0(허브) → tut3 → boss1(5,0)
 - `scripts/room.gd`: 방 그리기/충돌/안내문(`hints`)
+  - 숨은 상자 감추기: `f` 가짜 벽과 `T`가 든 작은 막힌 구멍(벽/`f`/`b`/`Z`로 둘러싸인 빈칸 24칸 이하, `_cover_secret_pockets`)은 드러나기 전 FakeCover 노드(z 4)가 진짜 벽과 똑같이 덮어 그림(상자·사람도 가려짐). 닿으면 이어진 칸 전체가 드러남. `b` 벽도 보통 벽 색, 한 번 맞으면 금이 감. 부서지거나 드러날 때 `wall_crumble` 이펙트(pixelfx ice/ice-shatter 돌 색)
   - 얇은 발판은 충돌 층 8(한쪽 방향), 플레이어·적 collision_mask = 1|8. 플레이어는 S+점프로 발판 아래로 내려감(`_drop_time`). 계단은 45도 쐐기 다각형(층 1), floor_max_angle 50도·floor_snap 18
   - 점프 높이 약 120px(3.75칸): 발판끼리 세로 3칸, 가로 4칸 이내로 배치. 보스방에는 발판을 넣지 않음
 - `scripts/player.gd`: 캐릭터 4종, 아이템/장비/능력치, 원거리(RANGED), 콤보와 방향 전환

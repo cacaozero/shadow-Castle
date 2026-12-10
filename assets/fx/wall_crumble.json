@@ -1,0 +1,549 @@
+{
+ "frames": [
+  {
+   "filename": "wall_crumble 0",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 224,
+    "h": 112
+   },
+   "duration": 33
+  },
+  {
+   "filename": "wall_crumble 1",
+   "frame": {
+    "x": 224,
+    "y": 0,
+    "w": 224,
+    "h": 112
+   },
+   "duration": 33
+  },
+  {
+   "filename": "wall_crumble 2",
+   "frame": {
+    "x": 448,
+    "y": 0,
+    "w": 224,
+    "h": 112
+   },
+   "duration": 33
+  },
+  {
+   "filename": "wall_crumble 3",
+   "frame": {
+    "x": 672,
+    "y": 0,
+    "w": 224,
+    "h": 112
+   },
+   "duration": 33
+  },
+  {
+   "filename": "wall_crumble 4",
+   "frame": {
+    "x": 896,
+    "y": 0,
+    "w": 224,
+    "h": 112
+   },
+   "duration": 33
+  },
+  {
+   "filename": "wall_crumble 5",
+   "frame": {
+    "x": 1120,
+    "y": 0,
+    "w": 224,
+    "h": 112
+   },
+   "duration": 33
+  },
+  {
+   "filename": "wall_crumble 6",
+   "frame": {
+    "x": 1344,
+    "y": 0,
+    "w": 224,
+    "h": 112
+   },
+   "duration": 33
+  },
+  {
+   "filename": "wall_crumble 7",
+   "frame": {
+    "x": 0,
+    "y": 112,
+    "w": 224,
+    "h": 112
+   },
+   "duration": 33
+  },
+  {
+   "filename": "wall_crumble 8",
+   "frame": {
+    "x": 224,
+    "y": 112,
+    "w": 224,
+    "h": 112
+   },
+   "duration": 33
+  },
+  {
+   "filename": "wall_crumble 9",
+   "frame": {
+    "x": 448,
+    "y": 112,
+    "w": 224,
+    "h": 112
+   },
+   "duration": 33
+  },
+  {
+   "filename": "wall_crumble 10",
+   "frame": {
+    "x": 672,
+    "y": 112,
+    "w": 224,
+    "h": 112
+   },
+   "duration": 33
+  },
+  {
+   "filename": "wall_crumble 11",
+   "frame": {
+    "x": 896,
+    "y": 112,
+    "w": 224,
+    "h": 112
+   },
+   "duration": 33
+  },
+  {
+   "filename": "wall_crumble 12",
+   "frame": {
+    "x": 1120,
+    "y": 112,
+    "w": 224,
+    "h": 112
+   },
+   "duration": 33
+  },
+  {
+   "filename": "wall_crumble 13",
+   "frame": {
+    "x": 1344,
+    "y": 112,
+    "w": 224,
+    "h": 112
+   },
+   "duration": 33
+  },
+  {
+   "filename": "wall_crumble 14",
+   "frame": {
+    "x": 0,
+    "y": 224,
+    "w": 224,
+    "h": 112
+   },
+   "duration": 33
+  },
+  {
+   "filename": "wall_crumble 15",
+   "frame": {
+    "x": 224,
+    "y": 224,
+    "w": 224,
+    "h": 112
+   },
+   "duration": 33
+  },
+  {
+   "filename": "wall_crumble 16",
+   "frame": {
+    "x": 448,
+    "y": 224,
+    "w": 224,
+    "h": 112
+   },
+   "duration": 33
+  },
+  {
+   "filename": "wall_crumble 17",
+   "frame": {
+    "x": 672,
+    "y": 224,
+    "w": 224,
+    "h": 112
+   },
+   "duration": 33
+  },
+  {
+   "filename": "wall_crumble 18",
+   "frame": {
+    "x": 896,
+    "y": 224,
+    "w": 224,
+    "h": 112
+   },
+   "duration": 33
+  },
+  {
+   "filename": "wall_crumble 19",
+   "frame": {
+    "x": 1120,
+    "y": 224,
+    "w": 224,
+    "h": 112
+   },
+   "duration": 33
+  },
+  {
+   "filename": "wall_crumble 20",
+   "frame": {
+    "x": 1344,
+    "y": 224,
+    "w": 224,
+    "h": 112
+   },
+   "duration": 33
+  },
+  {
+   "filename": "wall_crumble 21",
+   "frame": {
+    "x": 0,
+    "y": 336,
+    "w": 224,
+    "h": 112
+   },
+   "duration": 33
+  },
+  {
+   "filename": "wall_crumble 22",
+   "frame": {
+    "x": 224,
+    "y": 336,
+    "w": 224,
+    "h": 112
+   },
+   "duration": 33
+  },
+  {
+   "filename": "wall_crumble 23",
+   "frame": {
+    "x": 448,
+    "y": 336,
+    "w": 224,
+    "h": 112
+   },
+   "duration": 33
+  },
+  {
+   "filename": "wall_crumble 24",
+   "frame": {
+    "x": 672,
+    "y": 336,
+    "w": 224,
+    "h": 112
+   },
+   "duration": 33
+  },
+  {
+   "filename": "wall_crumble 25",
+   "frame": {
+    "x": 896,
+    "y": 336,
+    "w": 224,
+    "h": 112
+   },
+   "duration": 33
+  },
+  {
+   "filename": "wall_crumble 26",
+   "frame": {
+    "x": 1120,
+    "y": 336,
+    "w": 224,
+    "h": 112
+   },
+   "duration": 33
+  },
+  {
+   "filename": "wall_crumble 27",
+   "frame": {
+    "x": 1344,
+    "y": 336,
+    "w": 224,
+    "h": 112
+   },
+   "duration": 33
+  },
+  {
+   "filename": "wall_crumble 28",
+   "frame": {
+    "x": 0,
+    "y": 448,
+    "w": 224,
+    "h": 112
+   },
+   "duration": 33
+  },
+  {
+   "filename": "wall_crumble 29",
+   "frame": {
+    "x": 224,
+    "y": 448,
+    "w": 224,
+    "h": 112
+   },
+   "duration": 33
+  },
+  {
+   "filename": "wall_crumble 30",
+   "frame": {
+    "x": 448,
+    "y": 448,
+    "w": 224,
+    "h": 112
+   },
+   "duration": 33
+  },
+  {
+   "filename": "wall_crumble 31",
+   "frame": {
+    "x": 672,
+    "y": 448,
+    "w": 224,
+    "h": 112
+   },
+   "duration": 33
+  },
+  {
+   "filename": "wall_crumble 32",
+   "frame": {
+    "x": 896,
+    "y": 448,
+    "w": 224,
+    "h": 112
+   },
+   "duration": 33
+  },
+  {
+   "filename": "wall_crumble 33",
+   "frame": {
+    "x": 1120,
+    "y": 448,
+    "w": 224,
+    "h": 112
+   },
+   "duration": 33
+  },
+  {
+   "filename": "wall_crumble 34",
+   "frame": {
+    "x": 1344,
+    "y": 448,
+    "w": 224,
+    "h": 112
+   },
+   "duration": 33
+  },
+  {
+   "filename": "wall_crumble 35",
+   "frame": {
+    "x": 0,
+    "y": 560,
+    "w": 224,
+    "h": 112
+   },
+   "duration": 33
+  },
+  {
+   "filename": "wall_crumble 36",
+   "frame": {
+    "x": 224,
+    "y": 560,
+    "w": 224,
+    "h": 112
+   },
+   "duration": 33
+  },
+  {
+   "filename": "wall_crumble 37",
+   "frame": {
+    "x": 448,
+    "y": 560,
+    "w": 224,
+    "h": 112
+   },
+   "duration": 33
+  },
+  {
+   "filename": "wall_crumble 38",
+   "frame": {
+    "x": 672,
+    "y": 560,
+    "w": 224,
+    "h": 112
+   },
+   "duration": 33
+  },
+  {
+   "filename": "wall_crumble 39",
+   "frame": {
+    "x": 896,
+    "y": 560,
+    "w": 224,
+    "h": 112
+   },
+   "duration": 33
+  },
+  {
+   "filename": "wall_crumble 40",
+   "frame": {
+    "x": 1120,
+    "y": 560,
+    "w": 224,
+    "h": 112
+   },
+   "duration": 33
+  },
+  {
+   "filename": "wall_crumble 41",
+   "frame": {
+    "x": 1344,
+    "y": 560,
+    "w": 224,
+    "h": 112
+   },
+   "duration": 33
+  },
+  {
+   "filename": "wall_crumble 42",
+   "frame": {
+    "x": 0,
+    "y": 672,
+    "w": 224,
+    "h": 112
+   },
+   "duration": 33
+  },
+  {
+   "filename": "wall_crumble 43",
+   "frame": {
+    "x": 224,
+    "y": 672,
+    "w": 224,
+    "h": 112
+   },
+   "duration": 33
+  },
+  {
+   "filename": "wall_crumble 44",
+   "frame": {
+    "x": 448,
+    "y": 672,
+    "w": 224,
+    "h": 112
+   },
+   "duration": 33
+  },
+  {
+   "filename": "wall_crumble 45",
+   "frame": {
+    "x": 672,
+    "y": 672,
+    "w": 224,
+    "h": 112
+   },
+   "duration": 33
+  },
+  {
+   "filename": "wall_crumble 46",
+   "frame": {
+    "x": 896,
+    "y": 672,
+    "w": 224,
+    "h": 112
+   },
+   "duration": 33
+  },
+  {
+   "filename": "wall_crumble 47",
+   "frame": {
+    "x": 1120,
+    "y": 672,
+    "w": 224,
+    "h": 112
+   },
+   "duration": 33
+  },
+  {
+   "filename": "wall_crumble 48",
+   "frame": {
+    "x": 1344,
+    "y": 672,
+    "w": 224,
+    "h": 112
+   },
+   "duration": 33
+  },
+  {
+   "filename": "wall_crumble 49",
+   "frame": {
+    "x": 0,
+    "y": 784,
+    "w": 224,
+    "h": 112
+   },
+   "duration": 33
+  },
+  {
+   "filename": "wall_crumble 50",
+   "frame": {
+    "x": 224,
+    "y": 784,
+    "w": 224,
+    "h": 112
+   },
+   "duration": 33
+  }
+ ],
+ "meta": {
+  "app": "https://github.com/patch-gg/pixelfx",
+  "version": "1",
+  "image": "wall_crumble.png",
+  "format": "RGBA8888",
+  "size": {
+   "w": 1568,
+   "h": 896
+  },
+  "scale": "1",
+  "frameTags": [
+   {
+    "name": "ice-shatter",
+    "from": 0,
+    "to": 84,
+    "direction": "forward"
+   }
+  ],
+  "pixelfx": {
+   "id": "ice/ice-shatter (stone palette, frames 21-71)",
+   "name": "Ice shatter",
+   "fps": 30,
+   "loop": false,
+   "frames": 51,
+   "frameSize": [
+    224,
+    112
+   ],
+   "pivot": [
+    68,
+    90
+   ],
+   "columns": 7
+  }
+ }
+}
