@@ -994,6 +994,78 @@ BOSSES = {
                  belt=C('c8a040'), legs=C('2e2848'), boots=C('1e1a2e'), sleeve=C('3e3460'), hand=C('2e2848'),
                  cape=C('5a1a6a'), blade=C('b090ff'), guard=C('f0c850'), blade_glow=True, mantle=C('4e4470')),
 }
+
+# ================================================================== 4차: 새 구역 보스 (거대어 리바이어선, 흑기사 단장)
+def body_fish(d, s, pose):
+    # 거대한 심해어: 머리가 오른쪽. 프레임 가운데에 몸통 (보스 몸 판정이 가로로 길다)
+    F2 = s['F']
+    cx, cy = F2 // 2, F2 // 2
+    i = pose.get('i', 0)
+    kind = pose.get('kind', 'idle')
+    k = s['skin']
+    belly = s['belly']
+    fin = s['fin']
+    wag = [0, 2, 3, 1][i % 4] if kind in ('idle', 'walk') else (4 if kind == 'wind' else -2)
+    if kind == 'walk':
+        wag = [-3, 1, 4, 0][i % 4]
+    bend = -3 if kind == 'wind' else (2 if kind == 'atk' else 0)
+    # 꼬리지느러미
+    tx = cx - 34
+    poly(d, [(tx + 8, cy - 2 + wag // 2), (tx - 6, cy - 16 + wag), (tx - 2, cy + wag // 2), (tx - 6, cy + 14 + wag), (tx + 8, cy + 4 + wag // 2)], dark(fin, 0.85))
+    line(d, (tx + 6, cy + wag // 2), (tx - 4, cy - 12 + wag), light(fin, 0.25))
+    # 몸통 (뒤쪽이 가늘다)
+    body = [(cx - 28, cy - 4 + wag // 3), (cx - 14, cy - 15 + bend), (cx + 6, cy - 19 + bend), (cx + 24, cy - 14), (cx + 34, cy - 4),
+            (cx + 34, cy + 6), (cx + 22, cy + 15), (cx + 2, cy + 18), (cx - 16, cy + 13 - bend), (cx - 28, cy + 4 + wag // 3)]
+    poly(d, body, k)
+    # 배
+    poly(d, [(cx - 18, cy + 8), (cx + 2, cy + 12), (cx + 22, cy + 10), (cx + 30, cy + 5), (cx + 22, cy + 15), (cx + 2, cy + 18), (cx - 16, cy + 13)], belly)
+    # 비늘 줄
+    for j in range(5):
+        x0 = cx - 20 + j * 9
+        for q in range(3):
+            rect(d, x0 + (q % 2) * 4, cy - 10 + q * 5 + bend // 2, 3, 1, dark(k, 0.7))
+    rect(d, cx - 12, cy - 14 + bend, 30, 1, light(k, 0.35))
+    # 등지느러미 가시
+    for j in range(6):
+        bx = cx - 16 + j * 7
+        poly(d, [(bx, cy - 13 + bend), (bx + 2, cy - 24 + bend - (j % 2) * 3 - wag // 3), (bx + 5, cy - 14 + bend)], fin)
+    # 가슴지느러미
+    pf = [0, 2, 4, 2][i % 4]
+    poly(d, [(cx + 6, cy + 6), (cx - 4, cy + 16 + pf), (cx + 12, cy + 10)], dark(fin, 0.9))
+    # 머리: 큰 턱
+    mouth = kind in ('wind', 'atk')
+    jaw = 8 if kind == 'atk' else (5 if kind == 'wind' else 0)
+    if mouth:
+        poly(d, [(cx + 30, cy - 1), (cx + 44, cy + 2 + jaw), (cx + 30, cy + 8 + jaw)], (30, 8, 18, 255))
+        for t in range(4):
+            rect(d, cx + 31 + t * 3, cy + 1, 1, 2, (236, 232, 214, 255))
+            rect(d, cx + 31 + t * 3, cy + 5 + jaw, 1, 2, (236, 232, 214, 255))
+        poly(d, [(cx + 22, cy + 8), (cx + 42, cy + 4 + jaw), (cx + 40, cy + 10 + jaw), (cx + 20, cy + 15)], dark(k, 0.8))
+    else:
+        rect(d, cx + 28, cy + 3, 9, 1, (30, 8, 18, 255))
+        for t in range(3):
+            rect(d, cx + 29 + t * 3, cy + 4, 1, 1, (236, 232, 214, 255))
+    # 눈과 아귀 초롱
+    rect(d, cx + 22, cy - 7, 4, 4, (14, 10, 16, 255))
+    rect(d, cx + 23, cy - 6, 2, 2, s['eye'])
+    lure = s['lure']
+    line(d, (cx + 24, cy - 14), (cx + 34, cy - 24 + wag // 2), dark(fin, 0.7))
+    rect(d, cx + 33, cy - 26 + wag // 2, 4, 4, lure)
+    rect(d, cx + 34, cy - 25 + wag // 2, 2, 2, light(lure, 0.6))
+    # 흉터 / 따개비
+    for (bx, by) in ((cx - 6, cy - 6), (cx + 10, cy - 10), (cx - 20, cy)):
+        rect(d, bx, by, 2, 2, light(belly, 0.2))
+
+
+BOSSES.update({
+    'leviathan': dict(BOSS, body_fn=body_fish, skin=C('2e5a66'), belly=C('9ab8a8'), fin=C('3e7a80'), eye=C('ffe060'), lure=C('80fff0')),
+    'commander': dict(BOSS, head_fn=boss_head_helm, weapon_fn=wpn_sword, tw=17, wlen=26, ww=4, blade_glow=True,
+                      helm=C('26222e'), plume=C('8a1a2a'), eye=C('d060ff'), body=C('2e2a3a'), tabard=C('5a1a6a'),
+                      belt=C('a08040'), legs=C('221e2c'), boots=C('16141c'), sleeve=C('2e2a3a'), hand=C('221e2c'),
+                      cape=C('3a1046'), blade=C('b090ff'), guard=C('a08040'), mantle=C('4a4458')),
+})
+NEW_BOSSES = ['leviathan', 'commander']
+
 for _b in BOSSES.values():
     if _b.get('front_fn', 1) is None:
         del _b['front_fn']
@@ -1130,7 +1202,9 @@ if __name__ == '__main__':
     if len(sys.argv) > 2 and sys.argv[2] == 'new':   # 새로 추가한 적만 다시 그린다
         for k in NEW_ENEMIES:
             make_enemy(ENEMIES[k], os.path.join(out, 'enemy_%s.png' % k))
-        print('ok', NEW_ENEMIES)
+        for k in NEW_BOSSES:
+            make_boss(BOSSES[k], os.path.join(out, 'boss_%s.png' % k))
+        print('ok', NEW_ENEMIES + NEW_BOSSES)
         sys.exit(0)
     for k, s in CHARS.items():
         make_player(s, os.path.join(out, 'player_%s.png' % k))

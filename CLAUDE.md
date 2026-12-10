@@ -15,8 +15,8 @@
 - 사용자 설명은 한국어, 요청 하나씩 구현 후 간단히 보고
 
 ## 구조
-- `scripts/rooms_data.gd`: 방 데이터 53개. 문자열 지도(48x22, 보스방 40폭). 문자: `#` 벽 `.` 빈칸 `P` 시작 `l/r` 가장자리 도착 `S` 저장 `W` 워프 `E/e/a` 적 `B` 보스 `g/G` 문 `M` 봉인 `L` 잠금 `b` 부서지는 벽 `C` 상자 `H` 조각 `D/J` 오브 `U/V` 벽 타기/슬라이드 오브 `1`–`9` 문 `=` 얇은 발판 `-` 난간 발판 `/` `\` 계단(지도 문자열에서는 `\\`) `f` 가짜 벽 `T` 숨겨진 상자(`secrets` 목록) `Z` 그림자 장막(대시로만 통과) `^` 가시 `K` 떨어지는 천장 `m`+`_` 움직이는 가로 발판과 길 `k`+`:` 움직이는 세로 발판과 길 `~` 독 늪
-  - 방 키: name, kind("hub"), zone, enemy, boss, unlock, pos, exits, doors, chests, secrets, hints, intro, outro, map, (선택) pool/ranged/elite(이 방의 E/a/e 적), bgm(이 방 곡)
+- `scripts/rooms_data.gd`: 방 데이터 55개. 문자열 지도(48x22, 보스방 40폭). 문자: `#` 벽 `.` 빈칸 `P` 시작 `l/r` 가장자리 도착 `S` 저장 `W` 워프 `E/e/a` 적 `B` 보스 `g/G` 문 `M` 봉인 `L` 잠금 `b` 부서지는 벽 `C` 상자 `H` 조각 `D/J` 오브 `U/V` 벽 타기/슬라이드 오브 `1`–`9` 문 `=` 얇은 발판 `-` 난간 발판 `/` `\` 계단(지도 문자열에서는 `\\`) `f` 가짜 벽 `T` 숨겨진 상자(`secrets` 목록) `Z` 그림자 장막(대시로만 통과) `^` 가시 `K` 떨어지는 천장 `m`+`_` 움직이는 가로 발판과 길 `k`+`:` 움직이는 세로 발판과 길 `~` 독 늪 `w` 물(지나갈 수 있지만 느림, 보스 B가 물 옆이면 B 칸도 물)
+  - 방 키: name, kind("hub"), zone, enemy, boss, unlock, pos, exits, doors, chests, secrets, hints, intro, outro, map, (선택) pool/ranged/elite(이 방의 E/a/e 적), bgm(이 방 곡), minion(보스가 부르는 졸개)
   - 월드는 뱀 모양 행 배치. 시작: room1(0,0) → tut1 → tut2 → rest0(허브) → tut3 → boss1(5,0)
 - `scripts/room.gd`: 방 그리기/충돌/안내문(`hints`)
   - 숨은 상자 감추기: `f` 가짜 벽과 `T`가 든 작은 막힌 구멍(벽/`f`/`b`/`Z`로 둘러싸인 빈칸 24칸 이하, `_cover_secret_pockets`)은 드러나기 전 FakeCover 노드(z 4)가 진짜 벽과 똑같이 덮어 그림(상자·사람도 가려짐). 닿으면 이어진 칸 전체가 드러남. `b` 벽도 보통 벽 색, 한 번 맞으면 금이 감. 부서지거나 드러날 때 `wall_crumble` 이펙트(pixelfx ice/ice-shatter 돌 색)
@@ -48,6 +48,10 @@
 ## 맵 확장 (지하 수로 / 버려진 병영)
 - 지하 수로 aq1~aq4 (구역 4, pos (7,3)~(4,3)): rest3 바닥 문 2 → aq1 문 1. 해골·박쥐·원령, 정예 방패병, 곡 ruins2
 - 버려진 병영 bar1~bar4 (구역 6, pos (7,7)~(4,7)): rest5 바닥 문 2 → bar1 문 1. 방패병·간수·박쥐, 석궁병, 정예 흑기사, 곡 fortress. bar4가 흑기사 방
+- 새 구역 보스방(둘 다 막다른 방, 오른쪽으로 들어오므로 문은 오른쪽 끝의 `g`: 전투 중 닫히고 처치하면 열림)
+  - aqboss (3,3), aq4 왼쪽 끝 → 거대어 `leviathan`(style "fish"). 가운데 22x6칸 물(`w`), 양쪽 둑과 물 위 발판 3개. 거대어는 `collision_mask = 0`, `_fish_move`/`_fish_clamp`로 room.gd `water_rect` 안만 헤엄침. 기술 breach(플레이어 아래로 가라앉았다 솟구침, 공중에 있는 동안이 공격 기회), fishdash, spit(수면 위로 머리를 내밀고 물방울 탄), pillar(물기둥 pixelfx `fish_geyser`, 예고 끝에 솟도록 GEYSER_ERUPT로 중간부터 재생), 2페이즈 rain. 몸 크기 `size` 키(가로로 긴 몸)
+  - barboss (3,7), bar4 왼쪽 끝 → 흑기사 단장 `commander`(style "knight", 3페이즈). 새 기술 cleave(내려찍기 + 양옆으로 땅을 타는 그림자 불길 `Projectile.flame`, 2페이즈부터 두 겹), 3페이즈 summon은 방 키 `minion`(방패병)
+- 물(room.gd `_build_water`/`_check_water`/`_draw_water`, TrapNode kind "water", 거품 pixelfx `water_bubbles`): 몸 가운데가 물 칸이면 player.gd `touch_water` → 걷기 WATER_SLOW 0.55, 중력 0.3배·가라앉는 속도 최대 140, 점프 대신 헤엄(WATER_STROKE 0.75, 0.28초 간격, 연타로 수면까지 올라가 뛰어나옴). 높은 곳에서 떨어지면 물보라 `fish_splash`
 
 ## 하트·골드·장식
 - 서브웨폰 4종 `player.gd SUBWEAPONS`: dagger(1하트), axe(1, 포물선·관통·벽 통과), holy_water(2, 깨지면 푸른 불길 HolyFire), cross(3, 부메랑). 캐릭터마다 하나(`PlayerScript.SUBS`), 하트는 파티 공용(`PlayerScript.HEARTS`, 최대 99, 시작 5)

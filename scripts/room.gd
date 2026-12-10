@@ -148,6 +148,8 @@ func setup(id: String, data: Dictionary, cleared: bool = false) -> void:
 	_pool = data.get("pool", zpool)
 	_ranged_kind = String(data.get("ranged", zinfo["ranged"]))
 	_elite_kind = String(data.get("elite", String(_pool[_pool.size() - 1])))
+	if data.has("minion"):
+		enemy_variant = String(data["minion"])   # 보스가 부르는 졸개를 방에서 정한다 (흑기사 단장: 방패병)
 
 
 func _ready() -> void:
@@ -1190,6 +1192,8 @@ const TRAP_SOLID := ["#", "=", "-", "b", "f", "/", "\\", "M", "L", "g", "G"]
 
 var spike_tiles: Array = []      # 가시 칸 Vector2i
 var swamp_tiles: Dictionary = {} # 독 늪 칸 Vector2i -> true
+var water_tiles: Dictionary = {} # 물 칸(w) Vector2i -> true. 플레이어는 물속에서 느리게 움직인다 (player.gd touch_water)
+var water_rect: Rect2 = Rect2()  # 물 전체를 감싸는 사각형 (방 좌표). 거대어(boss.gd)가 이 안을 헤엄친다
 
 
 func _build_traps() -> void:
@@ -1208,7 +1212,10 @@ func _build_traps() -> void:
 				spike_tiles.append(Vector2i(c, r))
 			elif ch == "~":
 				swamp_tiles[Vector2i(c, r)] = true
+			elif ch == "w":
+				water_tiles[Vector2i(c, r)] = true
 			c += 1
+	_build_water()
 	if spike_tiles.is_empty() and swamp_tiles.is_empty():
 		return
 	var ground := TrapNode.new()
@@ -1327,6 +1334,10 @@ func _trap_step(n, delta: float) -> void:
 			n.queue_redraw()
 		"crusher":
 			_crusher_step(n, delta)
+		"water":
+			n.d["t"] = float(n.d.get("t", 0.0)) + delta
+			_check_water()
+			n.queue_redraw()
 
 
 # 가시와 독 늪: 플레이어의 몸이 닿았는지
@@ -1350,6 +1361,93 @@ func _check_ground_traps() -> void:
 			var ft := Vector2i(int(floor(foot.x / TILE)), int(floor(foot.y / TILE)))
 			if swamp_tiles.has(ft) and p.has_method("touch_swamp"):
 				p.touch_swamp(SWAMP_DMG, SWAMP_TICK)
+
+
+# ---------------------------------------------------------------- 물 (w)
+# 지도의 w 칸은 물. 벽이 아니라 지나갈 수 있지만, 플레이어는 물속에서 느리게 걷고 천천히 가라앉으며
+# 점프 대신 짧게 헤엄쳐 오른다 (player.gd touch_water). 보스 자리 B 가 물 옆에 있으면 그 칸도 물로 친다.
+const WATER_BODY := Color(0.12, 0.34, 0.5, 0.5)
+const WATER_DEEP := Color(0.04, 0.12, 0.22, 0.35)
+const WATER_EDGE := Color(0.6, 0.9, 1.0, 0.85)
+
+
+func _build_water() -> void:
+	if water_tiles.is_empty():
+		return
+	for r in range(map.size()):
+		var line: String = map[r]
+		for c in range(line.length()):
+			if line[c] == "B" and (water_tiles.has(Vector2i(c - 1, r)) or water_tiles.has(Vector2i(c + 1, r))):
+				water_tiles[Vector2i(c, r)] = true
+	var c0 := 99999
+	var r0 := 99999
+	var c1 := -1
+	var r1 := -1
+	for t in water_tiles:
+		var tv: Vector2i = t
+		c0 = mini(c0, tv.x)
+		r0 = mini(r0, tv.y)
+		c1 = maxi(c1, tv.x)
+		r1 = maxi(r1, tv.y)
+	water_rect = Rect2(c0 * TILE, r0 * TILE, (c1 - c0 + 1) * TILE, (r1 - r0 + 1) * TILE)
+	# 물은 캐릭터 앞에 반투명하게 그린다 (몸이 물에 잠겨 보이게)
+	var wn := TrapNode.new()
+	wn.room = self
+	wn.kind = "water"
+	wn.z_index = 3
+	add_child(wn)
+	# 물 바닥에서 올라오는 거품 (pixelfx water/bubbles). 바닥 칸 세 칸마다 하나
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash(room_id + ":water")
+	var n := 0
+	for t in water_tiles:
+		var tv: Vector2i = t
+		if water_tiles.has(tv + Vector2i(0, 1)):
+			continue
+		n += 1
+		if n % 3 != 1:
+			continue
+		var spr: AnimatedSprite2D = fx_make("water_bubbles", rng.randf() < 0.5, 0.6)
+		if spr == null:
+			break
+		spr.position = Vector2(tv.x * TILE + TILE / 2.0, (tv.y + 1) * TILE)
+		spr.modulate.a = 0.7
+		wn.add_child(spr)
+		spr.play()
+		spr.frame = rng.randi_range(0, 119)
+
+
+# 몸 가운데가 물 칸에 있으면 물속이다
+func _check_water() -> void:
+	for p in get_tree().get_nodes_in_group("players"):
+		if not p.has_method("touch_water"):
+			continue
+		var hr: Rect2 = p.hurt_rect()
+		var mid: Vector2 = to_local(hr.get_center())
+		var mt := Vector2i(int(floor(mid.x / TILE)), int(floor(mid.y / TILE)))
+		if water_tiles.has(mt):
+			p.touch_water(to_global(Vector2(mid.x, water_rect.position.y)))
+
+
+func _draw_water(n) -> void:
+	var t: float = float(n.d.get("t", 0.0))
+	for w in water_tiles:
+		var tv: Vector2i = w
+		var x: float = float(tv.x * TILE)
+		var y: float = float(tv.y * TILE)
+		var top: bool = not water_tiles.has(tv + Vector2i(0, -1))
+		var y0: float = y + (4.0 if top else 0.0)
+		n.draw_rect(Rect2(x, y0, TILE, y + TILE - y0), WATER_BODY)
+		if not water_tiles.has(tv + Vector2i(0, 1)):
+			n.draw_rect(Rect2(x, y + TILE - 10.0, TILE, 10.0), WATER_DEEP)
+		if top:
+			# 출렁이는 수면: 4px 조각마다 높이를 조금씩 흔들고, 가끔 반짝인다
+			for i in range(8):
+				var wy: float = round(1.5 * sin(t * 1.8 + float(tv.x * 8 + i) * 0.55))
+				var edge: Color = WATER_EDGE
+				if sin(t * 3.0 + float(tv.x * 8 + i) * 1.3) > 0.92:
+					edge = Color(1, 1, 1, 0.95)
+				n.draw_rect(Rect2(x + float(i * 4), y0 + wy, 4.0, 2.0), edge)
 
 
 # 함정 피해: 방어력을 무시한다 (take_damage 가 빼는 만큼 미리 더해 준다). 무적·회피 중에는 안 맞는다
@@ -1456,6 +1554,8 @@ func _trap_draw(n) -> void:
 				n.draw_rect(Rect2(tv.x * TILE, tv.y * TILE, TILE, TILE), Color(0.05, 0.08, 0.04))
 		"swamp_front":
 			_draw_swamp_front(n)
+		"water":
+			_draw_water(n)
 		"crusher":
 			_draw_crusher(n)
 		"track":
@@ -1904,6 +2004,9 @@ const FX_SHEETS := {
 	"shield_block": [148, 104, 5, 34, 30, false, 40, 88],  # impacts/shield-block (쇳빛, 방패병이 막을 때)
 	"dread_slam": [288, 208, 9, 97, 30, false, 144, 164],  # impacts/ground-slam (그림자 색, 흑기사 내려찍기)
 	"dread_flame": [104, 112, 9, 72, 30, true, 52, 102],  # shadow/shadow-flames (흑기사 충격파 불길)
+	"fish_splash": [176, 100, 7, 76, 30, false, 88, 78],  # water/splash (물에 들어가거나 거대어가 솟구칠 때 물보라)
+	"fish_geyser": [184, 168, 12, 151, 30, false, 92, 146],  # water/geyser (거대어의 물기둥, 1.15초에 솟는다)
+	"water_bubbles": [104, 112, 12, 120, 30, true, 52, 104],  # water/bubbles (물 바닥에서 올라오는 거품)
 	# 근접 공격 (melee/*). 기준점은 공격하는 쪽 발밑, 오른쪽을 본다
 	"slash": [136, 104, 8, 24, 40, false, 44, 92],  # melee/sword-slash (기본 베기, 강철 푸른빛)
 	"slash_gold": [136, 104, 8, 24, 40, false, 44, 92],  # melee/sword-slash 금빛 (콤보 마무리)
