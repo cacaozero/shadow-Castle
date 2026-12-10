@@ -22,6 +22,37 @@ const PALETTES := [
 	{"bg": Color(0.04, 0.03, 0.07), "pillar": Color(0.07, 0.05, 0.11), "tile": Color(0.16, 0.12, 0.22), "edge": Color(0.34, 0.24, 0.48), "line": Color(0.08, 0.06, 0.12)},
 ]
 
+# ---------------------------------------------------------------- 구역별 도트 그림 (tools/make_tiles.py 로 만든다)
+# 벽 타일: assets/tiles/zone<N>.png (32px 칸, 0행 벽 무늬 8가지, 1행 윗면/아랫면/왼쪽/오른쪽 테두리)
+# 배경: assets/bg/zone<N>_far.png (하늘·달·먼 성) 과 zone<N>_mid.png (성 안쪽 벽, 창은 투명). 2배로 키워 그린다
+# 파일이 없으면 예전처럼 PALETTES 색 도형으로 그린다. 9구역 이상(새 구역)은 1~8구역 그림을 돌려 쓴다
+const TILE_ART_DIR := "res://assets/tiles/"
+const BG_ART_DIR := "res://assets/bg/"
+const ART_ZONES := 8
+const WALL_PICK := [0, 1, 2, 3, 4, 0, 1, 2, 3, 4, 0, 1, 5, 6, 7, 2]   # 벽 무늬 고르기 (5~7 특별 무늬는 가끔)
+const WALL_DEEP_MOD := Color(0.78, 0.78, 0.84)   # 사방이 벽인 깊은 칸은 조금 어둡게 (테두리 벽이 도드라지게)
+const BG_FAR_SCROLL := 0.1    # 먼 배경이 카메라를 따라 움직이는 정도 (0 = 화면에 붙음, 1 = 벽과 같이 움직임)
+const BG_MID_SCROLL := 0.5
+# mid 배경 그림 위 촛대 자리 (그림 좌표, tools/make_tiles.py 가 출력하는 값과 같아야 한다)
+const BG_FLAMES := {
+	1: [Vector2(69, 200), Vector2(187, 200)],
+	2: [Vector2(40, 252), Vector2(50, 252), Vector2(60, 252), Vector2(196, 252), Vector2(206, 252), Vector2(216, 252)],
+	3: [Vector2(30, 230), Vector2(158, 230)],
+	4: [Vector2(112, 250)],
+	5: [Vector2(96, 110), Vector2(224, 110)],
+	6: [Vector2(125, 230)],
+	7: [Vector2(49, 230), Vector2(113, 230)],
+	8: [Vector2(54, 242), Vector2(64, 242), Vector2(74, 242), Vector2(182, 242), Vector2(192, 242), Vector2(202, 242)],
+}
+# 배경 불꽃 pixelfx 시트 (없는 구역은 candle). 부술 수 있는 촛대보다 작고 어둡게 그려서 배경인 걸 알 수 있게
+const BG_FLAME_ID := {3: "bg_wisp", 5: "bg_arcane", 7: "bg_brazier"}
+const BG_FLAME_SIZE := {"candle": 0.35, "bg_arcane": 0.35, "bg_wisp": 0.3, "bg_brazier": 0.4}
+const BG_FLAME_GLOW := {"candle": Color(1.0, 0.7, 0.35), "bg_arcane": Color(0.7, 0.45, 1.0), "bg_wisp": Color(0.45, 1.0, 0.55), "bg_brazier": Color(1.0, 0.55, 0.2)}
+static var _art_cache: Dictionary = {}
+var _wall_tex: Texture2D = null
+var _wall_art: Dictionary = {}     # 칸 -> [무늬, 윗면, 아랫면, 왼쪽, 오른쪽, 깊은 칸] (벽이 부서지거나 드러나면 비운다)
+var _bg_ready: bool = false
+
 var room_id: String = ""
 var display_name: String = ""
 var map: Array = []
@@ -43,6 +74,9 @@ var boss_id: String = ""
 var intro: Array = []            # 처음 들어왔을 때 나오는 대화
 var unlock_char: String = ""     # 대화가 끝나면 동료로 합류하는 캐릭터
 var enemy_variant: String = "grunt"
+var _pool: Array = []            # E 자리 적 목록 (방 데이터 "pool" 이 있으면 그것, 없으면 구역 기본)
+var _ranged_kind: String = ""    # a 자리 적 (방 데이터 "ranged")
+var _elite_kind: String = ""     # e 자리 정예 (방 데이터 "elite", 없으면 pool 의 마지막)
 var width_px: float = 0.0
 var height_px: float = 0.0
 var enemy_spawns: Array = []     # {pos, variant, elite}
@@ -111,6 +145,11 @@ func setup(id: String, data: Dictionary, cleared: bool = false) -> void:
 	var zinfo: Dictionary = ZONE_ENEMIES.get(zone, ZONE_ENEMIES[1])
 	var zpool: Array = zinfo["pool"]
 	enemy_variant = String(zpool[1]) if zpool.size() > 1 else String(zpool[0])   # 보스가 부르는 졸개
+	_pool = data.get("pool", zpool)
+	_ranged_kind = String(data.get("ranged", zinfo["ranged"]))
+	_elite_kind = String(data.get("elite", String(_pool[_pool.size() - 1])))
+	if data.has("minion"):
+		enemy_variant = String(data["minion"])   # 보스가 부르는 졸개를 방에서 정한다 (흑기사 단장: 방패병)
 
 
 func _ready() -> void:
@@ -119,6 +158,7 @@ func _ready() -> void:
 	width_px = float(cols * TILE)
 	height_px = float(rows * TILE)
 	_parse()
+	_setup_art()
 	_build_collision()
 	_build_platforms()
 	_build_stairs()
@@ -127,6 +167,7 @@ func _ready() -> void:
 	_build_breakables()
 	_cover_secret_pockets()
 	_place_props()
+	_build_traps()   # 함정: 가시 ^, 떨어지는 천장 K, 움직이는 발판 m/k, 독 늪 ~
 	set_ability_gates(abilities)
 	queue_redraw()
 
@@ -151,15 +192,12 @@ func _parse() -> void:
 				"r":
 					_entries["r"] = stand
 				"E":
-					var pool: Array = ZONE_ENEMIES.get(zone, ZONE_ENEMIES[1])["pool"]
-					enemy_spawns.append({"pos": foot, "variant": String(pool[_enemy_counter % pool.size()]), "elite": false})
+					enemy_spawns.append({"pos": foot, "variant": String(_pool[_enemy_counter % _pool.size()]), "elite": false})
 					_enemy_counter += 1
 				"e":
-					var pool2: Array = ZONE_ENEMIES.get(zone, ZONE_ENEMIES[1])["pool"]
-					enemy_spawns.append({"pos": foot, "variant": String(pool2[pool2.size() - 1]), "elite": true})
+					enemy_spawns.append({"pos": foot, "variant": _elite_kind, "elite": true})
 				"a":
-					var rv: String = String(ZONE_ENEMIES.get(zone, ZONE_ENEMIES[1])["ranged"])
-					enemy_spawns.append({"pos": foot, "variant": rv, "elite": false})
+					enemy_spawns.append({"pos": foot, "variant": _ranged_kind, "elite": false})
 				"S":
 					save_stands.append(stand)
 				"W":
@@ -202,16 +240,21 @@ func _parse() -> void:
 				"T":
 					# 숨겨진 상자: 일반 상자와 따로 세어서 기존 상자 번호(세이브 기록)가 바뀌지 않게 한다
 					if _secret_count < _secret_items.size():
-						pickup_spawns.append({"kind": "chest", "id": _secret_items[_secret_count],
+						pickup_spawns.append({"kind": _chest_kind(String(_secret_items[_secret_count])), "id": _secret_items[_secret_count],
 							"pos": Vector2(c * TILE + TILE / 2.0, (r + 1) * TILE - 14.0),
 							"key": "%s:T%d" % [room_id, _secret_count]})
 					_secret_count += 1
 				"C":
 					if _chest_count < _chest_items.size():
-						pickup_spawns.append({"kind": "chest", "id": _chest_items[_chest_count],
+						pickup_spawns.append({"kind": _chest_kind(String(_chest_items[_chest_count])), "id": _chest_items[_chest_count],
 							"pos": Vector2(c * TILE + TILE / 2.0, (r + 1) * TILE - 14.0),
 							"key": "%s:C%d" % [room_id, _chest_count]})
 					_chest_count += 1
+
+
+# 상자 목록의 번호가 hp_up / mp_up 이면 상자 대신 떠 있는 결정(최대 체력/마나 증가)으로 놓는다
+func _chest_kind(id: String) -> String:
+	return "maxup" if id == "hp_up" or id == "mp_up" else "chest"
 
 
 # 같은 모양으로 이어진 벽 칸을 큰 직사각형 하나로 합쳐서 충돌체를 만든다
@@ -393,6 +436,8 @@ func _build_breakables() -> void:
 		wall.line_col = pal["line"]
 		wall.edge_col = pal["edge"]
 		wall.top_edge = not _looks_solid(t.x, t.y - 1)
+		wall.room = self
+		wall.tile = t
 		wall.broken.connect(_on_wall_broken.bind(t))
 		add_child(wall)
 
@@ -409,7 +454,11 @@ func _on_wall_broken(key: String, tile: Vector2i) -> void:
 		var n: Vector2i = tile + o
 		if _cover_tiles.has(n):
 			_reveal_fake(n)
+	_wall_art.clear()
 	queue_redraw()
+	if _cover_node != null:
+		_cover_node.queue_redraw()
+	_redraw_breakables()
 	wall_broken.emit(key)
 
 
@@ -579,15 +628,214 @@ func _looks_solid(c: int, r: int) -> bool:
 
 # 덮개 노드가 부른다: 아직 안 드러난 가짜 벽/숨은 구멍을 진짜 벽과 똑같이 그린다
 func draw_fake_cover(canvas: CanvasItem) -> void:
-	var pal: Dictionary = PALETTES[clampi(zone - 1, 0, PALETTES.size() - 1)]
 	for t in fake_tiles:
 		if bool(fake_tiles[t]):
 			continue
-		var rect: Rect2 = Rect2(t.x * TILE, t.y * TILE, TILE, TILE)
-		canvas.draw_rect(rect, pal["tile"])
+		draw_wall_tile(canvas, t.x, t.y, Vector2(t.x * TILE, t.y * TILE))
+
+
+# ---------------------------------------------------------------- 구역별 도트 그림
+# 새 구역(9 이상)은 1~8구역 그림을 차례로 돌려 쓴다
+func art_zone() -> int:
+	return posmod(maxi(zone, 1) - 1, ART_ZONES) + 1
+
+
+static func _art_tex(path: String) -> Texture2D:
+	if _art_cache.has(path):
+		return _art_cache[path]
+	var tex: Texture2D = null
+	if ResourceLoader.exists(path):
+		tex = load(path)
+	_art_cache[path] = tex
+	return tex
+
+
+func has_wall_art() -> bool:
+	return _wall_tex != null
+
+
+func _setup_art() -> void:
+	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST   # 도트가 번지지 않게 (방의 자식도 따른다)
+	var z: int = art_zone()
+	_wall_tex = _art_tex(TILE_ART_DIR + "zone%d.png" % z)
+	var far_tex: Texture2D = _art_tex(BG_ART_DIR + "zone%d_far.png" % z)
+	var mid_tex: Texture2D = _art_tex(BG_ART_DIR + "zone%d_mid.png" % z)
+	if far_tex == null or mid_tex == null:
+		return
+	_bg_ready = true
+	var far := BgLayer.new()
+	far.room = self
+	far.tex = far_tex
+	far.scroll = BG_FAR_SCROLL
+	far.z_index = -20
+	add_child(far)
+	var mid := BgLayer.new()
+	mid.room = self
+	mid.tex = mid_tex
+	mid.scroll = BG_MID_SCROLL
+	mid.z_index = -10
+	add_child(mid)
+	# 촛대 불꽃 (pixelfx 시트). mid 그림 한 장 너비마다 되풀이된다
+	var fid: String = String(BG_FLAME_ID.get(z, "candle"))
+	var spots: Array = BG_FLAMES.get(z, [])
+	if spots.is_empty() or fx_frames(fid) == null:
+		return
+	mid.glow = BG_FLAME_GLOW.get(fid, Color(1.0, 0.7, 0.35))
+	var copies: int = int(ceil(width_px / 2.0 / float(mid_tex.get_width()))) + 2
+	var n: int = 0
+	for b in spots:
+		for k in range(copies):
+			var spr: AnimatedSprite2D = fx_make(fid, false, float(BG_FLAME_SIZE.get(fid, 0.35)))
+			if spr == null:
+				return
+			spr.modulate = Color(0.85, 0.85, 0.85)
+			mid.add_child(spr)
+			spr.play()
+			spr.frame = (n * 7) % 30
+			mid.flames.append({"spr": spr, "base": b, "k": k})
+			n += 1
+
+
+# 벽 한 칸을 그린다. 진짜 벽, 가짜 벽 덮개, 부서지는 벽이 모두 이 함수를 써서 똑같이 보인다.
+# 다른 스레드에서 새 벽 문자를 만들어도 이 함수로 그리면 구역 기본 타일로 보인다.
+# at = canvas 좌표에서 칸의 왼쪽 위, alpha = 드러난 가짜 벽처럼 흐리게 그릴 때
+func draw_wall_tile(canvas: CanvasItem, c: int, r: int, at: Vector2, alpha: float = 1.0) -> void:
+	if _wall_tex == null:
+		var pal: Dictionary = PALETTES[clampi(zone - 1, 0, PALETTES.size() - 1)]
+		var rect := Rect2(at, Vector2(TILE, TILE))
+		var tc: Color = pal["tile"]
+		canvas.draw_rect(rect, Color(tc.r, tc.g, tc.b, alpha))
+		if alpha < 1.0:
+			return
 		canvas.draw_rect(rect, pal["line"], false, 1.0)
-		if not _looks_solid(t.x, t.y - 1):
-			canvas.draw_rect(Rect2(t.x * TILE, t.y * TILE, TILE, 4), pal["edge"])
+		if not _looks_solid(c, r - 1):
+			canvas.draw_rect(Rect2(at.x, at.y, TILE, 4), pal["edge"])
+		return
+	var t := Vector2i(c, r)
+	var info: Array = _wall_art.get(t, [])
+	if info.is_empty():
+		info = _wall_art_info(c, r)
+		_wall_art[t] = info
+	var dst := Rect2(at, Vector2(TILE, TILE))
+	var mod: Color = WALL_DEEP_MOD if bool(info[5]) else Color(1, 1, 1)
+	mod.a = alpha
+	canvas.draw_texture_rect_region(_wall_tex, dst, Rect2(float(int(info[0]) * TILE), 0.0, TILE, TILE), mod)
+	var om := Color(1, 1, 1, alpha)
+	if int(info[3]) >= 0:
+		canvas.draw_texture_rect_region(_wall_tex, dst, Rect2(6.0 * TILE, TILE, TILE, TILE), om)
+	if int(info[4]) >= 0:
+		canvas.draw_texture_rect_region(_wall_tex, dst, Rect2(7.0 * TILE, TILE, TILE, TILE), om)
+	if int(info[2]) >= 0:
+		canvas.draw_texture_rect_region(_wall_tex, dst, Rect2(float(4 + int(info[2])) * TILE, TILE, TILE, TILE), om)
+	if int(info[1]) >= 0:
+		canvas.draw_texture_rect_region(_wall_tex, dst, Rect2(float(int(info[1])) * TILE, TILE, TILE, TILE), om)
+
+
+# 무늬 번호와 테두리 (-1 = 그리지 않음). 칸 자리로만 정하므로 가짜 벽도 진짜 벽과 같은 무늬가 나온다
+func _wall_art_info(c: int, r: int) -> Array:
+	var h: int = ((c * 73856093) ^ (r * 19349663)) & 0x7fffffff
+	var up: bool = _art_solid(c, r - 1)
+	var down: bool = _art_solid(c, r + 1)
+	var left: bool = _art_solid(c - 1, r)
+	var right: bool = _art_solid(c + 1, r)
+	var deep: bool = (up and down and left and right
+		and _art_solid(c - 1, r - 1) and _art_solid(c + 1, r - 1)
+		and _art_solid(c - 1, r + 1) and _art_solid(c + 1, r + 1))
+	return [
+		int(WALL_PICK[h % WALL_PICK.size()]),
+		-1 if up else (h >> 3) % 4,
+		-1 if down else h % 2,
+		-1 if left else 0,
+		-1 if right else 0,
+		deep,
+	]
+
+
+# 그림에서 벽으로 볼 칸 (방 밖은 벽으로 본다: 바깥 테두리에 윤곽을 그리지 않게)
+func _art_solid(c: int, r: int) -> bool:
+	if r < 0 or r >= map.size() or c < 0 or c >= (map[r] as String).length():
+		return true
+	return _looks_solid(c, r)
+
+
+func _redraw_breakables() -> void:
+	for ch in get_children():
+		if ch is Breakable:
+			ch.queue_redraw()
+
+
+# 패럴랙스 배경 한 장. 카메라가 움직이면 scroll 비율만큼만 따라 움직인다 (방 크기만큼만 그린다)
+class BgLayer extends Node2D:
+	var room = null              # 방 (room.gd)
+	var tex: Texture2D = null
+	var scroll: float = 0.5
+	var flames: Array = []       # {spr, base(그림 좌표), k(몇 번째 되풀이)}
+	var glow: Color = Color(1.0, 0.7, 0.35)
+	var _src: Vector2 = Vector2(-99999.0, -99999.0)
+
+	func _ready() -> void:
+		texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+
+	func _process(_delta: float) -> void:
+		if room == null or tex == null:
+			return
+		var d := Vector2.ZERO
+		var cam: Camera2D = get_viewport().get_camera_2d()
+		if cam != null:
+			d = room.to_local(cam.get_screen_center_position()) - Vector2(room.width_px, room.height_px) * 0.5
+		var tw: float = float(tex.get_width())
+		var th: float = float(tex.get_height())
+		var view_h: float = room.height_px / 2.0
+		var slack: float = maxf(th - view_h, 0.0)
+		var sx: float = fposmod(-d.x * (1.0 - scroll) / 2.0, tw)
+		var sy: float = clampf(slack * 0.5 - d.y * (1.0 - scroll) * 0.15, 0.0, slack)
+		var src := Vector2(floorf(sx), floorf(sy))
+		if src == _src:
+			return
+		_src = src
+		_place_flames(tw)
+		queue_redraw()
+
+	func _place_flames(tw: float) -> void:
+		for f in flames:
+			var spr: AnimatedSprite2D = f["spr"]
+			var b: Vector2 = f["base"]
+			var x: float = (b.x + float(int(f["k"])) * tw - _src.x) * 2.0
+			var y: float = (b.y - _src.y) * 2.0
+			spr.position = Vector2(x, y)
+			spr.visible = x > -16.0 and x < room.width_px + 16.0 and y > 0.0 and y < room.height_px
+
+	func _draw() -> void:
+		if room == null or tex == null or _src.x < -9999.0:
+			return
+		var w: float = room.width_px
+		var h: float = room.height_px
+		var tw: float = float(tex.get_width())
+		var th: float = float(tex.get_height())
+		# 그림 한 장을 이어 붙여 방 크기만큼 채운다 (방 밖으로는 그리지 않는다)
+		var y_art: float = _src.y
+		var dy: float = 0.0
+		while dy < h - 0.5:
+			var v0: float = fposmod(y_art, th)
+			var seg_h: float = minf(th - v0, (h - dy) / 2.0)
+			var x_art: float = _src.x
+			var dx: float = 0.0
+			while dx < w - 0.5:
+				var u0: float = fposmod(x_art, tw)
+				var seg_w: float = minf(tw - u0, (w - dx) / 2.0)
+				draw_texture_rect_region(tex, Rect2(dx, dy, seg_w * 2.0, seg_h * 2.0), Rect2(u0, v0, seg_w, seg_h))
+				dx += seg_w * 2.0
+				x_art += seg_w
+			dy += seg_h * 2.0
+			y_art += seg_h
+		# 불꽃 둘레의 은은한 빛 (불꽃 시트는 자식이라 이 위에 그려진다)
+		for f in flames:
+			var spr: AnimatedSprite2D = f["spr"]
+			if not spr.visible:
+				continue
+			var p: Vector2 = spr.position + Vector2(0.0, -14.0)
+			draw_circle(p, 34.0, Color(glow.r, glow.g, glow.b, 0.04))
+			draw_circle(p, 20.0, Color(glow.r, glow.g, glow.b, 0.06))
 
 
 func _add_block(rect: Rect2) -> void:
@@ -605,10 +853,11 @@ func _draw() -> void:
 	var cols: int = (map[0] as String).length()
 	var pal: Dictionary = PALETTES[clampi(zone - 1, 0, PALETTES.size() - 1)]
 
-	# 배경
-	draw_rect(Rect2(0, 0, width_px, height_px), pal["bg"])
-	for x in range(2, cols, 10):
-		draw_rect(Rect2(x * TILE, 0, 24, height_px), pal["pillar"])
+	# 배경 (도트 배경이 있으면 BgLayer 자식 노드가 이 뒤에 그린다)
+	if not _bg_ready:
+		draw_rect(Rect2(0, 0, width_px, height_px), pal["bg"])
+		for x in range(2, cols, 10):
+			draw_rect(Rect2(x * TILE, 0, 24, height_px), pal["pillar"])
 	if boss_id != "":
 		_draw_boss_decor(pal)
 
@@ -620,16 +869,11 @@ func _draw() -> void:
 			if line[c] == "f":
 				# 가짜 벽: 드러나기 전에는 진짜 벽과 똑같이 보이고, 드러나면 희미한 윤곽만 남는다
 				if bool(fake_tiles.get(Vector2i(c, r), false)):
-					draw_rect(Rect2(c * TILE, r * TILE, TILE, TILE), Color(pal["tile"].r, pal["tile"].g, pal["tile"].b, 0.22))
+					draw_wall_tile(self, c, r, Vector2(c * TILE, r * TILE), 0.22)
 				else:
 					wall_ch = true
 			if wall_ch:
-				var rect := Rect2(c * TILE, r * TILE, TILE, TILE)
-				draw_rect(rect, pal["tile"])
-				draw_rect(rect, pal["line"], false, 1.0)
-				var above_empty: bool = not _looks_solid(c, r - 1)
-				if above_empty:
-					draw_rect(Rect2(c * TILE, r * TILE, TILE, 4), pal["edge"])
+				draw_wall_tile(self, c, r, Vector2(c * TILE, r * TILE))
 
 	_draw_platforms(pal)
 	_draw_stairs(pal)
@@ -777,9 +1021,11 @@ func _reveal_fake(start: Vector2i) -> void:
 				bottom = t
 		var foot := Vector2(start.x * TILE + TILE / 2.0, (bottom.y + 1) * TILE)
 		fx_spawn_at(self, "wall_crumble", to_global(foot), false, 0.35)
+	_wall_art.clear()
 	queue_redraw()
 	if _cover_node != null:
 		_cover_node.queue_redraw()
+	_redraw_breakables()
 
 
 # 아직 안 드러난 가짜 벽을 사람·상자보다 위에 덮어 그리는 노드
@@ -802,6 +1048,8 @@ class Breakable extends StaticBody2D:
 	var line_col: Color = Color(0.2, 0.14, 0.12)
 	var edge_col: Color = Color(0.5, 0.4, 0.35)
 	var top_edge: bool = false
+	var room = null              # 방 (room.gd). 벽 도트가 있으면 보통 벽과 똑같은 그림으로 그린다
+	var tile: Vector2i = Vector2i.ZERO
 
 	func _ready() -> void:
 		add_to_group("breakables")
@@ -829,11 +1077,16 @@ class Breakable extends StaticBody2D:
 
 	func _draw() -> void:
 		# 맞기 전에는 보통 벽과 똑같다. 한 번 맞으면 금이 가서 부서지는 벽인 걸 알 수 있다
-		var base: Color = Color(1, 1, 1) if _flash > 0.0 else tile_col
-		draw_rect(Rect2(-16, -16, 32, 32), base)
-		draw_rect(Rect2(-16, -16, 32, 32), line_col, false, 1.0)
-		if top_edge:
-			draw_rect(Rect2(-16, -16, 32, 4), edge_col)
+		if room != null and room.has_wall_art():
+			room.draw_wall_tile(self, tile.x, tile.y, Vector2(-16, -16))
+			if _flash > 0.0:
+				draw_rect(Rect2(-16, -16, 32, 32), Color(1, 1, 1, 0.75))
+		else:
+			var base: Color = Color(1, 1, 1) if _flash > 0.0 else tile_col
+			draw_rect(Rect2(-16, -16, 32, 32), base)
+			draw_rect(Rect2(-16, -16, 32, 32), line_col, false, 1.0)
+			if top_edge:
+				draw_rect(Rect2(-16, -16, 32, 4), edge_col)
 		if hp < 2:
 			var crack: Color = line_col.darkened(0.4)
 			draw_line(Vector2(-12, 10), Vector2(-2, 0), crack, 2.0)
@@ -912,6 +1165,557 @@ class Prop extends Node2D:
 				draw_rect(Rect2(-4.0, -22.0, 8.0, 19.0), Color(0.9, 0.85, 0.75))
 				var f2: float = 2.0 * sin(_t * 10.0)
 				draw_colored_polygon(PackedVector2Array([Vector2(-3.0, -22.0), Vector2(3.0, -22.0), Vector2(f2 * 0.4, -32.0 - f2)]), Color(1.0, 0.7, 0.25))
+
+
+# ================================================================ 함정
+# 지도 문자
+#   ^  가시: 바닥 위 칸에 둔다. 밟으면 피해를 받고 튕겨 오른다 (방어력 무시)
+#   K  떨어지는 천장: 천장(벽) 바로 아래에 둔다. 가로로 이어진 K가 한 덩어리. 아래에 사람이 오면 흔들리다가 떨어진다
+#   m  움직이는 가로 발판 + _ 가로 길: 같은 줄에서 이어진 _ 끝에서 끝까지 왕복한다
+#   k  움직이는 세로 발판 + : 세로 길: 발판 맨 왼쪽 칸의 위아래로 이어진 : 끝에서 끝까지 왕복한다
+#   ~  독 늪: 바닥을 한 칸 파서 넣는다. 들어가면 느려지고 조금씩 피해 (방어력 무시)
+const SPIKE_DMG := 8            # 가시 피해 = SPIKE_DMG + 구역 x SPIKE_DMG_ZONE
+const SPIKE_DMG_ZONE := 3
+const CRUSH_DMG := 14           # 떨어지는 천장 피해 = CRUSH_DMG + 구역 x CRUSH_DMG_ZONE
+const CRUSH_DMG_ZONE := 4
+const SWAMP_DMG := 2            # 독 늪 피해 (SWAMP_TICK 초마다). 상태 이상(독)이 생기면 그쪽으로 바꿀 자리
+const SWAMP_TICK := 0.5
+const PLAT_SPEED := 80.0        # 움직이는 발판 속도 (px/초)
+const PLAT_WAIT := 0.6          # 발판이 끝에서 멈추는 시간
+const CRUSH_SHAKE := 0.45       # 떨어지기 전에 흔들리는 시간 (피할 틈)
+const CRUSH_GRAVITY := 2600.0
+const CRUSH_MAX_FALL := 1100.0
+const CRUSH_HOLD := 0.9         # 바닥에 닿은 뒤 머무는 시간
+const CRUSH_RISE := 110.0       # 다시 올라가는 속도 (px/초)
+const CRUSH_REST := 0.8         # 다 올라간 뒤 다시 떨어질 수 있을 때까지
+const TRAP_SOLID := ["#", "=", "-", "b", "f", "/", "\\", "M", "L", "g", "G"]
+
+var spike_tiles: Array = []      # 가시 칸 Vector2i
+var swamp_tiles: Dictionary = {} # 독 늪 칸 Vector2i -> true
+var water_tiles: Dictionary = {} # 물 칸(w) Vector2i -> true. 플레이어는 물속에서 느리게 움직인다 (player.gd touch_water)
+var water_rect: Rect2 = Rect2()  # 물 전체를 감싸는 사각형 (방 좌표). 거대어(boss.gd)가 이 안을 헤엄친다
+
+
+func _build_traps() -> void:
+	for r in range(map.size()):
+		var line: String = map[r]
+		var c := 0
+		while c < line.length():
+			var ch: String = line[c]
+			if ch == "K" or ch == "m" or ch == "k":
+				var start := c
+				while c < line.length() and line[c] == ch:
+					c += 1
+				_make_trap(ch, r, start, c - 1)
+				continue
+			if ch == "^":
+				spike_tiles.append(Vector2i(c, r))
+			elif ch == "~":
+				swamp_tiles[Vector2i(c, r)] = true
+			elif ch == "w":
+				water_tiles[Vector2i(c, r)] = true
+			c += 1
+	_build_water()
+	if spike_tiles.is_empty() and swamp_tiles.is_empty():
+		return
+	var ground := TrapNode.new()
+	ground.room = self
+	ground.kind = "ground"
+	add_child(ground)
+	if swamp_tiles.is_empty():
+		return
+	# 늪 겉면은 캐릭터 앞에 그린다 (발이 늪에 잠겨 보이게)
+	var front := TrapNode.new()
+	front.room = self
+	front.kind = "swamp_front"
+	front.z_index = 3
+	add_child(front)
+	# 거품과 김 (pixelfx nature/toxic-puddle). 늪 겉면 두 칸마다 하나
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash(room_id + ":swamp")
+	var n := 0
+	for t in swamp_tiles:
+		var tv: Vector2i = t
+		if swamp_tiles.has(tv + Vector2i(0, -1)):
+			continue
+		n += 1
+		if n % 2 == 0:
+			continue
+		var spr: AnimatedSprite2D = fx_make("swamp_bubble", rng.randf() < 0.5, 0.5)
+		if spr == null:
+			break
+		spr.position = Vector2(tv.x * TILE + TILE, tv.y * TILE + 8.0)
+		spr.modulate.a = 0.85
+		front.add_child(spr)
+		spr.play()
+		spr.frame = rng.randi_range(0, 119)
+
+
+func _trap_floor_below(r: int, c0: int, c1: int) -> int:
+	var best: int = map.size()
+	for c in range(c0, c1 + 1):
+		var rr: int = r + 1
+		while rr < map.size() and not TRAP_SOLID.has(_map_ch(rr, c)):
+			rr += 1
+		best = mini(best, rr)
+	return best
+
+
+func _make_trap(ch: String, r: int, c0: int, c1: int) -> void:
+	var w: float = float((c1 - c0 + 1) * TILE)
+	if ch == "K":
+		var cr := TrapNode.new()
+		cr.room = self
+		cr.kind = "crusher"
+		cr.position = Vector2(c0 * TILE, r * TILE)
+		var floor_r: int = _trap_floor_below(r, c0, c1)
+		cr.d = {"w": w, "drop": float((floor_r - r - 1) * TILE), "y": 0.0, "v": 0.0, "state": "idle", "t": CRUSH_REST}
+		add_child(cr)
+		return
+	var line: String = map[r]
+	var p0 := Vector2(c0 * TILE, r * TILE)
+	var p1 := p0
+	if ch == "m":
+		var a: int = c0
+		while a - 1 >= 0 and line[a - 1] == "_":
+			a -= 1
+		var b: int = c1
+		while b + 1 < line.length() and line[b + 1] == "_":
+			b += 1
+		p0 = Vector2(a * TILE, r * TILE)
+		p1 = Vector2((b + 1) * TILE - w, r * TILE)
+	else:
+		var top: int = r
+		while top - 1 >= 0 and _map_ch(top - 1, c0) == ":":
+			top -= 1
+		var bot: int = r
+		while bot + 1 < map.size() and _map_ch(bot + 1, c0) == ":":
+			bot += 1
+		p0 = Vector2(c0 * TILE, top * TILE)
+		p1 = Vector2(c0 * TILE, bot * TILE)
+	# 길(레일)
+	var track := TrapNode.new()
+	track.room = self
+	track.kind = "track"
+	track.d = {"a": p0 + Vector2(w * 0.5, 6.0), "b": p1 + Vector2(w * 0.5, 6.0), "w": w, "h": ch == "m"}
+	add_child(track)
+	# 발판 몸체: 얇은 발판과 같은 한쪽 방향 충돌 (S+점프로 내려갈 수 있다)
+	var body := TrapPlatform.new()
+	body.room = self
+	body.w = w
+	body.p0 = p0
+	body.p1 = p1
+	body.speed = PLAT_SPEED
+	body.wait_time = PLAT_WAIT
+	body.start_pos = Vector2(c0 * TILE, r * TILE)
+	body.collision_layer = PLATFORM_LAYER
+	body.collision_mask = 0
+	body.sync_to_physics = true
+	var shape := CollisionShape2D.new()
+	var box := RectangleShape2D.new()
+	box.size = Vector2(w, PLATFORM_THICK)
+	shape.shape = box
+	shape.position = Vector2(w * 0.5, PLATFORM_THICK * 0.5)
+	shape.one_way_collision = true
+	shape.one_way_collision_margin = 8.0
+	body.add_child(shape)
+	add_child(body)
+
+
+# 함정 노드가 매 물리 프레임 부른다
+func _trap_step(n, delta: float) -> void:
+	match String(n.kind):
+		"ground":
+			_check_ground_traps()
+			if not swamp_tiles.is_empty():
+				n.d["t"] = float(n.d.get("t", 0.0)) + delta
+		"swamp_front":
+			n.d["t"] = float(n.d.get("t", 0.0)) + delta
+			n.queue_redraw()
+		"crusher":
+			_crusher_step(n, delta)
+		"water":
+			n.d["t"] = float(n.d.get("t", 0.0)) + delta
+			_check_water()
+			n.queue_redraw()
+
+
+# 가시와 독 늪: 플레이어의 몸이 닿았는지
+func _check_ground_traps() -> void:
+	for p in get_tree().get_nodes_in_group("players"):
+		if bool(p.is_down):
+			continue
+		var hr: Rect2 = p.hurt_rect()
+		var lr := Rect2(to_local(hr.position), hr.size)
+		for t in spike_tiles:
+			var tv: Vector2i = t
+			var sr := Rect2(tv.x * TILE + 4.0, tv.y * TILE + 18.0, TILE - 8.0, TILE - 18.0)
+			if lr.intersects(sr):
+				var dir: float = signf(lr.get_center().x - (tv.x * TILE + TILE / 2.0))
+				if dir == 0.0:
+					dir = -float(p.facing)
+				_hazard_hit(p, SPIKE_DMG + zone * SPIKE_DMG_ZONE, Vector2(dir * 200.0, -430.0))
+				break
+		if not swamp_tiles.is_empty():
+			var foot := Vector2(lr.get_center().x, lr.end.y - 6.0)
+			var ft := Vector2i(int(floor(foot.x / TILE)), int(floor(foot.y / TILE)))
+			if swamp_tiles.has(ft) and p.has_method("touch_swamp"):
+				p.touch_swamp(SWAMP_DMG, SWAMP_TICK)
+
+
+# ---------------------------------------------------------------- 물 (w)
+# 지도의 w 칸은 물. 벽이 아니라 지나갈 수 있지만, 플레이어는 물속에서 느리게 걷고 천천히 가라앉으며
+# 점프 대신 짧게 헤엄쳐 오른다 (player.gd touch_water). 보스 자리 B 가 물 옆에 있으면 그 칸도 물로 친다.
+const WATER_BODY := Color(0.12, 0.34, 0.5, 0.5)
+const WATER_DEEP := Color(0.04, 0.12, 0.22, 0.35)
+const WATER_EDGE := Color(0.6, 0.9, 1.0, 0.85)
+
+
+func _build_water() -> void:
+	if water_tiles.is_empty():
+		return
+	for r in range(map.size()):
+		var line: String = map[r]
+		for c in range(line.length()):
+			if line[c] == "B" and (water_tiles.has(Vector2i(c - 1, r)) or water_tiles.has(Vector2i(c + 1, r))):
+				water_tiles[Vector2i(c, r)] = true
+	var c0 := 99999
+	var r0 := 99999
+	var c1 := -1
+	var r1 := -1
+	for t in water_tiles:
+		var tv: Vector2i = t
+		c0 = mini(c0, tv.x)
+		r0 = mini(r0, tv.y)
+		c1 = maxi(c1, tv.x)
+		r1 = maxi(r1, tv.y)
+	water_rect = Rect2(c0 * TILE, r0 * TILE, (c1 - c0 + 1) * TILE, (r1 - r0 + 1) * TILE)
+	# 물은 캐릭터 앞에 반투명하게 그린다 (몸이 물에 잠겨 보이게)
+	var wn := TrapNode.new()
+	wn.room = self
+	wn.kind = "water"
+	wn.z_index = 3
+	add_child(wn)
+	# 물 바닥에서 올라오는 거품 (pixelfx water/bubbles). 바닥 칸 세 칸마다 하나
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash(room_id + ":water")
+	var n := 0
+	for t in water_tiles:
+		var tv: Vector2i = t
+		if water_tiles.has(tv + Vector2i(0, 1)):
+			continue
+		n += 1
+		if n % 3 != 1:
+			continue
+		var spr: AnimatedSprite2D = fx_make("water_bubbles", rng.randf() < 0.5, 0.6)
+		if spr == null:
+			break
+		spr.position = Vector2(tv.x * TILE + TILE / 2.0, (tv.y + 1) * TILE)
+		spr.modulate.a = 0.7
+		wn.add_child(spr)
+		spr.play()
+		spr.frame = rng.randi_range(0, 119)
+
+
+# 몸 가운데가 물 칸에 있으면 물속이다
+func _check_water() -> void:
+	for p in get_tree().get_nodes_in_group("players"):
+		if not p.has_method("touch_water"):
+			continue
+		var hr: Rect2 = p.hurt_rect()
+		var mid: Vector2 = to_local(hr.get_center())
+		var mt := Vector2i(int(floor(mid.x / TILE)), int(floor(mid.y / TILE)))
+		if water_tiles.has(mt):
+			p.touch_water(to_global(Vector2(mid.x, water_rect.position.y)))
+
+
+func _draw_water(n) -> void:
+	var t: float = float(n.d.get("t", 0.0))
+	for w in water_tiles:
+		var tv: Vector2i = w
+		var x: float = float(tv.x * TILE)
+		var y: float = float(tv.y * TILE)
+		var top: bool = not water_tiles.has(tv + Vector2i(0, -1))
+		var y0: float = y + (4.0 if top else 0.0)
+		n.draw_rect(Rect2(x, y0, TILE, y + TILE - y0), WATER_BODY)
+		if not water_tiles.has(tv + Vector2i(0, 1)):
+			n.draw_rect(Rect2(x, y + TILE - 10.0, TILE, 10.0), WATER_DEEP)
+		if top:
+			# 출렁이는 수면: 4px 조각마다 높이를 조금씩 흔들고, 가끔 반짝인다
+			for i in range(8):
+				var wy: float = round(1.5 * sin(t * 1.8 + float(tv.x * 8 + i) * 0.55))
+				var edge: Color = WATER_EDGE
+				if sin(t * 3.0 + float(tv.x * 8 + i) * 1.3) > 0.92:
+					edge = Color(1, 1, 1, 0.95)
+				n.draw_rect(Rect2(x + float(i * 4), y0 + wy, 4.0, 2.0), edge)
+
+
+# 함정 피해: 방어력을 무시한다 (take_damage 가 빼는 만큼 미리 더해 준다). 무적·회피 중에는 안 맞는다
+func _hazard_hit(p, amount: int, knock: Vector2) -> void:
+	if float(p.invincible) > 0.0 or bool(p.is_down) or int(p.hp) <= 0:
+		return
+	var before: int = int(p.hp)
+	p.take_damage(amount + int(p.defense), knock)
+	if int(p.hp) < before:
+		fx_spawn_centered(self, "hit_spark", p.global_position, knock.x < 0.0, 0.6)
+
+
+func _crusher_step(n, delta: float) -> void:
+	var d: Dictionary = n.d
+	var st: String = String(d["state"])
+	d["t"] = float(d["t"]) + delta
+	var t: float = float(d["t"])
+	match st:
+		"idle":
+			if t >= CRUSH_REST and float(d["drop"]) > 0.0 and _crusher_sees_player(n):
+				d["state"] = "shake"
+				d["t"] = 0.0
+				sfx("wall_break", 0.55, -16.0)   # 덜컹, 사슬이 풀리는 소리
+		"shake":
+			if t >= CRUSH_SHAKE:
+				d["state"] = "fall"
+				d["t"] = 0.0
+				d["v"] = 0.0
+		"fall":
+			var v: float = minf(float(d["v"]) + CRUSH_GRAVITY * delta, CRUSH_MAX_FALL)
+			d["v"] = v
+			var y: float = float(d["y"]) + v * delta
+			if y >= float(d["drop"]):
+				y = float(d["drop"])
+				d["state"] = "down"
+				d["t"] = 0.0
+				d["y"] = y
+				_crusher_land(n)
+			d["y"] = y
+			_crusher_hurt(n)
+		"down":
+			if t >= CRUSH_HOLD:
+				d["state"] = "rise"
+				d["t"] = 0.0
+		"rise":
+			var y2: float = maxf(float(d["y"]) - CRUSH_RISE * delta, 0.0)
+			d["y"] = y2
+			if y2 <= 0.0:
+				d["state"] = "idle"
+				d["t"] = 0.0
+	if st != "idle" or String(d["state"]) != "idle":
+		n.queue_redraw()
+
+
+func _crusher_sees_player(n) -> bool:
+	var w: float = float(n.d["w"])
+	var top: float = n.position.y + TILE * 0.5
+	var bottom: float = n.position.y + TILE + float(n.d["drop"]) + 8.0
+	for p in get_tree().get_nodes_in_group("players"):
+		if bool(p.is_down):
+			continue
+		var lp: Vector2 = to_local(p.global_position)
+		if lp.x > n.position.x - 10.0 and lp.x < n.position.x + w + 10.0 and lp.y > top and lp.y < bottom:
+			return true
+	return false
+
+
+func _crusher_hurt(n) -> void:
+	var w: float = float(n.d["w"])
+	var block := Rect2(n.position.x + 3.0, n.position.y + float(n.d["y"]), w - 6.0, TILE)
+	var cx: float = n.position.x + w * 0.5
+	for p in get_tree().get_nodes_in_group("players"):
+		if bool(p.is_down):
+			continue
+		var hr: Rect2 = p.hurt_rect()
+		var lr := Rect2(to_local(hr.position), hr.size)
+		if lr.intersects(block):
+			var dir: float = 1.0 if lr.get_center().x >= cx else -1.0
+			_hazard_hit(p, CRUSH_DMG + zone * CRUSH_DMG_ZONE, Vector2(dir * 340.0, -180.0))
+
+
+func _crusher_land(n) -> void:
+	var w: float = float(n.d["w"])
+	var foot := Vector2(n.position.x + w * 0.5, n.position.y + TILE + float(n.d["drop"]))
+	fx_spawn_at(self, "crusher_dust", to_global(foot), false, clampf(w / 96.0, 0.4, 0.8))   # 쿵 먼지 (pixelfx impacts/heavy-landing)
+	# 가까이 있을 때만 크게 들리고 화면이 흔들린다
+	var near := false
+	for p in get_tree().get_nodes_in_group("players"):
+		if to_local(p.global_position).distance_to(foot) < 520.0:
+			near = true
+			break
+	sfx("wall_break", 0.6, -3.0 if near else -14.0)
+	if near and get_parent() != null and get_parent().has_method("_shake_camera"):
+		get_parent().call("_shake_camera", 4.0, 0.22)
+
+
+# ---------------------------------------------------------------- 함정 그리기
+func _trap_draw(n) -> void:
+	match String(n.kind):
+		"ground":
+			_draw_spikes(n)
+			for t in swamp_tiles:
+				var tv: Vector2i = t
+				n.draw_rect(Rect2(tv.x * TILE, tv.y * TILE, TILE, TILE), Color(0.05, 0.08, 0.04))
+		"swamp_front":
+			_draw_swamp_front(n)
+		"water":
+			_draw_water(n)
+		"crusher":
+			_draw_crusher(n)
+		"track":
+			_draw_track(n)
+
+
+func _draw_spikes(n: CanvasItem) -> void:
+	var dark := Color(0.16, 0.15, 0.19)
+	var steel := Color(0.52, 0.52, 0.6)
+	var lit := Color(0.78, 0.78, 0.86)
+	for t in spike_tiles:
+		var tv: Vector2i = t
+		var x: float = float(tv.x * TILE)
+		var y: float = float(tv.y * TILE)
+		n.draw_rect(Rect2(x, y + 27.0, TILE, 5.0), dark)
+		for i in range(4):
+			var bx: float = x + float(i * 8)
+			# 왼쪽 면은 밝게, 오른쪽 면은 어둡게 (빛이 왼쪽 위에서)
+			n.draw_colored_polygon(PackedVector2Array([Vector2(bx, y + 28.0), Vector2(bx + 4.0, y + 14.0), Vector2(bx + 4.0, y + 28.0)]), lit)
+			n.draw_colored_polygon(PackedVector2Array([Vector2(bx + 4.0, y + 14.0), Vector2(bx + 8.0, y + 28.0), Vector2(bx + 4.0, y + 28.0)]), steel)
+			n.draw_rect(Rect2(bx + 3.0, y + 14.0, 2.0, 2.0), Color(0.62, 0.12, 0.12))   # 녹슨 핏자국 끝
+
+
+func _draw_swamp_front(n) -> void:
+	var t: float = float(n.d.get("t", 0.0))
+	var body := Color(0.22, 0.36, 0.08, 0.6)
+	var glow := Color(0.66, 0.86, 0.18, 0.9)
+	for s in swamp_tiles:
+		var tv: Vector2i = s
+		var x: float = float(tv.x * TILE)
+		var y: float = float(tv.y * TILE)
+		var top: bool = not swamp_tiles.has(tv + Vector2i(0, -1))
+		var y0: float = y + (6.0 if top else 0.0)
+		n.draw_rect(Rect2(x, y0, TILE, y + TILE - y0), body)
+		if top:
+			# 출렁이는 겉면: 4px 조각마다 높이를 조금씩 흔든다
+			for i in range(8):
+				var wy: float = round(1.5 * sin(t * 2.2 + float(tv.x * 8 + i) * 0.7))
+				n.draw_rect(Rect2(x + float(i * 4), y0 + wy, 4.0, 2.0), glow)
+
+
+func _draw_crusher(n) -> void:
+	var w: float = float(n.d["w"])
+	var y: float = float(n.d["y"])
+	var sx: float = 0.0
+	if String(n.d["state"]) == "shake":
+		sx = 2.0 if int(float(n.d["t"]) * 30.0) % 2 == 0 else -2.0
+	var iron := Color(0.24, 0.23, 0.28)
+	var iron_lit := Color(0.4, 0.39, 0.46)
+	var iron_dark := Color(0.12, 0.11, 0.14)
+	var teeth := Color(0.6, 0.6, 0.68)
+	# 사슬 (천장에서 덩어리까지)
+	var chain := Color(0.34, 0.32, 0.36)
+	var k: float = 0.0
+	while k < y + 4.0:
+		for cx in [10.0, w - 10.0]:
+			n.draw_rect(Rect2(cx - 2.0 + sx, k, 4.0, 6.0), chain, false, 1.0)
+		k += 6.0
+	# 무쇠 덩어리
+	var body := Rect2(sx, y, w, 22.0)
+	n.draw_rect(body, iron)
+	n.draw_rect(Rect2(sx, y, w, 3.0), iron_lit)
+	n.draw_rect(Rect2(sx, y + 19.0, w, 3.0), iron_dark)
+	n.draw_rect(body, iron_dark, false, 1.0)
+	var bx: float = 6.0
+	while bx < w - 4.0:
+		n.draw_rect(Rect2(sx + bx, y + 8.0, 3.0, 3.0), iron_lit)   # 리벳
+		bx += 16.0
+	# 아래쪽 이빨
+	var i: float = 0.0
+	while i < w:
+		n.draw_colored_polygon(PackedVector2Array([Vector2(sx + i, y + 22.0), Vector2(sx + i + 8.0, y + 22.0), Vector2(sx + i + 4.0, y + 32.0)]), teeth)
+		n.draw_line(Vector2(sx + i + 4.0, y + 22.0), Vector2(sx + i + 4.0, y + 31.0), iron_dark, 1.0)
+		i += 8.0
+	# 흔들릴 때 위에서 떨어지는 돌가루
+	if String(n.d["state"]) == "shake":
+		var ft: float = float(n.d["t"])
+		for j in range(3):
+			var px: float = w * (0.25 + 0.25 * float(j))
+			n.draw_rect(Rect2(px, -4.0 + fmod(ft * 90.0 + float(j) * 7.0, 20.0), 2.0, 2.0), Color(0.6, 0.55, 0.5, 0.8))
+
+
+func _draw_track(n) -> void:
+	var a: Vector2 = n.d["a"]
+	var b: Vector2 = n.d["b"]
+	var col := Color(0.3, 0.28, 0.32, 0.8)
+	n.draw_line(a, b, col, 2.0)
+	for e in [a, b]:
+		var ev: Vector2 = e
+		n.draw_circle(ev, 5.0, Color(0.36, 0.33, 0.3))
+		n.draw_circle(ev, 2.0, Color(0.18, 0.16, 0.16))
+
+
+# 함정 노드 하나 (가시·늪 바닥, 늪 겉면, 떨어지는 천장, 길). 움직임과 그리기는 방(room.gd)이 맡는다
+class TrapNode extends Node2D:
+	var room = null      # 방 (room.gd). 타입을 안 붙여야 _trap_step/_trap_draw 를 부를 수 있다
+	var kind: String = ""
+	var d: Dictionary = {}
+
+	func _physics_process(delta: float) -> void:
+		if room != null:
+			room._trap_step(self, delta)
+
+	func _draw() -> void:
+		if room != null:
+			room._trap_draw(self)
+
+
+# 움직이는 발판: p0 와 p1 사이를 왕복한다 (위치는 발판 왼쪽 위 모서리)
+class TrapPlatform extends AnimatableBody2D:
+	var room = null
+	var w: float = 64.0
+	var p0: Vector2 = Vector2.ZERO
+	var p1: Vector2 = Vector2.ZERO
+	var start_pos: Vector2 = Vector2.ZERO
+	var speed: float = 80.0
+	var wait_time: float = 0.6
+	var _len: float = 0.0
+	var _s: float = 0.0
+	var _dir: float = 1.0
+	var _wait: float = 0.0
+
+	func _ready() -> void:
+		_len = p0.distance_to(p1)
+		_s = clampf(p0.distance_to(start_pos), 0.0, _len)
+		position = start_pos
+		queue_redraw()
+
+	func _physics_process(delta: float) -> void:
+		if _len <= 0.0:
+			return
+		if _wait > 0.0:
+			_wait -= delta
+			return
+		_s += _dir * speed * delta
+		if _s >= _len:
+			_s = _len
+			_dir = -1.0
+			_wait = wait_time
+		elif _s <= 0.0:
+			_s = 0.0
+			_dir = 1.0
+			_wait = wait_time
+		position = p0 + (p1 - p0) * (_s / _len)
+
+	func _draw() -> void:
+		var wood := Color(0.42, 0.29, 0.17)
+		var iron := Color(0.26, 0.25, 0.3)
+		draw_rect(Rect2(0.0, 0.0, w, 10.0), wood)
+		draw_rect(Rect2(0.0, 0.0, w, 2.0), wood.lightened(0.25))
+		draw_rect(Rect2(0.0, 10.0, w, 4.0), iron)
+		var x: float = 0.0
+		while x <= w:
+			draw_line(Vector2(x, 1.0), Vector2(x, 9.0), wood.darkened(0.35), 1.0)
+			x += 16.0
+		# 양 끝 쇠붙이와 가운데 고리 (레일에 걸려 있다)
+		draw_rect(Rect2(0.0, -1.0, 5.0, 15.0), iron)
+		draw_rect(Rect2(w - 5.0, -1.0, 5.0, 15.0), iron)
+		draw_circle(Vector2(w * 0.5, 6.0), 4.0, iron.lightened(0.2))
+		draw_circle(Vector2(w * 0.5, 6.0), 1.5, iron.darkened(0.5))
 
 
 # ---------------------------------------------------------------- 세이브 룸 / 워프 룸 장식
@@ -1152,6 +1956,17 @@ const FX_DIR := "res://assets/fx/"
 const FX_PIXEL := 2.0   # 시트 1픽셀을 화면 2픽셀로 키운다 (도트가 고르게 보이도록 정수 배율)
 # [칸 너비, 칸 높이, 열 수, 프레임 수, fps, 반복, 기준점 x, 기준점 y]  기준점 = 이펙트의 발밑(원점)
 const FX_SHEETS := {
+	"item_potion": [56, 72, 10, 72, 30, true, 28, 64],  # pickups/potion 붉은 색 (회복 물약)
+	"item_hi_potion": [56, 72, 10, 72, 30, true, 28, 64],  # pickups/potion 분홍 (고급 회복 물약)
+	"item_ether": [56, 72, 10, 72, 30, true, 28, 64],  # pickups/potion 푸른 색 (마나 물약)
+	"item_antidote": [56, 72, 10, 72, 30, true, 28, 64],  # pickups/potion 초록 (해독제)
+	"item_elixir": [56, 72, 10, 72, 30, true, 28, 64],  # pickups/potion 금빛 (부활의 영약)
+	"vessel_hp": [64, 64, 9, 72, 30, true, 32, 56],  # pickups/gem-spin 붉은 보석 (생명의 결정)
+	"vessel_mp": [64, 64, 9, 72, 30, true, 32, 56],  # pickups/gem-spin 보랏빛 (마나의 결정)
+	"use_hp": [80, 104, 9, 58, 30, false, 40, 92],  # holy/heal 붉은 빛 (체력 물약을 마실 때)
+	"use_mp": [80, 104, 9, 58, 30, false, 40, 92],  # holy/heal 푸른 빛 (마나 물약)
+	"use_cure": [80, 104, 9, 58, 30, false, 40, 92],  # holy/heal 초록 빛 (해독제)
+	"revive": [192, 160, 11, 145, 45, false, 96, 140],  # holy/resurrection (부활의 영약, 조금 빠르게)
 	"blink": [112, 108, 7, 42, 30, false, 56, 94],  # pickups/collect-burst
 	"boss_death": [280, 248, 9, 77, 20, false, 140, 206],  # shadow/dark-explosion
 	"boss_intro": [208, 150, 10, 115, 30, false, 104, 122],  # spawn/spawn-portal (보스 등장 균열)
@@ -1178,6 +1993,32 @@ const FX_SHEETS := {
 	"title_torch": [72, 120, 9, 40, 20, true, 36, 94],  # fire/torch (타이틀 횃불)
 	"end_firework": [240, 248, 9, 73, 20, false, 120, 100],  # explosions/firework-burst (엔딩 불꽃놀이)
 	"wall_crumble": [224, 112, 7, 51, 30, false, 68, 90],  # ice/ice-shatter (돌 색, 부서지는 순간부터)
+	"status_burn": [48, 56, 6, 29, 24, true, 24, 50],  # status/burn-overlay (화상: 몸에 붙는 불꽃)
+	"status_poison": [48, 56, 7, 38, 24, true, 24, 50],  # status/poison-overlay (독: 초록 거품)
+	"status_frost": [48, 56, 8, 48, 24, true, 24, 50],  # status/frost-overlay (빙결: 얼음 결정과 눈)
+	"crusher_dust": [176, 80, 5, 49, 30, false, 88, 60],  # impacts/heavy-landing (떨어지는 천장이 바닥에 쿵)
+	"swamp_bubble": [176, 100, 9, 120, 30, true, 88, 86],  # nature/toxic-puddle width 24 (독 늪 거품과 김)
+	"bg_arcane": [56, 76, 10, 60, 15, true, 28, 64],  # fire/candle 보라 불꽃 (도서관 배경 촛대)
+	"bg_wisp": [80, 124, 9, 45, 15, true, 40, 94],  # fire/spirit-flame 초록 도깨비불 (묘지 배경 벽 촛대)
+	"bg_brazier": [112, 148, 8, 45, 15, true, 56, 136],  # fire/brazier (성벽 배경 화로)
+	"shield_block": [148, 104, 5, 34, 30, false, 40, 88],  # impacts/shield-block (쇳빛, 방패병이 막을 때)
+	"dread_slam": [288, 208, 9, 97, 30, false, 144, 164],  # impacts/ground-slam (그림자 색, 흑기사 내려찍기)
+	"dread_flame": [104, 112, 9, 72, 30, true, 52, 102],  # shadow/shadow-flames (흑기사 충격파 불길)
+	"fish_splash": [176, 100, 7, 76, 30, false, 88, 78],  # water/splash (물에 들어가거나 거대어가 솟구칠 때 물보라)
+	"fish_geyser": [184, 168, 12, 151, 30, false, 92, 146],  # water/geyser (거대어의 물기둥, 1.15초에 솟는다)
+	"water_bubbles": [104, 112, 12, 120, 30, true, 52, 104],  # water/bubbles (물 바닥에서 올라오는 거품)
+	# 근접 공격 (melee/*). 기준점은 공격하는 쪽 발밑, 오른쪽을 본다
+	"slash": [136, 104, 8, 24, 40, false, 44, 92],  # melee/sword-slash (기본 베기, 강철 푸른빛)
+	"slash_gold": [136, 104, 8, 24, 40, false, 44, 92],  # melee/sword-slash 금빛 (콤보 마무리)
+	"slash_ember": [136, 104, 8, 24, 36, false, 44, 92],  # melee/sword-slash 불씨 색 (보르크의 묵직한 베기)
+	"slash_up": [136, 104, 8, 24, 40, false, 44, 12],  # melee/sword-slash 위아래 뒤집음 (올려베기)
+	"slash_blood": [136, 104, 8, 24, 36, false, 44, 92],  # melee/sword-slash 핏빛 (적의 베기)
+	"slash_shadow": [136, 104, 8, 24, 36, false, 44, 92],  # melee/sword-slash 어둠 보라 (보스의 베기)
+	"thrust": [196, 76, 8, 24, 40, false, 34, 62],  # melee/thrust (돌진 찌르기)
+	"thrust_blood": [196, 76, 8, 24, 36, false, 34, 62],  # melee/thrust 핏빛 (보스 돌진 베기)
+	"claw": [128, 96, 8, 28, 36, false, 36, 84],  # melee/claw-swipe (구울·가고일 같은 짐승의 할퀴기)
+	"smash": [208, 112, 8, 57, 30, false, 80, 92],  # melee/hammer-smash 내려치는 순간부터 (내려찍기 착지)
+	"smash_dark": [208, 112, 8, 57, 30, false, 80, 92],  # melee/hammer-smash 어둠 보라 (보스 내려찍기/도약 착지)
 }
 # 효과 중심이 기준점보다 얼마나 위에 있는지 (시트 픽셀). 맞은 자리 한가운데에 띄울 때 쓴다
 const FX_CENTER_UP := {"boss_rage": 30.0, "hit_spark": 20.0, "blink": 30.0, "pickup": 30.0, "enemy_death": 17.0, "parry": 30.0}
@@ -1367,6 +2208,8 @@ static func _bgm_target_db() -> float:
 
 # 방 데이터에 맞는 곡 이름
 static func bgm_for_room(data: Dictionary) -> String:
+	if data.has("bgm"):
+		return String(data["bgm"])   # 방마다 곡을 따로 정할 수 있다 (지하 수로, 버려진 병영)
 	if String(data.get("kind", "")) == "hub":
 		return "hub"
 	return "zone%d" % clampi(int(data.get("zone", 1)), 1, 8)
@@ -1416,3 +2259,105 @@ static func _bgm_stream(id: String) -> AudioStream:
 			ogg.loop = true   # 곡 끝에서 처음으로 이음매 없이 돌아간다
 	_bgm_cache[id] = stream
 	return stream
+
+
+# ---------- 상태 이상 (독 / 화상 / 빙결) ----------
+# 플레이어·적·보스가 같은 규칙을 쓴다. 각 스크립트에는 이 이름의 함수가 있다:
+#   apply_status(kind, duration, power)  상태 이상을 건다 (이미 걸려 있으면 시간과 세기 중 큰 쪽으로 갱신)
+#   clear_status(kind)                   하나를 푼다. kind 가 "" 이면 전부 푼다 (해독제 등)
+#   has_status(kind)                     걸려 있는지
+# kind: "poison" 독 (1초마다 power 피해, 플레이어는 체력 1 아래로는 안 내려감)
+#       "burn" 화상 (0.5초마다 power 피해, 빙결을 녹인다)
+#       "freeze" 빙결 (움직임이 느려진다, 화상을 끈다)
+# 숫자를 바꾸면 모든 캐릭터에 함께 적용된다.
+const STATUS_INFO := {
+	"poison": {"label": "독", "tick": 1.0, "max_time": 12.0, "color": Color(0.62, 1.0, 0.5), "fx": "status_poison"},
+	"burn": {"label": "화상", "tick": 0.5, "max_time": 6.0, "color": Color(1.0, 0.62, 0.38), "fx": "status_burn"},
+	"freeze": {"label": "빙결", "tick": 0.0, "max_time": 5.0, "color": Color(0.62, 0.85, 1.25), "fx": "status_frost", "slow": 0.5},
+}
+
+
+# st(상태 사전)에 상태 이상을 더한다. 새로 걸렸으면 true
+static func status_add(st: Dictionary, kind: String, duration: float, power: int) -> bool:
+	if not STATUS_INFO.has(kind) or duration <= 0.0:
+		return false
+	var info: Dictionary = STATUS_INFO[kind]
+	# 불과 얼음은 서로를 지운다
+	if kind == "burn":
+		st.erase("freeze")
+	elif kind == "freeze":
+		st.erase("burn")
+	duration = minf(duration, float(info["max_time"]))
+	if st.has(kind):
+		var cur: Dictionary = st[kind]
+		cur["time"] = maxf(float(cur["time"]), duration)
+		cur["power"] = maxi(int(cur["power"]), power)
+		return false
+	st[kind] = {"time": duration, "power": maxi(power, 1), "tick": float(info["tick"])}
+	return true
+
+
+# 시간을 흘리고, 이번 프레임에 들어갈 지속 피해를 종류별로 돌려준다 ({"poison": 3} 처럼). 끝난 상태는 지운다
+static func status_tick(st: Dictionary, delta: float) -> Dictionary:
+	var out: Dictionary = {}
+	for kind in st.keys():
+		var s: Dictionary = st[kind]
+		s["time"] = float(s["time"]) - delta
+		var tick_len: float = float(STATUS_INFO[kind]["tick"])
+		if tick_len > 0.0:
+			s["tick"] = float(s["tick"]) - delta
+			if float(s["tick"]) <= 0.0:
+				s["tick"] = float(s["tick"]) + tick_len
+				out[kind] = int(s["power"])
+		if float(s["time"]) <= 0.0:
+			st.erase(kind)
+	return out
+
+
+# 움직임 배율 (빙결이면 느려진다). resist 0 = 그대로, 1 = 빙결이 전혀 듣지 않음 (보스는 0.5)
+static func status_speed(st: Dictionary, resist: float = 0.0) -> float:
+	if not st.has("freeze"):
+		return 1.0
+	var slow: float = float(STATUS_INFO["freeze"]["slow"])
+	return 1.0 - (1.0 - slow) * (1.0 - resist)
+
+
+# 몸 색 (스프라이트 self_modulate 에 곱한다). 걸린 상태 이상 색이 은은하게 깜빡인다
+static func status_tint(st: Dictionary, t: float) -> Color:
+	if st.is_empty():
+		return Color(1, 1, 1)
+	var c := Color(1, 1, 1)
+	for kind in st.keys():
+		var k: Color = STATUS_INFO[kind]["color"]
+		c = Color(c.r * k.r, c.g * k.g, c.b * k.b)
+	var pulse: float = 0.55 + 0.2 * sin(t * 6.0)
+	return Color(1, 1, 1).lerp(c, pulse)
+
+
+# 걸린 상태 이상마다 몸에 붙는 pixelfx 이펙트를 만들고, 풀린 것은 지운다.
+# nodes: 캐릭터가 들고 있는 사전 (종류 -> 이펙트 노드), feet: 발밑의 로컬 좌표, size_mul: 몸 크기 배율 (플레이어 1.0)
+static func status_fx_sync(owner_node: Node2D, st: Dictionary, nodes: Dictionary, feet: Vector2, size_mul: float = 1.0) -> void:
+	for kind in nodes.keys():
+		if not st.has(kind):
+			var old = nodes[kind]
+			if old != null and is_instance_valid(old):
+				old.queue_free()
+			nodes.erase(kind)
+	for kind in st.keys():
+		if nodes.has(kind):
+			continue
+		var spr: AnimatedSprite2D = fx_make(String(STATUS_INFO[kind]["fx"]), false, size_mul)
+		if spr != null:
+			spr.position = feet
+			spr.z_index = 1
+			owner_node.add_child(spr)
+			spr.play()
+		nodes[kind] = spr   # 시트가 없으면 null 로 기억 (몸 색만 바뀐다)
+
+
+# HUD 등에 쓰는 짧은 글 ("독 4  빙결 2")
+static func status_text(st: Dictionary) -> String:
+	var parts := PackedStringArray()
+	for kind in st.keys():
+		parts.append("%s %d" % [String(STATUS_INFO[kind]["label"]), int(ceil(float(st[kind]["time"])))])
+	return "  ".join(parts)

@@ -2,6 +2,7 @@ extends CharacterBody2D
 ## 일반 적: 구역(zone)에 따라 강해지고, 종류(variant)마다 모양과 행동(ai)이 다르다.
 ## ai: melee(근접) / lunger(예고 후 돌진) / heavy(느리고 단단함) / shooter(직선 사격) / lobber(포물선 투척)
 ##     caster(떠서 거리를 벌리는 마법사) / spellblade(근접 + 마법 파동) / flyer(날아다님)
+##     shield(앞을 막는 방패병) / bat(천장에 매달렸다 내리꽂음) / specter(벽을 뚫고 떠다니며 흐려짐) / dread(흑기사: 내려찍기 충격파 + 돌진)
 ## 평소엔 제자리 근처를 순찰하고, 플레이어를 발견하면 쫓아온다.
 
 signal died(spawn_position: Vector2)
@@ -13,6 +14,7 @@ const OBSTACLE_JUMP := -480.0
 const CLIMB_JUMP := -600.0
 
 # tint: 몸 색, hp/spd/dmg: 배율, ai: 행동, shape: 모양, shot: 쏘는 탄 정보
+# status / status_time: 몸이 닿거나(바깥) 탄에 맞은(shot 안) 플레이어에게 거는 상태 이상 (poison 독, burn 화상, freeze 빙결)
 const KINDS := {
 	# ---- 1구역: 성문의 기사들
 	"grunt": {"tint": Color(0.70, 0.20, 0.25), "hp": 1.0, "spd": 1.0, "dmg": 1.0, "ai": "melee", "shape": "knight"},
@@ -22,10 +24,10 @@ const KINDS := {
 	"soldier": {"tint": Color(0.75, 0.40, 0.20), "hp": 1.1, "spd": 1.0, "dmg": 1.0, "ai": "melee", "shape": "knight"},
 	"thief": {"tint": Color(0.55, 0.15, 0.30), "hp": 0.7, "spd": 1.45, "dmg": 0.9, "ai": "lunger", "shape": "rogue", "dash": 560.0, "jumper": true},
 	"knifer": {"tint": Color(0.80, 0.30, 0.40), "hp": 0.7, "spd": 1.2, "dmg": 1.0, "ai": "shooter", "shape": "rogue",
-		"shot": {"speed": 520.0, "cd": 1.5, "burst": 2, "dmg": 0.8, "color": Color(0.9, 0.9, 1.0), "radius": 6.0}},
+		"shot": {"speed": 520.0, "cd": 1.5, "burst": 2, "dmg": 0.8, "color": Color(0.9, 0.9, 1.0), "radius": 6.0, "status": "poison", "status_time": 4.0}},
 	# ---- 3구역: 언데드 (묘지)
 	"skeleton": {"tint": Color(0.80, 0.80, 0.70), "hp": 1.0, "spd": 1.0, "dmg": 1.0, "ai": "melee", "shape": "skeleton"},
-	"ghoul": {"tint": Color(0.45, 0.60, 0.40), "hp": 0.85, "spd": 1.3, "dmg": 1.1, "ai": "lunger", "shape": "ghoul", "dash": 460.0, "hop": true, "jumper": true},
+	"ghoul": {"tint": Color(0.45, 0.60, 0.40), "hp": 0.85, "spd": 1.3, "dmg": 1.1, "ai": "lunger", "shape": "ghoul", "dash": 460.0, "hop": true, "jumper": true, "status": "poison", "status_time": 5.0},
 	"bonethrower": {"tint": Color(0.85, 0.82, 0.70), "hp": 0.8, "spd": 0.9, "dmg": 1.0, "ai": "lobber", "shape": "skeleton",
 		"shot": {"speed": 230.0, "lift": 380.0, "cd": 2.2, "burst": 1, "dmg": 1.1, "color": Color(0.92, 0.9, 0.8), "radius": 8.0, "lob": true}},
 	# ---- 4구역: 기계 (시계탑)
@@ -36,7 +38,7 @@ const KINDS := {
 		"shot": {"speed": 460.0, "cd": 2.4, "burst": 3, "dmg": 0.8, "color": Color(1.0, 0.85, 0.35), "radius": 6.0}},
 	# ---- 5구역: 마법 (대도서관)
 	"spellblade": {"tint": Color(0.40, 0.45, 0.90), "hp": 1.3, "spd": 1.0, "dmg": 1.1, "ai": "spellblade", "shape": "spellblade",
-		"shot": {"speed": 380.0, "cd": 3.6, "burst": 1, "dmg": 1.3, "color": Color(0.5, 0.7, 1.0), "radius": 13.0}},
+		"shot": {"speed": 380.0, "cd": 3.6, "burst": 1, "dmg": 1.3, "color": Color(0.5, 0.7, 1.0), "radius": 13.0, "status": "freeze", "status_time": 2.5}},
 	"acolyte": {"tint": Color(0.55, 0.30, 0.70), "hp": 0.9, "spd": 0.9, "dmg": 1.0, "ai": "shooter", "shape": "mage", "keep_min": 130.0, "keep_max": 300.0,
 		"shot": {"speed": 260.0, "cd": 2.6, "burst": 1, "dmg": 1.0, "color": Color(0.8, 0.5, 1.0), "radius": 10.0}},
 	"mage": {"tint": Color(0.50, 0.30, 0.85), "hp": 0.65, "spd": 1.0, "dmg": 0.8, "ai": "caster", "shape": "mage", "hover": 54.0,
@@ -49,12 +51,26 @@ const KINDS := {
 		"shot": {"speed": 600.0, "cd": 2.6, "burst": 1, "dmg": 2.0, "color": Color(0.8, 0.8, 0.85)}},
 	# ---- 7구역: 용의 둥지
 	"gargoyle": {"tint": Color(0.45, 0.50, 0.50), "hp": 1.4, "spd": 1.0, "dmg": 1.2, "ai": "lunger", "shape": "gargoyle", "dash": 480.0, "hop": true, "jumper": true},
-	"imp": {"tint": Color(0.80, 0.35, 0.20), "hp": 0.55, "spd": 1.3, "dmg": 0.9, "ai": "flyer", "shape": "imp"},
+	"imp": {"tint": Color(0.80, 0.35, 0.20), "hp": 0.55, "spd": 1.3, "dmg": 0.9, "ai": "flyer", "shape": "imp", "status": "burn", "status_time": 2.0},
 	"firedrake": {"tint": Color(0.75, 0.30, 0.15), "hp": 1.0, "spd": 0.9, "dmg": 1.0, "ai": "shooter", "shape": "drake", "keep_min": 130.0, "keep_max": 300.0,
-		"shot": {"speed": 340.0, "cd": 2.6, "burst": 3, "dmg": 0.9, "color": Color(1.0, 0.55, 0.15), "radius": 9.0, "spread": 0.18}},
+		"shot": {"speed": 340.0, "cd": 2.6, "burst": 3, "dmg": 0.9, "color": Color(1.0, 0.55, 0.15), "radius": 9.0, "spread": 0.18, "status": "burn", "status_time": 2.5}},
 	# ---- 8구역: 그림자
-	"shade": {"tint": Color(0.30, 0.22, 0.45), "hp": 1.1, "spd": 1.3, "dmg": 1.2, "ai": "melee", "shape": "shade"},
+	"shade": {"tint": Color(0.30, 0.22, 0.45), "hp": 1.1, "spd": 1.3, "dmg": 1.2, "ai": "melee", "shape": "shade", "status": "freeze", "status_time": 2.0},
+	# ---- 맵 확장 (지하 수로 / 버려진 병영)
+	# 방패병: 정면 공격은 방패로 막는다(피해 1/6). 위에서 치거나 뒤를 잡거나, 방패 치기 직후를 노린다. 4번 막으면 방패가 튕겨 나간다
+	"shieldbearer": {"tint": Color(0.45, 0.38, 0.30), "hp": 1.4, "spd": 0.8, "dmg": 1.1, "ai": "shield", "shape": "knight", "dash": 380.0, "xp": 1.4},
+	# 천장 박쥐: 천장에 매달려 있다가 아래로 지나가면 내리꽂고 다시 올라간다
+	"bat": {"tint": Color(0.30, 0.24, 0.36), "hp": 0.45, "spd": 1.6, "dmg": 0.8, "ai": "bat", "shape": "imp", "detect": 220.0, "xp": 0.7},
+	# 원령: 벽을 뚫고 천천히 다가온다. 흐려진 동안은 맞지도 않고 때리지도 않는다
+	"specter": {"tint": Color(0.48, 0.72, 0.78), "hp": 0.8, "spd": 0.75, "dmg": 1.1, "ai": "specter", "shape": "shade", "detect": 460.0, "xp": 1.2},
+	# 흑기사(정예용): 대검 내려찍기(앞을 크게 베고 양옆으로 그림자 충격파) + 먼 거리 돌진
+	"dread_knight": {"tint": Color(0.25, 0.20, 0.35), "hp": 1.8, "spd": 0.8, "dmg": 1.3, "ai": "dread", "shape": "knight", "dash": 520.0, "xp": 2.5,
+		"sprite_scale": 2.6,
+		"shot": {"speed": 300.0, "cd": 3.0, "burst": 1, "dmg": 1.3, "color": Color(0.7, 0.45, 1.0), "radius": 12.0}},
 }
+const FLOATERS := ["flyer", "bat", "specter"]   # 중력을 받지 않는 종류
+const SHIELD_BREAK_HITS := 4      # 방패병이 이만큼 막으면 방패가 튕겨 나가 잠깐 무방비
+
 
 @export var variant: String = "grunt"
 @export var elite: bool = false       # 정예: 체력/공격력/경험치가 더 높다
@@ -103,6 +119,18 @@ var _t: float = 0.0
 var _spr: Sprite2D = null        # 도트 스프라이트 (시트가 있으면 도형 대신 사용)
 var _pose_atk: float = 0.0       # 공격 동작을 보여 줄 남은 시간
 var _near_x: float = 9999.0      # 가장 가까운 플레이어까지 가로 거리
+var statuses: Dictionary = {}    # 걸린 상태 이상 (room.gd STATUS_INFO). apply_status / clear_status / has_status
+var _status_fx: Dictionary = {}  # 상태 이상 이펙트 노드
+var _guard_open: float = 0.0     # 방패병: 방패를 내린 남은 시간 (이때는 앞에서도 맞는다)
+var _guard_hits: int = 0         # 방패병: 연속으로 막은 횟수
+var _turn_t: float = 0.0         # 방패병: 뒤돌아서는 데 걸린 시간 (느리게 돈다)
+var _bat_state: int = -1         # 박쥐: -1 자리 찾기 전, 0 매달림, 1 내리꽂기, 2 돌아가기
+var _roost: Vector2 = Vector2.ZERO
+var _dive_to: Vector2 = Vector2.ZERO
+var _dive_t: float = 0.0
+var _fade: float = 1.0           # 원령: 보이는 정도 (0 투명 ~ 1)
+var _recover: float = 0.0        # 흑기사: 내려찍은 뒤 굳어 있는 시간
+var _dread_move: int = 0         # 흑기사: 0 내려찍기, 1 돌진
 
 
 func _ready() -> void:
@@ -137,6 +165,8 @@ func _ready() -> void:
 	add_to_group("enemies")
 	collision_layer = 4  # 적
 	collision_mask = 1 | 8 | 16   # 땅, 얇은 발판(8), 그림자 장막(16)과 충돌
+	if ai == "specter":
+		collision_mask = 0   # 원령은 벽을 뚫고 다닌다
 	floor_max_angle = deg_to_rad(50.0)   # 계단(45도)을 걸어 오를 수 있게
 	floor_snap_length = 18.0
 
@@ -154,18 +184,24 @@ func _physics_process(delta: float) -> void:
 		return
 
 	_t += delta
+	if not statuses.is_empty() or not _status_fx.is_empty():
+		_update_status(delta)
+		if is_queued_for_deletion():
+			return
+	var slow: float = RoomFx.status_speed(statuses)   # 빙결이면 움직임과 공격 준비가 느려진다
 	stun = maxf(stun - delta, 0.0)
 	flash = maxf(flash - delta, 0.0)
 	jump_cooldown = maxf(jump_cooldown - delta, 0.0)
 	taunt_time = maxf(taunt_time - delta, 0.0)
-	_shoot_cd = maxf(_shoot_cd - delta, 0.0)
-	_cd = maxf(_cd - delta, 0.0)
+	_shoot_cd = maxf(_shoot_cd - delta * slow, 0.0)
+	_cd = maxf(_cd - delta * slow, 0.0)
 	_tp_cd = maxf(_tp_cd - delta, 0.0)
+	_guard_open = maxf(_guard_open - delta, 0.0)
 
 	if hover > 0.0:
 		var ty := _home_y - hover + sin(_t * 2.2) * 6.0
 		velocity.y = clampf((ty - global_position.y) * 5.0, -200.0, 200.0)
-	elif ai != "flyer" and not is_on_floor():
+	elif not (ai in FLOATERS) and not is_on_floor():
 		velocity.y += gravity * delta
 
 	var player = _find_player()
@@ -174,6 +210,10 @@ func _physics_process(delta: float) -> void:
 
 	if stun > 0.0:
 		velocity.x = move_toward(velocity.x, 0.0, 900.0 * delta)
+		if ai in FLOATERS:
+			velocity.y = move_toward(velocity.y, 0.0, 900.0 * delta)
+			if ai == "bat" and _bat_state >= 0:
+				_bat_state = 2   # 맞으면 자리로 돌아간다
 		_intended_vx = 0.0
 		_wind = 0.0
 		_dash_t = 0.0
@@ -181,30 +221,51 @@ func _physics_process(delta: float) -> void:
 	else:
 		if ai == "flyer":
 			_fly(player, delta)
+		elif ai == "bat":
+			_bat(player, delta)
+		elif ai == "specter":
+			_specter(player, delta)
 		else:
 			var dir := _decide_direction(player, delta)
 			var speed := move_speed if _chasing else patrol_speed
 			velocity.x = dir * speed
 			_intended_vx = velocity.x
 			if dir != 0.0:
-				facing = int(dir)
+				if ai == "shield" and int(dir) != facing and _dash_t <= 0.0:
+					# 방패병은 천천히 돌아선다 (그 사이 등을 노릴 수 있다)
+					_turn_t += delta
+					velocity.x = 0.0
+					_intended_vx = 0.0
+					if _turn_t >= 0.55:
+						_turn_t = 0.0
+						facing = int(dir)
+				else:
+					_turn_t = 0.0
+					facing = int(dir)
 			_special(player, delta)
 		_update_burst(delta)
+		if slow < 1.0:
+			velocity.x *= slow
+			if ai == "flyer":
+				velocity.y *= slow
 
 		# 접촉 피해 (모든 플레이어가 대상). 돌진 중에는 더 아프다
-		if contact_damage > 0:
+		if contact_damage > 0 and (ai != "specter" or _fade > 0.5):
 			var cdmg := contact_damage if _dash_t <= 0.0 else int(round(float(contact_damage) * 1.5))
 			for pl in get_tree().get_nodes_in_group("players"):
 				if hurt_rect().intersects(pl.hurt_rect()):
 					var kdir := signf(pl.global_position.x - global_position.x)
 					if kdir == 0.0:
 						kdir = 1.0
-					pl.take_damage(cdmg, Vector2(kdir * 300.0, -250.0))
+					var hp_before: int = int(pl.hp)
+					pl.take_damage(cdmg, Vector2(kdir * 300.0, -250.0), false, String(cfg.get("status", "")), float(cfg.get("status_time", 0.0)))
+					if int(pl.hp) < hp_before:
+						_melee_hit_fx(pl, kdir)   # 실제로 맞았을 때만 할퀴기/베기 이펙트
 
 	move_and_slide()
 
 	# 끼임 방지: 움직이려는데 계속 못 움직이면 점프하거나 반대로 돌아선다
-	if ai != "flyer" and stun <= 0.0 and absf(_intended_vx) > 1.0 and absf(get_real_velocity().x) < 5.0 and is_on_floor() and _dash_t <= 0.0:
+	if not (ai in FLOATERS) and stun <= 0.0 and absf(_intended_vx) > 1.0 and absf(get_real_velocity().x) < 5.0 and is_on_floor() and _dash_t <= 0.0:
 		_stuck_time += delta
 	else:
 		_stuck_time = 0.0
@@ -307,6 +368,7 @@ func _special(player, delta: float) -> void:
 				if _wind <= 0.0:
 					_dash_t = 0.28
 					_dash_dir = float(facing)
+					RoomFx.fx_spawn_at(get_parent(), _melee_fx_id(), global_position + Vector2(-facing * 14.0, SIZE.y / 2.0), facing < 0, 0.6)   # 덤벼드는 순간의 궤적 (pixelfx)
 					if cfg.get("hop", false) and is_on_floor():
 						velocity.y = -300.0
 				return
@@ -330,6 +392,174 @@ func _special(player, delta: float) -> void:
 		"caster":
 			if _chasing and player != null and _tp_cd <= 0.0 and absf(dx) < 110.0:
 				_teleport_away(dx)
+		"shield":
+			if _dash_t > 0.0:
+				_dash_t -= delta
+				velocity.x = _dash_dir * float(cfg.get("dash", 380.0))
+				if _dash_t <= 0.0:
+					_guard_open = 0.8   # 방패 치기 직후에는 방패가 벌어져 있다
+				return
+			if _guard_open > 0.0:
+				velocity.x = 0.0
+				return
+			if _wind > 0.0:
+				_wind -= delta
+				velocity.x = 0.0
+				if _wind <= 0.0:
+					_dash_t = 0.2
+					_dash_dir = float(facing)
+					_pose_atk = 0.3
+					RoomFx.sfx("swing", 0.7, -4.0)
+				return
+			if _chasing and player != null and _cd <= 0.0 and is_on_floor():
+				if absf(dx) < 95.0 and absf(dy) < 60.0 and signf(dx) == float(facing):
+					_wind = 0.5   # 방패를 끌어당기는 예고 동작
+					_cd = 2.2 + randf()
+		"dread":
+			if _dash_t > 0.0:
+				_dash_t -= delta
+				velocity.x = _dash_dir * float(cfg.get("dash", 520.0))
+				if _dash_t <= 0.0:
+					_recover = 0.45
+				return
+			if _wind > 0.0:
+				_wind -= delta
+				velocity.x = 0.0
+				if _wind <= 0.0:
+					if _dread_move == 0:
+						_dread_slam()
+					else:
+						_dash_t = 0.32
+						_dash_dir = float(facing)
+						_pose_atk = 0.32
+						RoomFx.sfx("swing", 0.6)
+				return
+			if _recover > 0.0:
+				_recover -= delta
+				velocity.x = 0.0
+				return
+			if _chasing and player != null and _cd <= 0.0 and is_on_floor():
+				if absf(dx) < 120.0 and absf(dy) < 80.0:
+					facing = 1 if dx > 0.0 else -1
+					_dread_move = 0
+					_wind = 0.7   # 대검을 머리 위로 든다
+					_cd = 2.6 + randf() * 0.8
+					RoomFx.sfx("magic", 0.6, -6.0)
+				elif absf(dx) < 320.0 and absf(dy) < 60.0:
+					facing = 1 if dx > 0.0 else -1
+					_dread_move = 1
+					_wind = 0.5
+					_cd = 2.4 + randf()
+
+
+# 흑기사: 대검을 내려찍는다. 앞을 크게 베고, 양옆으로 그림자 불길 충격파가 땅을 타고 달려간다
+func _dread_slam() -> void:
+	_pose_atk = 0.45
+	_recover = 0.6
+	var feet := global_position + Vector2(0.0, SIZE.y / 2.0)
+	RoomFx.fx_spawn_at(get_parent(), "dread_slam", feet + Vector2(float(facing) * 44.0, 0.0), facing < 0, 0.8)   # pixelfx impacts/ground-slam (그림자 색)
+	RoomFx.sfx("wall_break", 0.6)
+	var f := float(facing)
+	var box := Rect2(global_position + Vector2(-20.0 if f > 0.0 else -110.0, -60.0), Vector2(130.0, 82.0))
+	for pl in get_tree().get_nodes_in_group("players"):
+		if box.intersects(pl.hurt_rect()):
+			pl.take_damage(int(round(float(contact_damage) * 1.6)), Vector2(f * 420.0, -320.0))
+	var sh: Dictionary = cfg["shot"]
+	for side in [-1.0, 1.0]:
+		var b := Bolt.new()
+		b.ground = true
+		b.position = feet + Vector2(side * 30.0, -4.0)   # 바닥 바로 위 (바닥 면에 붙으면 벽으로 잡힌다)
+		b.velocity = Vector2(side * float(sh.get("speed", 300.0)), 0.0)
+		b.damage = int(round(float(6 + 2 * (zone - 1)) * float(sh.get("dmg", 1.0))))
+		b.color = sh.get("color", Color(0.7, 0.45, 1.0))
+		b.radius = float(sh.get("radius", 12.0))
+		b.life = 1.6
+		get_parent().add_child(b)
+
+
+# 박쥐: 천장에 매달려 있다가 아래로 플레이어가 지나가면 내리꽂고 자리로 돌아간다
+func _bat(player, delta: float) -> void:
+	if _bat_state < 0:
+		_find_roost()
+	_chasing = false
+	match _bat_state:
+		0:
+			velocity = Vector2.ZERO
+			global_position = global_position.lerp(_roost, clampf(10.0 * delta, 0.0, 1.0))
+			if player != null and _cd <= 0.0:
+				var d: Vector2 = player.global_position - global_position
+				if absf(d.x) < detect_range and d.y > 20.0 and d.y < 420.0:
+					_bat_state = 1
+					_dive_to = player.global_position + Vector2(signf(d.x) * 30.0, 0.0)
+					_dive_t = 0.0
+					facing = 1 if d.x > 0.0 else -1
+					RoomFx.sfx("dodge", 1.6, -8.0)
+		1:
+			_chasing = true
+			_dive_t += delta
+			var v := _dive_to - global_position
+			velocity = v.normalized() * move_speed * 3.2
+			_pose_atk = 0.2
+			if v.length() < 18.0 or _dive_t > 1.4 or is_on_floor() or is_on_wall():
+				_bat_state = 2
+		2:
+			var back := _roost - global_position
+			velocity = back.normalized() * move_speed * 1.6 + Vector2(sin(_t * 9.0) * 60.0, 0.0)
+			if back.length() < 10.0:
+				_bat_state = 0
+				_cd = 1.2 + randf() * 0.8
+	if absf(velocity.x) > 5.0:
+		facing = 1 if velocity.x > 0.0 else -1
+
+
+func _find_roost() -> void:
+	_bat_state = 0
+	var from := global_position
+	var q := PhysicsRayQueryParameters2D.create(from, from + Vector2(0.0, -640.0), 1)
+	var hit := get_world_2d().direct_space_state.intersect_ray(q)
+	if hit.is_empty():
+		_roost = from + Vector2(0.0, -160.0)
+	else:
+		_roost = (hit["position"] as Vector2) + Vector2(0.0, 36.0)   # 발(그림 위쪽)이 천장에 닿게
+	global_position = _roost
+
+
+# 원령: 벽을 무시하고 천천히 다가온다. 주기적으로 흐려져 맞지 않는다
+func _specter(player, _delta: float) -> void:
+	_chasing = false
+	_fade = clampf(0.55 + 0.75 * sin(_t * 1.25), 0.0, 1.0)
+	var target := Vector2(_patrol_origin_x + sin(_t * 0.6) * patrol_range * 0.6, _home_y - 30.0 + sin(_t * 1.4) * 10.0)
+	var speed := patrol_speed
+	if player != null:
+		var d: Vector2 = player.global_position - global_position
+		if d.length() < detect_range:
+			_chasing = true
+			target = player.global_position + Vector2(0.0, -6.0)
+			speed = move_speed * (1.8 if _fade < 0.35 else 1.0)   # 흐려진 동안 더 빨리 다가온다
+			if d.length() < 60.0 and _fade > 0.5:
+				_pose_atk = 0.2
+	var v := target - global_position
+	velocity = v.normalized() * minf(speed, v.length() * 3.0)
+	if absf(velocity.x) > 3.0:
+		facing = 1 if velocity.x > 0.0 else -1
+
+
+# 근접 공격 이펙트 (pixelfx). 짐승 모양은 할퀴기, 나머지는 핏빛 베기
+func _melee_fx_id() -> String:
+	if shape_kind in ["ghoul", "gargoyle", "imp", "shade"]:
+		return "claw"
+	return "slash_blood"
+
+
+# 플레이어가 몸통 공격에 맞았을 때: 맞은 플레이어 쪽으로 휘두른 궤적을 띄운다
+func _melee_hit_fx(pl, kdir: float) -> void:
+	if ai == "shooter" or ai == "lobber" or ai == "caster":
+		return   # 원거리 적은 부딪혀도 베지 않는다
+	var mul: float = 0.75 if ai == "heavy" else 0.55
+	var id: String = _melee_fx_id()
+	var back: float = 30.0 if id == "claw" else 55.0
+	var at: Vector2 = pl.global_position + Vector2(-kdir * back * mul, 28.0)
+	RoomFx.fx_spawn_at(get_parent(), id, at, kdir < 0.0, mul)
 
 
 # 마법사: 플레이어가 코앞에 오면 반대쪽으로 순간이동한다
@@ -408,6 +638,8 @@ func _fire_one() -> void:
 	b.color = sh.get("color", Color(0.85, 0.75, 0.5))
 	b.radius = float(sh.get("radius", 0.0))
 	b.homing = float(sh.get("homing", 0.0))
+	b.status = String(sh.get("status", ""))
+	b.status_time = float(sh.get("status_time", 0.0))
 	if sh.get("lob", false):
 		b.velocity = Vector2(float(facing) * spd, -float(sh.get("lift", 360.0)))
 		b.gravity = 900.0
@@ -472,9 +704,61 @@ func hurt_rect() -> Rect2:
 	return Rect2(global_position - SIZE / 2.0, SIZE)
 
 
+# ---------------------------------------------------------------- 상태 이상 (독 / 화상 / 빙결)
+# 규칙과 숫자는 room.gd STATUS_INFO. power 는 한 번에 들어가는 지속 피해
+func apply_status(kind: String, duration: float, power: int = 1) -> void:
+	if hp <= 0:
+		return
+	RoomFx.status_add(statuses, kind, duration, power)
+
+
+func clear_status(kind: String = "") -> void:
+	if kind == "":
+		statuses.clear()
+	else:
+		statuses.erase(kind)
+
+
+func has_status(kind: String) -> bool:
+	return statuses.has(kind)
+
+
+func _update_status(delta: float) -> void:
+	var dots: Dictionary = RoomFx.status_tick(statuses, delta)
+	RoomFx.status_fx_sync(self, statuses, _status_fx, Vector2(0.0, SIZE.y / 2.0), SIZE.y / 56.0)
+	var total: int = 0
+	for kind in dots.keys():
+		total += int(dots[kind])
+	if total > 0:
+		take_dot(total)
+# 방패병: 앞에서 오는 공격인지 (밀려나는 방향이 방패 반대쪽이면 앞에서 맞은 것)
+func _shield_blocks(knock: Vector2) -> bool:
+	if ai != "shield" or _guard_open > 0.0 or _dash_t > 0.0 or stun > 0.0 or absf(knock.x) < 1.0:
+		return false
+	return signf(knock.x) == -float(facing)
+
+
 func take_damage(amount: int, knock: Vector2) -> void:
+	if ai == "specter" and _fade < 0.35:
+		return   # 흐려진 원령은 맞지 않는다
+	if _shield_blocks(knock):
+		hp -= maxi(int(round(float(amount) / 6.0)), 1)
+		velocity = knock * 0.15
+		flash = 0.06
+		_guard_hits += 1
+		RoomFx.fx_spawn_at(get_parent(), "shield_block", global_position + Vector2(0.0, SIZE.y / 2.0), facing < 0, 0.7)   # pixelfx impacts/shield-block (쇳빛)
+		RoomFx.sfx("parry", 0.9)
+		if _guard_hits >= SHIELD_BREAK_HITS:
+			_guard_hits = 0
+			_guard_open = 1.4   # 방패가 튕겨 나갔다
+			stun = maxf(stun, 0.6)
+			RoomFx.fx_spawn_centered(get_parent(), "parry", global_position, facing < 0)
+			RoomFx.sfx("wall_break", 1.3, -4.0)
+		if hp <= 0:
+			_die()
+		return
 	hp -= amount
-	if ai == "heavy":
+	if ai == "heavy" or ai == "dread":
 		velocity = knock * 0.3   # 무거운 적은 잘 밀리지 않는다
 		stun = maxf(stun, 0.12)
 	else:
@@ -521,7 +805,9 @@ func _setup_sprite() -> void:
 	_spr.hframes = SPRITE_COLS
 	_spr.vframes = SPRITE_ROWS
 	_spr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	_spr.scale = Vector2(2.0, 2.0)
+	var sc: float = float(cfg.get("sprite_scale", 2.0))
+	_spr.scale = Vector2(sc, sc)
+	_spr.position = Vector2(0.0, -(sc - 2.0) * 10.0)   # 큰 그림도 발이 바닥에 닿게 (시트 발 위치는 가운데에서 10픽셀 아래)
 	_spr.show_behind_parent = true   # 체력 바와 느낌표는 그림 위에
 	add_child(_spr)
 
@@ -531,7 +817,16 @@ func _update_sprite() -> void:
 		return
 	var row := 0
 	var col := 0
-	if stun > 0.0:
+	if ai == "bat" and stun <= 0.0:
+		if _bat_state <= 0:
+			row = 1   # 거꾸로 매달린 모습
+			col = int(_t * 2.0) % 2
+		elif _bat_state == 1:
+			row = 2
+			col = int(_t * 12.0) % 2
+		else:
+			col = int(_t * 12.0) % 4
+	elif stun > 0.0:
 		row = 3
 	elif _wind > 0.0:
 		row = 1
@@ -542,10 +837,10 @@ func _update_sprite() -> void:
 	elif _ranged and _chasing and _shoot_cd < 0.35:
 		row = 1   # 활시위를 당기는 모습
 		col = int(_t * 10.0) % 2
-	elif not _ranged and _chasing and _near_x < 46.0:
+	elif not _ranged and _chasing and _near_x < 46.0 and ai != "shield" and ai != "bat":
 		row = 2   # 붙어서 휘두르기
 		col = int(_t * 6.0) % 2
-	elif absf(velocity.x) > 5.0:
+	elif absf(velocity.x) > 5.0 or ai == "specter":
 		col = int(_t * 8.0) % 4
 	_spr.frame = row * SPRITE_COLS + col
 	_spr.flip_h = facing < 0
@@ -556,6 +851,12 @@ func _update_sprite() -> void:
 		m = Color(2.6, 2.6, 2.6)
 	elif _wind > 0.0:
 		m = m.lightened(0.2 + 0.15 * sin(_t * 40.0))
+	elif ai == "shield" and _guard_open > 0.0:
+		m = m.darkened(0.15)   # 방패를 내려 무방비
+	if ai == "specter":
+		m.a = 0.15 + 0.85 * _fade
+	if not statuses.is_empty() and flash <= 0.0:
+		m = m * RoomFx.status_tint(statuses, _t)   # 독은 초록, 화상은 주황, 빙결은 푸르게
 	_spr.self_modulate = m
 
 
@@ -704,9 +1005,15 @@ class Bolt extends Node2D:
 	var radius: float = 0.0       # 0이면 화살 모양, 아니면 구슬
 	var gravity: float = 0.0
 	var homing: float = 0.0
+	var status: String = ""       # 맞은 플레이어에게 거는 상태 이상 (poison/burn/freeze)
+	var status_time: float = 0.0
+	var ground: bool = false      # 땅을 타고 달리는 충격파 (흑기사). 바닥이 끊기면 사라진다
 	var _fx = null   # pixelfx 탄 그림 (시트가 없으면 null 이고 아래 _draw 로 그린다)
 
 	func _ready() -> void:
+		if ground:
+			_fx = RoomFx.fx_attach(self, "dread_flame", 0.36)   # pixelfx shadow/shadow-flames
+			return
 		if radius > 0.0:
 			_fx = RoomFx.fx_attach(self, "proj_orb", clampf(radius / 12.0, 0.6, 1.2))
 			if _fx != null:
@@ -743,17 +1050,26 @@ class Bolt extends Node2D:
 		global_position = next_pos
 		var half := Vector2(10.0, 4.0) if radius <= 0.0 else Vector2(radius, radius)
 		var box := Rect2(global_position - half, half * 2.0)
+		if ground:
+			var dq := PhysicsRayQueryParameters2D.create(global_position + Vector2(0.0, -4.0), global_position + Vector2(0.0, 24.0), 1 | 8)
+			if get_world_2d().direct_space_state.intersect_ray(dq).is_empty():
+				queue_free()   # 절벽 끝
+				return
+			box = Rect2(global_position + Vector2(-14.0, -44.0), Vector2(28.0, 44.0))
 		for p in get_tree().get_nodes_in_group("players"):
 			if box.intersects(p.hurt_rect()):
-				p.take_damage(damage, Vector2(signf(velocity.x) * 200.0, -150.0), radius > 0.0 and gravity <= 0.0)  # 구슬 모양 마법탄은 마법 피해
+				p.take_damage(damage, Vector2(signf(velocity.x) * 200.0, -150.0), radius > 0.0 and gravity <= 0.0, status, status_time)  # 구슬 모양 마법탄은 마법 피해
 				queue_free()
 				return
-		if _fx != null:
+		if _fx != null and not ground:
 			_fx.rotation = velocity.angle()
 		queue_redraw()
 
 	func _draw() -> void:
 		if _fx != null:
+			return
+		if ground:
+			draw_colored_polygon(PackedVector2Array([Vector2(-12, 0), Vector2(0, -36 - sin(life * 30.0) * 4.0), Vector2(12, 0)]), Color(color.r, color.g, color.b, 0.85))
 			return
 		if radius > 0.0:
 			draw_circle(Vector2.ZERO, radius, Color(color.r, color.g, color.b, 0.9))

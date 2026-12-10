@@ -12,6 +12,7 @@ signal died
 signal xp_changed(level: int, current: int, needed: int)
 signal level_up(level: int)
 signal stats_changed
+signal notice(text: String)   # 화면 가운데 짧은 안내 (물약을 마셨다 등). main 이 _show_message 로 띄운다
 
 const RoomFx := preload("res://scripts/room.gd")   # pixelfx 이펙트 재생 (fx_ 로 시작하는 함수)
 
@@ -29,7 +30,7 @@ const ITEMS := {
 	"silver_sword": {"name": "Silver Sword", "slot": "weapon", "wtype": "sword", "atk": 12, "drop": 0},
 	"arcane_blade": {"name": "Arcane Blade", "slot": "weapon", "wtype": "sword", "atk": 12, "mag": 6, "mp": 10, "int": 2, "drop": 0},
 	"royal_blade": {"name": "Royal Blade", "slot": "weapon", "wtype": "sword", "atk": 17, "str": 2, "drop": 0},
-	"dragon_fang": {"name": "Dragon Fang", "slot": "weapon", "wtype": "sword", "atk": 20, "str": 3, "drop": 0},
+	"dragon_fang": {"name": "Dragon Fang", "slot": "weapon", "wtype": "sword", "atk": 20, "str": 3, "drop": 0, "status": "burn"},
 	"greatsword": {"name": "Greatsword", "slot": "weapon", "wtype": "greatsword", "atk": 10, "str": 2, "drop": 4, "hands": 2},
 	"knight_greatsword": {"name": "Knight's Greatsword", "slot": "weapon", "wtype": "greatsword", "atk": 15, "str": 3, "drop": 1, "hands": 2},
 	"doom_greatsword": {"name": "Doom Greatsword", "slot": "weapon", "wtype": "greatsword", "atk": 25, "str": 5, "drop": 1, "hands": 2},
@@ -41,10 +42,10 @@ const ITEMS := {
 	"war_hammer": {"name": "War Hammer", "slot": "weapon", "wtype": "mace", "atk": 18, "str": 3, "con": 2, "drop": 1, "hands": 2},
 	"rusty_dagger": {"name": "Rusty Dagger", "slot": "weapon", "wtype": "dagger", "atk": 2, "lck": 1, "drop": 0},
 	"iron_dagger": {"name": "Iron Dagger", "slot": "weapon", "wtype": "dagger", "atk": 4, "lck": 1, "drop": 6},
-	"steel_dagger": {"name": "Steel Dagger", "slot": "weapon", "wtype": "dagger", "atk": 8, "str": 1, "lck": 2, "drop": 3},
-	"shadow_dagger": {"name": "Shadow Dagger", "slot": "weapon", "wtype": "dagger", "atk": 13, "str": 2, "lck": 4, "drop": 1},
+	"steel_dagger": {"name": "Steel Dagger", "slot": "weapon", "wtype": "dagger", "atk": 8, "str": 1, "lck": 2, "drop": 3, "status": "poison"},
+	"shadow_dagger": {"name": "Shadow Dagger", "slot": "weapon", "wtype": "dagger", "atk": 13, "str": 2, "lck": 4, "drop": 1, "status": "poison"},
 	"oak_staff": {"name": "Oak Staff", "slot": "weapon", "wtype": "staff", "mag": 5, "mp": 8, "int": 2, "drop": 6, "hands": 2},
-	"crystal_staff": {"name": "Crystal Staff", "slot": "weapon", "wtype": "staff", "mag": 10, "mp": 15, "int": 4, "drop": 2, "hands": 2},
+	"crystal_staff": {"name": "Crystal Staff", "slot": "weapon", "wtype": "staff", "mag": 10, "mp": 15, "int": 4, "drop": 2, "hands": 2, "status": "freeze"},
 	"arcane_staff": {"name": "Arcane Staff", "slot": "weapon", "wtype": "staff", "mag": 16, "mp": 25, "int": 6, "mnd": 2, "drop": 1, "hands": 2},
 	"apprentice_wand": {"name": "Apprentice's Wand", "slot": "weapon", "wtype": "wand", "mag": 2, "int": 1, "drop": 0},
 	"silver_wand": {"name": "Silver Wand", "slot": "weapon", "wtype": "wand", "mag": 7, "mp": 8, "int": 2, "drop": 5},
@@ -168,12 +169,19 @@ const RANGED := {
 	"dagger": {"label": "단검 투척", "type": "proj", "mp": 5, "cd": 0.25, "damage": 9, "speed": 840.0, "life": 0.6,
 		"pierce": false, "size": 7.0, "shape": "dagger", "magic": false, "color": Color(0.9, 0.92, 0.95)},
 	"lightning_ball": {"label": "라이트닝 볼", "type": "proj", "mp": 18, "cd": 0.9, "damage": 22, "speed": 380.0, "life": 1.4,
-		"pierce": true, "size": 16.0, "shape": "lightning", "magic": true, "color": Color(1.0, 0.95, 0.35)},
+		"pierce": true, "size": 16.0, "shape": "lightning", "magic": true, "color": Color(1.0, 0.95, 0.35), "stun_hit": 0.4},
 	"fireball": {"label": "파이어볼", "type": "proj", "mp": 16, "cd": 0.8, "damage": 26, "speed": 460.0, "life": 1.2,
-		"pierce": false, "size": 15.0, "shape": "fire", "magic": true, "color": Color(1.0, 0.5, 0.2)},
+		"pierce": false, "size": 15.0, "shape": "fire", "magic": true, "color": Color(1.0, 0.5, 0.2), "status": "burn", "status_time": 3.0},
 	"frost_shard": {"label": "얼음 파편", "type": "proj", "mp": 12, "cd": 0.4, "damage": 15, "speed": 700.0, "life": 1.0,
-		"pierce": true, "size": 9.0, "shape": "ice", "magic": true, "color": Color(0.55, 0.85, 1.0)},
+		"pierce": true, "size": 9.0, "shape": "ice", "magic": true, "color": Color(0.55, 0.85, 1.0), "status": "freeze", "status_time": 2.5},
 }
+# 무기·원거리가 적에게 거는 상태 이상. 무기는 ITEMS 의 "status" (맞힐 때 STATUS_WEAPON_CHANCE 확률),
+# 원거리는 RANGED 의 "status"/"status_time" (항상), 번개는 "stun_hit" (짧은 경직).
+# 지속 피해 한 번 = 맞힌 피해 x 배율 (최소 1). 시간과 피해 간격은 room.gd STATUS_INFO
+const STATUS_WEAPON_CHANCE := 0.35
+const STATUS_TIME := {"poison": 5.0, "burn": 3.0, "freeze": 2.5}
+const STATUS_POWER := {"poison": 0.12, "burn": 0.1, "freeze": 0.0}
+const STATUS_LABELS := {"poison": "독", "burn": "화상", "freeze": "빙결"}
 
 
 # ---------------------------------------------------------------- 서브웨폰 (하트 사용)
@@ -203,6 +211,58 @@ static func sub_of(cid: String) -> String:
 
 static func add_hearts(n: int) -> void:
 	HEARTS = clampi(HEARTS + n, 0, HEART_MAX)
+
+
+# ---------------------------------------------------------------- 소모품 (회복 물약 등) / 최대치 증가 (생명·마나의 결정)
+# 물약 주머니는 하트처럼 파티 공용 (static). 사용 R (P2 ', 패드 LT), 고르기 F (P2 \, 패드 L3)
+# hp/mp: 최대치의 비율만큼 회복 (최소 *_min), cure: 상태 이상 치료, revive: 쓰러질 때 저절로 쓰여 되살아남
+# fx: 마실 때 이펙트 (room.gd FX_SHEETS), icon: 떨어진 물약 이펙트 시트
+const CONSUMABLES := {
+	"potion": {"name": "회복 물약", "hp": 0.35, "hp_min": 40, "price": 50, "max": 9, "fx": "use_hp", "icon": "item_potion",
+		"desc": "체력을 35% 회복합니다 (최소 40)"},
+	"hi_potion": {"name": "고급 회복 물약", "hp": 0.75, "hp_min": 100, "price": 160, "max": 9, "fx": "use_hp", "icon": "item_hi_potion",
+		"desc": "체력을 75% 회복합니다 (최소 100)"},
+	"ether": {"name": "마나 물약", "mp": 0.5, "mp_min": 25, "price": 70, "max": 9, "fx": "use_mp", "icon": "item_ether",
+		"desc": "마나를 50% 회복합니다 (최소 25)"},
+	"antidote": {"name": "해독제", "cure": "poison", "price": 30, "max": 9, "fx": "use_cure", "icon": "item_antidote",
+		"desc": "독을 치료합니다"},
+	"elixir": {"name": "부활의 영약", "revive": 0.5, "price": 600, "max": 3, "fx": "revive", "icon": "item_elixir",
+		"desc": "쓰러지는 순간 저절로 쓰여 체력 50%로 되살아납니다"},
+}
+const POUCH_ORDER := ["potion", "hi_potion", "ether", "antidote", "elixir"]
+const POUCH_START := {"potion": 2}
+const ITEM_USE_CD := 0.6            # 물약을 연달아 마실 수 없게
+static var POUCH: Dictionary = POUCH_START.duplicate()   # 소모품 번호 -> 개수 (새 게임 때 main 이 reset_pouch 로 되돌린다)
+
+# 생명의 결정(hp_up) / 마나의 결정(mp_up): 숨은 곳에 놓인 영구 최대치 증가. 파티 공용, 모든 캐릭터에 적용
+const MAX_UP := {"hp_up": {"name": "생명의 결정", "stat": "hp", "amount": 20, "icon": "vessel_hp"},
+	"mp_up": {"name": "마나의 결정", "stat": "mp", "amount": 10, "icon": "vessel_mp"}}
+static var MAX_UPS: Dictionary = {"hp": 0, "mp": 0}   # 지금까지 먹은 개수
+
+
+static func reset_pouch() -> void:
+	POUCH = POUCH_START.duplicate()
+	MAX_UPS = {"hp": 0, "mp": 0}
+
+
+static func pouch_count(id: String) -> int:
+	return int(POUCH.get(id, 0))
+
+
+# 주머니에 넣는다. 가득 차서 못 넣으면 false
+static func pouch_add(id: String, n: int = 1) -> bool:
+	if not CONSUMABLES.has(id):
+		return false
+	var cap: int = int(CONSUMABLES[id]["max"])
+	if pouch_count(id) >= cap:
+		return false
+	POUCH[id] = mini(pouch_count(id) + n, cap)
+	return true
+
+
+static func max_up_bonus(stat: String) -> int:
+	var per: int = int(MAX_UP["hp_up"]["amount"]) if stat == "hp" else int(MAX_UP["mp_up"]["amount"])
+	return int(MAX_UPS.get(stat, 0)) * per
 
 
 # 지금 쓰는 원거리 공격의 번호: 장비에 "ranged"가 있으면 그것, 없으면 캐릭터 기본
@@ -342,6 +402,8 @@ static func stats_for(char_id: String, level: int, gear: Dictionary) -> Dictiona
 	out["max_hp"] = int(round(float(BASE_HP + (level - 1) * 12) * float(kit.get("hp", 1.0)))) + int(tot["hp"])
 	out["max_mp"] = int(round(float(BASE_MP + (level - 1) * 4) * float(kit.get("mp", 1.0)))) + int(tot["mp"]) \
 		+ int(floor(float(s["int"]) * 0.5))
+	out["max_hp"] = int(out["max_hp"]) + max_up_bonus("hp")   # 생명/마나의 결정
+	out["max_mp"] = int(out["max_mp"]) + max_up_bonus("mp")
 	out["luck"] = int(s["lck"])
 	out["crit"] = minf(0.3, float(s["lck"]) * 0.004)
 	return out
@@ -407,10 +469,11 @@ static func rarity_color(id: String) -> Color:
 # 플레이어별 키 설정 (3, 4번은 게임패드 전용)
 const KEYS := {
 	1: {"left": KEY_A, "right": KEY_D, "jump": KEY_SPACE, "attack": KEY_J,
-		"interact": KEY_E, "up": KEY_W, "down": KEY_S, "dodge": KEY_SHIFT, "skill": KEY_K, "switch": KEY_Q, "sub": KEY_L},
+		"interact": KEY_E, "up": KEY_W, "down": KEY_S, "dodge": KEY_SHIFT, "skill": KEY_K, "switch": KEY_Q, "sub": KEY_L,
+		"item": KEY_R, "item_next": KEY_F},
 	2: {"left": KEY_LEFT, "right": KEY_RIGHT, "jump": KEY_CTRL, "attack": KEY_PERIOD,
 		"interact": KEY_ENTER, "up": KEY_UP, "down": KEY_DOWN, "dodge": KEY_SLASH, "skill": KEY_COMMA,
-		"switch": KEY_BRACKETRIGHT, "sub": KEY_SEMICOLON},
+		"switch": KEY_BRACKETRIGHT, "sub": KEY_SEMICOLON, "item": KEY_APOSTROPHE, "item_next": KEY_BACKSLASH},
 }
 # 게임패드: 1번 = 패드 0, 2번 = 패드 1, 3번 = 패드 2, 4번 = 패드 3
 # A 점프, X 공격, B 회피, Y 특수기(K), RB 저장/상호작용, LB 캐릭터 교체, 십자키/왼쪽 스틱 이동 (위/아래 = W/S)
@@ -426,7 +489,7 @@ const CHARS := {
 		"ranged": "arrow",
 		"job": "나이트", "weapons": ["sword", "greatsword"], "armors": ["leather", "mail"], "shield": true, "caster": false,
 		"stats": {"str": 6, "con": 6, "int": 4, "mnd": 4, "lck": 4},
-		"grow": {"str": 1.6, "con": 1.2, "int": 0.5, "mnd": 0.5, "lck": 0.3},
+		"grow": {"str": 2.0, "con": 2.0, "int": 0.5, "mnd": 0.8, "lck": 0.4}, "key": ["str", "con"],   # 기사: 힘·체질
 		"start": {"weapon": "wanderer_sword", "armor": "worn_tunic"},
 		"basic": [
 			{"duration": 0.30, "active_start": 0.06, "active_end": 0.16, "cancel_from": 0.16,
@@ -458,7 +521,7 @@ const CHARS := {
 		"ranged": "throwing_axe",
 		"job": "워리어", "weapons": ["greatsword", "axe", "mace"], "armors": ["mail", "plate"], "shield": true, "caster": false,
 		"stats": {"str": 9, "con": 8, "int": 2, "mnd": 3, "lck": 3},
-		"grow": {"str": 1.9, "con": 1.6, "int": 0.2, "mnd": 0.4, "lck": 0.2},
+		"grow": {"str": 2.5, "con": 2.5, "int": 0.2, "mnd": 0.4, "lck": 0.2}, "key": ["str", "con"],   # 전사: 힘·체질
 		"start": {"weapon": "rusty_axe", "armor": "rusty_mail"},
 		"basic": [
 			{"duration": 0.50, "active_start": 0.16, "active_end": 0.30, "cancel_from": 0.30,
@@ -491,7 +554,7 @@ const CHARS := {
 		"ranged": "magic_bolt",
 		"job": "메이지", "weapons": ["staff", "wand"], "armors": ["cloth"], "shield": false, "caster": true,
 		"stats": {"str": 2, "con": 4, "int": 10, "mnd": 8, "lck": 5},
-		"grow": {"str": 0.2, "con": 0.6, "int": 1.8, "mnd": 1.4, "lck": 0.3},
+		"grow": {"str": 0.2, "con": 0.6, "int": 2.5, "mnd": 2.0, "lck": 0.4}, "key": ["int", "mnd"],   # 마법사: 지능·정신력
 		"start": {"weapon": "apprentice_wand", "armor": "novice_robe"},
 		"basic": [
 			{"duration": 0.35, "active_start": 0.08, "active_end": 0.08, "cancel_from": 0.20,
@@ -526,7 +589,7 @@ const CHARS := {
 		"ranged": "dagger",
 		"job": "도적", "weapons": ["dagger", "sword"], "armors": ["cloth", "leather"], "shield": false, "caster": false,
 		"stats": {"str": 5, "con": 4, "int": 4, "mnd": 4, "lck": 9},
-		"grow": {"str": 1.3, "con": 0.8, "int": 0.4, "mnd": 0.5, "lck": 0.8},
+		"grow": {"str": 1.8, "con": 0.8, "int": 0.4, "mnd": 0.5, "lck": 2.0}, "key": ["str", "lck"],   # 도적: 힘·행운
 		"start": {"weapon": "rusty_dagger", "armor": "worn_tunic"},
 		"wall_climb": true,
 		"basic": [
@@ -559,6 +622,7 @@ const CHARS := {
 }
 
 const MAX_LEVEL := 20
+const STAT_LABEL_KO := {"str": "힘", "con": "체질", "int": "지능", "mnd": "정신력", "lck": "행운"}
 const DASH_SPEED := 760.0           # 대시 능력을 얻으면 회피가 대시로 바뀐다 (약 228px)
 const DASH_DURATION := 0.30
 const DOUBLE_JUMP_POWER := 0.95     # 이단 점프의 힘 (첫 점프 대비)
@@ -590,6 +654,7 @@ var luck: int = 0        # 행운 LCK
 var crit: float = 0.0    # 치명타 확률
 var stats: Dictionary = {}   # 힘/체질/지능/정신력/행운 등 최종 능력치
 var level: int = 1
+var level_gains: String = ""   # 마지막 레벨업에서 오른 능력치 (main 이 안내문에 붙인다)
 var xp: int = 0
 var energy: int = 0
 var mp: int = 50
@@ -619,6 +684,7 @@ var _kit: Dictionary = {}
 var _buffered_kind: String = "basic"
 var _buffered_face: int = 0   # 공격 입력 때 기억한 방향 (-1 왼쪽, 1 오른쪽, 0 없음)
 var _fx_done: bool = false
+var _melee_fx_on: bool = false   # 이번 공격의 베기 이펙트(시트)가 떴으면 _draw 의 도형 궤적은 그리지 않는다
 var _combo_timer: float = 0.0
 var _hit_list: Array = []
 var _coyote: float = 0.0
@@ -644,6 +710,8 @@ var _mp_acc: float = 0.0
 var _spr: Sprite2D = null        # 도트 스프라이트 (시트가 있으면 도형 대신 사용)
 var _spr_char: String = ""
 var _anim_t: float = 0.0
+var statuses: Dictionary = {}    # 걸린 상태 이상 (room.gd STATUS_INFO). apply_status / clear_status / has_status
+var _status_fx: Dictionary = {}  # 상태 이상 이펙트 노드
 var _shoot_pose: float = 0.0     # 원거리 발사 자세를 보여 줄 남은 시간
 var _act_left: StringName
 var _act_right: StringName
@@ -657,6 +725,10 @@ var _act_skill: StringName
 var _act_switch: StringName
 var _act_sub: StringName      # 서브웨폰 (P1 L, P2 ;, 패드 RT)
 var _sub_cd: float = 0.0      # 서브웨폰 재사용 대기
+var _act_item: StringName     # 소모품 사용 (P1 R, P2 ', 패드 LT)
+var _act_item_next: StringName   # 소모품 고르기 (P1 F, P2 \, 패드 L3)
+var _item_cd: float = 0.0
+var pouch_sel: String = "potion"   # 이 플레이어가 고른 소모품 (HUD 에 보인다)
 static var _reg_done: Dictionary = {}  # 입력 등록이 끝난 플레이어 번호
 # 테스트용 무적 (F4로 켜고 끔). 모든 플레이어에게 함께 적용된다
 const GOD_KEY: Key = KEY_F4
@@ -677,6 +749,8 @@ func _ready() -> void:
 	_act_skill = StringName("p%d_skill" % player_id)
 	_act_switch = StringName("p%d_switch" % player_id)
 	_act_sub = StringName("p%d_sub" % player_id)
+	_act_item = StringName("p%d_item" % player_id)
+	_act_item_next = StringName("p%d_item_next" % player_id)
 	_register_actions()
 
 	add_to_group("players")
@@ -748,6 +822,8 @@ func _register_actions() -> void:
 		_add_key_action(_act_skill, keys["skill"])
 		_add_key_action(_act_switch, keys["switch"])
 		_add_key_action(_act_sub, keys["sub"])
+		_add_key_action(_act_item, keys["item"])
+		_add_key_action(_act_item_next, keys["item_next"])
 	# 1번 플레이어는 마우스 왼쪽 클릭으로도 공격
 	if player_id == 1:
 		var mev := InputEventMouseButton.new()
@@ -771,6 +847,8 @@ func _register_actions() -> void:
 	_pad_axis(_act_up, dev, JOY_AXIS_LEFT_Y, -1.0)
 	_pad_axis(_act_down, dev, JOY_AXIS_LEFT_Y, 1.0)
 	_pad_axis(_act_sub, dev, JOY_AXIS_TRIGGER_RIGHT, 1.0)   # 서브웨폰: RT
+	_pad_axis(_act_item, dev, JOY_AXIS_TRIGGER_LEFT, 1.0)   # 소모품 사용: LT
+	_pad_button(_act_item_next, dev, JOY_BUTTON_LEFT_STICK)   # 소모품 고르기: L3
 
 
 func _pad_button(action: StringName, dev: int, button: int) -> void:
@@ -804,6 +882,8 @@ func _add_key_action(action: StringName, keycode: int) -> void:
 # ---------------------------------------------------------------- 매 프레임
 func _physics_process(delta: float) -> void:
 	_update_sprite(delta)
+	if not statuses.is_empty() or not _status_fx.is_empty():
+		_update_status(delta)
 	stun = maxf(stun - delta, 0.0)
 	invincible = maxf(invincible - delta, 0.0)
 	# 발판에서 내려가는 중: 잠깐 지나면 다시 발판을 밟을 수 있다
@@ -815,9 +895,13 @@ func _physics_process(delta: float) -> void:
 	parry_time = maxf(parry_time - delta, 0.0)
 	guard_time = maxf(guard_time - delta, 0.0)
 	_wall_lock = maxf(_wall_lock - delta, 0.0)
+	_swamp_time = maxf(_swamp_time - delta, 0.0)
+	_water_time = maxf(_water_time - delta, 0.0)
+	_stroke_cd = maxf(_stroke_cd - delta, 0.0)
 	for k in _sp_cd.keys():
 		_sp_cd[k] = maxf(_sp_cd[k] - delta, 0.0)
 	_sub_cd = maxf(_sub_cd - delta, 0.0)
+	_item_cd = maxf(_item_cd - delta, 0.0)
 
 	if dodge_time > 0.0:
 		modulate.a = 0.45
@@ -850,7 +934,11 @@ func _physics_process(delta: float) -> void:
 		var g := gravity
 		if velocity.y > 0.0:
 			g *= fall_gravity_mult
-		velocity.y = minf(velocity.y + g * delta, max_fall_speed)
+		if _water_time > 0.0:
+			# 물속: 사람이라 천천히 가라앉는다 (중력이 약하고 떨어지는 속도도 느리다)
+			velocity.y = minf(velocity.y + g * WATER_GRAVITY * delta, WATER_MAX_FALL) if velocity.y < WATER_MAX_FALL else move_toward(velocity.y, WATER_MAX_FALL, 2400.0 * delta)
+		else:
+			velocity.y = minf(velocity.y + g * delta, max_fall_speed)
 		# 활공: 떨어지는 동안 점프를 누르고 있으면 천천히 내려온다
 		if bool(abilities.get("glide", false)) and has_input and velocity.y > 90.0 and Input.is_action_pressed(_act_jump):
 			velocity.y = 90.0
@@ -948,9 +1036,25 @@ func _physics_process(delta: float) -> void:
 	if has_input and InputMap.has_action(_act_sub) and Input.is_action_just_pressed(_act_sub):
 		_try_subweapon()
 
+	# 소모품: R 사용 / F 고르기 (P2 ' / \, 패드 LT / L3)
+	if has_input and InputMap.has_action(_act_item_next) and Input.is_action_just_pressed(_act_item_next):
+		cycle_pouch()
+	if has_input and InputMap.has_action(_act_item) and Input.is_action_just_pressed(_act_item):
+		use_selected_item()
+
 	# 점프 (누르는 동안 높이 올라가고, 일찍 떼면 낮게 뛴다)
 	var jump_mult: float = float(_kit.get("jump", 1.0))
-	if has_input and wall_climber and not is_on_floor() and is_on_wall() and Input.is_action_just_pressed(_act_jump):
+	if _swamp_time > 0.0:
+		jump_mult *= SWAMP_JUMP   # 독 늪에 발이 빠져 있으면 점프가 낮아진다
+	if has_input and _water_time > 0.0 and Input.is_action_just_pressed(_act_jump):
+		# 물속에서는 점프 대신 짧게 헤엄쳐 오른다 (연타하면 수면까지 올라가 물 밖으로 뛰어오를 수 있다)
+		if _stroke_cd <= 0.0:
+			velocity.y = jump_velocity * WATER_STROKE * jump_mult
+			_stroke_cd = WATER_STROKE_CD
+			RoomFx.sfx("dodge", 1.4, -10.0)
+		_jump_buffer = 0.0
+		_coyote = 0.0
+	elif has_input and wall_climber and not is_on_floor() and is_on_wall() and Input.is_action_just_pressed(_act_jump):
 		# 벽 점프: 벽을 박차고 반대쪽으로 뛴다 (연속으로 벽을 타고 올라갈 수 있다)
 		velocity.y = jump_velocity * 0.95 * jump_mult
 		RoomFx.sfx("jump", 1.1)   # 효과음
@@ -982,11 +1086,15 @@ func _physics_process(delta: float) -> void:
 		RoomFx.sfx("jump", 1.3)   # 효과음 (이단 점프는 조금 높게)
 		_double_used = true
 		_jump_buffer = 0.0
-	if has_input and velocity.y < 0.0 and Input.is_action_just_released(_act_jump):
+	if has_input and velocity.y < 0.0 and Input.is_action_just_released(_act_jump) and _stroke_cd <= 0.0:   # 헤엄 직후는 떼도 줄지 않는다
 		velocity.y *= jump_cut
 
 	# 좌우 이동 (공격 중에는 느려지고, 공격 초반에는 바라보는 방향으로 전진한다)
-	var speed := move_speed * float(_kit.get("speed", 1.0))
+	var speed := move_speed * float(_kit.get("speed", 1.0)) * RoomFx.status_speed(statuses)   # 빙결이면 느려진다
+	if _swamp_time > 0.0:
+		speed *= SWAMP_SLOW   # 독 늪 안에서는 느리게 걷는다
+	if _water_time > 0.0:
+		speed *= WATER_SLOW   # 물속에서는 물살을 헤치느라 느리다
 	if _wall_lock > 0.0:
 		pass  # 벽 점프 직후에는 잠깐 입력을 무시하고 튕겨 나간다
 	elif attacking and atk_kind != "plunge":
@@ -1181,6 +1289,8 @@ func _update_attack(delta: float) -> void:
 					velocity.y = minf(velocity.y, hop * AIR_HOP_MULT)
 			if data.has("proj"):
 				_spawn_proj(data["proj"], int(data["damage"]) + _power(data), false)
+			elif float(data.get("reach", 0.0)) > 0.0:
+				_spawn_melee_fx(data)   # 베기 궤적 (pixelfx)
 
 		if float(data.get("reach", 0.0)) > 0.0 and atk_time >= float(data["active_start"]) and atk_time <= float(data["active_end"]):
 			_check_hits(data)
@@ -1237,6 +1347,38 @@ func _play_swing_sfx() -> void:
 	RoomFx.sfx("swing", pitch)
 
 
+# 근접 공격 이펙트 (pixelfx 시트, room.gd FX_SHEETS). 기본 베기 / 콤보 마무리 / 올려베기 / 돌진 찌르기.
+# 플레이어에게 붙여서 앞으로 내딛는 동안 같이 움직인다. 시트가 없으면 아무것도 하지 않고 _draw 의 궤적만 보인다
+func _spawn_melee_fx(data: Dictionary) -> void:
+	var reach: float = float(data.get("reach", 52.0))
+	var id: String = "slash"
+	var mul: float = clampf((reach + 10.0) / 112.0, 0.5, 0.85)
+	var pos: Vector2 = Vector2(0.0, 28.0)   # 발밑 (몸 높이 56)
+	match atk_kind:
+		"uplift":
+			id = "slash_up"
+			pos = Vector2(0.0, 28.0 - 150.0 * mul)   # 뒤집은 시트는 기준점이 위쪽: 궤적이 발밑에서 머리 위로 올라간다
+		"thrust":
+			id = "thrust"
+			mul = clampf((reach + 30.0) / 300.0, 0.4, 0.6)
+			pos = Vector2(-facing * 10.0, 28.0)
+		_:
+			var last: bool = atk_index >= (_kit["basic"] as Array).size()
+			if char_id == "borg":
+				id = "slash_ember"
+			if last:
+				id = "slash_gold" if char_id != "borg" else "slash_ember"
+				mul *= 1.15
+	var spr: AnimatedSprite2D = RoomFx.fx_make(id, facing < 0, mul)
+	if spr == null:
+		return
+	spr.z_index = 5
+	spr.position = pos
+	add_child(spr)
+	spr.play()
+	_melee_fx_on = true
+
+
 func _start_attack(kind: String, index: int) -> void:
 	if kind == "thrust" and _tap_dir != 0:
 		facing = _tap_dir
@@ -1261,6 +1403,7 @@ func _start_attack(kind: String, index: int) -> void:
 	atk_time = 0.0
 	buffer = 0.0
 	_fx_done = false
+	_melee_fx_on = false
 	_hit_list.clear()
 	_play_swing_sfx()   # 효과음
 	if kind == "plunge":
@@ -1283,6 +1426,7 @@ func _update_plunge() -> void:
 		var rad: float = float(data["radius"])
 		_hit_list.clear()
 		var land_box := Rect2(gp + Vector2(-rad, -20.0), Vector2(rad * 2.0, 90.0))
+		RoomFx.fx_spawn_at(get_parent(), "smash", gp + Vector2(0.0, 28.0), facing < 0, clampf(rad / 130.0, 0.6, 1.0))   # 착지 충격 (pixelfx)
 		_hit_in_box(land_box, dmg, Vector2(0.0, float(data["launch"])), bool(data.get("breaker", false)), float(data["knockback"]))
 		attacking = false
 		atk_index = 0
@@ -1364,6 +1508,7 @@ func _hit_in_box(box: Rect2, base_dmg: int, knock: Vector2, breaker: bool, radia
 			if radial_knock != 0.0:
 				k.x = signf(e.global_position.x - global_position.x) * radial_knock
 			e.take_damage(dmg, k)
+			_weapon_status(e, dmg)
 			if is_crit:
 				RoomFx.sfx("crit")   # 효과음 (치명타)
 			_on_hit_landed()
@@ -1382,6 +1527,21 @@ func _hit_in_box(box: Rect2, base_dmg: int, knock: Vector2, breaker: bool, radia
 				_hit_list.append(b)
 				b.hit()
 				RoomFx.sfx("hit", 0.6, -3.0)   # 효과음 (벽을 치는 둔탁한 소리)
+
+
+# 무기에 붙은 상태 이상 (ITEMS "status")을 확률로 건다
+func _weapon_status(e, dmg: int) -> void:
+	var w: String = String(equipment.get("weapon", ""))
+	if w == "" or not ITEMS.has(w):
+		return
+	var kind: String = String(ITEMS[w].get("status", ""))
+	if kind == "" or randf() >= STATUS_WEAPON_CHANCE:
+		return
+	if not is_instance_valid(e) or not e.has_method("apply_status"):
+		return
+	# 지속 피해 한 번 = 맞힌 피해 x STATUS_POWER (최소 1)
+	var power: int = maxi(int(round(float(dmg) * float(STATUS_POWER.get(kind, 0.1)))), 1)
+	e.apply_status(kind, float(STATUS_TIME.get(kind, 3.0)), power)
 
 
 func _on_hit_landed() -> void:
@@ -1477,6 +1637,89 @@ func _try_subweapon() -> void:
 	_spawn_proj(sw, dmg, true)
 
 
+# ---------------------------------------------------------------- 소모품 사용
+# 다음 소모품으로 (부활의 영약은 저절로 쓰이므로 고르지 않는다). 가진 것만 돌아가며 고른다
+func cycle_pouch() -> void:
+	var order: Array = []
+	for id in POUCH_ORDER:
+		if String(id) != "elixir" and pouch_count(String(id)) > 0:
+			order.append(String(id))
+	if order.is_empty():
+		RoomFx.sfx("ui_move", 0.7, -6.0)
+		notice.emit("물약이 없습니다  (휴식처 상인에게서 살 수 있습니다)")
+		return
+	var i: int = order.find(pouch_sel)
+	pouch_sel = String(order[(i + 1) % order.size()])
+	RoomFx.sfx("ui_move")   # 효과음
+	notice.emit("%s  x%d" % [String(CONSUMABLES[pouch_sel]["name"]), pouch_count(pouch_sel)])
+
+
+# 고른 소모품을 쓴다. 고른 것이 다 떨어졌으면 가진 것 중 처음 것을 쓴다
+func use_selected_item() -> void:
+	if is_down or stun > 0.0 or _item_cd > 0.0:
+		return
+	if pouch_count(pouch_sel) <= 0 or pouch_sel == "elixir":
+		for id in POUCH_ORDER:
+			if String(id) != "elixir" and pouch_count(String(id)) > 0:
+				pouch_sel = String(id)
+				break
+	if pouch_count(pouch_sel) <= 0 or pouch_sel == "elixir":
+		RoomFx.sfx("ui_move", 0.7, -6.0)   # 없음
+		return
+	if apply_consumable(pouch_sel):
+		POUCH[pouch_sel] = pouch_count(pouch_sel) - 1
+		_item_cd = ITEM_USE_CD
+
+
+# 소모품 효과를 낸다 (주머니 개수는 건드리지 않는다). 쓸 필요가 없으면 false (체력이 가득 등)
+func apply_consumable(id: String) -> bool:
+	if not CONSUMABLES.has(id) or is_down:
+		return false
+	var c: Dictionary = CONSUMABLES[id]
+	var cname: String = String(c["name"])
+	if c.has("hp"):
+		if hp >= max_hp:
+			notice.emit("체력이 가득 찼습니다")
+			return false
+		var amt: int = maxi(int(round(float(max_hp) * float(c["hp"]))), int(c.get("hp_min", 0)))
+		heal(amt)
+		notice.emit("%s  HP +%d" % [cname, amt])
+	elif c.has("mp"):
+		if mp >= max_mp:
+			notice.emit("마나가 가득 찼습니다")
+			return false
+		var amt2: int = maxi(int(round(float(max_mp) * float(c["mp"]))), int(c.get("mp_min", 0)))
+		mp = mini(mp + amt2, max_mp)
+		mp_changed.emit(mp, max_mp)
+		notice.emit("%s  MP +%d" % [cname, amt2])
+	elif c.has("cure"):
+		# 상태 이상 훅: 상태 이상 기능이 has_status(종류) -> bool, clear_status(종류) 를 만들면 그대로 이어진다
+		var kind: String = String(c["cure"])
+		if not has_method("clear_status") or (has_method("has_status") and not bool(call("has_status", kind))):
+			notice.emit("지금은 독에 걸리지 않았습니다")
+			return false
+		call("clear_status", kind)
+		notice.emit("%s  독이 사라졌다" % cname)
+	else:
+		return false
+	RoomFx.sfx("heal", 1.1)   # 효과음
+	RoomFx.fx_spawn_at(get_parent(), String(c["fx"]), global_position + Vector2(0.0, 28.0))   # 발밑에서 피어오르는 빛 (pixelfx holy/heal)
+	return true
+
+
+# 생명/마나의 결정을 먹었을 때 (main 이 MAX_UPS 를 올린 뒤 파티 모두에게 부른다): 늘어난 만큼 채워 준다
+func on_max_up(stat: String, amount: int) -> void:
+	recalc_stats()
+	if is_down:
+		return
+	if stat == "hp":
+		heal(amount)
+	else:
+		mp = mini(mp + amount, max_mp)
+		mp_changed.emit(mp, max_mp)
+	RoomFx.fx_spawn_at(get_parent(), "level_up", global_position + Vector2(0.0, 28.0))
+
+
 # 탄 발사. special이면 sp 딕셔너리(damage는 이미 계산됨), 기본 공격이면 proj 딕셔너리를 쓴다.
 func _spawn_proj(p: Dictionary, dmg: int, special: bool) -> void:
 	_shoot_pose = 0.25
@@ -1496,6 +1739,9 @@ func _spawn_proj(p: Dictionary, dmg: int, special: bool) -> void:
 	w.boomerang = bool(p.get("boomerang", false))
 	w.flask = bool(p.get("flask", false))
 	w.walls = bool(p.get("walls", true))
+	w.status = String(p.get("status", ""))
+	w.status_time = float(p.get("status_time", 0.0))
+	w.stun_hit = float(p.get("stun_hit", 0.0))
 	var y := -4.0
 	if w.ground:
 		y = 20.0
@@ -1636,11 +1882,13 @@ func gain_xp(amount: int) -> void:
 		return
 	xp += amount
 	var leveled := false
+	var old_level: int = level
 	while level < MAX_LEVEL and xp >= xp_needed():
 		xp -= xp_needed()
 		level += 1
 		leveled = true
 	if leveled:
+		level_gains = _level_gain_text(old_level, level)
 		recalc_stats()
 		hp = max_hp  # 레벨이 오르면 체력과 마나가 가득 찬다
 		mp = max_mp
@@ -1654,6 +1902,30 @@ func gain_xp(amount: int) -> void:
 			lv_fx.show_behind_parent = true
 			lv_fx.z_index = 0
 	_emit_xp()
+
+
+# 레벨업으로 오른 능력치 글 ("힘 +3  체질 +2 ..."). 직업의 중요 능력치("key")를 앞에 쓴다
+func _level_gain_text(from_level: int, to_level: int) -> String:
+	var before: Dictionary = stats_for(char_id, from_level, {})
+	var after: Dictionary = stats_for(char_id, to_level, {})
+	var order: Array = []
+	for k in CHARS[char_id].get("key", []):
+		order.append(String(k))
+	for k in BASE_STAT_KEYS:
+		if not order.has(String(k)):
+			order.append(String(k))
+	var parts := PackedStringArray()
+	for k in order:
+		var d: int = int(after[k]) - int(before[k])
+		if d > 0:
+			parts.append("%s +%d" % [String(STAT_LABEL_KO.get(k, k)), d])
+	var dhp: int = int(after["max_hp"]) - int(before["max_hp"])
+	var dmp: int = int(after["max_mp"]) - int(before["max_mp"])
+	if dhp > 0:
+		parts.append("HP +%d" % dhp)
+	if dmp > 0:
+		parts.append("MP +%d" % dmp)
+	return "  ".join(parts)
 
 
 func _emit_xp() -> void:
@@ -1708,13 +1980,62 @@ func wants_switch() -> bool:
 
 
 # ---------------------------------------------------------------- 피격 / 쓰러짐 / 부활
+# ---------------------------------------------------------------- 상태 이상 (독 / 화상 / 빙결)
+# 규칙과 숫자는 room.gd STATUS_INFO. 다른 작업(해독제, 독 늪 함정 등)은 이 세 함수만 부르면 된다:
+#   apply_status("poison", 시간, 한 번 피해)  /  clear_status("poison") (빈 글자면 전부)  /  has_status("burn")
+# 정신력(MDEF)이 높을수록 걸리는 시간이 줄어든다 (최대 40%)
+func apply_status(kind: String, duration: float, power: int = 1) -> void:
+	if god_mode or hp <= 0 or is_down:
+		return
+	var resist: float = minf(float(mdef) * 0.01, 0.4)
+	if RoomFx.status_add(statuses, kind, duration * (1.0 - resist), power):
+		match kind:
+			"poison":
+				RoomFx.sfx("magic", 0.6, -8.0)
+			"burn":
+				RoomFx.sfx("magic", 1.3, -8.0)
+			"freeze":
+				RoomFx.sfx("magic", 1.7, -8.0)
+
+
+func clear_status(kind: String = "") -> void:
+	if kind == "":
+		statuses.clear()
+	else:
+		statuses.erase(kind)
+
+
+func has_status(kind: String) -> bool:
+	return statuses.has(kind)
+
+
+func _update_status(delta: float) -> void:
+	var dots: Dictionary = RoomFx.status_tick(statuses, delta)
+	RoomFx.status_fx_sync(self, statuses, _status_fx, Vector2(0.0, 28.0), 1.0)
+	if dots.is_empty() or god_mode or hp <= 0:
+		return
+	var total: int = 0
+	for kind in dots.keys():
+		var n: int = int(dots[kind])
+		if kind == "poison":
+			n = mini(n, maxi(hp - 1 - total, 0))   # 독만으로는 쓰러지지 않는다 (체력 1 에서 멈춤)
+		total += n
+	if total <= 0:
+		return
+	hp = maxi(hp - total, 0)   # 지속 피해: 방어력 무시, 경직·밀림 없음
+	hp_changed.emit(hp, max_hp)
+	if hp <= 0:
+		_die()
+
+
 func hurt_rect() -> Rect2:
 	if _crouched:
 		return Rect2(global_position + Vector2(-12, 4), Vector2(24, 24))   # 엎드리면 맞는 범위도 낮아진다
 	return Rect2(global_position - Vector2(12, 28), Vector2(24, 56))
 
 
-func take_damage(amount: int, knock: Vector2, magic: bool = false) -> void:
+# status / status_time: 맞으면 함께 걸리는 상태 이상 (적·보스의 탄과 몸통 박치기가 넘겨 준다). 받아치기·무적이면 걸리지 않는다
+func take_damage(amount: int, knock: Vector2, magic: bool = false, status: String = "", status_time: float = 0.0) -> void:
 	if god_mode or invincible > 0.0 or hp <= 0:
 		return
 
@@ -1732,6 +2053,9 @@ func take_damage(amount: int, knock: Vector2, magic: bool = false) -> void:
 	var final_amount := maxi(amount - (mdef if magic else defense), 1)
 	hp = maxi(hp - final_amount, 0)
 	RoomFx.sfx("hurt")   # 효과음
+	if status != "" and hp > 0:
+		# 지속 피해 한 번 = 맞은 피해의 1/6 (최소 1)
+		apply_status(status, status_time, maxi(int(round(float(final_amount) / 6.0)), 1))
 
 	# 슈퍼 아머: 공격 중에는 맞아도 경직되지 않고 밀려나지 않는다 (보르크)
 	if attacking and bool(atk_data.get("armor", false)):
@@ -1753,6 +2077,59 @@ func take_damage(amount: int, knock: Vector2, magic: bool = false) -> void:
 		_die()
 
 
+# ---------------------------------------------------------------- 함정: 독 늪 (room.gd 가 늪에 발이 잠긴 동안 매 프레임 부른다)
+const SWAMP_SLOW := 0.5    # 늪 안 걷는 속도 배율
+const SWAMP_JUMP := 0.8    # 늪 안 점프 힘 배율 (한 칸 깊이 늪은 빠져나올 수 있다)
+var _swamp_time: float = 0.0   # 늪에 잠겨 있는 동안 남은 시간 (느려짐)
+var _swamp_tick: float = 0.0   # 다음 늪 피해까지 남은 시간
+
+
+func touch_swamp(amount: int, tick: float) -> void:
+	if _swamp_time <= 0.0:
+		_swamp_tick = tick * 0.5   # 막 들어왔을 때는 조금 뒤에 첫 피해
+	_swamp_time = 0.12
+	_swamp_tick -= get_physics_process_delta_time()
+	if _swamp_tick > 0.0:
+		return
+	_swamp_tick = tick
+	hazard_dot(amount)
+	apply_status("poison", 2.5, 1)   # 늪에서 나와도 잠깐 독이 남는다 (상태 이상, 해독제로 풀림)
+
+
+# ---------------------------------------------------------------- 물 (room.gd 가 몸 가운데가 물 칸(w)에 있는 동안 매 프레임 부른다)
+const WATER_SLOW := 0.55       # 물속 걷기·헤엄 속도 배율
+const WATER_GRAVITY := 0.3     # 물속 중력 배율 (천천히 가라앉는다)
+const WATER_MAX_FALL := 140.0  # 물속에서 가라앉는 최대 속도 (px/초)
+const WATER_STROKE := 0.75     # 헤엄쳐 오르기 힘 (점프 힘에 곱한다)
+const WATER_STROKE_CD := 0.28  # 헤엄 사이 간격 (초)
+var _water_time: float = 0.0   # 물속에 있는 동안 남은 시간
+var _stroke_cd: float = 0.0
+
+
+func touch_water(surface: Vector2) -> void:
+	if _water_time <= 0.0 and velocity.y > 220.0:
+		# 첨벙: 높은 곳에서 물에 떨어지면 물보라가 튀고 확 느려진다 (pixelfx water/splash)
+		RoomFx.fx_spawn_at(get_parent(), "fish_splash", Vector2(global_position.x, surface.y + 4.0), randf() < 0.5, 0.55)
+		RoomFx.sfx("dodge", 0.7, -6.0)
+		velocity.y *= 0.35
+	_water_time = 0.12
+
+
+func in_water() -> bool:
+	return _water_time > 0.0
+
+
+# 지속 피해 (경직·밀려남·무적 시간 없음, 방어력 무시). 독 늪 같은 지형 피해
+func hazard_dot(amount: int) -> void:
+	if god_mode or hp <= 0 or is_down:
+		return
+	hp = maxi(hp - amount, 0)
+	RoomFx.sfx("hurt", 1.5, -12.0)
+	hp_changed.emit(hp, max_hp)
+	if hp <= 0:
+		_die()
+
+
 func _do_parry() -> void:
 	RoomFx.sfx("parry")   # 효과음
 	RoomFx.fx_spawn_at(get_parent(), "parry", global_position + Vector2(facing * 16.0, 28.0))   # 칼날이 부딪히는 불꽃 (pixelfx)
@@ -1764,6 +2141,17 @@ func _do_parry() -> void:
 
 
 func _die() -> void:
+	# 부활의 영약이 있으면 쓰러지는 대신 그 자리에서 되살아난다
+	if pouch_count("elixir") > 0 and not is_down:
+		POUCH["elixir"] = pouch_count("elixir") - 1
+		hp = maxi(int(float(max_hp) * float(CONSUMABLES["elixir"]["revive"])), 1)
+		invincible = 2.5
+		stun = 0.0
+		hp_changed.emit(hp, max_hp)
+		RoomFx.sfx("level_up", 1.2)   # 효과음
+		RoomFx.fx_spawn_at(get_parent(), "revive", global_position + Vector2(0.0, 28.0))   # 빛기둥과 날개 (pixelfx holy/resurrection)
+		notice.emit("부활의 영약!  다시 일어섰다  (남은 %d)" % pouch_count("elixir"))
+		return
 	RoomFx.sfx("player_die")   # 효과음
 	# 부활 처리는 메인(마지막 세이브 위치)에서 한다
 	died.emit()
@@ -1776,6 +2164,7 @@ func revive() -> void:
 		add_to_group("players")
 	hp = max_hp
 	stun = 0.0
+	clear_status()
 	invincible = 1.5
 	dodge_time = 0.0
 	attacking = false
@@ -1791,6 +2180,7 @@ func revive() -> void:
 # 코옵: 쓰러진 상태로 만든다 (보이지 않고, 적의 목표가 되지 않는다)
 func down() -> void:
 	is_down = true
+	clear_status()
 	attacking = false
 	atk_index = 0
 	atk_kind = "basic"
@@ -1812,6 +2202,7 @@ func revive_at(pos: Vector2, hp_ratio: float) -> void:
 	velocity = Vector2.ZERO
 	hp = maxi(int(float(max_hp) * hp_ratio), 1)
 	stun = 0.0
+	clear_status()
 	invincible = 1.5
 	dodge_time = 0.0
 	attacking = false
@@ -1826,6 +2217,7 @@ func revive_at(pos: Vector2, hp_ratio: float) -> void:
 func restore_full() -> void:
 	hp = max_hp
 	mp = max_mp
+	clear_status()   # 세이브 지점에서 쉬면 상태 이상도 풀린다
 	hp_changed.emit(hp, max_hp)
 	mp_changed.emit(mp, max_mp)
 
@@ -1903,6 +2295,7 @@ func _update_sprite(delta: float) -> void:
 		col = int(_anim_t * 5.0) % 4
 	_spr.frame = row * SPRITE_COLS + col
 	_spr.flip_h = facing < 0
+	_spr.self_modulate = RoomFx.status_tint(statuses, _anim_t)   # 독은 초록, 화상은 주황, 빙결은 푸르게
 
 
 # ---------------------------------------------------------------- 그리기 (효과와, 스프라이트가 없을 때의 임시 도형)
@@ -1960,6 +2353,8 @@ func _draw() -> void:
 	var data: Dictionary = atk_data
 	var t := atk_time
 	var in_active: bool = t >= float(data["active_start"]) and t <= float(data["active_end"])
+	if _melee_fx_on and atk_kind != "plunge":
+		return   # 베기 궤적은 pixelfx 시트가 그린다
 
 	match atk_kind:
 		"uplift":
@@ -2016,6 +2411,9 @@ class Wave extends Node2D:
 	var boomerang: bool = false  # 서브웨폰 십자가: 앞으로 날아갔다가 되돌아온다
 	var flask: bool = false      # 서브웨폰 성수: 땅이나 적에 닿으면 깨져서 푸른 불길이 남는다
 	var walls: bool = true       # false 면 벽을 뚫고 날아간다 (서브웨폰 도끼/십자가)
+	var status: String = ""      # 맞은 적에게 거는 상태 이상 (파이어볼 화상, 얼음 파편 빙결)
+	var status_time: float = 0.0
+	var stun_hit: float = 0.0    # 맞은 적을 잠깐 굳힌다 (라이트닝 볼)
 	var _dir0: float = 1.0
 	var _returning: bool = false
 	var _hit: Array = []
@@ -2085,6 +2483,10 @@ class Wave extends Node2D:
 			if box.intersects(e.hurt_rect()):
 				_hit.append(e)
 				e.take_damage(damage, Vector2(signf(velocity.x) * 120.0, -60.0))
+				if status != "" and e.has_method("apply_status"):
+					e.apply_status(status, status_time, maxi(int(round(float(damage) * float(STATUS_POWER.get(status, 0.1)))), 1))
+				if stun_hit > 0.0 and e.has_method("apply_stun"):
+					e.apply_stun(stun_hit)
 				if shooter != null and is_instance_valid(shooter):
 					shooter._on_hit_landed()
 				if flask:
