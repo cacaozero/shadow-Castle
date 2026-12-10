@@ -17,6 +17,11 @@ const BOSS_HP_PER_EXTRA := 0.6    # 인원이 1명 늘 때마다 보스 체력�
 const SHARD_TOTAL := 5            # 그림자 조각 개수 (모두 모으면 진 엔딩)
 const DJ_GATE_ROOMS := ["rest3", "tut2", "tut3"]   # 지도에 "이단 점프 필요" 표시를 할 방 (높은 기둥/천장 구멍은 지도 문자로 알 수 없어서 직접 적는다)
 const ROSTER := ["arden", "borg", "lisel", "ian"]
+# 보스 등장 컷인에 이름 아래로 나오는 칭호
+const BOSS_TITLES := {"knight": "성문을 지키는 기사", "captain": "진홍의 그림자 대장", "gravekeeper": "망자의 묘지기",
+	"clockwarden": "시계탑의 파수꾼", "librarian": "금서고의 사서", "warden": "지하 감옥의 간수",
+	"wyrm": "그림자 비룡", "king": "그림자 성의 주인"}
+const BOSS_BAR_W := 640.0   # 화면 아래 보스 체력 바 너비
 const ZONE_NAMES := ["Castle Entrance", "Great Hall", "Catacombs", "Clock Tower", "Grand Library", "Prison", "Ramparts", "Throne Approach"]
 
 const PROLOGUE := [
@@ -52,6 +57,9 @@ var _shard_label: Label
 var _combo_label: Label
 var _boss_root: Control
 var _boss_bar: Dictionary = {}
+var _boss_trail_tw: Tween = null   # 체력 바의 깎인 부분(밝은 꼬리)이 늦게 따라오는 움직임
+var _boss_fill_tw: Tween = null    # 컷인 뒤 체력 바가 차오르는 움직임
+var _boss_cutin: CanvasLayer = null   # 보스 등장 컷인 (위아래 검은 띠와 이름)
 var _status_panel: ColorRect
 var _status_label: Label
 var _room_label: Label
@@ -438,6 +446,9 @@ func _load_room(id: String, entry: String) -> void:
 	for entry_data in room.enemy_spawns:
 		_spawn_enemy(entry_data)
 	_boss_root.visible = false
+	if _boss_cutin != null and is_instance_valid(_boss_cutin):
+		_boss_cutin.queue_free()   # 컷인 도중 방을 떠나면 (쓰러짐 등) 지운다
+	_boss_cutin = null
 	if room.boss_id != "" and not _cleared.get(id, false):
 		_spawn_boss(room.boss_spawn)
 	# 쓰러뜨린 보스의 보상을 아직 못 먹었다면 다시 놓아 둔다
@@ -507,6 +518,7 @@ func _spawn_boss(pos: Vector2) -> void:
 	boss.defeated.connect(_on_boss_defeated)
 	boss.hp_changed.connect(_on_boss_hp_changed)
 	boss.summon.connect(_on_boss_summon)
+	boss.phase_changed.connect(_on_boss_phase_changed)
 	room.add_child(boss)
 
 
@@ -514,10 +526,149 @@ func _on_boss_fight_started() -> void:
 	var bname: String = BossScript.BOSSES[room.boss_id]["name"]
 	room.set_gate("left", true)  # 전투 중에는 들어온 문이 닫힌다
 	_boss_bar["label"].text = bname
-	_boss_root.visible = true
+	_boss_bar["phase"].text = ""
+	_boss_bar["fill"].color = Color(0.7, 0.2, 0.25)
+	_place_boss_ticks(BossScript.BOSSES[room.boss_id]["phases"])
 	_prompt_label.visible = false
-	_show_message("BOSS  %s" % bname)
 	RoomScript.bgm("boss_final" if room.boss_id == "king" else "boss", 0.4)
+	_shake_camera(6.0, 0.6)   # 포효
+	_play_boss_cutin(bname, String(BOSS_TITLES.get(room.boss_id, "")))
+
+
+# 보스 등장 컷인: 위아래 검은 띠가 내려오고, 붉은 띠 위로 이름이 미끄러져 들어온다.
+# 보스는 이 동안(boss.gd INTRO_TIME) 가만히 있고 피해를 받지 않는다. 끝나면 체력 바가 차오르며 나타난다
+func _play_boss_cutin(bname: String, title: String) -> void:
+	if _boss_cutin != null and is_instance_valid(_boss_cutin):
+		_boss_cutin.queue_free()
+	var layer := CanvasLayer.new()
+	layer.layer = 11
+	add_child(layer)
+	_boss_cutin = layer
+	var vs := get_viewport().get_visible_rect().size
+
+	var top := ColorRect.new()
+	top.color = Color(0, 0, 0, 0.92)
+	top.size = Vector2(vs.x, 70.0)
+	top.position = Vector2(0, -70.0)
+	top.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	layer.add_child(top)
+	var bottom := ColorRect.new()
+	bottom.color = Color(0, 0, 0, 0.92)
+	bottom.size = Vector2(vs.x, 70.0)
+	bottom.position = Vector2(0, vs.y)
+	bottom.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	layer.add_child(bottom)
+
+	# 이름이 놓이는 띠
+	var band := Control.new()
+	band.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	band.position = Vector2(vs.x, vs.y * 0.5 - 60.0)
+	band.modulate = Color(1, 1, 1, 0)
+	layer.add_child(band)
+	var band_bg := ColorRect.new()
+	band_bg.color = Color(0.08, 0.0, 0.03, 0.78)
+	band_bg.size = Vector2(vs.x, 120.0)
+	band_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	band.add_child(band_bg)
+	for ly in [0.0, 116.0]:
+		var line := ColorRect.new()
+		line.color = Color(0.75, 0.12, 0.15)
+		line.position = Vector2(0, ly)
+		line.size = Vector2(vs.x, 4.0)
+		line.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		band.add_child(line)
+	var sub := Label.new()
+	sub.text = title
+	sub.add_theme_font_override("font", _font)
+	sub.add_theme_font_size_override("font_size", 20)
+	sub.modulate = Color(0.95, 0.6, 0.6)
+	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	sub.position = Vector2(0, 14.0)
+	sub.size = Vector2(vs.x, 28.0)
+	band.add_child(sub)
+	var big := Label.new()
+	big.text = bname.to_upper()
+	big.add_theme_font_override("font", _font)
+	big.add_theme_font_size_override("font_size", 46)
+	big.add_theme_color_override("font_outline_color", Color(0.3, 0.0, 0.05))
+	big.add_theme_constant_override("outline_size", 8)
+	big.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	big.position = Vector2(0, 44.0)
+	big.size = Vector2(vs.x, 60.0)
+	band.add_child(big)
+
+	var tw := layer.create_tween()
+	tw.set_parallel(true)
+	tw.tween_property(top, "position:y", 0.0, 0.35).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	tw.tween_property(bottom, "position:y", vs.y - 70.0, 0.35).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	tw.tween_property(band, "position:x", 0.0, 0.4).set_delay(0.25).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_OUT)
+	tw.tween_property(band, "modulate:a", 1.0, 0.25).set_delay(0.25)
+	tw.chain().tween_interval(1.25)
+	tw.chain().tween_property(band, "position:x", -vs.x * 0.35, 0.35).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
+	tw.parallel().tween_property(band, "modulate:a", 0.0, 0.3)
+	tw.parallel().tween_property(top, "position:y", -70.0, 0.4)
+	tw.parallel().tween_property(bottom, "position:y", vs.y, 0.4)
+	tw.chain().tween_callback(_show_boss_bar)
+	tw.chain().tween_callback(layer.queue_free)
+
+
+# 컷인이 끝나면 아래쪽 보스 체력 바가 빈 칸에서 가득 차오르며 나타난다
+func _show_boss_bar() -> void:
+	if room == null or room.boss_id == "" or _cleared.get(current_room_id, false):
+		return
+	_boss_root.visible = true
+	_boss_root.modulate.a = 0.0
+	var full: float = _boss_bar["fill"].size.x
+	_boss_bar["fill"].size.x = 0.0
+	_boss_bar["trail"].size.x = 0.0
+	_boss_fill_tw = _boss_root.create_tween()
+	_boss_fill_tw.set_parallel(true)
+	_boss_fill_tw.tween_property(_boss_root, "modulate:a", 1.0, 0.25)
+	_boss_fill_tw.tween_property(_boss_bar["fill"], "size:x", full, 0.7).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	_boss_fill_tw.tween_property(_boss_bar["trail"], "size:x", full, 0.7).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+
+
+# 페이즈 표시 눈금 (체력 바에서 다음 페이즈가 시작되는 자리)
+func _place_boss_ticks(phases: Array) -> void:
+	for t in _boss_bar["ticks"]:
+		t.queue_free()
+	_boss_bar["ticks"] = []
+	for th in phases:
+		var tick := ColorRect.new()
+		tick.color = Color(1.0, 0.85, 0.5, 0.9)
+		tick.position = Vector2(BOSS_BAR_W * float(th) - 1.0, -3.0)
+		tick.size = Vector2(3.0, 22.0)
+		tick.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_boss_bar["bg"].add_child(tick)
+		_boss_bar["ticks"].append(tick)
+
+
+# 보스가 분노해 다음 페이즈로 넘어갔다: 화면이 흔들리고 붉게 번쩍이며 체력 바 색이 바뀐다
+func _on_boss_phase_changed(new_phase: int) -> void:
+	_shake_camera(12.0, 0.8)
+	_boss_bar["fill"].color = Color(0.95, 0.15, 0.2) if new_phase == 2 else Color(0.75, 0.15, 0.85)
+	_boss_bar["phase"].text = "PHASE %d" % new_phase
+	var flash := ColorRect.new()
+	flash.color = Color(0.9, 0.05, 0.1, 0.35)
+	flash.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	flash.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_boss_root.get_parent().add_child(flash)
+	var tw := flash.create_tween()
+	tw.tween_property(flash, "color:a", 0.0, 0.6)
+	tw.tween_callback(flash.queue_free)
+
+
+# 화면 흔들림: strength(픽셀)에서 0으로 줄어든다
+func _shake_camera(strength: float, duration: float) -> void:
+	if cam == null:
+		return
+	var tw := create_tween()
+	tw.tween_method(_shake_step, strength, 0.0, duration)
+
+
+func _shake_step(amount: float) -> void:
+	if cam != null:
+		cam.offset = Vector2(randf_range(-amount, amount), randf_range(-amount, amount))
 
 
 func _on_boss_defeated(pos: Vector2) -> void:
@@ -569,7 +720,20 @@ func _grant_ability(id: String) -> void:
 
 
 func _on_boss_hp_changed(current: int, maximum: int) -> void:
-	_boss_bar["fill"].size.x = _boss_bar["width"] * float(current) / float(maxi(maximum, 1))
+	var w: float = _boss_bar["width"] * float(current) / float(maxi(maximum, 1))
+	if _boss_fill_tw != null and _boss_fill_tw.is_valid():
+		_boss_fill_tw.kill()   # 차오르는 중에 맞으면 바로 실제 체력으로
+		_boss_root.modulate.a = 1.0
+	_boss_bar["fill"].size.x = w
+	# 깎인 만큼은 밝은 꼬리로 잠깐 남았다가 따라 줄어든다
+	if _boss_trail_tw != null and _boss_trail_tw.is_valid():
+		_boss_trail_tw.kill()
+	if _boss_bar["trail"].size.x < w:
+		_boss_bar["trail"].size.x = w
+		return
+	_boss_trail_tw = _boss_root.create_tween()
+	_boss_trail_tw.tween_interval(0.35)
+	_boss_trail_tw.tween_property(_boss_bar["trail"], "size:x", w, 0.4).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 
 
 # 보스가 졸개를 소환한다 (너무 많으면 소환하지 않는다)
@@ -1142,14 +1306,12 @@ func _make_hud() -> void:
 	_combo_label.visible = false
 	layer.add_child(_combo_label)
 
-	# 보스 체력 바 (화면 위 가운데)
+	# 보스 체력 바 (화면 아래 가운데, 이름은 바 위 왼쪽)
 	_boss_root = Control.new()
 	_boss_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_boss_root.visible = false
 	layer.add_child(_boss_root)
-	_boss_bar = _make_bar(_boss_root, Vector2(326, 34), Color(0.7, 0.2, 0.25), 500.0)
-	_boss_bar["label"].position = Vector2(0, -24)
-	_boss_bar["label"].text = "Boss"
+	_boss_bar = _make_boss_bar(_boss_root)
 
 	# 상태창 (Tab)
 	_status_panel = ColorRect.new()
@@ -1181,6 +1343,51 @@ func _make_hud() -> void:
 	_fade.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_fade.set_anchors_preset(Control.PRESET_FULL_RECT)
 	layer.add_child(_fade)
+
+
+# 아래쪽 보스 체력 바: 테두리, 깎인 부분 꼬리(trail), 체력(fill), 이름(label), 페이즈(phase), 페이즈 눈금(ticks)
+func _make_boss_bar(parent: Control) -> Dictionary:
+	var vs := get_viewport().get_visible_rect().size
+	var bar_pos := Vector2((vs.x - BOSS_BAR_W) * 0.5, vs.y - 40.0)
+	var frame := ColorRect.new()
+	frame.color = Color(0.0, 0.0, 0.0, 0.75)
+	frame.position = bar_pos - Vector2(4, 4)
+	frame.size = Vector2(BOSS_BAR_W + 8.0, 24.0)
+	frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	parent.add_child(frame)
+	var bg := ColorRect.new()
+	bg.color = Color(0.15, 0.08, 0.12)
+	bg.position = bar_pos
+	bg.size = Vector2(BOSS_BAR_W, 16.0)
+	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	parent.add_child(bg)
+	var trail := ColorRect.new()
+	trail.color = Color(1.0, 0.85, 0.6)
+	trail.size = Vector2(BOSS_BAR_W, 16.0)
+	trail.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	bg.add_child(trail)
+	var fill := ColorRect.new()
+	fill.color = Color(0.7, 0.2, 0.25)
+	fill.size = Vector2(BOSS_BAR_W, 16.0)
+	fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	bg.add_child(fill)
+	var lab := Label.new()
+	lab.position = Vector2(0, -34)
+	lab.add_theme_font_override("font", _font)
+	lab.add_theme_font_size_override("font_size", 22)
+	lab.add_theme_color_override("font_outline_color", Color(0, 0, 0))
+	lab.add_theme_constant_override("outline_size", 6)
+	bg.add_child(lab)
+	var ph := Label.new()
+	ph.position = Vector2(BOSS_BAR_W - 120.0, -30)
+	ph.size = Vector2(120.0, 24.0)
+	ph.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	ph.add_theme_font_size_override("font_size", 16)
+	ph.add_theme_color_override("font_outline_color", Color(0, 0, 0))
+	ph.add_theme_constant_override("outline_size", 5)
+	ph.modulate = Color(1.0, 0.45, 0.4)
+	bg.add_child(ph)
+	return {"bg": bg, "fill": fill, "trail": trail, "label": lab, "phase": ph, "ticks": [], "width": BOSS_BAR_W}
 
 
 func _make_compact_hud(layer: CanvasLayer, title: String, pos: Vector2, color: Color) -> Dictionary:

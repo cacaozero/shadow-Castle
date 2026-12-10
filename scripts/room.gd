@@ -833,6 +833,8 @@ const FX_PIXEL := 2.0   # 시트 1픽셀을 화면 2픽셀로 키운다 (도트�
 const FX_SHEETS := {
 	"blink": [112, 108, 7, 42, 30, false, 56, 94],  # pickups/collect-burst
 	"boss_death": [280, 248, 9, 77, 20, false, 140, 206],  # shadow/dark-explosion
+	"boss_intro": [208, 150, 10, 115, 30, false, 104, 122],  # spawn/spawn-portal (보스 등장 균열)
+	"boss_rage": [208, 150, 7, 55, 30, false, 104, 124],  # arcane/mana-burst 핏빛 (2페이즈 돌입)
 	"enemy_death": [112, 92, 7, 49, 30, false, 56, 80],  # spawn/poof
 	"heal_aoe": [256, 136, 6, 59, 20, false, 128, 104],  # holy/heal-aoe
 	"hit_spark": [136, 80, 4, 16, 30, false, 44, 64],  # impacts/hit-spark
@@ -846,7 +848,7 @@ const FX_SHEETS := {
 	"proj_orb": [144, 60, 4, 24, 30, true, 108, 30],  # projectiles/plasma-shot
 }
 # 효과 중심이 기준점보다 얼마나 위에 있는지 (시트 픽셀). 맞은 자리 한가운데에 띄울 때 쓴다
-const FX_CENTER_UP := {"hit_spark": 20.0, "blink": 30.0, "pickup": 30.0, "enemy_death": 17.0, "parry": 30.0}
+const FX_CENTER_UP := {"boss_rage": 30.0, "hit_spark": 20.0, "blink": 30.0, "pickup": 30.0, "enemy_death": 17.0, "parry": 30.0}
 
 static var _fx_cache: Dictionary = {}
 

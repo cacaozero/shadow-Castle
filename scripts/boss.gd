@@ -8,6 +8,7 @@ signal fight_started
 signal defeated(pos: Vector2)
 signal hp_changed(current: int, maximum: int)
 signal summon(positions: Array)
+signal phase_changed(new_phase: int)   # 체력이 기준 아래로 내려가 페이즈가 올랐다 (main.gd: 화면 흔들림, 체력 바 색)
 
 const BASE_SIZE := Vector2(44, 72)
 const RoomFx := preload("res://scripts/room.gd")   # pixelfx 이펙트 재생 (fx_ 로 시작하는 함수)
@@ -37,6 +38,8 @@ const SKILL_DEFS := {
 	"chain": {"base": 26.0, "cooldown": 8.0, "windup": 0.7},        # 사슬로 끌어당긴 뒤 내려찍기
 	"gear": {"base": 26.0, "cooldown": 6.0, "windup": 0.6},         # 바닥을 구르는 톱니바퀴
 	"breath": {"base": 28.0, "cooldown": 7.0, "windup": 0.9},       # 위에서 아래로 훑는 화염 숨결
+	# --- 2페이즈 공용 ---
+	"nova": {"base": 24.0, "cooldown": 10.0, "windup": 1.0},        # 사방으로 터지는 탄 고리 2겹 (모든 보스가 2페이즈부터)
 }
 
 # 보스 정의. skills: [기술, 쓸 수 있는 최소 페이즈], phases: 체력 비율이 이 값 이하로 내려가면 다음 페이즈
@@ -46,6 +49,11 @@ const COOLDOWN_MULT := 0.7      # 기술 재사용 대기 배율 (작을수록 �
 const RECOVER_MULT := [0.7, 0.5, 0.4]   # 페이즈별 공격 후 빈틈 배율
 const PHASE_TEMPO := 0.14       # 페이즈가 오를 때마다 빨라지는 비율
 const CHAIN_CHANCE := [0.2, 0.45, 0.6] # 페이즈별로 공격 직후 바로 다음 기술을 쓸 확률
+# 보스 연출
+const INTRO_TIME := 2.4         # 등장 연출(이름 컷인) 동안 가만히 있는 시간 (실제 초)
+const RAGE_TIME := 1.3          # 2페이즈 돌입 포효 시간 (실제 초). 이 동안은 피해를 받지 않는다
+const RAGE_PUSH_RANGE := 260.0  # 포효 충격파가 플레이어를 밀어내는 거리 (보스 크기 배율을 곱한다)
+const NOVA_COUNT := 12          # 탄 고리 한 겹의 탄 개수
 
 const BOSSES := {
 	"knight": {"name": "Gatekeeper Knight", "style": "knight", "hp": 320, "tempo": 1.4, "scale": 1.0, "dmg": 1.0, "xp": 200, "walk": 90.0,
@@ -104,7 +112,7 @@ var walk_speed: float = 90.0
 var dmg_mult: float = 1.0
 var body_size: Vector2 = BASE_SIZE
 var phase: int = 1
-var state: String = "sleep"   # sleep, intro, idle, windup, active, recover, dead
+var state: String = "sleep"   # sleep, intro, idle, windup, active, recover, rage(페이즈 전환 포효), dead
 var state_time: float = 0.0
 var skill: String = ""
 var facing: int = -1
@@ -140,7 +148,8 @@ func _ready() -> void:
 	tempo = cfg["tempo"]
 	walk_speed = cfg["walk"]
 	dmg_mult = cfg["dmg"]
-	skill_list = cfg["skills"]
+	skill_list = (cfg["skills"] as Array).duplicate()
+	skill_list.append(["nova", 2])   # 2페이즈 공용 패턴
 	body_size = BASE_SIZE * float(cfg["scale"])
 	style = String(cfg.get("style", "knight"))
 	hover = float(cfg.get("hover", 0.0))
@@ -201,11 +210,20 @@ func _physics_process(delta: float) -> void:
 				state_time = 0.0
 				fight_started.emit()
 				RoomFx.sfx("boss_roar")   # 효과음 (보스가 깨어난다)
+				# 발밑에 어둠의 균열이 열린다 (pixelfx)
+				RoomFx.fx_spawn_at(get_parent(), "boss_intro", global_position + Vector2(0.0, body_size.y / 2.0 + hover), false, maxf(_s(), 1.0))
 		"intro":
 			velocity.x = 0.0
 			_face_player()
-			if state_time >= 1.5:
+			if state_time >= INTRO_TIME * tempo:
 				_to_idle()
+		"rage":
+			velocity.x = 0.0
+			if _stage == 0 and state_time >= 0.35 * tempo:
+				_stage = 1
+				_rage_blast()
+			if state_time >= RAGE_TIME * tempo:
+				_start_skill("nova")   # 포효가 끝나면 바로 2페이즈 패턴
 		"idle":
 			_state_idle()
 		"windup":
@@ -321,6 +339,9 @@ func _on_active_start() -> void:
 			_pillar_time = 0.5
 		"gear":
 			_spawn_gear()
+		"nova":
+			_stage = 0
+			_spawn_nova(0.0)
 
 
 func _state_active() -> void:
@@ -474,6 +495,13 @@ func _state_active() -> void:
 			velocity.x = 0.0
 			if state_time >= 0.2:
 				_to_recover(0.9)
+		"nova":
+			velocity.x = 0.0
+			if _stage == 0 and state_time >= 0.45:
+				_stage = 1
+				_spawn_nova(0.5)   # 두 번째 고리는 첫 고리의 틈을 메우도록 반 칸 돌려서
+			if state_time >= 0.7:
+				_to_recover(1.0)
 
 
 func _to_idle() -> void:
@@ -635,6 +663,11 @@ func _score(skill_name: String, dx: float, dy: float) -> float:
 				s += 30.0
 			elif adx < 120.0:
 				s -= 15.0
+		"nova":  # 가까이 있거나 여럿이 둘러쌀 때
+			if adx < 260.0:
+				s += 15.0
+			if get_tree().get_nodes_in_group("players").size() > 1:
+				s += 10.0
 	# 마법사는 가까워지면 순간이동으로 도망친다
 	if style == "mage" and skill_name == "teleport" and adx < 230.0:
 		s += 45.0
@@ -743,6 +776,27 @@ func _spawn_rain() -> void:
 			p.color = cfg["orb"]
 			p.life = 2.5
 			get_parent().add_child(p)
+
+
+# 2페이즈: 몸 한가운데에서 사방으로 탄이 고리 모양으로 터진다 (turn: 탄 사이 간격의 몇 칸만큼 돌릴지)
+func _spawn_nova(turn: float) -> void:
+	var step := TAU / float(NOVA_COUNT)
+	for i in range(NOVA_COUNT):
+		var dir := Vector2.RIGHT.rotated((float(i) + turn) * step)
+		_spawn_orb(dir * 30.0 * _s(), dir * 250.0 * tempo, _d(11), 12.0)
+
+
+# 페이즈 전환 포효: 가까이 있는 플레이어를 밀어낸다
+func _rage_blast() -> void:
+	_shock_timer = 0.35
+	var r := RAGE_PUSH_RANGE * _s()
+	for pl in get_tree().get_nodes_in_group("players"):
+		var off: Vector2 = pl.global_position - global_position
+		if absf(off.x) < r and absf(off.y) < r * 0.6:
+			var kdir := signf(off.x)
+			if kdir == 0.0:
+				kdir = 1.0
+			pl.take_damage(_d(8), Vector2(kdir * 520.0, -320.0))
 
 
 # 땅을 따라 양옆으로 번지는 낮은 충격파: 점프로 피한다
@@ -911,7 +965,7 @@ func take_dot(amount: int) -> void:
 
 
 func take_damage(amount: int, _knock: Vector2) -> void:
-	if state == "intro" or state == "dead":
+	if state == "intro" or state == "rage" or state == "dead":
 		return
 
 	# 방패 막기: 자세를 취하는 동안 앞에서 맞으면 피해를 받지 않고 바로 반격한다
@@ -942,9 +996,26 @@ func take_damage(amount: int, _knock: Vector2) -> void:
 		phase = new_phase
 		flash = 0.4
 		tempo = float(cfg["tempo"]) * (1.0 + PHASE_TEMPO * float(phase - 1))   # 분노: 더 빨라진다
+		if hp > 0:
+			_enter_rage()
 
 	if hp <= 0:
 		_die()
+
+
+# 페이즈 전환: 하던 기술을 끊고 멈춰 서서 포효한다 (붉은 기운이 터지고 주변을 밀어낸다)
+func _enter_rage() -> void:
+	state = "rage"
+	state_time = 0.0
+	_stage = 0
+	skill = ""
+	stance = false
+	_hit_done = false
+	_pillar_time = 0.0
+	_chain_time = 0.0
+	phase_changed.emit(phase)
+	RoomFx.sfx("boss_roar", 0.8)
+	RoomFx.fx_spawn_centered(get_parent(), "boss_rage", global_position, false, maxf(_s(), 1.0) * 1.2)
 
 
 func _die() -> void:
@@ -1043,9 +1114,16 @@ func _draw() -> void:
 					draw_line(Vector2(facing * 40.0 * s, -8.0 * s), Vector2(facing * 40.0 * s, -8.0 * s) + dir * 360.0, Color(1.0, 0.4, 0.2, pulse + 0.1), 3.0)
 			"gear":
 				draw_rect(_local_front(320.0, 30.0), Color(1.0, 0.2, 0.2, pulse))
+			"nova":
+				var oc0: Color = cfg["orb"]
+				draw_arc(Vector2.ZERO, (36.0 + 70.0 * (1.0 - clampf(state_time / maxf(_windup_dur, 0.01), 0.0, 1.0))) * s, 0.0, TAU, 32, Color(oc0.r, oc0.g, oc0.b, pulse + 0.35), 4.0)
 
 	if stance:
 		draw_arc(Vector2.ZERO, 54.0 * _s(), 0.0, TAU, 32, Color(0.4, 0.7, 1.0, 0.8), 4.0)
+	# 페이즈 전환 포효: 붉은 고리가 퍼져 나간다
+	if state == "rage" and _stage == 1:
+		var k := clampf((state_time / tempo - 0.35) / 0.5, 0.0, 1.0)
+		draw_arc(Vector2.ZERO, lerpf(30.0, RAGE_PUSH_RANGE, k) * _s(), 0.0, TAU, 40, Color(1.0, 0.25, 0.2, 0.8 * (1.0 - k)), 6.0)
 	if _shock_timer > 0.0:
 		draw_rect(Rect2(-120.0 * _s(), body_size.y / 2.0 - 20.0, 240.0 * _s(), 20.0), Color(1.0, 0.6, 0.2, 0.5))
 	# 솟아오른 기둥
@@ -1103,6 +1181,9 @@ func _update_sprite() -> void:
 			col = 1
 		"sleep":
 			col = 0
+		"rage":
+			row = 2 if _stage == 0 else 3
+			col = int(_anim * 12.0) % 2 if _stage == 0 else 1
 		_:
 			if absf(velocity.x) > 5.0:
 				row = 1
