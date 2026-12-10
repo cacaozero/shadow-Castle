@@ -619,6 +619,7 @@ var _kit: Dictionary = {}
 var _buffered_kind: String = "basic"
 var _buffered_face: int = 0   # 공격 입력 때 기억한 방향 (-1 왼쪽, 1 오른쪽, 0 없음)
 var _fx_done: bool = false
+var _melee_fx_on: bool = false   # 이번 공격의 베기 이펙트(시트)가 떴으면 _draw 의 도형 궤적은 그리지 않는다
 var _combo_timer: float = 0.0
 var _hit_list: Array = []
 var _coyote: float = 0.0
@@ -1181,6 +1182,8 @@ func _update_attack(delta: float) -> void:
 					velocity.y = minf(velocity.y, hop * AIR_HOP_MULT)
 			if data.has("proj"):
 				_spawn_proj(data["proj"], int(data["damage"]) + _power(data), false)
+			elif float(data.get("reach", 0.0)) > 0.0:
+				_spawn_melee_fx(data)   # 베기 궤적 (pixelfx)
 
 		if float(data.get("reach", 0.0)) > 0.0 and atk_time >= float(data["active_start"]) and atk_time <= float(data["active_end"]):
 			_check_hits(data)
@@ -1237,6 +1240,38 @@ func _play_swing_sfx() -> void:
 	RoomFx.sfx("swing", pitch)
 
 
+# 근접 공격 이펙트 (pixelfx 시트, room.gd FX_SHEETS). 기본 베기 / 콤보 마무리 / 올려베기 / 돌진 찌르기.
+# 플레이어에게 붙여서 앞으로 내딛는 동안 같이 움직인다. 시트가 없으면 아무것도 하지 않고 _draw 의 궤적만 보인다
+func _spawn_melee_fx(data: Dictionary) -> void:
+	var reach: float = float(data.get("reach", 52.0))
+	var id: String = "slash"
+	var mul: float = clampf((reach + 10.0) / 112.0, 0.5, 0.85)
+	var pos: Vector2 = Vector2(0.0, 28.0)   # 발밑 (몸 높이 56)
+	match atk_kind:
+		"uplift":
+			id = "slash_up"
+			pos = Vector2(0.0, 28.0 - 150.0 * mul)   # 뒤집은 시트는 기준점이 위쪽: 궤적이 발밑에서 머리 위로 올라간다
+		"thrust":
+			id = "thrust"
+			mul = clampf((reach + 30.0) / 300.0, 0.4, 0.6)
+			pos = Vector2(-facing * 10.0, 28.0)
+		_:
+			var last: bool = atk_index >= (_kit["basic"] as Array).size()
+			if char_id == "borg":
+				id = "slash_ember"
+			if last:
+				id = "slash_gold" if char_id != "borg" else "slash_ember"
+				mul *= 1.15
+	var spr: AnimatedSprite2D = RoomFx.fx_make(id, facing < 0, mul)
+	if spr == null:
+		return
+	spr.z_index = 5
+	spr.position = pos
+	add_child(spr)
+	spr.play()
+	_melee_fx_on = true
+
+
 func _start_attack(kind: String, index: int) -> void:
 	if kind == "thrust" and _tap_dir != 0:
 		facing = _tap_dir
@@ -1261,6 +1296,7 @@ func _start_attack(kind: String, index: int) -> void:
 	atk_time = 0.0
 	buffer = 0.0
 	_fx_done = false
+	_melee_fx_on = false
 	_hit_list.clear()
 	_play_swing_sfx()   # 효과음
 	if kind == "plunge":
@@ -1283,6 +1319,7 @@ func _update_plunge() -> void:
 		var rad: float = float(data["radius"])
 		_hit_list.clear()
 		var land_box := Rect2(gp + Vector2(-rad, -20.0), Vector2(rad * 2.0, 90.0))
+		RoomFx.fx_spawn_at(get_parent(), "smash", gp + Vector2(0.0, 28.0), facing < 0, clampf(rad / 130.0, 0.6, 1.0))   # 착지 충격 (pixelfx)
 		_hit_in_box(land_box, dmg, Vector2(0.0, float(data["launch"])), bool(data.get("breaker", false)), float(data["knockback"]))
 		attacking = false
 		atk_index = 0
@@ -1960,6 +1997,8 @@ func _draw() -> void:
 	var data: Dictionary = atk_data
 	var t := atk_time
 	var in_active: bool = t >= float(data["active_start"]) and t <= float(data["active_end"])
+	if _melee_fx_on and atk_kind != "plunge":
+		return   # 베기 궤적은 pixelfx 시트가 그린다
 
 	match atk_kind:
 		"uplift":

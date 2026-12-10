@@ -299,6 +299,9 @@ func _on_active_start() -> void:
 	match skill:
 		"charge":
 			velocity.x = facing * 520.0 * tempo
+			_melee_fx("slash_shadow", true)
+		"smash":
+			_melee_fx("smash_dark", false, 1.0, body_size.x / 2.0 + 30.0 * _s())
 		"leap":
 			var px: float = _player.global_position.x if _player != null else global_position.x
 			var ahead: float = maxf((px - global_position.x) * facing, 0.0)
@@ -324,6 +327,7 @@ func _on_active_start() -> void:
 			summon.emit([global_position + Vector2(-170.0, 0.0), global_position + Vector2(170.0, 0.0)])
 		"slash_dash":
 			velocity.x = facing * 820.0 * tempo
+			_melee_fx("thrust_blood", true, 0.7)
 		"dagger", "chain", "breath":
 			_stage = 0
 		"backstab":
@@ -365,6 +369,7 @@ func _state_active() -> void:
 			if state_time > 0.15 and is_on_floor():
 				velocity.x = 0.0
 				_shockwave()
+				_melee_fx("smash_dark", false, 1.0, 0.0)   # 착지 충격 (pixelfx)
 				_to_recover(0.7)
 			elif state_time > 2.0:
 				_to_recover(0.5)
@@ -394,6 +399,7 @@ func _state_active() -> void:
 			if idx != _stage:
 				_stage = idx
 				_hit_done = false
+				_melee_fx("slash_shadow", true)   # 연속 베기 한 번마다 (pixelfx)
 			velocity.x = facing * 320.0 * tempo if st < 0.15 else 0.0
 			if st >= 0.04 and st <= 0.25 and not _hit_done:
 				_try_hit(70.0 * s, 80.0 * s, _d(14), Vector2(facing * 300.0, -260.0))
@@ -431,6 +437,7 @@ func _state_active() -> void:
 					_stage = 1
 					state_time = 0.0
 					_hit_done = false
+					_melee_fx("slash_shadow", false)
 			else:
 				if state_time <= 0.18 and not _hit_done:
 					_try_hit(80.0 * s, 80.0 * s, _d(20), Vector2(facing * 300.0, -260.0))
@@ -502,6 +509,25 @@ func _state_active() -> void:
 				_spawn_nova(0.5)   # 두 번째 고리는 첫 고리의 틈을 메우도록 반 칸 돌려서
 			if state_time >= 0.7:
 				_to_recover(1.0)
+
+
+# 근접 공격 이펙트 (pixelfx 시트, room.gd FX_SHEETS). 기준점은 보스 발밑, 보는 쪽으로 뒤집는다.
+# follow 면 보스에 붙여서 돌진하는 동안 같이 움직이고, 아니면 그 자리에 남는다. ahead 는 발밑에서 앞으로 띄울 거리
+func _melee_fx(id: String, follow: bool, size_k: float = 1.0, ahead: float = -1.0) -> void:
+	var k: float = maxf(_s(), 1.0) * 0.9 * size_k
+	if ahead < 0.0:
+		ahead = -body_size.x * 0.15   # 베기는 몸 조금 뒤에서 시작해야 궤적이 몸 앞을 덮는다
+	var local: Vector2 = Vector2(facing * ahead, body_size.y / 2.0)
+	if follow:
+		var spr: AnimatedSprite2D = RoomFx.fx_make(id, facing < 0, k)
+		if spr == null:
+			return
+		spr.z_index = 5
+		spr.position = local
+		add_child(spr)
+		spr.play()
+	else:
+		RoomFx.fx_spawn_at(get_parent(), id, global_position + local, facing < 0, k)
 
 
 func _to_idle() -> void:
@@ -977,6 +1003,7 @@ func take_damage(amount: int, _knock: Vector2) -> void:
 		stance = false
 		flash = 0.1
 		RoomFx.sfx("parry", 0.8)   # 효과음 (방패에 막힘)
+		_melee_fx("slash_shadow", false)   # 막은 직후 반격 베기
 		return
 
 	hp = maxi(hp - amount, 0)

@@ -199,7 +199,10 @@ func _physics_process(delta: float) -> void:
 					var kdir := signf(pl.global_position.x - global_position.x)
 					if kdir == 0.0:
 						kdir = 1.0
+					var hp_before: int = int(pl.hp)
 					pl.take_damage(cdmg, Vector2(kdir * 300.0, -250.0))
+					if int(pl.hp) < hp_before:
+						_melee_hit_fx(pl, kdir)   # 실제로 맞았을 때만 할퀴기/베기 이펙트
 
 	move_and_slide()
 
@@ -307,6 +310,7 @@ func _special(player, delta: float) -> void:
 				if _wind <= 0.0:
 					_dash_t = 0.28
 					_dash_dir = float(facing)
+					RoomFx.fx_spawn_at(get_parent(), _melee_fx_id(), global_position + Vector2(-facing * 14.0, SIZE.y / 2.0), facing < 0, 0.6)   # 덤벼드는 순간의 궤적 (pixelfx)
 					if cfg.get("hop", false) and is_on_floor():
 						velocity.y = -300.0
 				return
@@ -330,6 +334,24 @@ func _special(player, delta: float) -> void:
 		"caster":
 			if _chasing and player != null and _tp_cd <= 0.0 and absf(dx) < 110.0:
 				_teleport_away(dx)
+
+
+# 근접 공격 이펙트 (pixelfx). 짐승 모양은 할퀴기, 나머지는 핏빛 베기
+func _melee_fx_id() -> String:
+	if shape_kind in ["ghoul", "gargoyle", "imp", "shade"]:
+		return "claw"
+	return "slash_blood"
+
+
+# 플레이어가 몸통 공격에 맞았을 때: 맞은 플레이어 쪽으로 휘두른 궤적을 띄운다
+func _melee_hit_fx(pl, kdir: float) -> void:
+	if ai == "shooter" or ai == "lobber" or ai == "caster":
+		return   # 원거리 적은 부딪혀도 베지 않는다
+	var mul: float = 0.75 if ai == "heavy" else 0.55
+	var id: String = _melee_fx_id()
+	var back: float = 30.0 if id == "claw" else 55.0
+	var at: Vector2 = pl.global_position + Vector2(-kdir * back * mul, 28.0)
+	RoomFx.fx_spawn_at(get_parent(), id, at, kdir < 0.0, mul)
 
 
 # 마법사: 플레이어가 코앞에 오면 반대쪽으로 순간이동한다
