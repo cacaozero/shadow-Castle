@@ -986,11 +986,68 @@ def zone3():   # 지하 묘지 "잠든 유적": C단조 132bpm, 엇박 베이스
 	return s
 
 
+# ---------------------------------------------------------------- 현악 리드 (2000년대 휴대기 악마성풍 오케스트라 록)
+def i_violin(f, dur):   # violin section: three bowed voices with body resonances
+	n = int(SR * (dur + 0.35))
+	y = np.zeros(n)
+	for c in (-7, 0, 7):
+		ff = lead_ff(f * 2 ** (c / 1200), n, vib=0.011, scoop=0.008)
+		y += saw_ff(ff)
+	y = filt(y, "low", 5200) * 0.5 + filt(y, "band", (380, 700)) * 0.7 + filt(y, "band", (1900, 3200)) * 0.5
+	y += 0.04 * filt(noise(n), "band", (2500, 6000))
+	return filt(y, "high", 180) * adsr(n, a=0.035, d=0.3, s=0.9, r=0.25, rel_at=dur) * 0.33
+
+
+INST.update(violin=i_violin)
+G_MINOR = {7, 9, 10, 0, 2, 3, 6, 5}
+
+
+def heroic():   # "푸른 쇠의 맹세": G단조 156bpm, 현악 16분 오스티나토 + 바이올린 리드 + 금관, 영웅적이고 급박한 성 탐험곡
+	s = Tune(156, "Gm Gm Eb D  " + "Gm F Eb D Cm Gm A D  " + "Gm F Eb D Cm Eb D D  " + "Eb F Dm Gm Cm F Bb D  " + "Eb D Cm D", seed=515)
+	INTRO, A1, A2, B, BR = R(0, 4), R(4, 12), R(12, 20), R(20, 28), R(28, 32)
+	# 쉬지 않는 현악 16분 오스티나토 (근음-근음-5도-옥타브)
+	s.arp16("stacc", R(0, 32), [0, 0, 2, 3, 0, 0, 2, 3, 0, 0, 2, 3, 1, 2, 3, 4], octave=1, gain=0.42, rev=0.2, pan=0.4)
+	# 금관 일격 (도입, 다리)
+	for b in INTRO + BR:
+		r, iv = s.ch(b)
+		for beat, ln in ((0, 0.4), (0.75, 0.4), (1.5, 1.2), (3, 0.4), (3.5, 0.4)):
+			for k, i in enumerate(iv):
+				s.play("brass", r + 12 + i, b, beat, ln, 0.5, pan=(k - 1) * 0.35, rev=0.3)
+		s.hit(p_timp(hz(r - 12)), b, 0, 0.6)
+	s.hit(p_crash(), 0, 0, 0.9)
+	s.drums(INTRO[:3], [(p_rkick, [0, 6, 8, 14], 0.85), (p_rsnare, [12], 0.6)])
+	s.drums([3], [(p_rsnare, list(range(8, 16)), 0.6), (p_rkick, [0, 6], 0.85)])
+	s.bass("rbass", R(0, 32), [(0, 0.45, "r"), (0.5, 0.45, "r"), (1, 0.45, "o"), (1.5, 0.45, "r"),
+		(2, 0.45, "r"), (2.5, 0.45, "f"), (3, 0.45, "o"), (3.5, 0.45, "f")], gain=0.9)
+	s.drums(A1 + A2, ROCK([0, 6, 8, 10], [4, 12], list(range(0, 16, 2))))
+	s.drums(B, [(p_rkick, [0, 3, 6, 8, 11, 14], 0.9), (p_rsnare, [4, 12], 0.75), (p_ride, list(range(0, 16, 2)), 0.9)])
+	s.drums(BR, [(p_rkick, list(range(16)), 0.55), (p_rsnare, [4, 12], 0.7), (p_hat, list(range(0, 16, 2)), 0.7)])
+	for b in (4, 12, 20, 28):
+		s.hit(p_crash(), b, 0, 0.8, pan=-0.3)
+	s.drums([11, 19, 27], [(lambda: p_tom(130), [12, 13], 0.7), (lambda: p_tom(95), [14, 15], 0.7)])
+	s.pads("porgan", A2 + B, octave=1, gain=0.3, rev=0.45, top=False)
+	s.chug(B, ["P", None, None, None, None, None, "P", None, None, None, None, None, None, None, None, None], gain=0.45)
+	A = "D5:.75 G5:.75 A5:.5 Bb5:1.5 A5:.5  C6:.75 Bb5:.75 A5:.5 F5:2  G5:.75 Bb5:.75 Eb6:.5 D6:1 C6:.5 Bb5:.5  A5:1.5 F#5:.5 D5:2  "
+	A1t = A + "Eb5:.5 G5:.5 C6:2 Bb5:.5 C6:.5  D6:1.5 Bb5:.5 G5:2  C#6:.75 Bb5:.75 A5:.5 G5:1 E5:1  F#5:.5 G5:.5 A5:.5 C6:.5 D6:2"
+	A2t = A + "G5:.75 C6:.75 D6:.5 Eb6:2  D6:.5 C6:.5 Bb5:.5 G5:.5 Eb6:2  D6:.25 C6:.25 Bb5:.25 A5:.25 G5:.25 F#5:.25 E5:.25 D5:.25 F#5:1 A5:1  D6:3 r:1"
+	s.line("violin", 4, A1t, gain=0.9, rev=0.35, echo=0.15)
+	s.line("violin", 12, A2t, gain=0.9, rev=0.35, pan=0.15)
+	s.line("brass", 12, A2t, gain=0.45, rev=0.35, shift=-12, pan=-0.15)
+	Bt = ("Bb4:1 Eb5:1 G5:2  A5:1.5 G5:.5 F5:1 C5:1  D5:1 F5:1 A5:2  Bb5:1.5 A5:.5 G5:2  "
+		"G5:1 C6:1 Eb6:2  D6:.5 C6:.5 A5:1 F5:2  F5:.5 G5:.5 A5:.5 Bb5:.5 D6:2  C6:1 A5:1 F#5:1 D5:1")
+	s.line("brass", 20, Bt, gain=0.55, rev=0.35, shift=-12, pan=-0.2)
+	s.line("violin", 20, Bt, gain=0.7, rev=0.35, pan=0.2, echo=0.12)
+	s.line("violin", 28, "G5:4  F#5:4  G5:2 A5:2  Bb5:1 A5:1 F#5:1 D5:1", gain=0.85, rev=0.4)
+	return s
+
+
+EXTRA = dict(heroic=heroic)   # previews not used by the game yet: render with `python3 tools/make_bgm.py <dir> heroic`
+
 TRACKS = dict(zone1=zone1, zone2=zone2, zone3=zone3, zone4=zone4, zone5=zone5, zone6=zone6, zone7=zone7, zone8=zone8,
 	hub=hub, boss=boss, boss_final=boss_final)
 
 if __name__ == "__main__":
-	for name, fn in TRACKS.items():
-		if ONLY and name not in ONLY:
+	for name, fn in list(TRACKS.items()) + list(EXTRA.items()):
+		if (ONLY and name not in ONLY) or (not ONLY and name in EXTRA):
 			continue
 		save(name, fn(), room=3.4 if name in ("zone5", "hub") else 2.6)
