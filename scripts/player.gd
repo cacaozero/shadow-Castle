@@ -815,6 +815,7 @@ func _physics_process(delta: float) -> void:
 	parry_time = maxf(parry_time - delta, 0.0)
 	guard_time = maxf(guard_time - delta, 0.0)
 	_wall_lock = maxf(_wall_lock - delta, 0.0)
+	_swamp_time = maxf(_swamp_time - delta, 0.0)
 	for k in _sp_cd.keys():
 		_sp_cd[k] = maxf(_sp_cd[k] - delta, 0.0)
 	_sub_cd = maxf(_sub_cd - delta, 0.0)
@@ -950,6 +951,8 @@ func _physics_process(delta: float) -> void:
 
 	# 점프 (누르는 동안 높이 올라가고, 일찍 떼면 낮게 뛴다)
 	var jump_mult: float = float(_kit.get("jump", 1.0))
+	if _swamp_time > 0.0:
+		jump_mult *= SWAMP_JUMP   # 독 늪에 발이 빠져 있으면 점프가 낮아진다
 	if has_input and wall_climber and not is_on_floor() and is_on_wall() and Input.is_action_just_pressed(_act_jump):
 		# 벽 점프: 벽을 박차고 반대쪽으로 뛴다 (연속으로 벽을 타고 올라갈 수 있다)
 		velocity.y = jump_velocity * 0.95 * jump_mult
@@ -987,6 +990,8 @@ func _physics_process(delta: float) -> void:
 
 	# 좌우 이동 (공격 중에는 느려지고, 공격 초반에는 바라보는 방향으로 전진한다)
 	var speed := move_speed * float(_kit.get("speed", 1.0))
+	if _swamp_time > 0.0:
+		speed *= SWAMP_SLOW   # 독 늪 안에서는 느리게 걷는다
 	if _wall_lock > 0.0:
 		pass  # 벽 점프 직후에는 잠깐 입력을 무시하고 튕겨 나간다
 	elif attacking and atk_kind != "plunge":
@@ -1748,6 +1753,35 @@ func take_damage(amount: int, knock: Vector2, magic: bool = false) -> void:
 	atk_index = 0
 	atk_kind = "basic"
 	_set_combo(0)  # 맞으면 콤보가 끊긴다
+	hp_changed.emit(hp, max_hp)
+	if hp <= 0:
+		_die()
+
+
+# ---------------------------------------------------------------- 함정: 독 늪 (room.gd 가 늪에 발이 잠긴 동안 매 프레임 부른다)
+const SWAMP_SLOW := 0.5    # 늪 안 걷는 속도 배율
+const SWAMP_JUMP := 0.8    # 늪 안 점프 힘 배율 (한 칸 깊이 늪은 빠져나올 수 있다)
+var _swamp_time: float = 0.0   # 늪에 잠겨 있는 동안 남은 시간 (느려짐)
+var _swamp_tick: float = 0.0   # 다음 늪 피해까지 남은 시간
+
+
+func touch_swamp(amount: int, tick: float) -> void:
+	if _swamp_time <= 0.0:
+		_swamp_tick = tick * 0.5   # 막 들어왔을 때는 조금 뒤에 첫 피해
+	_swamp_time = 0.12
+	_swamp_tick -= get_physics_process_delta_time()
+	if _swamp_tick > 0.0:
+		return
+	_swamp_tick = tick
+	hazard_dot(amount)
+
+
+# 지속 피해 (경직·밀려남·무적 시간 없음, 방어력 무시). 독 늪 같은 지형 피해
+func hazard_dot(amount: int) -> void:
+	if god_mode or hp <= 0 or is_down:
+		return
+	hp = maxi(hp - amount, 0)
+	RoomFx.sfx("hurt", 1.5, -12.0)
 	hp_changed.emit(hp, max_hp)
 	if hp <= 0:
 		_die()
