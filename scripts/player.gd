@@ -12,6 +12,7 @@ signal died
 signal xp_changed(level: int, current: int, needed: int)
 signal level_up(level: int)
 signal stats_changed
+signal notice(text: String)   # 화면 가운데 짧은 안내 (물약을 마셨다 등). main 이 _show_message 로 띄운다
 
 const RoomFx := preload("res://scripts/room.gd")   # pixelfx 이펙트 재생 (fx_ 로 시작하는 함수)
 
@@ -205,6 +206,58 @@ static func add_hearts(n: int) -> void:
 	HEARTS = clampi(HEARTS + n, 0, HEART_MAX)
 
 
+# ---------------------------------------------------------------- 소모품 (회복 물약 등) / 최대치 증가 (생명·마나의 결정)
+# 물약 주머니는 하트처럼 파티 공용 (static). 사용 R (P2 ', 패드 LT), 고르기 F (P2 \, 패드 L3)
+# hp/mp: 최대치의 비율만큼 회복 (최소 *_min), cure: 상태 이상 치료, revive: 쓰러질 때 저절로 쓰여 되살아남
+# fx: 마실 때 이펙트 (room.gd FX_SHEETS), icon: 떨어진 물약 이펙트 시트
+const CONSUMABLES := {
+	"potion": {"name": "회복 물약", "hp": 0.35, "hp_min": 40, "price": 50, "max": 9, "fx": "use_hp", "icon": "item_potion",
+		"desc": "체력을 35% 회복합니다 (최소 40)"},
+	"hi_potion": {"name": "고급 회복 물약", "hp": 0.75, "hp_min": 100, "price": 160, "max": 9, "fx": "use_hp", "icon": "item_hi_potion",
+		"desc": "체력을 75% 회복합니다 (최소 100)"},
+	"ether": {"name": "마나 물약", "mp": 0.5, "mp_min": 25, "price": 70, "max": 9, "fx": "use_mp", "icon": "item_ether",
+		"desc": "마나를 50% 회복합니다 (최소 25)"},
+	"antidote": {"name": "해독제", "cure": "poison", "price": 30, "max": 9, "fx": "use_cure", "icon": "item_antidote",
+		"desc": "독을 치료합니다"},
+	"elixir": {"name": "부활의 영약", "revive": 0.5, "price": 600, "max": 3, "fx": "revive", "icon": "item_elixir",
+		"desc": "쓰러지는 순간 저절로 쓰여 체력 50%로 되살아납니다"},
+}
+const POUCH_ORDER := ["potion", "hi_potion", "ether", "antidote", "elixir"]
+const POUCH_START := {"potion": 2}
+const ITEM_USE_CD := 0.6            # 물약을 연달아 마실 수 없게
+static var POUCH: Dictionary = POUCH_START.duplicate()   # 소모품 번호 -> 개수 (새 게임 때 main 이 reset_pouch 로 되돌린다)
+
+# 생명의 결정(hp_up) / 마나의 결정(mp_up): 숨은 곳에 놓인 영구 최대치 증가. 파티 공용, 모든 캐릭터에 적용
+const MAX_UP := {"hp_up": {"name": "생명의 결정", "stat": "hp", "amount": 20, "icon": "vessel_hp"},
+	"mp_up": {"name": "마나의 결정", "stat": "mp", "amount": 10, "icon": "vessel_mp"}}
+static var MAX_UPS: Dictionary = {"hp": 0, "mp": 0}   # 지금까지 먹은 개수
+
+
+static func reset_pouch() -> void:
+	POUCH = POUCH_START.duplicate()
+	MAX_UPS = {"hp": 0, "mp": 0}
+
+
+static func pouch_count(id: String) -> int:
+	return int(POUCH.get(id, 0))
+
+
+# 주머니에 넣는다. 가득 차서 못 넣으면 false
+static func pouch_add(id: String, n: int = 1) -> bool:
+	if not CONSUMABLES.has(id):
+		return false
+	var cap: int = int(CONSUMABLES[id]["max"])
+	if pouch_count(id) >= cap:
+		return false
+	POUCH[id] = mini(pouch_count(id) + n, cap)
+	return true
+
+
+static func max_up_bonus(stat: String) -> int:
+	var per: int = int(MAX_UP["hp_up"]["amount"]) if stat == "hp" else int(MAX_UP["mp_up"]["amount"])
+	return int(MAX_UPS.get(stat, 0)) * per
+
+
 # 지금 쓰는 원거리 공격의 번호: 장비에 "ranged"가 있으면 그것, 없으면 캐릭터 기본
 static func ranged_id_for(char_id: String, gear: Dictionary) -> String:
 	for key in EQUIP_KEYS:
@@ -342,6 +395,8 @@ static func stats_for(char_id: String, level: int, gear: Dictionary) -> Dictiona
 	out["max_hp"] = int(round(float(BASE_HP + (level - 1) * 12) * float(kit.get("hp", 1.0)))) + int(tot["hp"])
 	out["max_mp"] = int(round(float(BASE_MP + (level - 1) * 4) * float(kit.get("mp", 1.0)))) + int(tot["mp"]) \
 		+ int(floor(float(s["int"]) * 0.5))
+	out["max_hp"] = int(out["max_hp"]) + max_up_bonus("hp")   # 생명/마나의 결정
+	out["max_mp"] = int(out["max_mp"]) + max_up_bonus("mp")
 	out["luck"] = int(s["lck"])
 	out["crit"] = minf(0.3, float(s["lck"]) * 0.004)
 	return out
@@ -407,10 +462,11 @@ static func rarity_color(id: String) -> Color:
 # 플레이어별 키 설정 (3, 4번은 게임패드 전용)
 const KEYS := {
 	1: {"left": KEY_A, "right": KEY_D, "jump": KEY_SPACE, "attack": KEY_J,
-		"interact": KEY_E, "up": KEY_W, "down": KEY_S, "dodge": KEY_SHIFT, "skill": KEY_K, "switch": KEY_Q, "sub": KEY_L},
+		"interact": KEY_E, "up": KEY_W, "down": KEY_S, "dodge": KEY_SHIFT, "skill": KEY_K, "switch": KEY_Q, "sub": KEY_L,
+		"item": KEY_R, "item_next": KEY_F},
 	2: {"left": KEY_LEFT, "right": KEY_RIGHT, "jump": KEY_CTRL, "attack": KEY_PERIOD,
 		"interact": KEY_ENTER, "up": KEY_UP, "down": KEY_DOWN, "dodge": KEY_SLASH, "skill": KEY_COMMA,
-		"switch": KEY_BRACKETRIGHT, "sub": KEY_SEMICOLON},
+		"switch": KEY_BRACKETRIGHT, "sub": KEY_SEMICOLON, "item": KEY_APOSTROPHE, "item_next": KEY_BACKSLASH},
 }
 # 게임패드: 1번 = 패드 0, 2번 = 패드 1, 3번 = 패드 2, 4번 = 패드 3
 # A 점프, X 공격, B 회피, Y 특수기(K), RB 저장/상호작용, LB 캐릭터 교체, 십자키/왼쪽 스틱 이동 (위/아래 = W/S)
@@ -657,6 +713,10 @@ var _act_skill: StringName
 var _act_switch: StringName
 var _act_sub: StringName      # 서브웨폰 (P1 L, P2 ;, 패드 RT)
 var _sub_cd: float = 0.0      # 서브웨폰 재사용 대기
+var _act_item: StringName     # 소모품 사용 (P1 R, P2 ', 패드 LT)
+var _act_item_next: StringName   # 소모품 고르기 (P1 F, P2 \, 패드 L3)
+var _item_cd: float = 0.0
+var pouch_sel: String = "potion"   # 이 플레이어가 고른 소모품 (HUD 에 보인다)
 static var _reg_done: Dictionary = {}  # 입력 등록이 끝난 플레이어 번호
 # 테스트용 무적 (F4로 켜고 끔). 모든 플레이어에게 함께 적용된다
 const GOD_KEY: Key = KEY_F4
@@ -677,6 +737,8 @@ func _ready() -> void:
 	_act_skill = StringName("p%d_skill" % player_id)
 	_act_switch = StringName("p%d_switch" % player_id)
 	_act_sub = StringName("p%d_sub" % player_id)
+	_act_item = StringName("p%d_item" % player_id)
+	_act_item_next = StringName("p%d_item_next" % player_id)
 	_register_actions()
 
 	add_to_group("players")
@@ -748,6 +810,8 @@ func _register_actions() -> void:
 		_add_key_action(_act_skill, keys["skill"])
 		_add_key_action(_act_switch, keys["switch"])
 		_add_key_action(_act_sub, keys["sub"])
+		_add_key_action(_act_item, keys["item"])
+		_add_key_action(_act_item_next, keys["item_next"])
 	# 1번 플레이어는 마우스 왼쪽 클릭으로도 공격
 	if player_id == 1:
 		var mev := InputEventMouseButton.new()
@@ -771,6 +835,8 @@ func _register_actions() -> void:
 	_pad_axis(_act_up, dev, JOY_AXIS_LEFT_Y, -1.0)
 	_pad_axis(_act_down, dev, JOY_AXIS_LEFT_Y, 1.0)
 	_pad_axis(_act_sub, dev, JOY_AXIS_TRIGGER_RIGHT, 1.0)   # 서브웨폰: RT
+	_pad_axis(_act_item, dev, JOY_AXIS_TRIGGER_LEFT, 1.0)   # 소모품 사용: LT
+	_pad_button(_act_item_next, dev, JOY_BUTTON_LEFT_STICK)   # 소모품 고르기: L3
 
 
 func _pad_button(action: StringName, dev: int, button: int) -> void:
@@ -818,6 +884,7 @@ func _physics_process(delta: float) -> void:
 	for k in _sp_cd.keys():
 		_sp_cd[k] = maxf(_sp_cd[k] - delta, 0.0)
 	_sub_cd = maxf(_sub_cd - delta, 0.0)
+	_item_cd = maxf(_item_cd - delta, 0.0)
 
 	if dodge_time > 0.0:
 		modulate.a = 0.45
@@ -947,6 +1014,12 @@ func _physics_process(delta: float) -> void:
 	# 서브웨폰: L (P2 ;, 패드 RT). 마나 대신 하트를 쓴다
 	if has_input and InputMap.has_action(_act_sub) and Input.is_action_just_pressed(_act_sub):
 		_try_subweapon()
+
+	# 소모품: R 사용 / F 고르기 (P2 ' / \, 패드 LT / L3)
+	if has_input and InputMap.has_action(_act_item_next) and Input.is_action_just_pressed(_act_item_next):
+		cycle_pouch()
+	if has_input and InputMap.has_action(_act_item) and Input.is_action_just_pressed(_act_item):
+		use_selected_item()
 
 	# 점프 (누르는 동안 높이 올라가고, 일찍 떼면 낮게 뛴다)
 	var jump_mult: float = float(_kit.get("jump", 1.0))
@@ -1477,6 +1550,89 @@ func _try_subweapon() -> void:
 	_spawn_proj(sw, dmg, true)
 
 
+# ---------------------------------------------------------------- 소모품 사용
+# 다음 소모품으로 (부활의 영약은 저절로 쓰이므로 고르지 않는다). 가진 것만 돌아가며 고른다
+func cycle_pouch() -> void:
+	var order: Array = []
+	for id in POUCH_ORDER:
+		if String(id) != "elixir" and pouch_count(String(id)) > 0:
+			order.append(String(id))
+	if order.is_empty():
+		RoomFx.sfx("ui_move", 0.7, -6.0)
+		notice.emit("물약이 없습니다  (휴식처 상인에게서 살 수 있습니다)")
+		return
+	var i: int = order.find(pouch_sel)
+	pouch_sel = String(order[(i + 1) % order.size()])
+	RoomFx.sfx("ui_move")   # 효과음
+	notice.emit("%s  x%d" % [String(CONSUMABLES[pouch_sel]["name"]), pouch_count(pouch_sel)])
+
+
+# 고른 소모품을 쓴다. 고른 것이 다 떨어졌으면 가진 것 중 처음 것을 쓴다
+func use_selected_item() -> void:
+	if is_down or stun > 0.0 or _item_cd > 0.0:
+		return
+	if pouch_count(pouch_sel) <= 0 or pouch_sel == "elixir":
+		for id in POUCH_ORDER:
+			if String(id) != "elixir" and pouch_count(String(id)) > 0:
+				pouch_sel = String(id)
+				break
+	if pouch_count(pouch_sel) <= 0 or pouch_sel == "elixir":
+		RoomFx.sfx("ui_move", 0.7, -6.0)   # 없음
+		return
+	if apply_consumable(pouch_sel):
+		POUCH[pouch_sel] = pouch_count(pouch_sel) - 1
+		_item_cd = ITEM_USE_CD
+
+
+# 소모품 효과를 낸다 (주머니 개수는 건드리지 않는다). 쓸 필요가 없으면 false (체력이 가득 등)
+func apply_consumable(id: String) -> bool:
+	if not CONSUMABLES.has(id) or is_down:
+		return false
+	var c: Dictionary = CONSUMABLES[id]
+	var cname: String = String(c["name"])
+	if c.has("hp"):
+		if hp >= max_hp:
+			notice.emit("체력이 가득 찼습니다")
+			return false
+		var amt: int = maxi(int(round(float(max_hp) * float(c["hp"]))), int(c.get("hp_min", 0)))
+		heal(amt)
+		notice.emit("%s  HP +%d" % [cname, amt])
+	elif c.has("mp"):
+		if mp >= max_mp:
+			notice.emit("마나가 가득 찼습니다")
+			return false
+		var amt2: int = maxi(int(round(float(max_mp) * float(c["mp"]))), int(c.get("mp_min", 0)))
+		mp = mini(mp + amt2, max_mp)
+		mp_changed.emit(mp, max_mp)
+		notice.emit("%s  MP +%d" % [cname, amt2])
+	elif c.has("cure"):
+		# 상태 이상 훅: 상태 이상 기능이 has_status(종류) -> bool, cure_status(종류) 를 만들면 그대로 이어진다
+		var kind: String = String(c["cure"])
+		if not has_method("cure_status") or (has_method("has_status") and not bool(call("has_status", kind))):
+			notice.emit("지금은 독에 걸리지 않았습니다")
+			return false
+		call("cure_status", kind)
+		notice.emit("%s  독이 사라졌다" % cname)
+	else:
+		return false
+	RoomFx.sfx("heal", 1.1)   # 효과음
+	RoomFx.fx_spawn_at(get_parent(), String(c["fx"]), global_position + Vector2(0.0, 28.0))   # 발밑에서 피어오르는 빛 (pixelfx holy/heal)
+	return true
+
+
+# 생명/마나의 결정을 먹었을 때 (main 이 MAX_UPS 를 올린 뒤 파티 모두에게 부른다): 늘어난 만큼 채워 준다
+func on_max_up(stat: String, amount: int) -> void:
+	recalc_stats()
+	if is_down:
+		return
+	if stat == "hp":
+		heal(amount)
+	else:
+		mp = mini(mp + amount, max_mp)
+		mp_changed.emit(mp, max_mp)
+	RoomFx.fx_spawn_at(get_parent(), "level_up", global_position + Vector2(0.0, 28.0))
+
+
 # 탄 발사. special이면 sp 딕셔너리(damage는 이미 계산됨), 기본 공격이면 proj 딕셔너리를 쓴다.
 func _spawn_proj(p: Dictionary, dmg: int, special: bool) -> void:
 	_shoot_pose = 0.25
@@ -1764,6 +1920,17 @@ func _do_parry() -> void:
 
 
 func _die() -> void:
+	# 부활의 영약이 있으면 쓰러지는 대신 그 자리에서 되살아난다
+	if pouch_count("elixir") > 0 and not is_down:
+		POUCH["elixir"] = pouch_count("elixir") - 1
+		hp = maxi(int(float(max_hp) * float(CONSUMABLES["elixir"]["revive"])), 1)
+		invincible = 2.5
+		stun = 0.0
+		hp_changed.emit(hp, max_hp)
+		RoomFx.sfx("level_up", 1.2)   # 효과음
+		RoomFx.fx_spawn_at(get_parent(), "revive", global_position + Vector2(0.0, 28.0))   # 빛기둥과 날개 (pixelfx holy/resurrection)
+		notice.emit("부활의 영약!  다시 일어섰다  (남은 %d)" % pouch_count("elixir"))
+		return
 	RoomFx.sfx("player_die")   # 효과음
 	# 부활 처리는 메인(마지막 세이브 위치)에서 한다
 	died.emit()
