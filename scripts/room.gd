@@ -22,6 +22,37 @@ const PALETTES := [
 	{"bg": Color(0.04, 0.03, 0.07), "pillar": Color(0.07, 0.05, 0.11), "tile": Color(0.16, 0.12, 0.22), "edge": Color(0.34, 0.24, 0.48), "line": Color(0.08, 0.06, 0.12)},
 ]
 
+# ---------------------------------------------------------------- 구역별 도트 그림 (tools/make_tiles.py 로 만든다)
+# 벽 타일: assets/tiles/zone<N>.png (32px 칸, 0행 벽 무늬 8가지, 1행 윗면/아랫면/왼쪽/오른쪽 테두리)
+# 배경: assets/bg/zone<N>_far.png (하늘·달·먼 성) 과 zone<N>_mid.png (성 안쪽 벽, 창은 투명). 2배로 키워 그린다
+# 파일이 없으면 예전처럼 PALETTES 색 도형으로 그린다. 9구역 이상(새 구역)은 1~8구역 그림을 돌려 쓴다
+const TILE_ART_DIR := "res://assets/tiles/"
+const BG_ART_DIR := "res://assets/bg/"
+const ART_ZONES := 8
+const WALL_PICK := [0, 1, 2, 3, 4, 0, 1, 2, 3, 4, 0, 1, 5, 6, 7, 2]   # 벽 무늬 고르기 (5~7 특별 무늬는 가끔)
+const WALL_DEEP_MOD := Color(0.78, 0.78, 0.84)   # 사방이 벽인 깊은 칸은 조금 어둡게 (테두리 벽이 도드라지게)
+const BG_FAR_SCROLL := 0.1    # 먼 배경이 카메라를 따라 움직이는 정도 (0 = 화면에 붙음, 1 = 벽과 같이 움직임)
+const BG_MID_SCROLL := 0.5
+# mid 배경 그림 위 촛대 자리 (그림 좌표, tools/make_tiles.py 가 출력하는 값과 같아야 한다)
+const BG_FLAMES := {
+	1: [Vector2(69, 200), Vector2(187, 200)],
+	2: [Vector2(40, 252), Vector2(50, 252), Vector2(60, 252), Vector2(196, 252), Vector2(206, 252), Vector2(216, 252)],
+	3: [Vector2(30, 230), Vector2(158, 230)],
+	4: [Vector2(112, 250)],
+	5: [Vector2(96, 110), Vector2(224, 110)],
+	6: [Vector2(125, 230)],
+	7: [Vector2(49, 230), Vector2(113, 230)],
+	8: [Vector2(54, 242), Vector2(64, 242), Vector2(74, 242), Vector2(182, 242), Vector2(192, 242), Vector2(202, 242)],
+}
+# 배경 불꽃 pixelfx 시트 (없는 구역은 candle). 부술 수 있는 촛대보다 작고 어둡게 그려서 배경인 걸 알 수 있게
+const BG_FLAME_ID := {3: "bg_wisp", 5: "bg_arcane", 7: "bg_brazier"}
+const BG_FLAME_SIZE := {"candle": 0.35, "bg_arcane": 0.35, "bg_wisp": 0.3, "bg_brazier": 0.4}
+const BG_FLAME_GLOW := {"candle": Color(1.0, 0.7, 0.35), "bg_arcane": Color(0.7, 0.45, 1.0), "bg_wisp": Color(0.45, 1.0, 0.55), "bg_brazier": Color(1.0, 0.55, 0.2)}
+static var _art_cache: Dictionary = {}
+var _wall_tex: Texture2D = null
+var _wall_art: Dictionary = {}     # 칸 -> [무늬, 윗면, 아랫면, 왼쪽, 오른쪽, 깊은 칸] (벽이 부서지거나 드러나면 비운다)
+var _bg_ready: bool = false
+
 var room_id: String = ""
 var display_name: String = ""
 var map: Array = []
@@ -119,6 +150,7 @@ func _ready() -> void:
 	width_px = float(cols * TILE)
 	height_px = float(rows * TILE)
 	_parse()
+	_setup_art()
 	_build_collision()
 	_build_platforms()
 	_build_stairs()
@@ -399,6 +431,8 @@ func _build_breakables() -> void:
 		wall.line_col = pal["line"]
 		wall.edge_col = pal["edge"]
 		wall.top_edge = not _looks_solid(t.x, t.y - 1)
+		wall.room = self
+		wall.tile = t
 		wall.broken.connect(_on_wall_broken.bind(t))
 		add_child(wall)
 
@@ -415,7 +449,11 @@ func _on_wall_broken(key: String, tile: Vector2i) -> void:
 		var n: Vector2i = tile + o
 		if _cover_tiles.has(n):
 			_reveal_fake(n)
+	_wall_art.clear()
 	queue_redraw()
+	if _cover_node != null:
+		_cover_node.queue_redraw()
+	_redraw_breakables()
 	wall_broken.emit(key)
 
 
@@ -585,15 +623,214 @@ func _looks_solid(c: int, r: int) -> bool:
 
 # 덮개 노드가 부른다: 아직 안 드러난 가짜 벽/숨은 구멍을 진짜 벽과 똑같이 그린다
 func draw_fake_cover(canvas: CanvasItem) -> void:
-	var pal: Dictionary = PALETTES[clampi(zone - 1, 0, PALETTES.size() - 1)]
 	for t in fake_tiles:
 		if bool(fake_tiles[t]):
 			continue
-		var rect: Rect2 = Rect2(t.x * TILE, t.y * TILE, TILE, TILE)
-		canvas.draw_rect(rect, pal["tile"])
+		draw_wall_tile(canvas, t.x, t.y, Vector2(t.x * TILE, t.y * TILE))
+
+
+# ---------------------------------------------------------------- 구역별 도트 그림
+# 새 구역(9 이상)은 1~8구역 그림을 차례로 돌려 쓴다
+func art_zone() -> int:
+	return posmod(maxi(zone, 1) - 1, ART_ZONES) + 1
+
+
+static func _art_tex(path: String) -> Texture2D:
+	if _art_cache.has(path):
+		return _art_cache[path]
+	var tex: Texture2D = null
+	if ResourceLoader.exists(path):
+		tex = load(path)
+	_art_cache[path] = tex
+	return tex
+
+
+func has_wall_art() -> bool:
+	return _wall_tex != null
+
+
+func _setup_art() -> void:
+	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST   # 도트가 번지지 않게 (방의 자식도 따른다)
+	var z: int = art_zone()
+	_wall_tex = _art_tex(TILE_ART_DIR + "zone%d.png" % z)
+	var far_tex: Texture2D = _art_tex(BG_ART_DIR + "zone%d_far.png" % z)
+	var mid_tex: Texture2D = _art_tex(BG_ART_DIR + "zone%d_mid.png" % z)
+	if far_tex == null or mid_tex == null:
+		return
+	_bg_ready = true
+	var far := BgLayer.new()
+	far.room = self
+	far.tex = far_tex
+	far.scroll = BG_FAR_SCROLL
+	far.z_index = -20
+	add_child(far)
+	var mid := BgLayer.new()
+	mid.room = self
+	mid.tex = mid_tex
+	mid.scroll = BG_MID_SCROLL
+	mid.z_index = -10
+	add_child(mid)
+	# 촛대 불꽃 (pixelfx 시트). mid 그림 한 장 너비마다 되풀이된다
+	var fid: String = String(BG_FLAME_ID.get(z, "candle"))
+	var spots: Array = BG_FLAMES.get(z, [])
+	if spots.is_empty() or fx_frames(fid) == null:
+		return
+	mid.glow = BG_FLAME_GLOW.get(fid, Color(1.0, 0.7, 0.35))
+	var copies: int = int(ceil(width_px / 2.0 / float(mid_tex.get_width()))) + 2
+	var n: int = 0
+	for b in spots:
+		for k in range(copies):
+			var spr: AnimatedSprite2D = fx_make(fid, false, float(BG_FLAME_SIZE.get(fid, 0.35)))
+			if spr == null:
+				return
+			spr.modulate = Color(0.85, 0.85, 0.85)
+			mid.add_child(spr)
+			spr.play()
+			spr.frame = (n * 7) % 30
+			mid.flames.append({"spr": spr, "base": b, "k": k})
+			n += 1
+
+
+# 벽 한 칸을 그린다. 진짜 벽, 가짜 벽 덮개, 부서지는 벽이 모두 이 함수를 써서 똑같이 보인다.
+# 다른 스레드에서 새 벽 문자를 만들어도 이 함수로 그리면 구역 기본 타일로 보인다.
+# at = canvas 좌표에서 칸의 왼쪽 위, alpha = 드러난 가짜 벽처럼 흐리게 그릴 때
+func draw_wall_tile(canvas: CanvasItem, c: int, r: int, at: Vector2, alpha: float = 1.0) -> void:
+	if _wall_tex == null:
+		var pal: Dictionary = PALETTES[clampi(zone - 1, 0, PALETTES.size() - 1)]
+		var rect := Rect2(at, Vector2(TILE, TILE))
+		var tc: Color = pal["tile"]
+		canvas.draw_rect(rect, Color(tc.r, tc.g, tc.b, alpha))
+		if alpha < 1.0:
+			return
 		canvas.draw_rect(rect, pal["line"], false, 1.0)
-		if not _looks_solid(t.x, t.y - 1):
-			canvas.draw_rect(Rect2(t.x * TILE, t.y * TILE, TILE, 4), pal["edge"])
+		if not _looks_solid(c, r - 1):
+			canvas.draw_rect(Rect2(at.x, at.y, TILE, 4), pal["edge"])
+		return
+	var t := Vector2i(c, r)
+	var info: Array = _wall_art.get(t, [])
+	if info.is_empty():
+		info = _wall_art_info(c, r)
+		_wall_art[t] = info
+	var dst := Rect2(at, Vector2(TILE, TILE))
+	var mod: Color = WALL_DEEP_MOD if bool(info[5]) else Color(1, 1, 1)
+	mod.a = alpha
+	canvas.draw_texture_rect_region(_wall_tex, dst, Rect2(float(int(info[0]) * TILE), 0.0, TILE, TILE), mod)
+	var om := Color(1, 1, 1, alpha)
+	if int(info[3]) >= 0:
+		canvas.draw_texture_rect_region(_wall_tex, dst, Rect2(6.0 * TILE, TILE, TILE, TILE), om)
+	if int(info[4]) >= 0:
+		canvas.draw_texture_rect_region(_wall_tex, dst, Rect2(7.0 * TILE, TILE, TILE, TILE), om)
+	if int(info[2]) >= 0:
+		canvas.draw_texture_rect_region(_wall_tex, dst, Rect2(float(4 + int(info[2])) * TILE, TILE, TILE, TILE), om)
+	if int(info[1]) >= 0:
+		canvas.draw_texture_rect_region(_wall_tex, dst, Rect2(float(int(info[1])) * TILE, TILE, TILE, TILE), om)
+
+
+# 무늬 번호와 테두리 (-1 = 그리지 않음). 칸 자리로만 정하므로 가짜 벽도 진짜 벽과 같은 무늬가 나온다
+func _wall_art_info(c: int, r: int) -> Array:
+	var h: int = ((c * 73856093) ^ (r * 19349663)) & 0x7fffffff
+	var up: bool = _art_solid(c, r - 1)
+	var down: bool = _art_solid(c, r + 1)
+	var left: bool = _art_solid(c - 1, r)
+	var right: bool = _art_solid(c + 1, r)
+	var deep: bool = (up and down and left and right
+		and _art_solid(c - 1, r - 1) and _art_solid(c + 1, r - 1)
+		and _art_solid(c - 1, r + 1) and _art_solid(c + 1, r + 1))
+	return [
+		int(WALL_PICK[h % WALL_PICK.size()]),
+		-1 if up else (h >> 3) % 4,
+		-1 if down else h % 2,
+		-1 if left else 0,
+		-1 if right else 0,
+		deep,
+	]
+
+
+# 그림에서 벽으로 볼 칸 (방 밖은 벽으로 본다: 바깥 테두리에 윤곽을 그리지 않게)
+func _art_solid(c: int, r: int) -> bool:
+	if r < 0 or r >= map.size() or c < 0 or c >= (map[r] as String).length():
+		return true
+	return _looks_solid(c, r)
+
+
+func _redraw_breakables() -> void:
+	for ch in get_children():
+		if ch is Breakable:
+			ch.queue_redraw()
+
+
+# 패럴랙스 배경 한 장. 카메라가 움직이면 scroll 비율만큼만 따라 움직인다 (방 크기만큼만 그린다)
+class BgLayer extends Node2D:
+	var room = null              # 방 (room.gd)
+	var tex: Texture2D = null
+	var scroll: float = 0.5
+	var flames: Array = []       # {spr, base(그림 좌표), k(몇 번째 되풀이)}
+	var glow: Color = Color(1.0, 0.7, 0.35)
+	var _src: Vector2 = Vector2(-99999.0, -99999.0)
+
+	func _ready() -> void:
+		texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+
+	func _process(_delta: float) -> void:
+		if room == null or tex == null:
+			return
+		var d := Vector2.ZERO
+		var cam: Camera2D = get_viewport().get_camera_2d()
+		if cam != null:
+			d = room.to_local(cam.get_screen_center_position()) - Vector2(room.width_px, room.height_px) * 0.5
+		var tw: float = float(tex.get_width())
+		var th: float = float(tex.get_height())
+		var view_h: float = room.height_px / 2.0
+		var slack: float = maxf(th - view_h, 0.0)
+		var sx: float = fposmod(-d.x * (1.0 - scroll) / 2.0, tw)
+		var sy: float = clampf(slack * 0.5 - d.y * (1.0 - scroll) * 0.15, 0.0, slack)
+		var src := Vector2(floorf(sx), floorf(sy))
+		if src == _src:
+			return
+		_src = src
+		_place_flames(tw)
+		queue_redraw()
+
+	func _place_flames(tw: float) -> void:
+		for f in flames:
+			var spr: AnimatedSprite2D = f["spr"]
+			var b: Vector2 = f["base"]
+			var x: float = (b.x + float(int(f["k"])) * tw - _src.x) * 2.0
+			var y: float = (b.y - _src.y) * 2.0
+			spr.position = Vector2(x, y)
+			spr.visible = x > -16.0 and x < room.width_px + 16.0 and y > 0.0 and y < room.height_px
+
+	func _draw() -> void:
+		if room == null or tex == null or _src.x < -9999.0:
+			return
+		var w: float = room.width_px
+		var h: float = room.height_px
+		var tw: float = float(tex.get_width())
+		var th: float = float(tex.get_height())
+		# 그림 한 장을 이어 붙여 방 크기만큼 채운다 (방 밖으로는 그리지 않는다)
+		var y_art: float = _src.y
+		var dy: float = 0.0
+		while dy < h - 0.5:
+			var v0: float = fposmod(y_art, th)
+			var seg_h: float = minf(th - v0, (h - dy) / 2.0)
+			var x_art: float = _src.x
+			var dx: float = 0.0
+			while dx < w - 0.5:
+				var u0: float = fposmod(x_art, tw)
+				var seg_w: float = minf(tw - u0, (w - dx) / 2.0)
+				draw_texture_rect_region(tex, Rect2(dx, dy, seg_w * 2.0, seg_h * 2.0), Rect2(u0, v0, seg_w, seg_h))
+				dx += seg_w * 2.0
+				x_art += seg_w
+			dy += seg_h * 2.0
+			y_art += seg_h
+		# 불꽃 둘레의 은은한 빛 (불꽃 시트는 자식이라 이 위에 그려진다)
+		for f in flames:
+			var spr: AnimatedSprite2D = f["spr"]
+			if not spr.visible:
+				continue
+			var p: Vector2 = spr.position + Vector2(0.0, -14.0)
+			draw_circle(p, 34.0, Color(glow.r, glow.g, glow.b, 0.04))
+			draw_circle(p, 20.0, Color(glow.r, glow.g, glow.b, 0.06))
 
 
 func _add_block(rect: Rect2) -> void:
@@ -611,10 +848,11 @@ func _draw() -> void:
 	var cols: int = (map[0] as String).length()
 	var pal: Dictionary = PALETTES[clampi(zone - 1, 0, PALETTES.size() - 1)]
 
-	# 배경
-	draw_rect(Rect2(0, 0, width_px, height_px), pal["bg"])
-	for x in range(2, cols, 10):
-		draw_rect(Rect2(x * TILE, 0, 24, height_px), pal["pillar"])
+	# 배경 (도트 배경이 있으면 BgLayer 자식 노드가 이 뒤에 그린다)
+	if not _bg_ready:
+		draw_rect(Rect2(0, 0, width_px, height_px), pal["bg"])
+		for x in range(2, cols, 10):
+			draw_rect(Rect2(x * TILE, 0, 24, height_px), pal["pillar"])
 	if boss_id != "":
 		_draw_boss_decor(pal)
 
@@ -626,16 +864,11 @@ func _draw() -> void:
 			if line[c] == "f":
 				# 가짜 벽: 드러나기 전에는 진짜 벽과 똑같이 보이고, 드러나면 희미한 윤곽만 남는다
 				if bool(fake_tiles.get(Vector2i(c, r), false)):
-					draw_rect(Rect2(c * TILE, r * TILE, TILE, TILE), Color(pal["tile"].r, pal["tile"].g, pal["tile"].b, 0.22))
+					draw_wall_tile(self, c, r, Vector2(c * TILE, r * TILE), 0.22)
 				else:
 					wall_ch = true
 			if wall_ch:
-				var rect := Rect2(c * TILE, r * TILE, TILE, TILE)
-				draw_rect(rect, pal["tile"])
-				draw_rect(rect, pal["line"], false, 1.0)
-				var above_empty: bool = not _looks_solid(c, r - 1)
-				if above_empty:
-					draw_rect(Rect2(c * TILE, r * TILE, TILE, 4), pal["edge"])
+				draw_wall_tile(self, c, r, Vector2(c * TILE, r * TILE))
 
 	_draw_platforms(pal)
 	_draw_stairs(pal)
@@ -783,9 +1016,11 @@ func _reveal_fake(start: Vector2i) -> void:
 				bottom = t
 		var foot := Vector2(start.x * TILE + TILE / 2.0, (bottom.y + 1) * TILE)
 		fx_spawn_at(self, "wall_crumble", to_global(foot), false, 0.35)
+	_wall_art.clear()
 	queue_redraw()
 	if _cover_node != null:
 		_cover_node.queue_redraw()
+	_redraw_breakables()
 
 
 # 아직 안 드러난 가짜 벽을 사람·상자보다 위에 덮어 그리는 노드
@@ -808,6 +1043,8 @@ class Breakable extends StaticBody2D:
 	var line_col: Color = Color(0.2, 0.14, 0.12)
 	var edge_col: Color = Color(0.5, 0.4, 0.35)
 	var top_edge: bool = false
+	var room = null              # 방 (room.gd). 벽 도트가 있으면 보통 벽과 똑같은 그림으로 그린다
+	var tile: Vector2i = Vector2i.ZERO
 
 	func _ready() -> void:
 		add_to_group("breakables")
@@ -835,11 +1072,16 @@ class Breakable extends StaticBody2D:
 
 	func _draw() -> void:
 		# 맞기 전에는 보통 벽과 똑같다. 한 번 맞으면 금이 가서 부서지는 벽인 걸 알 수 있다
-		var base: Color = Color(1, 1, 1) if _flash > 0.0 else tile_col
-		draw_rect(Rect2(-16, -16, 32, 32), base)
-		draw_rect(Rect2(-16, -16, 32, 32), line_col, false, 1.0)
-		if top_edge:
-			draw_rect(Rect2(-16, -16, 32, 4), edge_col)
+		if room != null and room.has_wall_art():
+			room.draw_wall_tile(self, tile.x, tile.y, Vector2(-16, -16))
+			if _flash > 0.0:
+				draw_rect(Rect2(-16, -16, 32, 32), Color(1, 1, 1, 0.75))
+		else:
+			var base: Color = Color(1, 1, 1) if _flash > 0.0 else tile_col
+			draw_rect(Rect2(-16, -16, 32, 32), base)
+			draw_rect(Rect2(-16, -16, 32, 32), line_col, false, 1.0)
+			if top_edge:
+				draw_rect(Rect2(-16, -16, 32, 4), edge_col)
 		if hp < 2:
 			var crack: Color = line_col.darkened(0.4)
 			draw_line(Vector2(-12, 10), Vector2(-2, 0), crack, 2.0)
@@ -1653,6 +1895,9 @@ const FX_SHEETS := {
 	"status_frost": [48, 56, 8, 48, 24, true, 24, 50],  # status/frost-overlay (빙결: 얼음 결정과 눈)
 	"crusher_dust": [176, 80, 5, 49, 30, false, 88, 60],  # impacts/heavy-landing (떨어지는 천장이 바닥에 쿵)
 	"swamp_bubble": [176, 100, 9, 120, 30, true, 88, 86],  # nature/toxic-puddle width 24 (독 늪 거품과 김)
+	"bg_arcane": [56, 76, 10, 60, 15, true, 28, 64],  # fire/candle 보라 불꽃 (도서관 배경 촛대)
+	"bg_wisp": [80, 124, 9, 45, 15, true, 40, 94],  # fire/spirit-flame 초록 도깨비불 (묘지 배경 벽 촛대)
+	"bg_brazier": [112, 148, 8, 45, 15, true, 56, 136],  # fire/brazier (성벽 배경 화로)
 }
 # 효과 중심이 기준점보다 얼마나 위에 있는지 (시트 픽셀). 맞은 자리 한가운데에 띄울 때 쓴다
 const FX_CENTER_UP := {"boss_rage": 30.0, "hit_spark": 20.0, "blink": 30.0, "pickup": 30.0, "enemy_death": 17.0, "parry": 30.0}
