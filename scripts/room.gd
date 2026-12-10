@@ -3,6 +3,7 @@ extends Node2D
 ## 적/세이브/입구/보스/상자/조각/문/부술 수 있는 벽의 위치를 읽는다.
 
 signal wall_broken(key: String)
+signal prop_broken(pos: Vector2, kind: String, sub: String)   # 횃불/촛대/통/나무 상자가 부서짐 (main 이 하트·골드를 떨어뜨린다)
 
 const TILE := 32
 const VEIL_LAYER := 16        # 그림자 장막(Z)의 충돌 층. 대시 중인 플레이어만 통과한다 (player.gd 와 같은 값)
@@ -77,6 +78,15 @@ var stair_chains: Array = []      # 계단 {dir(1=오른쪽으로 올라감, -1=
 var fake_tiles: Dictionary = {}   # 가짜 벽 칸 Vector2i -> 드러났는지(bool)
 var _shard_count: int = 0
 
+# ---------------------------------------------------------------- 부술 수 있는 장식 (횃불·촛대·통·나무 상자)
+# 지도를 고치지 않고 방마다 자동으로 놓는다 (방 이름으로 정한 난수라서 매번 같은 자리).
+# 부수면 하트/골드가 떨어지고, 방에 다시 들어오면 되살아난다.
+# 이 방들의 첫 번째 횃불은 서브웨폰을 한 번 떨어뜨린다 (main 이 "방:sub" 키로 기억)
+const SUB_ROOMS := {"tut2": "dagger", "hall1": "axe", "cata1": "holy_water", "clock1": "cross"}
+const PROP_KINDS := ["torch", "torch", "candle", "candle", "barrel", "crate"]
+var prop_spots: Array = []   # {pos(바닥 가운데), kind, sub}
+var sub_taken: bool = false  # 이 방의 서브웨폰을 이미 주웠는지 (main 이 add_child 전에 넣어 준다)
+
 
 func setup(id: String, data: Dictionary, cleared: bool = false) -> void:
 	_boss_cleared = cleared
@@ -111,6 +121,7 @@ func _ready() -> void:
 	_build_gates()
 	_build_veils()
 	_build_breakables()
+	_place_props()
 	set_ability_gates(abilities)
 	queue_redraw()
 
@@ -374,6 +385,106 @@ func _on_wall_broken(key: String) -> void:
 	wall_broken.emit(key)
 
 
+# 바닥(벽/발판 위 빈칸)을 골라 장식을 놓는다. 입구·문·세이브·워프·상자 근처는 비워 둔다
+func _place_props() -> void:
+	if boss_id != "":
+		return   # 보스방은 비워 둔다
+	var rows: int = map.size()
+	var cols: int = (map[0] as String).length()
+	var avoid: Array = []
+	for v in _entries.values():
+		avoid.append(v)
+	for v in door_stands.values():
+		avoid.append(v)
+	for v in save_stands:
+		avoid.append(v)
+	for v in warp_stands:
+		avoid.append(v)
+	for sp in pickup_spawns:
+		avoid.append(sp["pos"])
+	for h in hints:
+		if h is Array and h.size() >= 2:
+			avoid.append(Vector2(float(h[0]) * TILE + TILE / 2.0, float(h[1]) * TILE))
+	var cands: Array = []
+	for r in range(2, rows - 1):
+		var line: String = map[r]
+		var below: String = map[r + 1]
+		for c in range(2, cols - 2):
+			if line[c] != "." or not (below[c] in ["#", "=", "-"]):
+				continue
+			if String(map[r - 1])[c] != ".":
+				continue
+			var spot := Vector2(c * TILE + TILE / 2.0, (r + 1) * TILE)
+			var ok := true
+			for a in avoid:
+				if absf(a.x - spot.x) < TILE * 3.0 and absf(a.y - spot.y) < TILE * 3.0:
+					ok = false
+					break
+			if ok:
+				cands.append({"pos": spot, "tall": String(map[r - 2])[c] == "."})
+	if cands.is_empty():
+		return
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash(room_id + ":props")
+	# 섞기 (같은 방이면 늘 같은 순서)
+	for i in range(cands.size() - 1, 0, -1):
+		var j: int = rng.randi_range(0, i)
+		var tmp = cands[i]
+		cands[i] = cands[j]
+		cands[j] = tmp
+	var want: int = clampi(int(float(cands.size()) / 14.0), 2, 5)
+	if kind == "hub":
+		want = 2
+	var picked: Array = []
+	for cd in cands:
+		if picked.size() >= want:
+			break
+		var p: Vector2 = cd["pos"]
+		var far := true
+		for q in picked:
+			if absf(q["pos"].x - p.x) < TILE * 4.0 and absf(q["pos"].y - p.y) < TILE * 2.0:
+				far = false
+				break
+		if not far:
+			continue
+		var k: String = String(PROP_KINDS[rng.randi_range(0, PROP_KINDS.size() - 1)])
+		if k == "torch" and not bool(cd["tall"]):
+			k = "candle"   # 천장이 낮으면 촛대
+		var sub := ""
+		if picked.is_empty() and SUB_ROOMS.has(room_id) and not sub_taken:
+			sub = String(SUB_ROOMS[room_id])
+			k = "torch" if bool(cd["tall"]) else "candle"
+		picked.append({"pos": p, "kind": k, "sub": sub})
+	prop_spots = picked
+	for spot in prop_spots:
+		var pr := Prop.new()
+		pr.kind = spot["kind"]
+		pr.sub = spot["sub"]
+		pr.position = spot["pos"]
+		# 불꽃은 pixelfx 시트 (fire/torch, fire/candle). 시트가 없으면 Prop._draw 가 도형으로 그린다
+		if pr.kind == "torch" or pr.kind == "candle":
+			var spr: AnimatedSprite2D = fx_make(pr.kind, false, 0.5)
+			if spr != null:
+				if pr.kind == "torch":
+					spr.position = Vector2(0.0, -26.0)   # 벽에 걸린 횃불: 받침대 아래가 바닥에서 조금 위
+				pr.add_child(spr)
+				spr.play()
+				spr.frame = rng.randi_range(0, 40)
+				pr.has_sprite = true
+		pr.broken.connect(_on_prop_broken)
+		add_child(pr)
+
+
+func _on_prop_broken(pr) -> void:
+	var at: Vector2 = pr.global_position
+	fx_spawn_at(self, "obj_break", at, false, 0.5)   # 부서지는 먼지와 파편 (pixelfx impacts/blunt-hit)
+	if pr.kind == "barrel" or pr.kind == "crate":
+		sfx("wall_break", 1.5, -6.0)   # 나무가 부서지는 소리
+	else:
+		sfx("hit", 1.6, -4.0)          # 쇠 받침대가 떨어지는 소리
+	prop_broken.emit(at + Vector2(0.0, -20.0), String(pr.kind), String(pr.sub))
+
+
 func _add_block(rect: Rect2) -> void:
 	var body := StaticBody2D.new()
 	body.position = rect.position + rect.size / 2.0
@@ -591,6 +702,79 @@ class Breakable extends StaticBody2D:
 		draw_line(Vector2(4, -12), Vector2(10, 2), Color(0.2, 0.14, 0.12), 2.0)
 		if hp < 2:
 			draw_line(Vector2(-12, 10), Vector2(8, -10), Color(0.15, 0.1, 0.08), 3.0)
+
+
+# ---------------------------------------------------------------- 부술 수 있는 장식 (횃불·촛대·통·나무 상자)
+# 어떤 공격(근접, 원거리, 서브웨폰)으로도 한 번에 부서진다. 몸으로 막지는 않는다
+class Prop extends Node2D:
+	signal broken(prop)
+	var kind: String = "torch"   # torch 벽 횃불 / candle 촛대 / barrel 통 / crate 나무 상자
+	var sub: String = ""         # 처음 한 번 떨어뜨릴 서브웨폰 ("" 이면 없음)
+	var has_sprite: bool = false
+	var _done: bool = false
+	var _t: float = 0.0
+
+	func _ready() -> void:
+		add_to_group("props")   # 방의 자식이라 캐릭터(방 다음에 그려짐) 뒤에 보인다
+
+	func _process(delta: float) -> void:
+		if not has_sprite or sub != "":
+			_t += delta
+			queue_redraw()
+
+	# 맞는 범위 (전역 좌표). 횃불은 벽에 걸려 있어서 조금 위
+	func rect() -> Rect2:
+		match kind:
+			"torch":
+				return Rect2(global_position + Vector2(-14.0, -78.0), Vector2(28.0, 62.0))
+			"candle":
+				return Rect2(global_position + Vector2(-13.0, -44.0), Vector2(26.0, 44.0))
+		return Rect2(global_position + Vector2(-15.0, -30.0), Vector2(30.0, 30.0))
+
+	func hit() -> void:
+		if _done:
+			return
+		_done = true
+		remove_from_group("props")
+		broken.emit(self)
+		queue_free()
+
+	func _draw() -> void:
+		if sub != "":
+			# 서브웨폰이 든 횃불: 은은한 금빛 고리로 표시
+			var a: float = 0.18 + 0.1 * sin(_t * 3.0)
+			draw_circle(Vector2(0.0, -48.0 if kind == "torch" else -24.0), 22.0, Color(1.0, 0.85, 0.4, a))
+		match kind:
+			"barrel":
+				var wood := Color(0.42, 0.27, 0.15)
+				draw_rect(Rect2(-12.0, -28.0, 24.0, 28.0), wood)
+				draw_rect(Rect2(-14.0, -22.0, 28.0, 16.0), wood.lightened(0.08))
+				draw_rect(Rect2(-14.0, -22.0, 28.0, 3.0), Color(0.3, 0.3, 0.34))
+				draw_rect(Rect2(-14.0, -9.0, 28.0, 3.0), Color(0.3, 0.3, 0.34))
+				draw_rect(Rect2(-12.0, -28.0, 24.0, 3.0), wood.darkened(0.3))
+				draw_line(Vector2(-4.0, -27.0), Vector2(-4.0, -1.0), wood.darkened(0.25), 1.0)
+				draw_line(Vector2(5.0, -27.0), Vector2(5.0, -1.0), wood.darkened(0.25), 1.0)
+			"crate":
+				var w2 := Color(0.5, 0.36, 0.2)
+				draw_rect(Rect2(-14.0, -26.0, 28.0, 26.0), w2)
+				draw_rect(Rect2(-14.0, -26.0, 28.0, 26.0), w2.darkened(0.45), false, 2.0)
+				draw_line(Vector2(-13.0, -25.0), Vector2(13.0, -1.0), w2.darkened(0.35), 3.0)
+				draw_line(Vector2(-14.0, -13.0), Vector2(14.0, -13.0), w2.darkened(0.3), 2.0)
+			"torch":
+				if has_sprite:
+					return
+				draw_rect(Rect2(-3.0, -40.0, 6.0, 18.0), Color(0.35, 0.24, 0.15))
+				draw_rect(Rect2(-6.0, -30.0, 12.0, 4.0), Color(0.3, 0.3, 0.34))
+				var fl: float = 4.0 * sin(_t * 12.0)
+				draw_colored_polygon(PackedVector2Array([Vector2(-7.0, -40.0), Vector2(7.0, -40.0), Vector2(fl * 0.5, -62.0 - fl)]), Color(1.0, 0.55, 0.15))
+				draw_colored_polygon(PackedVector2Array([Vector2(-3.0, -40.0), Vector2(3.0, -40.0), Vector2(0.0, -52.0)]), Color(1.0, 0.9, 0.5))
+			"candle":
+				if has_sprite:
+					return
+				draw_rect(Rect2(-10.0, -3.0, 20.0, 3.0), Color(0.75, 0.6, 0.25))
+				draw_rect(Rect2(-4.0, -22.0, 8.0, 19.0), Color(0.9, 0.85, 0.75))
+				var f2: float = 2.0 * sin(_t * 10.0)
+				draw_colored_polygon(PackedVector2Array([Vector2(-3.0, -22.0), Vector2(3.0, -22.0), Vector2(f2 * 0.4, -32.0 - f2)]), Color(1.0, 0.7, 0.25))
 
 
 # ---------------------------------------------------------------- 세이브 룸 / 워프 룸 장식
@@ -846,6 +1030,12 @@ const FX_SHEETS := {
 	"proj_ice": [176, 64, 3, 24, 30, true, 146, 32],  # ice/ice-lance
 	"proj_lightning": [144, 60, 4, 24, 30, true, 108, 30],  # projectiles/plasma-shot
 	"proj_orb": [144, 60, 4, 24, 30, true, 108, 30],  # projectiles/plasma-shot
+	"torch": [72, 120, 10, 60, 30, true, 36, 94],  # fire/torch (부술 수 있는 벽 횃불)
+	"candle": [56, 76, 13, 120, 30, true, 28, 64],  # fire/candle (부술 수 있는 촛대)
+	"heart": [56, 60, 7, 36, 30, true, 28, 52],  # pickups/heart-pickup (하트)
+	"coin": [56, 56, 7, 48, 30, true, 28, 48],  # pickups/coin-spin (골드)
+	"obj_break": [128, 88, 5, 28, 30, false, 64, 72],  # impacts/blunt-hit (흙먼지 색, 장식이 부서질 때)
+	"holy_flame": [80, 124, 12, 90, 30, true, 40, 94],  # fire/spirit-flame (푸른 색, 성수 불길)
 }
 # 효과 중심이 기준점보다 얼마나 위에 있는지 (시트 픽셀). 맞은 자리 한가운데에 띄울 때 쓴다
 const FX_CENTER_UP := {"boss_rage": 30.0, "hit_spark": 20.0, "blink": 30.0, "pickup": 30.0, "enemy_death": 17.0, "parry": 30.0}

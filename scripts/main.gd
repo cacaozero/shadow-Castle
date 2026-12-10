@@ -91,6 +91,11 @@ var _minimap = null
 var _warp_block_until: int = 0   # 메뉴를 닫은 직후 바로 다시 열리지 않게
 var _loaded_p1: Dictionary = {}  # 세이브 파일에서 읽은 1번 플레이어 정보 (캐릭터, 레벨, 경험치)
 var _new_game_confirm_until: int = 0  # F9를 한 번 더 누르면 새 게임
+# 재화(골드): 파티 공용. 적·장식·상자에서 떨어지고 상점에서 쓴다 (상점은 add_gold(-가격))
+var gold: int = 0
+var _res_label: Label            # 하트 / 골드 / 서브웨폰 표시
+var _res_text: String = ""
+const SUB_DROP_CHANCE := 0.04    # 장식을 부술 때 아무 서브웨폰이나 나올 확률
 
 
 func _ready() -> void:
@@ -125,6 +130,8 @@ func _ready() -> void:
 
 	# 장비 보관함은 static 이라 장면을 다시 불러와도 남는다. 새로 시작할 때 비운다
 	PlayerScript.GEAR.clear()
+	PlayerScript.SUBS.clear()
+	PlayerScript.HEARTS = PlayerScript.HEART_START
 	var continued := _read_save_file()
 	var p1 = _spawn_player(1)
 	_shard_label.text = "Shadow Shards  %d / %d" % [_shards, SHARD_TOTAL]
@@ -143,6 +150,11 @@ func _ready() -> void:
 	_save_room_id = START_ROOM
 	_save_pos = players[0].global_position
 	_begin_game()
+
+
+func add_gold(n: int) -> void:
+	gold = maxi(gold + n, 0)
+	_update_res_hud()
 
 
 func _begin_game() -> void:
@@ -349,6 +361,7 @@ func _physics_process(_delta: float) -> void:
 
 	_update_camera(alive)
 	_constrain_players(alive)
+	_update_res_hud()   # 서브웨폰을 던지면 하트가 줄어든다
 
 	# 캐릭터 교체
 	for p in alive:
@@ -440,6 +453,8 @@ func _load_room(id: String, entry: String) -> void:
 	room.setup(id, RoomsData.ROOMS[id], _cleared.get(id, false))
 	room.broken_keys = _broken            # 같은 사전을 공유해서 부순 벽이 기억된다
 	room.abilities = _party_abilities     # 능력이 있으면 마법 봉인/잠긴 문이 열린다
+	room.prop_broken.connect(_on_prop_broken)   # 횃불/촛대/통/나무 상자 -> 하트·골드
+	room.sub_taken = _collected.has(id + ":sub")   # 이 방의 서브웨폰을 이미 주웠으면 금빛 횃불을 보통 횃불로
 	add_child(room)
 	move_child(room, 0)  # 맨 뒤에 그려지도록
 
@@ -690,6 +705,10 @@ func _on_boss_defeated(pos: Vector2) -> void:
 	var drop: String = cfg["drop"]
 	if drop != "":
 		_spawn_pickup("item", drop, pos + Vector2(0, -10), current_room_id + ":boss_drop")
+	# 보스는 큰 하트와 골드 무더기를 남긴다
+	_spawn_drop("big_heart", pos + Vector2(0, -20))
+	for i in range(6):
+		_spawn_drop("gold", pos + Vector2(0, -20), _gold_amount(15, 30))
 	_show_message("%s Defeated!" % cfg["name"])
 
 	await get_tree().create_timer(1.6).timeout
@@ -757,6 +776,58 @@ func _on_enemy_killed(pos: Vector2, xp: int) -> void:
 		for pp in _actives():
 			party_chars.append(pp.char_id)
 		_spawn_pickup("item", PlayerScript.roll_drop(party_chars), pos + Vector2(0, -8), "")
+	# 하트와 골드 (경험치가 많은 적일수록 골드가 많다)
+	var r := randf()
+	if r < 0.06:
+		_spawn_drop("big_heart", pos)
+	elif r < 0.36:
+		_spawn_drop("heart", pos)
+	if randf() < 0.55:
+		_spawn_drop("gold", pos, _gold_amount(3, 7) + int(xp / 6.0))
+
+
+# 구역이 깊을수록 골드가 많다 (1구역 x1 ... 8구역 약 x5)
+func _gold_amount(lo: int, hi: int) -> int:
+	var z: int = room.zone if room != null else 1
+	return int(round(float(randi_range(lo, hi)) * (1.0 + 0.6 * float(z - 1))))
+
+
+# 하트 / 큰 하트 / 골드 / 서브웨폰을 튀어 오르게 떨어뜨린다 (바닥에 내려앉고, 서브웨폰 말고는 12초 뒤 사라짐)
+func _spawn_drop(kind: String, pos: Vector2, value: int = 0, id: String = "", key: String = "") -> void:
+	if room == null:
+		return
+	var pk := Pickup.new()
+	pk.kind = kind
+	pk.id = id
+	pk.key = key
+	pk.value = value
+	pk.dropped = true
+	pk.falls = true
+	pk.vel = Vector2(randf_range(-110.0, 110.0), randf_range(-380.0, -260.0))
+	pk.life = -1.0 if kind == "sub" else 12.0
+	pk.position = pos
+	pk.collected.connect(_on_pickup_collected)
+	room.add_child(pk)
+
+
+# 횃불·촛대·통·나무 상자가 부서졌다. 횃불/촛대는 하트가, 통/상자는 골드가 잘 나온다
+func _on_prop_broken(pos: Vector2, kind: String, sub: String) -> void:
+	var sub_key: String = current_room_id + ":sub"
+	if sub != "" and not _collected.has(sub_key):
+		_spawn_drop("sub", pos, 0, sub, sub_key)
+		return
+	if randf() < SUB_DROP_CHANCE:
+		var all: Array = PlayerScript.SUBWEAPONS.keys()
+		_spawn_drop("sub", pos, 0, String(all[randi() % all.size()]))
+		return
+	var heart_side: bool = kind == "torch" or kind == "candle"
+	var r := randf()
+	if r < 0.08:
+		_spawn_drop("big_heart", pos)
+	elif r < (0.65 if heart_side else 0.3):
+		_spawn_drop("heart", pos)
+	elif r < 0.92:
+		_spawn_drop("gold", pos, _gold_amount(2, 6) * (1 if heart_side else 2))
 
 
 func _spawn_pickup(kind: String, id: String, pos: Vector2, key: String) -> void:
@@ -774,10 +845,30 @@ func _spawn_pickup(kind: String, id: String, pos: Vector2, key: String) -> void:
 
 
 func _on_pickup_collected(pk, who) -> void:
+	var pkind: String = String(pk.kind)
+	# 하트와 골드는 자주 줍기 때문에 메시지 없이 소리와 작은 반짝임만
+	if pkind == "heart" or pkind == "big_heart" or pkind == "gold":
+		RoomScript.fx_spawn_centered(room, "pickup", pk.global_position + Vector2(0, -14), false, 0.5)
+		if pkind == "gold":
+			RoomScript.sfx("pickup", 1.5, -4.0)
+			add_gold(int(pk.value))
+		else:
+			RoomScript.sfx("heal", 1.6 if pkind == "heart" else 1.2, -6.0)
+			PlayerScript.add_hearts(5 if pkind == "big_heart" else 1)
+			_update_res_hud()
+		return
 	RoomScript.fx_spawn_centered(room, "pickup", pk.global_position)   # 주울 때 반짝임 (pixelfx)
-	RoomScript.sfx("chest" if String(pk.kind) == "chest" else ("level_up" if String(pk.kind) == "ability" else "pickup"))   # 효과음
+	RoomScript.sfx("chest" if pkind == "chest" else ("level_up" if pkind == "ability" else "pickup"))   # 효과음
 	var msg := ""
-	match String(pk.kind):
+	if pkind == "chest":
+		for i in range(3):
+			_spawn_drop("gold", pk.global_position, _gold_amount(4, 9))   # 상자에서 골드도 쏟아진다
+	match pkind:
+		"sub":
+			PlayerScript.SUBS[String(who.char_id)] = String(pk.id)
+			var sw: Dictionary = PlayerScript.SUBWEAPONS.get(String(pk.id), {})
+			msg = "Subweapon: %s  (%d heart%s, L / ; / RT)" % [String(sw.get("label", pk.id)), int(sw.get("hearts", 1)), "" if int(sw.get("hearts", 1)) == 1 else "s"]
+			_update_res_hud()
 		"ability":
 			_grant_ability(pk.id)
 			msg = ""
@@ -1050,6 +1141,9 @@ func _write_save_file() -> bool:
 		"broken": _broken.duplicate(),
 		"cleared": _cleared.duplicate(),
 		"seen": _seen.duplicate(),
+		"gold": gold,
+		"hearts": PlayerScript.HEARTS,
+		"subs": PlayerScript.SUBS.duplicate(),
 	}
 	var f := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
 	if f == null:
@@ -1125,6 +1219,15 @@ func _read_save_file() -> bool:
 	_broken = _true_set(d.get("broken", {}))
 	_cleared = _true_set(d.get("cleared", {}))
 	_seen = _true_set(d.get("seen", {}))
+	gold = maxi(int(d.get("gold", 0)), 0)
+	PlayerScript.HEARTS = clampi(int(d.get("hearts", PlayerScript.HEART_START)), 0, PlayerScript.HEART_MAX)
+	PlayerScript.SUBS.clear()
+	var sd = d.get("subs", {})
+	if sd is Dictionary:
+		for cid in sd.keys():
+			var sid: String = String(sd[cid])
+			if PlayerScript.CHARS.has(String(cid)) and PlayerScript.SUBWEAPONS.has(sid):
+				PlayerScript.SUBS[String(cid)] = sid
 
 	_warps.clear()
 	var wd = d.get("warps", [])
@@ -1170,6 +1273,8 @@ func _request_new_game() -> void:
 	if FileAccess.file_exists(SAVE_PATH):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE_PATH))
 	PlayerScript.GEAR.clear()
+	PlayerScript.SUBS.clear()
+	PlayerScript.HEARTS = PlayerScript.HEART_START
 	get_tree().paused = false
 	get_tree().reload_current_scene()
 
@@ -1270,14 +1375,14 @@ func _make_hud() -> void:
 
 	var hint := Label.new()
 	hint.position = Vector2(16, 98)
-	hint.text = "P1: A/D Move  Space Jump  Shift Dodge  J Attack  W+J Uplift  Tap dir+J Thrust  Air S+J Plunge  K/W+K/S+K Special  Q Switch  E Save  Tab Status"
+	hint.text = "P1: A/D Move  Space Jump  Shift Dodge  J Attack  W+J Uplift  Tap dir+J Thrust  Air S+J Plunge  K/W+K/S+K Ranged(MP)  L Subweapon(Hearts)  Q Switch  E Save  Tab Status"
 	hint.add_theme_font_size_override("font_size", 14)
 	hint.modulate = Color(1, 1, 1, 0.6)
 	layer.add_child(hint)
 
 	var hint2 := Label.new()
 	hint2.position = Vector2(16, 118)
-	hint2.text = "P2: Enter to join (Arrows, Ctrl Jump, . Attack, / Dodge, , Special, ] Switch)   Gamepad: any button joins (A Jump, X Attack, B Dodge, Y Special, LB Switch, RB Save)"
+	hint2.text = "P2: Enter to join (Arrows, Ctrl Jump, . Attack, / Dodge, , Special, ; Sub, ] Switch)   Gamepad: any button joins (A Jump, X Attack, B Dodge, Y Special, RT Sub, LB Switch, RB Save)"
 	hint2.add_theme_font_size_override("font_size", 13)
 	hint2.modulate = Color(1, 1, 1, 0.45)
 	layer.add_child(hint2)
@@ -1298,6 +1403,12 @@ func _make_hud() -> void:
 	_shard_label.add_theme_font_size_override("font_size", 14)
 	_shard_label.modulate = Color(0.8, 0.6, 1.0, 0.8)
 	layer.add_child(_shard_label)
+
+	_res_label = Label.new()
+	_res_label.position = Vector2(16, 186)
+	_res_label.add_theme_font_size_override("font_size", 15)
+	_res_label.modulate = Color(1.0, 0.85, 0.8, 0.9)
+	layer.add_child(_res_label)
 
 	_combo_label = Label.new()
 	_combo_label.position = Vector2(900, 196)   # 미니맵 아래
@@ -1432,6 +1543,26 @@ func _make_bar(parent: Node, pos: Vector2, color: Color, width: float = 200.0) -
 func _set_bar(bar: Dictionary, current: int, maximum: int, caption: String) -> void:
 	bar["fill"].size.x = bar["width"] * float(current) / float(maxi(maximum, 1))
 	bar["label"].text = "%s %d / %d" % [caption, current, maximum]
+
+
+# 하트 / 골드 / 플레이어별 서브웨폰 한 줄 (바뀔 때만 글자를 고친다)
+func _update_res_hud() -> void:
+	if _res_label == null:
+		return
+	var parts := PackedStringArray()
+	parts.append("Hearts %d" % PlayerScript.HEARTS)
+	parts.append("Gold %d" % gold)
+	for p in _actives():
+		var sid: String = PlayerScript.sub_of(String(p.char_id))
+		var sname := "-"
+		if sid != "":
+			var sw: Dictionary = PlayerScript.SUBWEAPONS[sid]
+			sname = "%s (%d)" % [String(sw["label"]), int(sw["hearts"])]
+		parts.append("P%d Sub: %s" % [p.player_id, sname])
+	var t: String = "    ".join(parts)
+	if t != _res_text:
+		_res_text = t
+		_res_label.text = t
 
 
 func _show_message(text: String) -> void:
@@ -2772,17 +2903,72 @@ class EndScreen extends CanvasLayer:
 # ---------------------------------------------------------------- 줍는 물건 (아이템, 능력 오브, 상자, 그림자 조각)
 class Pickup extends Node2D:
 	signal collected(pickup, who)
-	var kind: String = "item"   # item, ability, chest, shard
+	var kind: String = "item"   # item, ability, chest, shard, heart, big_heart, gold, sub
 	var id: String = ""
 	var key: String = ""
 	var color: Color = Color(1, 1, 1)
+	var value: int = 0          # gold: 골드 양
+	var falls: bool = false     # 떨어지는 중 (바닥에 닿으면 false)
+	var dropped: bool = false   # 떨어진 물건: 튀어 올랐다가 바닥에 내려앉는다 (위치 = 바닥)
+	var life: float = -1.0      # 0 보다 크면 그 시간이 지나면 사라진다 (마지막 3초는 깜빡임)
+	var vel: Vector2 = Vector2.ZERO
 	var _t: float = 0.0
+	var _fx = null              # pixelfx 하트/동전 시트
+
+	func _ready() -> void:
+		var fx_id := ""
+		var size_mul := 0.5
+		match kind:
+			"heart":
+				fx_id = "heart"
+			"big_heart":
+				fx_id = "heart"
+				size_mul = 1.0
+			"gold":
+				fx_id = "coin"
+		if fx_id != "":
+			_fx = RoomScript.fx_make(fx_id, false, size_mul)
+			if _fx != null:
+				add_child(_fx)
+				_fx.play()
+				_fx.frame = randi() % 20
+				if kind == "gold" and value >= 30:
+					_fx.self_modulate = Color(1.0, 0.85, 1.0)   # 큰 금액은 살짝 다른 빛
 
 	func _physics_process(delta: float) -> void:
 		_t += delta
-		queue_redraw()
-		var box := Rect2(global_position - Vector2(16, 16), Vector2(32, 32))
+		if life > 0.0:
+			life -= delta
+			if life <= 0.0:
+				queue_free()
+				return
+			visible = life > 3.0 or int(life * 10.0) % 2 == 0
+		if falls:
+			vel.y = minf(vel.y + 1100.0 * delta, 700.0)
+			var step: Vector2 = vel * delta
+			var q := PhysicsRayQueryParameters2D.create(global_position, global_position + step, 1 | 8)
+			var hit: Dictionary = get_world_2d().direct_space_state.intersect_ray(q)
+			if not hit.is_empty():
+				var n: Vector2 = hit["normal"]
+				if n.y < -0.5 and vel.y > 0.0:
+					global_position = hit["position"]
+					falls = false   # 바닥에 내려앉음
+					vel = Vector2.ZERO
+				else:
+					vel.x = -vel.x * 0.4   # 벽에 부딪히면 튕긴다
+			else:
+				global_position += step
+				if global_position.y > 6000.0:
+					queue_free()   # 구덩이로 떨어짐
+					return
+		if _fx == null:
+			queue_redraw()
+		# 떨어진 물건은 위치가 바닥이라 판정을 조금 위로 올린다
+		var c: Vector2 = global_position + (Vector2(0, -14) if dropped else Vector2.ZERO)
+		var box := Rect2(c - Vector2(16, 16), Vector2(32, 32))
 		for p in get_tree().get_nodes_in_group("players"):
+			if p.is_down:
+				continue
 			if box.intersects(p.hurt_rect()):
 				collected.emit(self, p)
 				queue_free()
@@ -2790,7 +2976,21 @@ class Pickup extends Node2D:
 
 	func _draw() -> void:
 		var bob := sin(_t * 4.0) * 3.0
+		if dropped:
+			bob = -16.0 + bob * 0.5   # 바닥 위에 떠 있게
 		match kind:
+			"heart", "big_heart":
+				var k: float = 1.7 if kind == "big_heart" else 1.0
+				draw_circle(Vector2(-3.5 * k, bob - 2.0 * k), 4.5 * k, Color(0.9, 0.2, 0.3))
+				draw_circle(Vector2(3.5 * k, bob - 2.0 * k), 4.5 * k, Color(0.9, 0.2, 0.3))
+				draw_colored_polygon(PackedVector2Array([Vector2(-8.0 * k, bob), Vector2(8.0 * k, bob), Vector2(0, bob + 9.0 * k)]), Color(0.9, 0.2, 0.3))
+				draw_circle(Vector2(-4.0 * k, bob - 3.0 * k), 1.5 * k, Color(1, 0.8, 0.8))
+			"gold":
+				draw_circle(Vector2(0, bob), 7.0, Color(0.95, 0.75, 0.2))
+				draw_circle(Vector2(0, bob), 4.5, Color(1.0, 0.88, 0.4))
+			"sub":
+				draw_circle(Vector2(0, bob), 20.0, Color(1.0, 0.85, 0.4, 0.2 + 0.08 * sin(_t * 5.0)))
+				_sub_icon(Vector2(0, bob))
 			"ability":
 				draw_circle(Vector2(0, bob), 24.0, Color(1.0, 0.85, 0.3, 0.18))
 				draw_colored_polygon(PackedVector2Array([
@@ -2811,3 +3011,23 @@ class Pickup extends Node2D:
 				draw_colored_polygon(PackedVector2Array([
 					Vector2(0, bob - 9), Vector2(8, bob), Vector2(0, bob + 9), Vector2(-8, bob)]), color)
 				draw_circle(Vector2(0, bob), 2.5, Color(1, 1, 1))
+
+	# 서브웨폰 아이콘 (단검 / 도끼 / 성수 / 십자가)
+	func _sub_icon(c: Vector2) -> void:
+		match id:
+			"dagger":
+				draw_colored_polygon(PackedVector2Array([c + Vector2(-4, -3), c + Vector2(14, 0), c + Vector2(-4, 3)]), Color(0.9, 0.92, 0.95))
+				draw_line(c + Vector2(-5, -7), c + Vector2(-5, 7), Color(0.85, 0.7, 0.4), 3.0)
+				draw_line(c + Vector2(-5, 0), c + Vector2(-13, 0), Color(0.5, 0.35, 0.25), 3.0)
+			"axe":
+				draw_line(c + Vector2(-2, 12), c + Vector2(-2, -12), Color(0.6, 0.45, 0.28), 4.0)
+				draw_colored_polygon(PackedVector2Array([c + Vector2(-1, -12), c + Vector2(12, -15), c + Vector2(13, 2), c + Vector2(-1, -2)]), Color(0.8, 0.82, 0.88))
+			"holy_water":
+				draw_circle(c + Vector2(0, 3), 8.0, Color(0.75, 0.85, 1.0, 0.9))
+				draw_circle(c + Vector2(0, 4), 5.5, Color(0.45, 0.65, 1.0))
+				draw_rect(Rect2(c + Vector2(-2.5, -10), Vector2(5, 6)), Color(0.8, 0.88, 1.0))
+				draw_rect(Rect2(c + Vector2(-3, -13), Vector2(6, 3)), Color(0.55, 0.38, 0.22))
+			"cross":
+				draw_rect(Rect2(c + Vector2(-3, -12), Vector2(6, 24)), Color(1.0, 0.85, 0.4))
+				draw_rect(Rect2(c + Vector2(-12, -3), Vector2(24, 6)), Color(1.0, 0.85, 0.4))
+				draw_rect(Rect2(c + Vector2(-1, -10), Vector2(2, 20)), Color(1, 1, 0.85))

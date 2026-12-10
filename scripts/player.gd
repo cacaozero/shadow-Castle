@@ -176,6 +176,35 @@ const RANGED := {
 }
 
 
+# ---------------------------------------------------------------- 서브웨폰 (하트 사용)
+# 원거리 공격(K)은 마나(MP), 서브웨폰(L / ; / 패드 RT)은 하트를 쓴다.
+# 하트와 서브웨폰은 횃불·촛대·통·나무 상자를 부수거나 적을 쓰러뜨리면 떨어진다.
+# hearts: 한 번 던질 때 드는 하트, power: 공격력(ATK)의 몇 배를 더하는지
+const SUBWEAPONS := {
+	"dagger": {"label": "Dagger", "hearts": 1, "cd": 0.22, "damage": 10, "power": 0.5, "speed": 900.0, "life": 0.7,
+		"pierce": false, "size": 7.0, "shape": "dagger", "color": Color(0.9, 0.92, 0.95)},
+	"axe": {"label": "Axe", "hearts": 1, "cd": 0.55, "damage": 22, "power": 0.8, "speed": 300.0, "life": 1.4,
+		"pierce": true, "size": 12.0, "shape": "axe", "gravity": 1300.0, "vy": -720.0, "walls": false, "color": Color(0.78, 0.8, 0.85)},
+	"holy_water": {"label": "Holy Water", "hearts": 2, "cd": 0.7, "damage": 6, "power": 0.3, "speed": 330.0, "life": 1.6,
+		"pierce": false, "size": 7.0, "shape": "flask", "gravity": 1200.0, "vy": -300.0, "flask": true, "color": Color(0.55, 0.75, 1.0)},
+	"cross": {"label": "Cross", "hearts": 3, "cd": 0.9, "damage": 16, "power": 0.6, "speed": 620.0, "life": 2.2,
+		"pierce": true, "size": 12.0, "shape": "cross", "boomerang": true, "walls": false, "color": Color(1.0, 0.85, 0.4)},
+}
+const HEART_MAX := 99
+const HEART_START := 5
+# 하트는 파티 공용, 서브웨폰은 캐릭터마다 하나 (static 이라 캐릭터를 바꿔도 남는다. 새 게임 때 main 이 되돌린다)
+static var HEARTS: int = HEART_START
+static var SUBS: Dictionary = {}   # 캐릭터 번호 -> 서브웨폰 번호 ("" = 없음)
+
+
+static func sub_of(cid: String) -> String:
+	return String(SUBS.get(cid, ""))
+
+
+static func add_hearts(n: int) -> void:
+	HEARTS = clampi(HEARTS + n, 0, HEART_MAX)
+
+
 # 지금 쓰는 원거리 공격의 번호: 장비에 "ranged"가 있으면 그것, 없으면 캐릭터 기본
 static func ranged_id_for(char_id: String, gear: Dictionary) -> String:
 	for key in EQUIP_KEYS:
@@ -378,10 +407,10 @@ static func rarity_color(id: String) -> Color:
 # 플레이어별 키 설정 (3, 4번은 게임패드 전용)
 const KEYS := {
 	1: {"left": KEY_A, "right": KEY_D, "jump": KEY_SPACE, "attack": KEY_J,
-		"interact": KEY_E, "up": KEY_W, "down": KEY_S, "dodge": KEY_SHIFT, "skill": KEY_K, "switch": KEY_Q},
+		"interact": KEY_E, "up": KEY_W, "down": KEY_S, "dodge": KEY_SHIFT, "skill": KEY_K, "switch": KEY_Q, "sub": KEY_L},
 	2: {"left": KEY_LEFT, "right": KEY_RIGHT, "jump": KEY_CTRL, "attack": KEY_PERIOD,
 		"interact": KEY_ENTER, "up": KEY_UP, "down": KEY_DOWN, "dodge": KEY_SLASH, "skill": KEY_COMMA,
-		"switch": KEY_BRACKETRIGHT},
+		"switch": KEY_BRACKETRIGHT, "sub": KEY_SEMICOLON},
 }
 # 게임패드: 1번 = 패드 0, 2번 = 패드 1, 3번 = 패드 2, 4번 = 패드 3
 # A 점프, X 공격, B 회피, Y 특수기(K), RB 저장/상호작용, LB 캐릭터 교체, 십자키/왼쪽 스틱 이동 (위/아래 = W/S)
@@ -618,6 +647,8 @@ var _act_down: StringName
 var _act_dodge: StringName
 var _act_skill: StringName
 var _act_switch: StringName
+var _act_sub: StringName      # 서브웨폰 (P1 L, P2 ;, 패드 RT)
+var _sub_cd: float = 0.0      # 서브웨폰 재사용 대기
 static var _reg_done: Dictionary = {}  # 입력 등록이 끝난 플레이어 번호
 # 테스트용 무적 (F4로 켜고 끔). 모든 플레이어에게 함께 적용된다
 const GOD_KEY: Key = KEY_F4
@@ -637,6 +668,7 @@ func _ready() -> void:
 	_act_dodge = StringName("p%d_dodge" % player_id)
 	_act_skill = StringName("p%d_skill" % player_id)
 	_act_switch = StringName("p%d_switch" % player_id)
+	_act_sub = StringName("p%d_sub" % player_id)
 	_register_actions()
 
 	add_to_group("players")
@@ -705,6 +737,7 @@ func _register_actions() -> void:
 		_add_key_action(_act_dodge, keys["dodge"])
 		_add_key_action(_act_skill, keys["skill"])
 		_add_key_action(_act_switch, keys["switch"])
+		_add_key_action(_act_sub, keys["sub"])
 	# 1번 플레이어는 마우스 왼쪽 클릭으로도 공격
 	if player_id == 1:
 		var mev := InputEventMouseButton.new()
@@ -727,6 +760,7 @@ func _register_actions() -> void:
 	_pad_axis(_act_right, dev, JOY_AXIS_LEFT_X, 1.0)
 	_pad_axis(_act_up, dev, JOY_AXIS_LEFT_Y, -1.0)
 	_pad_axis(_act_down, dev, JOY_AXIS_LEFT_Y, 1.0)
+	_pad_axis(_act_sub, dev, JOY_AXIS_TRIGGER_RIGHT, 1.0)   # 서브웨폰: RT
 
 
 func _pad_button(action: StringName, dev: int, button: int) -> void:
@@ -773,6 +807,7 @@ func _physics_process(delta: float) -> void:
 	_wall_lock = maxf(_wall_lock - delta, 0.0)
 	for k in _sp_cd.keys():
 		_sp_cd[k] = maxf(_sp_cd[k] - delta, 0.0)
+	_sub_cd = maxf(_sub_cd - delta, 0.0)
 
 	if dodge_time > 0.0:
 		modulate.a = 0.45
@@ -889,6 +924,10 @@ func _physics_process(delta: float) -> void:
 		elif Input.is_action_pressed(_act_down):
 			which = "downk"
 		_try_special(which)
+
+	# 서브웨폰: L (P2 ;, 패드 RT). 마나 대신 하트를 쓴다
+	if has_input and InputMap.has_action(_act_sub) and Input.is_action_just_pressed(_act_sub):
+		_try_subweapon()
 
 	# 점프 (누르는 동안 높이 올라가고, 일찍 떼면 낮게 뛴다)
 	var jump_mult: float = float(_kit.get("jump", 1.0))
@@ -1237,6 +1276,13 @@ func _hit_in_box(box: Rect2, base_dmg: int, knock: Vector2, breaker: bool, radia
 			if is_crit:
 				RoomFx.sfx("crit")   # 효과음 (치명타)
 			_on_hit_landed()
+	# 횃불·촛대·통·나무 상자는 어떤 공격으로도 부서진다
+	for pr in get_tree().get_nodes_in_group("props"):
+		if pr in _hit_list:
+			continue
+		if box.intersects(pr.rect()):
+			_hit_list.append(pr)
+			pr.hit()
 	if breaker:
 		for b in get_tree().get_nodes_in_group("breakables"):
 			if b in _hit_list:
@@ -1321,6 +1367,25 @@ func _try_special(which: String) -> void:
 	queue_redraw()
 
 
+# 서브웨폰 던지기 (하트 소모). 서브웨폰이 없거나 하트가 모자라면 아무 일도 없다
+func _try_subweapon() -> void:
+	var sid: String = sub_of(char_id)
+	if sid == "" or not SUBWEAPONS.has(sid):
+		return
+	if stun > 0.0 or dodge_time > 0.0 or _sub_cd > 0.0 or is_down:
+		return
+	var sw: Dictionary = SUBWEAPONS[sid]
+	var cost: int = int(sw["hearts"])
+	if HEARTS < cost:
+		RoomFx.sfx("ui_move", 0.7, -6.0)   # 하트가 모자람
+		return
+	add_hearts(-cost)
+	_sub_cd = float(sw["cd"])
+	RoomFx.sfx("shoot", 0.85)   # 효과음
+	var dmg: int = int(sw["damage"]) + int(round(float(maxi(atk, mag)) * float(sw["power"])))
+	_spawn_proj(sw, dmg, true)
+
+
 # 탄 발사. special이면 sp 딕셔너리(damage는 이미 계산됨), 기본 공격이면 proj 딕셔너리를 쓴다.
 func _spawn_proj(p: Dictionary, dmg: int, special: bool) -> void:
 	_shoot_pose = 0.25
@@ -1337,6 +1402,9 @@ func _spawn_proj(p: Dictionary, dmg: int, special: bool) -> void:
 	w.shape = String(p.get("shape", "orb"))
 	w.gravity = float(p.get("gravity", 0.0))
 	w.velocity.y = float(p.get("vy", 0.0))
+	w.boomerang = bool(p.get("boomerang", false))
+	w.flask = bool(p.get("flask", false))
+	w.walls = bool(p.get("walls", true))
 	var y := -4.0
 	if w.ground:
 		y = 20.0
@@ -1842,6 +1910,11 @@ class Wave extends Node2D:
 	var color: Color = Color(0.5, 0.95, 1.0)
 	var shape: String = "orb"    # orb 구슬 / arrow 화살 / axe 투척 도끼 / dagger 단검 / lightning 번개 / fire 불 / ice 얼음
 	var gravity: float = 0.0     # 포물선으로 날아가는 탄 (투척 도끼)
+	var boomerang: bool = false  # 서브웨폰 십자가: 앞으로 날아갔다가 되돌아온다
+	var flask: bool = false      # 서브웨폰 성수: 땅이나 적에 닿으면 깨져서 푸른 불길이 남는다
+	var walls: bool = true       # false 면 벽을 뚫고 날아간다 (서브웨폰 도끼/십자가)
+	var _dir0: float = 1.0
+	var _returning: bool = false
 	var _hit: Array = []
 	var _t: float = 0.0
 	var _rot: float = 0.0
@@ -1865,6 +1938,7 @@ class Wave extends Node2D:
 					_fx.self_modulate = color.lightened(0.3)
 		if _fx != null:
 			_fx.rotation = velocity.angle()
+		_dir0 = signf(velocity.x) if velocity.x != 0.0 else 1.0
 
 	func _physics_process(delta: float) -> void:
 		life -= delta
@@ -1877,10 +1951,25 @@ class Wave extends Node2D:
 			_steer(delta)
 		if gravity > 0.0:
 			velocity.y += gravity * delta
+		if boomerang:
+			# 앞으로 가다가 점점 느려져서 되돌아온다. 돌아올 때는 같은 적을 한 번 더 맞힐 수 있다
+			velocity.x -= _dir0 * 1150.0 * delta
+			if not _returning and signf(velocity.x) == -_dir0:
+				_returning = true
+				_hit.clear()
+			if _returning and shooter != null and is_instance_valid(shooter):
+				velocity.y = clampf((shooter.global_position.y - global_position.y) * 3.0, -300.0, 300.0)
+				if global_position.distance_to(shooter.global_position) < 30.0:
+					queue_free()
+					return
 
 		var next_pos := global_position + velocity * delta
-		var q := PhysicsRayQueryParameters2D.create(global_position, next_pos, 1)
-		if not get_world_2d().direct_space_state.intersect_ray(q).is_empty():
+		var ray_mask: int = (1 | PLATFORM_LAYER) if (flask and velocity.y > 0.0) else 1   # 성수는 떨어지면서 발판에도 깨진다
+		var q := PhysicsRayQueryParameters2D.create(global_position, next_pos, ray_mask)
+		var wall_hit: Dictionary = get_world_2d().direct_space_state.intersect_ray(q)
+		if not wall_hit.is_empty() and (walls or flask):
+			if flask:
+				_burst(wall_hit["position"])
 			queue_free()
 			return
 		global_position = next_pos
@@ -1895,12 +1984,47 @@ class Wave extends Node2D:
 				e.take_damage(damage, Vector2(signf(velocity.x) * 120.0, -60.0))
 				if shooter != null and is_instance_valid(shooter):
 					shooter._on_hit_landed()
+				if flask:
+					_burst(global_position)
+					queue_free()
+					return
+				if not pierce:
+					queue_free()
+					return
+		# 횃불·촛대·통·나무 상자도 탄으로 부술 수 있다
+		for pr in get_tree().get_nodes_in_group("props"):
+			if pr in _hit:
+				continue
+			if box.intersects(pr.rect()):
+				_hit.append(pr)
+				pr.hit()
+				if flask:
+					_burst(global_position)
+					queue_free()
+					return
 				if not pierce:
 					queue_free()
 					return
 		if _fx != null:
 			_fx.rotation = velocity.angle()
 		queue_redraw()
+
+	# 성수가 깨진 자리 아래 바닥에 푸른 불길을 남긴다
+	func _burst(at: Vector2) -> void:
+		var parent: Node = get_parent()
+		if parent == null:
+			return
+		var floor_y: float = at.y
+		var q := PhysicsRayQueryParameters2D.create(at + Vector2(0.0, -6.0), at + Vector2(0.0, 120.0), 1 | PLATFORM_LAYER)
+		var down: Dictionary = get_world_2d().direct_space_state.intersect_ray(q)
+		if not down.is_empty():
+			floor_y = float(down["position"].y)
+		RoomFx.sfx("magic", 1.4, -3.0)   # 유리가 깨지며 불이 붙는 소리
+		var f := HolyFire.new()
+		f.damage = damage
+		f.shooter = shooter
+		f.position = Vector2(at.x, floor_y)
+		parent.add_child(f)
 
 	func _steer(delta: float) -> void:
 		var best = null
@@ -1964,6 +2088,21 @@ class Wave extends Node2D:
 				draw_circle(Vector2(-dir * r * 0.6, 0.0), r * 1.05, Color(1.0, 0.45, 0.15, 0.55))
 				draw_circle(Vector2.ZERO, r, color)
 				draw_circle(Vector2.ZERO, r * 0.55, Color(1.0, 0.9, 0.5))
+			"cross":
+				draw_set_transform(Vector2.ZERO, _rot * 1.4, Vector2.ONE)
+				draw_circle(Vector2.ZERO, r * 1.3, Color(color.r, color.g, color.b, 0.18))
+				draw_rect(Rect2(-r * 0.28, -r * 1.1, r * 0.56, r * 2.2), color)
+				draw_rect(Rect2(-r * 1.1, -r * 0.28, r * 2.2, r * 0.56), color)
+				draw_rect(Rect2(-r * 0.12, -r * 0.9, r * 0.24, r * 1.8), Color(1, 1, 0.85))
+				draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+			"flask":
+				draw_set_transform(Vector2.ZERO, _rot * 0.6, Vector2.ONE)
+				draw_circle(Vector2(0, 2), r, Color(0.75, 0.85, 1.0, 0.9))
+				draw_circle(Vector2(0, 3), r * 0.65, color)
+				draw_rect(Rect2(-2.5, -r - 5.0, 5.0, 6.0), Color(0.8, 0.88, 1.0))
+				draw_rect(Rect2(-3.0, -r - 8.0, 6.0, 3.0), Color(0.55, 0.38, 0.22))
+				draw_circle(Vector2(-r * 0.35, -r * 0.1), 1.8, Color(1, 1, 1, 0.9))
+				draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 			"ice":
 				draw_set_transform(Vector2.ZERO, velocity.angle(), Vector2.ONE)
 				draw_colored_polygon(PackedVector2Array([Vector2(-r, 0), Vector2(0, -r * 0.55), Vector2(r * 1.5, 0), Vector2(0, r * 0.55)]), color)
@@ -1973,6 +2112,59 @@ class Wave extends Node2D:
 				draw_circle(Vector2.ZERO, r, Color(color.r, color.g, color.b, 0.9))
 				draw_circle(Vector2.ZERO, r * 0.5, Color(1, 1, 1, 0.9))
 				draw_circle(Vector2(-dir * r * 0.9, 0.0), r * 0.7, Color(color.r, color.g, color.b, 0.35))
+
+
+# ---------------------------------------------------------------- 성수의 푸른 불길 (서브웨폰)
+# 바닥을 따라 잠깐 타오르며 안에 있는 적에게 0.25초마다 피해를 준다. 그림은 pixelfx fire/spirit-flame 시트
+class HolyFire extends Node2D:
+	var damage: int = 6
+	var life: float = 1.8
+	var shooter = null
+	var _tick: float = 0.0
+	var _flames: Array = []
+	const HALF_W := 34.0
+
+	func _ready() -> void:
+		z_index = 4
+		for i in range(3):
+			var spr: AnimatedSprite2D = RoomFx.fx_make("holy_flame", i == 1, 0.5)
+			if spr == null:
+				break
+			spr.position = Vector2(float(i - 1) * 22.0, 0.0)
+			add_child(spr)
+			spr.play()
+			spr.frame = i * 23   # 세 불꽃이 똑같이 움직이지 않게
+			_flames.append(spr)
+
+	func _physics_process(delta: float) -> void:
+		life -= delta
+		if life <= 0.0:
+			queue_free()
+			return
+		if life < 0.4:
+			modulate.a = life / 0.4
+		_tick -= delta
+		if _tick <= 0.0:
+			_tick = 0.25
+			var box := Rect2(global_position - Vector2(HALF_W, 56.0), Vector2(HALF_W * 2.0, 58.0))
+			for e in get_tree().get_nodes_in_group("enemies"):
+				if box.intersects(e.hurt_rect()):
+					e.take_damage(damage, Vector2(0.0, -20.0))
+			for pr in get_tree().get_nodes_in_group("props"):
+				if box.intersects(pr.rect()):
+					pr.hit()
+		if _flames.is_empty():
+			queue_redraw()
+
+	func _draw() -> void:
+		if not _flames.is_empty():
+			return
+		var a: float = clampf(life / 0.4, 0.0, 1.0)
+		for i in range(5):
+			var x: float = -HALF_W + 7.0 + float(i) * 14.0
+			var h: float = 26.0 + 10.0 * sin(life * 14.0 + float(i) * 1.7)
+			draw_colored_polygon(PackedVector2Array([Vector2(x - 7.0, 0.0), Vector2(x + 7.0, 0.0), Vector2(x, -h)]), Color(0.35, 0.6, 1.0, 0.75 * a))
+			draw_colored_polygon(PackedVector2Array([Vector2(x - 3.0, 0.0), Vector2(x + 3.0, 0.0), Vector2(x, -h * 0.6)]), Color(0.85, 0.95, 1.0, 0.85 * a))
 
 
 # ---------------------------------------------------------------- 독 함정 (이안)
