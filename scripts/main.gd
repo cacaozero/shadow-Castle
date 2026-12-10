@@ -96,6 +96,9 @@ var gold: int = 0
 var _res_label: Label            # 하트 / 골드 / 서브웨폰 표시
 var _res_text: String = ""
 const SUB_DROP_CHANCE := 0.04    # 장식을 부술 때 아무 서브웨폰이나 나올 확률
+var _shop_menu = null
+var _shop_stand: Vector2 = Vector2.INF   # 지금 방의 상인 위치 (휴식처에만 있다)
+
 
 
 func _ready() -> void:
@@ -126,6 +129,10 @@ func _ready() -> void:
 	_map_view = MapView.new()
 	add_child(_map_view)
 	_map_view.build(_font)
+	_shop_menu = ShopMenu.new()
+	add_child(_shop_menu)
+	_shop_menu.build(_font)
+	_shop_menu.closed.connect(_on_shop_closed)
 	_build_room_info()
 
 	# 장비 보관함은 static 이라 장면을 다시 불러와도 남는다. 새로 시작할 때 비운다
@@ -401,6 +408,12 @@ func _physics_process(_delta: float) -> void:
 			if p.wants_interact() and Time.get_ticks_msec() >= _warp_block_until:
 				_open_warp_menu()
 				break
+		elif _shop_near(p):
+			near_any = true
+			_prompt_label.text = "Press E (Enter / RB) to shop"
+			if p.wants_interact() and Time.get_ticks_msec() >= _warp_block_until:
+				_open_shop(p)
+				break
 		else:
 			var dg := _door_near(p)
 			if dg != "":
@@ -497,6 +510,7 @@ func _load_room(id: String, entry: String) -> void:
 	if room.warp_stands.size() > 0 and not _warps.has(id):
 		_warps.append(id)
 		_show_message("Warp Room registered")
+	_place_merchant()
 
 
 # 살아 있는 플레이어들을 입구 근처에 나란히 세운다
@@ -1096,6 +1110,97 @@ func _on_warp_chosen(id: String) -> void:
 	_go(id, "P")
 
 
+# ---------------------------------------------------------------- 상점 (휴식처의 떠돌이 상인)
+# 휴식처(세이브 석상과 워프 석상이 있는 방)에는 두 석상 사이에 상인이 선다. 지도 문자를 따로 쓰지 않는다
+func _place_merchant() -> void:
+	_shop_stand = Vector2.INF
+	if room == null or room.kind != "hub" or room.save_stands.is_empty() or room.warp_stands.is_empty():
+		return
+	var s: Vector2 = room.save_stands[0]
+	var w: Vector2 = room.warp_stands[0]
+	var x: float = (s.x + w.x) * 0.5
+	# 문과 겹치면 문에서 조금 떨어뜨린다
+	for d in room.door_stands.keys():
+		var dp: Vector2 = room.door_stands[d]
+		if absf(dp.y - s.y) < 40.0 and absf(dp.x - x) < 72.0:
+			x = dp.x + (72.0 if x >= dp.x else -72.0)
+	_shop_stand = Vector2(x, s.y)
+	var m := Merchant.new()
+	m.position = Vector2(x, s.y + 28.0)   # 발밑(바닥 높이)
+	room.add_child(m)
+
+
+func _shop_near(p) -> bool:
+	if _shop_stand == Vector2.INF:
+		return false
+	return absf(p.global_position.x - _shop_stand.x) < 40.0 and absf(p.global_position.y - _shop_stand.y) < 60.0
+
+
+# 휴식처 구역이 깊을수록 더 좋은 장비를 판다. 파티가 쓸 수 없는 장비는 늘어놓지 않는다
+func _shop_stock() -> Array:
+	var zone: int = int(RoomsData.ROOMS[current_room_id].get("zone", 1))
+	var cap: float = ShopMenu.SCORE_CAP_BASE + ShopMenu.SCORE_CAP_PER_ZONE * float(zone - 1)
+	var party: Array = []
+	for id in ROSTER:
+		if _unlocked.has(id):
+			party.append(id)
+	var groups := {}   # 무리(부위 + 무기/재질 종류) -> 고른 아이템 목록
+	for k in PlayerScript.ITEMS.keys():
+		var id: String = String(k)
+		var it: Dictionary = PlayerScript.ITEMS[id]
+		if int(it.get("drop", 0)) <= 0 or PlayerScript.item_score(id) > cap:
+			continue
+		if not PlayerScript.usable_by_any(party, id):
+			continue
+		var g: String = String(it["slot"]) + ":" + String(it.get("wtype", it.get("atype", "")))
+		if not groups.has(g):
+			groups[g] = []
+		groups[g].append(id)
+	var out: Array = []
+	for g in groups.keys():
+		var arr: Array = groups[g]
+		arr.sort_custom(func(a, b): return PlayerScript.item_score(String(a)) > PlayerScript.item_score(String(b)))
+		# 무리마다 가장 좋은 것 1개 (반지/귀걸이는 2개)
+		var slot: String = String(PlayerScript.ITEMS[String(arr[0])]["slot"])
+		var take: int = 2 if slot == "ring" or slot == "earring" else 1
+		for i in range(mini(take, arr.size())):
+			out.append(String(arr[i]))
+	out.sort_custom(_shop_sort_less)
+	return out
+
+
+func _shop_sort_less(a, b) -> bool:
+	var sa: int = InvMenu.SLOT_ORDER.find(String(PlayerScript.ITEMS[a]["slot"]))
+	var sb: int = InvMenu.SLOT_ORDER.find(String(PlayerScript.ITEMS[b]["slot"]))
+	if sa != sb:
+		return sa < sb
+	return PlayerScript.item_score(String(a)) < PlayerScript.item_score(String(b))
+
+
+func _open_shop(p) -> void:
+	if _transitioning or room == null or get_tree().paused:
+		return
+	var roster: Array = []
+	for id in ROSTER:
+		if _unlocked.has(id):
+			roster.append(id)
+	var top_lv := 1
+	var levels := {}
+	for a in _actives():
+		top_lv = maxi(top_lv, int(a.level))
+		levels[a.char_id] = int(a.level)
+	for id in roster:
+		if not levels.has(id):
+			levels[id] = top_lv
+	_prompt_label.visible = false
+	RoomScript.sfx("ui_ok")   # 효과음
+	_shop_menu.open(self, _shop_stock(), roster, String(p.char_id), levels, _actives(), _bag, BAG_MAX)
+
+
+func _on_shop_closed() -> void:
+	_warp_block_until = Time.get_ticks_msec() + 500
+
+
 func _save_game(sp: Vector2) -> void:
 	_save_room_id = current_room_id
 	_save_pos = sp
@@ -1214,6 +1319,7 @@ func _read_save_file() -> bool:
 			_party_abilities[k] = bool(ad.get(k, false))
 
 	_shards = clampi(int(d.get("shards", 0)), 0, SHARD_TOTAL)
+	gold = maxi(int(d.get("gold", 0)), 0)
 	_visited = _true_set(d.get("visited", {}))
 	_collected = _true_set(d.get("collected", {}))
 	_broken = _true_set(d.get("broken", {}))
@@ -3031,3 +3137,419 @@ class Pickup extends Node2D:
 				draw_rect(Rect2(c + Vector2(-3, -12), Vector2(6, 24)), Color(1.0, 0.85, 0.4))
 				draw_rect(Rect2(c + Vector2(-12, -3), Vector2(24, 6)), Color(1.0, 0.85, 0.4))
 				draw_rect(Rect2(c + Vector2(-1, -10), Vector2(2, 20)), Color(1, 1, 0.85))
+
+# ---------------------------------------------------------------- 상점 창 (사기 / 팔기)
+# ←→ 사기/팔기 탭, ↑↓ 고르기, Enter/A 사기(팔기는 한 번 더 눌러 확인), Q/E 또는 LB/RB 비교할 캐릭터, Esc/B 닫기
+class ShopMenu extends CanvasLayer:
+	const PS := preload("res://scripts/player.gd")
+	const RS := preload("res://scripts/room.gd")   # 효과음 (RS.sfx)
+	const SCORE_CAP_BASE := 16.0      # 1구역 휴식처에서 파는 장비의 최고 점수
+	const SCORE_CAP_PER_ZONE := 8.0   # 구역이 하나 깊어질 때마다 늘어나는 점수
+	const SELL_RATE := 0.25           # 되팔 때 받는 값 (사는 값의 비율)
+	const ORIGIN := Vector2(126, 54)
+	const PANEL_SIZE := Vector2(900, 540)
+	const ROWS := 11
+	const ROW_H := 34.0
+	const SHOW_STATS := ["atk", "mag", "def", "mdef", "max_hp", "max_mp", "str", "con", "int", "mnd", "lck"]
+	const STAT_NAMES := {"atk": "공격력", "mag": "마법력", "def": "방어력", "mdef": "마법 방어", "max_hp": "체력", "max_mp": "마나",
+		"str": "힘", "con": "체질", "int": "지능", "mnd": "정신력", "lck": "행운"}
+	signal closed
+
+	var font: Font
+	var _canvas: Control
+	var _active: bool = false
+	var _opened_at: int = 0
+	var _main = null
+	var _stock: Array = []
+	var _chars: Array = []
+	var _ci: int = 0
+	var _levels: Dictionary = {}
+	var _actives: Array = []
+	var _bag: Array = []
+	var _bag_max: int = 48
+	var _tab: String = "buy"
+	var _index: int = 0
+	var _scroll: int = 0
+	var _armed: int = -1
+	var _msg: String = ""
+	var _msg_color: Color = Color(1, 1, 1)
+	var _msg_until: int = 0
+	var _stick_next: int = 0
+
+	func _init() -> void:
+		layer = 30
+		process_mode = Node.PROCESS_MODE_ALWAYS
+		visible = false
+
+	func build(f: Font) -> void:
+		font = f
+		_canvas = InvCanvas.new()   # 그리기는 인벤토리와 같은 캔버스를 쓴다 (menu.paint 호출)
+		_canvas.menu = self
+		add_child(_canvas)
+
+	# 값 (골드). 점수가 높을수록 비싸진다
+	static func price_of(id: String) -> int:
+		var s: float = PS.item_score(id)
+		var p: float = 20.0 + s * 8.0 + s * s * 0.5
+		return maxi(int(round(p / 10.0)) * 10, 10)
+
+	static func sell_price_of(id: String) -> int:
+		return maxi(int(round(float(price_of(id)) * SELL_RATE / 5.0)) * 5, 5)
+
+	func open(main, stock: Array, chars: Array, start_char: String, levels: Dictionary, actives: Array, bag: Array, bag_max: int) -> void:
+		_main = main
+		_stock = stock
+		_chars = chars
+		_ci = maxi(chars.find(start_char), 0)
+		_levels = levels
+		_actives = actives
+		_bag = bag
+		_bag_max = bag_max
+		_tab = "buy"
+		_index = 0
+		_scroll = 0
+		_armed = -1
+		_msg = ""
+		_active = true
+		_opened_at = Time.get_ticks_msec()
+		visible = true
+		get_tree().paused = true
+
+	func _close() -> void:
+		_active = false
+		visible = false
+		get_tree().paused = false
+		closed.emit()
+
+	func _process(_delta: float) -> void:
+		if _active:
+			_canvas.queue_redraw()
+
+	func _list() -> Array:
+		return _stock if _tab == "buy" else _bag
+
+	func _char() -> String:
+		return String(_chars[_ci])
+
+	func _say(text: String, col: Color = Color(1.0, 0.95, 0.7)) -> void:
+		_msg = text
+		_msg_color = col
+		_msg_until = Time.get_ticks_msec() + 2600
+
+	func _gold() -> int:
+		return int(_main.gold) if _main != null else 0
+
+	# ---------- 입력
+	func _input(event: InputEvent) -> void:
+		if not _active:
+			return
+		if Time.get_ticks_msec() - _opened_at < 250:
+			get_viewport().set_input_as_handled()
+			return
+		var dir := Vector2i.ZERO
+		var ok := false
+		var cancel := false
+		var step := 0
+		if event is InputEventKey and event.pressed:
+			if event.echo and event.keycode not in [KEY_UP, KEY_DOWN, KEY_W, KEY_S]:
+				get_viewport().set_input_as_handled()
+				return
+			match event.keycode:
+				KEY_UP, KEY_W:
+					dir = Vector2i(0, -1)
+				KEY_DOWN, KEY_S:
+					dir = Vector2i(0, 1)
+				KEY_LEFT, KEY_A:
+					dir = Vector2i(-1, 0)
+				KEY_RIGHT, KEY_D:
+					dir = Vector2i(1, 0)
+				KEY_ENTER, KEY_KP_ENTER, KEY_SPACE, KEY_J, KEY_Z:
+					ok = true
+				KEY_ESCAPE, KEY_BACKSPACE, KEY_X, KEY_TAB, KEY_I:
+					cancel = true
+				KEY_Q, KEY_PAGEUP:
+					step = -1
+				KEY_E, KEY_PAGEDOWN:
+					step = 1
+		elif event is InputEventJoypadButton and event.pressed:
+			match event.button_index:
+				JOY_BUTTON_DPAD_UP:
+					dir = Vector2i(0, -1)
+				JOY_BUTTON_DPAD_DOWN:
+					dir = Vector2i(0, 1)
+				JOY_BUTTON_DPAD_LEFT:
+					dir = Vector2i(-1, 0)
+				JOY_BUTTON_DPAD_RIGHT:
+					dir = Vector2i(1, 0)
+				JOY_BUTTON_A:
+					ok = true
+				JOY_BUTTON_B, JOY_BUTTON_BACK, JOY_BUTTON_START:
+					cancel = true
+				JOY_BUTTON_LEFT_SHOULDER:
+					step = -1
+				JOY_BUTTON_RIGHT_SHOULDER:
+					step = 1
+		elif event is InputEventJoypadMotion and absf(event.axis_value) > 0.7 \
+				and (event.axis == JOY_AXIS_LEFT_X or event.axis == JOY_AXIS_LEFT_Y):
+			if Time.get_ticks_msec() >= _stick_next:
+				_stick_next = Time.get_ticks_msec() + 180
+				if event.axis == JOY_AXIS_LEFT_X:
+					dir = Vector2i(1 if event.axis_value > 0.0 else -1, 0)
+				else:
+					dir = Vector2i(0, 1 if event.axis_value > 0.0 else -1)
+		else:
+			if event is InputEventKey or event is InputEventJoypadButton or event is InputEventJoypadMotion:
+				get_viewport().set_input_as_handled()
+			return
+		get_viewport().set_input_as_handled()
+		if cancel:
+			RS.sfx("ui_move")   # 효과음
+			_close()
+		elif step != 0:
+			if _chars.size() > 1:
+				RS.sfx("ui_move")   # 효과음
+				_ci = (_ci + step + _chars.size()) % _chars.size()
+				_say("비교: %s  (%s)" % [String(PS.CHARS[_char()]["name"]), String(PS.CHARS[_char()]["job"])])
+		elif dir.x != 0:
+			RS.sfx("ui_move")   # 효과음
+			_tab = "sell" if _tab == "buy" else "buy"
+			_index = 0
+			_scroll = 0
+			_armed = -1
+		elif dir.y != 0:
+			var n: int = _list().size()
+			if n > 0:
+				RS.sfx("ui_move")   # 효과음
+				_index = (_index + dir.y + n) % n
+				_armed = -1
+				_fix_scroll()
+		elif ok:
+			if _tab == "buy":
+				_buy()
+			else:
+				_sell()
+
+	func _fix_scroll() -> void:
+		if _index < _scroll:
+			_scroll = _index
+		elif _index >= _scroll + ROWS:
+			_scroll = _index - ROWS + 1
+		_scroll = clampi(_scroll, 0, maxi(_list().size() - ROWS, 0))
+
+	func _buy() -> void:
+		if _index >= _stock.size():
+			return
+		var id: String = String(_stock[_index])
+		var price: int = price_of(id)
+		if _gold() < price:
+			RS.sfx("ui_move", 0.6)   # 효과음 (낮은 소리 = 안 됨)
+			_say("골드가 부족합니다  (%d G 필요)" % price, Color(1.0, 0.5, 0.45))
+			return
+		if _bag.size() >= _bag_max:
+			RS.sfx("ui_move", 0.6)
+			_say("가방이 가득 찼습니다. 팔기 탭에서 정리하세요", Color(1.0, 0.5, 0.45))
+			return
+		_main.add_gold(-price)
+		_bag.append(id)
+		RS.sfx("pickup")   # 효과음
+		_say("%s 구입  (-%d G)   인벤토리(I)에서 장착하세요" % [String(PS.ITEMS[id]["name"]), price])
+
+	func _sell() -> void:
+		if _index >= _bag.size():
+			return
+		var id: String = String(_bag[_index])
+		var val: int = sell_price_of(id)
+		if _armed != _index:
+			_armed = _index
+			RS.sfx("ui_move")
+			_say("한 번 더 누르면 %s 을(를) %d G에 팝니다" % [String(PS.ITEMS[id]["name"]), val], Color(1.0, 0.8, 0.4))
+			return
+		_armed = -1
+		_bag.remove_at(_index)
+		_main.add_gold(val)
+		RS.sfx("chest", 1.3)   # 효과음 (동전 소리 대신 밝은 상자 소리)
+		_say("%s 판매  (+%d G)" % [String(PS.ITEMS[id]["name"]), val])
+		if _index >= _bag.size():
+			_index = maxi(_bag.size() - 1, 0)
+		_fix_scroll()
+
+	# ---------- 그리기
+	func _item_kind(id: String) -> String:
+		var it: Dictionary = PS.ITEMS[id]
+		var s: String = String(PS.SLOT_LABELS.get(String(it["slot"]), String(it["slot"])))
+		if it.has("wtype"):
+			s += " / " + String(PS.WTYPE_LABELS.get(String(it["wtype"]), ""))
+		elif it.has("atype"):
+			s += " / " + String(PS.ATYPE_LABELS.get(String(it["atype"]), ""))
+		if PS.is_two_handed(id):
+			s += " (양손)"
+		return s
+
+	func paint(c: Control) -> void:
+		var vs: Vector2 = c.get_viewport_rect().size
+		c.draw_rect(Rect2(Vector2.ZERO, vs), Color(0, 0, 0, 0.62))
+		var panel := Rect2(ORIGIN, PANEL_SIZE)
+		c.draw_rect(panel, Color(0.06, 0.04, 0.05, 0.98))
+		c.draw_rect(panel, Color(0.75, 0.55, 0.3), false, 2.0)
+		c.draw_string(font, ORIGIN + Vector2(24, 38), "상점  -  떠돌이 상인", HORIZONTAL_ALIGNMENT_LEFT, -1, 24, Color(1.0, 0.85, 0.55))
+		c.draw_string(font, ORIGIN + Vector2(0, 38), "%d G" % _gold(), HORIZONTAL_ALIGNMENT_RIGHT, PANEL_SIZE.x - 28.0, 24, Color(1.0, 0.85, 0.3))
+		c.draw_circle(ORIGIN + Vector2(PANEL_SIZE.x - 40.0 - float(str(_gold()).length() + 2) * 13.0, 30), 9.0, Color(1.0, 0.8, 0.25))   # 동전 표시
+
+		# 탭
+		var tabs := [["buy", "사기"], ["sell", "팔기"]]
+		for i in range(2):
+			var r := Rect2(ORIGIN + Vector2(24 + i * 130, 56), Vector2(120, 34))
+			var on: bool = _tab == String(tabs[i][0])
+			c.draw_rect(r, Color(0.35, 0.22, 0.12) if on else Color(0.14, 0.1, 0.09))
+			c.draw_rect(r, Color(1.0, 0.8, 0.45) if on else Color(0.4, 0.32, 0.25), false, 2.0)
+			c.draw_string(font, r.position + Vector2(0, 24), String(tabs[i][1]), HORIZONTAL_ALIGNMENT_CENTER, r.size.x, 18,
+				Color(1, 0.95, 0.8) if on else Color(0.7, 0.65, 0.6))
+		c.draw_string(font, ORIGIN + Vector2(300, 80), "◀ ▶ 탭 바꾸기", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(1, 1, 1, 0.45))
+
+		# 목록
+		var list: Array = _list()
+		var lx: float = ORIGIN.x + 24.0
+		var ly: float = ORIGIN.y + 104.0
+		var lw: float = 470.0
+		if list.is_empty():
+			var empty_text: String = "팔 물건이 없습니다 (가방이 비어 있음)" if _tab == "sell" else "지금 팔 물건이 없습니다"
+			c.draw_string(font, Vector2(lx + 12, ly + 26), empty_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(0.7, 0.7, 0.75))
+		for row in range(ROWS):
+			var i: int = _scroll + row
+			if i >= list.size():
+				break
+			var id: String = String(list[i])
+			var r := Rect2(Vector2(lx, ly + float(row) * ROW_H), Vector2(lw, ROW_H - 4.0))
+			var sel: bool = i == _index
+			c.draw_rect(r, Color(0.3, 0.2, 0.12, 0.95) if sel else Color(0.1, 0.08, 0.08, 0.9))
+			if sel:
+				c.draw_rect(r, Color(1.0, 0.8, 0.45), false, 2.0)
+			c.draw_rect(Rect2(r.position + Vector2(8, 9), Vector2(12, 12)), PS.rarity_color(id))
+			var usable: bool = PS.can_use(_char(), id) == ""
+			var name_col: Color = Color(0.95, 0.92, 0.85) if usable else Color(0.55, 0.52, 0.5)
+			c.draw_string(font, r.position + Vector2(28, 21), String(PS.ITEMS[id]["name"]), HORIZONTAL_ALIGNMENT_LEFT, 300.0, 16, name_col)
+			var val: int = price_of(id) if _tab == "buy" else sell_price_of(id)
+			var val_col: Color = Color(1.0, 0.85, 0.35)
+			if _tab == "buy" and val > _gold():
+				val_col = Color(0.85, 0.4, 0.35)
+			c.draw_string(font, r.position + Vector2(0, 21), "%d G" % val, HORIZONTAL_ALIGNMENT_RIGHT, lw - 12.0, 16, val_col)
+		if _scroll > 0:
+			c.draw_string(font, Vector2(lx + lw * 0.5 - 6.0, ly - 4.0), "▲", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(1, 1, 1, 0.6))
+		if _scroll + ROWS < list.size():
+			c.draw_string(font, Vector2(lx + lw * 0.5 - 6.0, ly + float(ROWS) * ROW_H + 10.0), "▼", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(1, 1, 1, 0.6))
+
+		# 오른쪽: 고른 아이템 설명과 장착 비교
+		var dx: float = ORIGIN.x + 520.0
+		var dy: float = ORIGIN.y + 104.0
+		c.draw_rect(Rect2(Vector2(dx, dy), Vector2(356, 374)), Color(0.09, 0.07, 0.08, 0.9))
+		var ch: String = _char()
+		var kit: Dictionary = PS.CHARS[ch]
+		var who: String = "%s (%s)" % [String(kit["name"]), String(kit["job"])]
+		if _chars.size() > 1:
+			who = "◀ Q   " + who + "   E ▶"
+		c.draw_string(font, Vector2(dx + 14, dy + 24), "비교: " + who, HORIZONTAL_ALIGNMENT_LEFT, 330.0, 15, Color(0.8, 0.85, 1.0))
+		if _index < list.size():
+			var id2: String = String(list[_index])
+			var it: Dictionary = PS.ITEMS[id2]
+			c.draw_string(font, Vector2(dx + 14, dy + 54), String(it["name"]), HORIZONTAL_ALIGNMENT_LEFT, 330.0, 20, PS.rarity_color(id2))
+			c.draw_string(font, Vector2(dx + 14, dy + 76), _item_kind(id2), HORIZONTAL_ALIGNMENT_LEFT, 330.0, 14, Color(0.75, 0.72, 0.68))
+			var why: String = PS.can_use(ch, id2)
+			var gear: Dictionary = PS.gear_of(ch)
+			var key: String = PS.target_key_in(gear, id2)
+			var y: float = dy + 104.0
+			if why != "":
+				c.draw_string(font, Vector2(dx + 14, y), why, HORIZONTAL_ALIGNMENT_LEFT, 330.0, 14, Color(1.0, 0.5, 0.45))
+				y += 24.0
+			elif key == "":
+				c.draw_string(font, Vector2(dx + 14, y), "양손 무기를 들고 있어 방패를 쓸 수 없습니다", HORIZONTAL_ALIGNMENT_LEFT, 330.0, 14, Color(1.0, 0.5, 0.45))
+				y += 24.0
+			else:
+				var cur: String = String(gear.get(key, ""))
+				var cur_name: String = "없음" if cur == "" else String(PS.ITEMS[cur]["name"])
+				c.draw_string(font, Vector2(dx + 14, y), "지금 장착: " + cur_name, HORIZONTAL_ALIGNMENT_LEFT, 330.0, 14, Color(0.75, 0.75, 0.8))
+				y += 26.0
+				var lv: int = int(_levels.get(ch, 1))
+				var before: Dictionary = PS.stats_for(ch, lv, gear)
+				var g2: Dictionary = gear.duplicate()
+				PS.equip_in(g2, id2, key)
+				var after: Dictionary = PS.stats_for(ch, lv, g2)
+				var shown := 0
+				for k in SHOW_STATS:
+					var ks: String = String(k)
+					var a: int = int(after.get(ks, 0))
+					var b: int = int(before.get(ks, 0))
+					if a == b:
+						continue
+					var col: Color = Color(0.5, 1.0, 0.55) if a > b else Color(1.0, 0.5, 0.45)
+					var line: String = "%s   %d  →  %d   (%s%d)" % [String(STAT_NAMES[ks]), b, a, "+" if a > b else "", a - b]
+					c.draw_string(font, Vector2(dx + 14, y), line, HORIZONTAL_ALIGNMENT_LEFT, 330.0, 15, col)
+					y += 22.0
+					shown += 1
+				if shown == 0:
+					c.draw_string(font, Vector2(dx + 14, y), "능력치 변화 없음", HORIZONTAL_ALIGNMENT_LEFT, 330.0, 14, Color(0.7, 0.7, 0.75))
+					y += 22.0
+			if it.has("ranged"):
+				c.draw_string(font, Vector2(dx + 14, y + 6.0), "원거리 공격(K)이 바뀝니다", HORIZONTAL_ALIGNMENT_LEFT, 330.0, 14, Color(0.8, 0.7, 1.0))
+
+		# 가방 칸 수 / 메시지 / 조작 안내
+		c.draw_string(font, ORIGIN + Vector2(24, PANEL_SIZE.y - 46.0), "가방  %d / %d" % [_bag.size(), _bag_max], HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(0.75, 0.75, 0.8))
+		if _msg != "" and Time.get_ticks_msec() < _msg_until:
+			c.draw_string(font, ORIGIN + Vector2(0, PANEL_SIZE.y - 46.0), _msg, HORIZONTAL_ALIGNMENT_CENTER, PANEL_SIZE.x, 16, _msg_color)
+		var hint: String = "↑↓ 고르기   ◀▶ 사기/팔기   Enter / A  %s   Q/E (LB/RB) 비교 캐릭터   Esc / B 닫기" % ("사기" if _tab == "buy" else "팔기(두 번)")
+		c.draw_string(font, ORIGIN + Vector2(0, PANEL_SIZE.y - 18.0), hint, HORIZONTAL_ALIGNMENT_CENTER, PANEL_SIZE.x, 14, Color(1, 1, 1, 0.5))
+
+
+# ---------------------------------------------------------------- 휴식처의 떠돌이 상인 (그리기만, 충돌 없음)
+# 위치(position)는 발밑 바닥. 위로 그린다
+class Merchant extends Node2D:
+	var _t: float = 0.0
+
+	func _process(delta: float) -> void:
+		_t += delta
+		queue_redraw()
+
+	func _draw() -> void:
+		var wood := Color(0.32, 0.2, 0.12)
+		var wood_hi := Color(0.45, 0.3, 0.17)
+		var cloth := Color(0.42, 0.12, 0.14)
+		var cloak := Color(0.16, 0.12, 0.2)
+		# 노점 탁자 (오른쪽)
+		draw_rect(Rect2(10, -34, 56, 6), wood_hi)
+		draw_rect(Rect2(14, -28, 6, 28), wood)
+		draw_rect(Rect2(56, -28, 6, 28), wood)
+		draw_rect(Rect2(10, -28, 56, 10), Color(0.26, 0.17, 0.1))
+		# 탁자 위 물건: 동전 더미, 물약 병, 작은 상자
+		for i in range(4):
+			draw_circle(Vector2(24 + i * 4, -37 - i * 2), 4.0, Color(1.0, 0.8, 0.25))
+		draw_rect(Rect2(40, -46, 8, 12), Color(0.3, 0.6, 0.9, 0.85))
+		draw_rect(Rect2(42, -50, 4, 4), Color(0.6, 0.45, 0.3))
+		draw_rect(Rect2(52, -44, 12, 10), Color(0.5, 0.32, 0.18))
+		# 천막 기둥과 차양
+		draw_rect(Rect2(-36, -120, 5, 120), wood)
+		draw_rect(Rect2(64, -120, 5, 120), wood)
+		var sway := sin(_t * 1.5) * 1.5
+		var awn := PackedVector2Array([Vector2(-44, -124), Vector2(76, -124), Vector2(72, -104 + sway), Vector2(-40, -104 + sway)])
+		draw_colored_polygon(awn, cloth)
+		for i in range(6):
+			var x0: float = -40.0 + float(i) * 19.0
+			draw_colored_polygon(PackedVector2Array([Vector2(x0, -104 + sway), Vector2(x0 + 19, -104 + sway), Vector2(x0 + 9.5, -96 + sway)]),
+				cloth if i % 2 == 0 else Color(0.75, 0.6, 0.35))
+		# 두건 쓴 상인 (왼쪽)
+		var bob := sin(_t * 2.0) * 1.0
+		draw_colored_polygon(PackedVector2Array([Vector2(-26, 0), Vector2(6, 0), Vector2(0, -50 + bob), Vector2(-20, -50 + bob)]), cloak)
+		draw_circle(Vector2(-10, -58 + bob), 13.0, cloak)
+		draw_colored_polygon(PackedVector2Array([Vector2(-22, -60 + bob), Vector2(-10, -78 + bob), Vector2(2, -60 + bob)]), cloak)
+		draw_circle(Vector2(-10, -56 + bob), 8.0, Color(0.05, 0.04, 0.06))
+		# 빛나는 눈
+		var blink: float = 0.0 if fposmod(_t, 4.0) < 0.12 else 1.0
+		draw_circle(Vector2(-13, -57 + bob), 1.6 * blink, Color(1.0, 0.85, 0.4))
+		draw_circle(Vector2(-7, -57 + bob), 1.6 * blink, Color(1.0, 0.85, 0.4))
+		# 손에 든 등불 (흔들림)
+		var lx: float = -30.0 + sin(_t * 2.2) * 2.0
+		draw_line(Vector2(-22, -38 + bob), Vector2(lx, -30), Color(0.3, 0.25, 0.2), 2.0)
+		draw_circle(Vector2(lx, -24), 14.0 + sin(_t * 6.0), Color(1.0, 0.7, 0.3, 0.16))
+		draw_rect(Rect2(lx - 4, -30, 8, 10), Color(1.0, 0.75, 0.35))
+		# 간판
+		var f: Font = ThemeDB.fallback_font
+		draw_string(f, Vector2(-44, -132), "SHOP", HORIZONTAL_ALIGNMENT_CENTER, 120.0, 18, Color(1.0, 0.82, 0.45, 0.95))
+		draw_string(f, Vector2(-44, -150), "E : Shop", HORIZONTAL_ALIGNMENT_CENTER, 120.0, 13, Color(1, 1, 1, 0.55))
