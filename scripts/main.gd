@@ -16,7 +16,14 @@ const ENEMY_HP_PER_EXTRA := 0.5   # 인원이 1명 늘 때마다 적 체력이 �
 const BOSS_HP_PER_EXTRA := 0.6    # 인원이 1명 늘 때마다 보스 체력이 늘어나는 비율
 const SHARD_TOTAL := 5            # 그림자 조각 개수 (모두 모으면 진 엔딩)
 const DJ_GATE_ROOMS := ["rest3", "tut2", "tut3"]   # 지도에 "이단 점프 필요" 표시를 할 방 (높은 기둥/천장 구멍은 지도 문자로 알 수 없어서 직접 적는다)
+# 벽 타기(높은 굴뚝)와 슬라이드(바닥 아래 낮은 통로)가 필요한 방도 지도 문자로 알 수 없어서 직접 적는다
+const ABILITY_GATE_ROOMS := {"wall_climb": ["tut1", "rest1"], "slide": ["hall2", "cata1"]}
 const ROSTER := ["arden", "borg", "lisel", "ian"]
+# 보스 등장 컷인에 이름 아래로 나오는 칭호
+const BOSS_TITLES := {"knight": "성문을 지키는 기사", "captain": "진홍의 그림자 대장", "gravekeeper": "망자의 묘지기",
+	"clockwarden": "시계탑의 파수꾼", "librarian": "금서고의 사서", "warden": "지하 감옥의 간수",
+	"wyrm": "그림자 비룡", "king": "그림자 성의 주인"}
+const BOSS_BAR_W := 640.0   # 화면 아래 보스 체력 바 너비
 const ZONE_NAMES := ["Castle Entrance", "Great Hall", "Catacombs", "Clock Tower", "Grand Library", "Prison", "Ramparts", "Throne Approach"]
 
 const PROLOGUE := [
@@ -36,6 +43,13 @@ const ENDING_TRUE := [
 	["그림자의 왕", "…이제야 약속을 지킬 수 있겠군. 백성들이여, 이제 돌아가도 좋다."],
 	["내레이션", "그리고 오랜 밤이 끝나고, 왕국에 아침이 찾아왔다."],
 ]
+# 엔딩 크레딧 (머리말, 이름...) 자유롭게 고쳐도 된다
+const CREDITS := [
+	["기획 · 감독", "내일은 게임 개발자"],
+	["프로그래밍 · 도트 · 사운드", "Claude (Anthropic) 와 함께 만든 바이브 코딩"],
+	["이펙트", "pixelfx  (Patch · Hugo Duprez, MIT 라이선스)"],
+	["엔진", "Godot Engine"],
+]
 
 var players: Array = [null, null, null, null]  # 1~4번 플레이어 (인덱스 0~3)
 var cam: Camera2D
@@ -52,6 +66,9 @@ var _shard_label: Label
 var _combo_label: Label
 var _boss_root: Control
 var _boss_bar: Dictionary = {}
+var _boss_trail_tw: Tween = null   # 체력 바의 깎인 부분(밝은 꼬리)이 늦게 따라오는 움직임
+var _boss_fill_tw: Tween = null    # 컷인 뒤 체력 바가 차오르는 움직임
+var _boss_cutin: CanvasLayer = null   # 보스 등장 컷인 (위아래 검은 띠와 이름)
 var _status_panel: ColorRect
 var _status_label: Label
 var _room_label: Label
@@ -60,7 +77,7 @@ var _prompt_label: Label
 var _fade: ColorRect
 
 var _unlocked: Array = ["arden"]  # 파티에 합류한 캐릭터
-var _party_abilities: Dictionary = {"dash": false, "double_jump": false, "air_dash": false, "glide": false, "seal_break": false, "key": false}
+var _party_abilities: Dictionary = {"dash": false, "double_jump": false, "air_dash": false, "glide": false, "seal_break": false, "key": false, "wall_climb": false, "slide": false}
 var _collected: Dictionary = {}  # 이미 얻은 상자/조각/보스 보상 (이번 실행 동안만 기억)
 var _broken: Dictionary = {}     # 이미 부순 벽
 var _cleared: Dictionary = {}    # 쓰러뜨린 보스방
@@ -83,6 +100,21 @@ var _minimap = null
 var _warp_block_until: int = 0   # 메뉴를 닫은 직후 바로 다시 열리지 않게
 var _loaded_p1: Dictionary = {}  # 세이브 파일에서 읽은 1번 플레이어 정보 (캐릭터, 레벨, 경험치)
 var _new_game_confirm_until: int = 0  # F9를 한 번 더 누르면 새 게임
+# 재화(골드): 파티 공용. 적·장식·상자에서 떨어지고 상점에서 쓴다 (상점은 add_gold(-가격))
+var gold: int = 0
+var _res_label: Label            # 하트 / 골드 / 서브웨폰 표시
+var _res_text: String = ""
+const SUB_DROP_CHANCE := 0.04    # 장식을 부술 때 아무 서브웨폰이나 나올 확률
+var _shop_menu = null
+var _shop_stand: Vector2 = Vector2.INF   # 지금 방의 상인 위치 (휴식처에만 있다)
+
+const SETTINGS_PATH := "user://settings.cfg"   # 설정 (음악/효과음 크기, 전체 화면). 세이브와 따로 저장
+var _opt_bgm: int = 10    # 배경 음악 크기 0~10 (10 = 기본 크기, 0 = 끔)
+var _opt_sfx: int = 10    # 효과음 크기 0~10
+var _opt_full: bool = false
+var _play_time: float = 0.0   # 플레이 시간(초). 세이브에 함께 저장, 엔딩 크레딧에 표시
+var _title = null
+static var _skip_title: bool = false   # F9 새 게임처럼 바로 시작할 때는 타이틀을 건너뛴다
 
 
 func _ready() -> void:
@@ -113,11 +145,63 @@ func _ready() -> void:
 	_map_view = MapView.new()
 	add_child(_map_view)
 	_map_view.build(_font)
+	_shop_menu = ShopMenu.new()
+	add_child(_shop_menu)
+	_shop_menu.build(_font)
+	_shop_menu.closed.connect(_on_shop_closed)
 	_build_room_info()
 
 	# 장비 보관함은 static 이라 장면을 다시 불러와도 남는다. 새로 시작할 때 비운다
 	PlayerScript.GEAR.clear()
-	var continued := _read_save_file()
+	_load_settings()
+	if _skip_title:
+		_skip_title = false
+		_start_game(false)
+	else:
+		_show_title()
+
+
+# 타이틀 화면을 띄우고, 고른 메뉴에 따라 이어하기 / 새 게임 / 종료
+func _show_title() -> void:
+	RoomScript.bgm("hub", 1.0)
+	_title = TitleScreen.new()
+	add_child(_title)
+	_title.option_changed.connect(_on_title_option)
+	_title.build(_font, FileAccess.file_exists(SAVE_PATH), _save_summary(), _opt_bgm, _opt_sfx, _opt_full)
+	var action: String = await _title.chosen
+	if action == "quit":
+		get_tree().quit()
+		return
+	if action == "new" and FileAccess.file_exists(SAVE_PATH):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE_PATH))
+	_fade.color.a = 1.0
+	_title.queue_free()
+	_title = null
+	_start_game(action == "continue")
+	var tw := create_tween()
+	tw.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)   # 프롤로그 대화로 멈춰도 화면은 밝아진다
+	tw.tween_property(_fade, "color:a", 0.0, 0.6)
+
+
+func _on_title_option(key: String, value: int) -> void:
+	match key:
+		"bgm":
+			_opt_bgm = clampi(value, 0, 10)
+		"sfx":
+			_opt_sfx = clampi(value, 0, 10)
+		"full":
+			_opt_full = value != 0
+	_apply_settings()
+	_save_settings()
+
+
+# 실제 게임 시작. want_continue 면 세이브 파일을 읽고, 아니면(또는 읽지 못하면) 처음부터
+func _start_game(want_continue: bool) -> void:
+	PlayerScript.SUBS.clear()
+	PlayerScript.HEARTS = PlayerScript.HEART_START
+	var continued := false
+	if want_continue:
+		continued = _read_save_file()
 	var p1 = _spawn_player(1)
 	_shard_label.text = "Shadow Shards  %d / %d" % [_shards, SHARD_TOTAL]
 	if continued:
@@ -135,6 +219,11 @@ func _ready() -> void:
 	_save_room_id = START_ROOM
 	_save_pos = players[0].global_position
 	_begin_game()
+
+
+func add_gold(n: int) -> void:
+	gold = maxi(gold + n, 0)
+	_update_res_hud()
 
 
 func _begin_game() -> void:
@@ -333,6 +422,8 @@ func _unhandled_input(event: InputEvent) -> void:
 
 # ---------------------------------------------------------------- 매 프레임
 func _physics_process(_delta: float) -> void:
+	if room != null:
+		_play_time += _delta   # 메뉴/대화로 멈춰 있는 동안은 세지 않는다
 	if _transitioning or room == null:
 		return
 	var alive: Array = _alive()
@@ -341,6 +432,7 @@ func _physics_process(_delta: float) -> void:
 
 	_update_camera(alive)
 	_constrain_players(alive)
+	_update_res_hud()   # 서브웨폰을 던지면 하트가 줄어든다
 
 	# 캐릭터 교체
 	for p in alive:
@@ -379,6 +471,12 @@ func _physics_process(_delta: float) -> void:
 			_prompt_label.text = "Press E (Enter / RB) to warp"
 			if p.wants_interact() and Time.get_ticks_msec() >= _warp_block_until:
 				_open_warp_menu()
+				break
+		elif _shop_near(p):
+			near_any = true
+			_prompt_label.text = "Press E (Enter / RB) to shop"
+			if p.wants_interact() and Time.get_ticks_msec() >= _warp_block_until:
+				_open_shop(p)
 				break
 		else:
 			var dg := _door_near(p)
@@ -432,12 +530,17 @@ func _load_room(id: String, entry: String) -> void:
 	room.setup(id, RoomsData.ROOMS[id], _cleared.get(id, false))
 	room.broken_keys = _broken            # 같은 사전을 공유해서 부순 벽이 기억된다
 	room.abilities = _party_abilities     # 능력이 있으면 마법 봉인/잠긴 문이 열린다
+	room.prop_broken.connect(_on_prop_broken)   # 횃불/촛대/통/나무 상자 -> 하트·골드
+	room.sub_taken = _collected.has(id + ":sub")   # 이 방의 서브웨폰을 이미 주웠으면 금빛 횃불을 보통 횃불로
 	add_child(room)
 	move_child(room, 0)  # 맨 뒤에 그려지도록
 
 	for entry_data in room.enemy_spawns:
 		_spawn_enemy(entry_data)
 	_boss_root.visible = false
+	if _boss_cutin != null and is_instance_valid(_boss_cutin):
+		_boss_cutin.queue_free()   # 컷인 도중 방을 떠나면 (쓰러짐 등) 지운다
+	_boss_cutin = null
 	if room.boss_id != "" and not _cleared.get(id, false):
 		_spawn_boss(room.boss_spawn)
 	# 쓰러뜨린 보스의 보상을 아직 못 먹었다면 다시 놓아 둔다
@@ -471,6 +574,7 @@ func _load_room(id: String, entry: String) -> void:
 	if room.warp_stands.size() > 0 and not _warps.has(id):
 		_warps.append(id)
 		_show_message("Warp Room registered")
+	_place_merchant()
 
 
 # 살아 있는 플레이어들을 입구 근처에 나란히 세운다
@@ -507,6 +611,7 @@ func _spawn_boss(pos: Vector2) -> void:
 	boss.defeated.connect(_on_boss_defeated)
 	boss.hp_changed.connect(_on_boss_hp_changed)
 	boss.summon.connect(_on_boss_summon)
+	boss.phase_changed.connect(_on_boss_phase_changed)
 	room.add_child(boss)
 
 
@@ -514,10 +619,149 @@ func _on_boss_fight_started() -> void:
 	var bname: String = BossScript.BOSSES[room.boss_id]["name"]
 	room.set_gate("left", true)  # 전투 중에는 들어온 문이 닫힌다
 	_boss_bar["label"].text = bname
-	_boss_root.visible = true
+	_boss_bar["phase"].text = ""
+	_boss_bar["fill"].color = Color(0.7, 0.2, 0.25)
+	_place_boss_ticks(BossScript.BOSSES[room.boss_id]["phases"])
 	_prompt_label.visible = false
-	_show_message("BOSS  %s" % bname)
 	RoomScript.bgm("boss_final" if room.boss_id == "king" else "boss", 0.4)
+	_shake_camera(6.0, 0.6)   # 포효
+	_play_boss_cutin(bname, String(BOSS_TITLES.get(room.boss_id, "")))
+
+
+# 보스 등장 컷인: 위아래 검은 띠가 내려오고, 붉은 띠 위로 이름이 미끄러져 들어온다.
+# 보스는 이 동안(boss.gd INTRO_TIME) 가만히 있고 피해를 받지 않는다. 끝나면 체력 바가 차오르며 나타난다
+func _play_boss_cutin(bname: String, title: String) -> void:
+	if _boss_cutin != null and is_instance_valid(_boss_cutin):
+		_boss_cutin.queue_free()
+	var layer := CanvasLayer.new()
+	layer.layer = 11
+	add_child(layer)
+	_boss_cutin = layer
+	var vs := get_viewport().get_visible_rect().size
+
+	var top := ColorRect.new()
+	top.color = Color(0, 0, 0, 0.92)
+	top.size = Vector2(vs.x, 70.0)
+	top.position = Vector2(0, -70.0)
+	top.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	layer.add_child(top)
+	var bottom := ColorRect.new()
+	bottom.color = Color(0, 0, 0, 0.92)
+	bottom.size = Vector2(vs.x, 70.0)
+	bottom.position = Vector2(0, vs.y)
+	bottom.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	layer.add_child(bottom)
+
+	# 이름이 놓이는 띠
+	var band := Control.new()
+	band.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	band.position = Vector2(vs.x, vs.y * 0.5 - 60.0)
+	band.modulate = Color(1, 1, 1, 0)
+	layer.add_child(band)
+	var band_bg := ColorRect.new()
+	band_bg.color = Color(0.08, 0.0, 0.03, 0.78)
+	band_bg.size = Vector2(vs.x, 120.0)
+	band_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	band.add_child(band_bg)
+	for ly in [0.0, 116.0]:
+		var line := ColorRect.new()
+		line.color = Color(0.75, 0.12, 0.15)
+		line.position = Vector2(0, ly)
+		line.size = Vector2(vs.x, 4.0)
+		line.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		band.add_child(line)
+	var sub := Label.new()
+	sub.text = title
+	sub.add_theme_font_override("font", _font)
+	sub.add_theme_font_size_override("font_size", 20)
+	sub.modulate = Color(0.95, 0.6, 0.6)
+	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	sub.position = Vector2(0, 14.0)
+	sub.size = Vector2(vs.x, 28.0)
+	band.add_child(sub)
+	var big := Label.new()
+	big.text = bname.to_upper()
+	big.add_theme_font_override("font", _font)
+	big.add_theme_font_size_override("font_size", 46)
+	big.add_theme_color_override("font_outline_color", Color(0.3, 0.0, 0.05))
+	big.add_theme_constant_override("outline_size", 8)
+	big.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	big.position = Vector2(0, 44.0)
+	big.size = Vector2(vs.x, 60.0)
+	band.add_child(big)
+
+	var tw := layer.create_tween()
+	tw.set_parallel(true)
+	tw.tween_property(top, "position:y", 0.0, 0.35).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	tw.tween_property(bottom, "position:y", vs.y - 70.0, 0.35).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	tw.tween_property(band, "position:x", 0.0, 0.4).set_delay(0.25).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_OUT)
+	tw.tween_property(band, "modulate:a", 1.0, 0.25).set_delay(0.25)
+	tw.chain().tween_interval(1.25)
+	tw.chain().tween_property(band, "position:x", -vs.x * 0.35, 0.35).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
+	tw.parallel().tween_property(band, "modulate:a", 0.0, 0.3)
+	tw.parallel().tween_property(top, "position:y", -70.0, 0.4)
+	tw.parallel().tween_property(bottom, "position:y", vs.y, 0.4)
+	tw.chain().tween_callback(_show_boss_bar)
+	tw.chain().tween_callback(layer.queue_free)
+
+
+# 컷인이 끝나면 아래쪽 보스 체력 바가 빈 칸에서 가득 차오르며 나타난다
+func _show_boss_bar() -> void:
+	if room == null or room.boss_id == "" or _cleared.get(current_room_id, false):
+		return
+	_boss_root.visible = true
+	_boss_root.modulate.a = 0.0
+	var full: float = _boss_bar["fill"].size.x
+	_boss_bar["fill"].size.x = 0.0
+	_boss_bar["trail"].size.x = 0.0
+	_boss_fill_tw = _boss_root.create_tween()
+	_boss_fill_tw.set_parallel(true)
+	_boss_fill_tw.tween_property(_boss_root, "modulate:a", 1.0, 0.25)
+	_boss_fill_tw.tween_property(_boss_bar["fill"], "size:x", full, 0.7).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	_boss_fill_tw.tween_property(_boss_bar["trail"], "size:x", full, 0.7).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+
+
+# 페이즈 표시 눈금 (체력 바에서 다음 페이즈가 시작되는 자리)
+func _place_boss_ticks(phases: Array) -> void:
+	for t in _boss_bar["ticks"]:
+		t.queue_free()
+	_boss_bar["ticks"] = []
+	for th in phases:
+		var tick := ColorRect.new()
+		tick.color = Color(1.0, 0.85, 0.5, 0.9)
+		tick.position = Vector2(BOSS_BAR_W * float(th) - 1.0, -3.0)
+		tick.size = Vector2(3.0, 22.0)
+		tick.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_boss_bar["bg"].add_child(tick)
+		_boss_bar["ticks"].append(tick)
+
+
+# 보스가 분노해 다음 페이즈로 넘어갔다: 화면이 흔들리고 붉게 번쩍이며 체력 바 색이 바뀐다
+func _on_boss_phase_changed(new_phase: int) -> void:
+	_shake_camera(12.0, 0.8)
+	_boss_bar["fill"].color = Color(0.95, 0.15, 0.2) if new_phase == 2 else Color(0.75, 0.15, 0.85)
+	_boss_bar["phase"].text = "PHASE %d" % new_phase
+	var flash := ColorRect.new()
+	flash.color = Color(0.9, 0.05, 0.1, 0.35)
+	flash.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	flash.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_boss_root.get_parent().add_child(flash)
+	var tw := flash.create_tween()
+	tw.tween_property(flash, "color:a", 0.0, 0.6)
+	tw.tween_callback(flash.queue_free)
+
+
+# 화면 흔들림: strength(픽셀)에서 0으로 줄어든다
+func _shake_camera(strength: float, duration: float) -> void:
+	if cam == null:
+		return
+	var tw := create_tween()
+	tw.tween_method(_shake_step, strength, 0.0, duration)
+
+
+func _shake_step(amount: float) -> void:
+	if cam != null:
+		cam.offset = Vector2(randf_range(-amount, amount), randf_range(-amount, amount))
 
 
 func _on_boss_defeated(pos: Vector2) -> void:
@@ -539,6 +783,10 @@ func _on_boss_defeated(pos: Vector2) -> void:
 	var drop: String = cfg["drop"]
 	if drop != "":
 		_spawn_pickup("item", drop, pos + Vector2(0, -10), current_room_id + ":boss_drop")
+	# 보스는 큰 하트와 골드 무더기를 남긴다
+	_spawn_drop("big_heart", pos + Vector2(0, -20))
+	for i in range(6):
+		_spawn_drop("gold", pos + Vector2(0, -20), _gold_amount(15, 30))
 	_show_message("%s Defeated!" % cfg["name"])
 
 	await get_tree().create_timer(1.6).timeout
@@ -569,7 +817,20 @@ func _grant_ability(id: String) -> void:
 
 
 func _on_boss_hp_changed(current: int, maximum: int) -> void:
-	_boss_bar["fill"].size.x = _boss_bar["width"] * float(current) / float(maxi(maximum, 1))
+	var w: float = _boss_bar["width"] * float(current) / float(maxi(maximum, 1))
+	if _boss_fill_tw != null and _boss_fill_tw.is_valid():
+		_boss_fill_tw.kill()   # 차오르는 중에 맞으면 바로 실제 체력으로
+		_boss_root.modulate.a = 1.0
+	_boss_bar["fill"].size.x = w
+	# 깎인 만큼은 밝은 꼬리로 잠깐 남았다가 따라 줄어든다
+	if _boss_trail_tw != null and _boss_trail_tw.is_valid():
+		_boss_trail_tw.kill()
+	if _boss_bar["trail"].size.x < w:
+		_boss_bar["trail"].size.x = w
+		return
+	_boss_trail_tw = _boss_root.create_tween()
+	_boss_trail_tw.tween_interval(0.35)
+	_boss_trail_tw.tween_property(_boss_bar["trail"], "size:x", w, 0.4).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 
 
 # 보스가 졸개를 소환한다 (너무 많으면 소환하지 않는다)
@@ -593,6 +854,58 @@ func _on_enemy_killed(pos: Vector2, xp: int) -> void:
 		for pp in _actives():
 			party_chars.append(pp.char_id)
 		_spawn_pickup("item", PlayerScript.roll_drop(party_chars), pos + Vector2(0, -8), "")
+	# 하트와 골드 (경험치가 많은 적일수록 골드가 많다)
+	var r := randf()
+	if r < 0.06:
+		_spawn_drop("big_heart", pos)
+	elif r < 0.36:
+		_spawn_drop("heart", pos)
+	if randf() < 0.55:
+		_spawn_drop("gold", pos, _gold_amount(3, 7) + int(xp / 6.0))
+
+
+# 구역이 깊을수록 골드가 많다 (1구역 x1 ... 8구역 약 x5)
+func _gold_amount(lo: int, hi: int) -> int:
+	var z: int = room.zone if room != null else 1
+	return int(round(float(randi_range(lo, hi)) * (1.0 + 0.6 * float(z - 1))))
+
+
+# 하트 / 큰 하트 / 골드 / 서브웨폰을 튀어 오르게 떨어뜨린다 (바닥에 내려앉고, 서브웨폰 말고는 12초 뒤 사라짐)
+func _spawn_drop(kind: String, pos: Vector2, value: int = 0, id: String = "", key: String = "") -> void:
+	if room == null:
+		return
+	var pk := Pickup.new()
+	pk.kind = kind
+	pk.id = id
+	pk.key = key
+	pk.value = value
+	pk.dropped = true
+	pk.falls = true
+	pk.vel = Vector2(randf_range(-110.0, 110.0), randf_range(-380.0, -260.0))
+	pk.life = -1.0 if kind == "sub" else 12.0
+	pk.position = pos
+	pk.collected.connect(_on_pickup_collected)
+	room.add_child(pk)
+
+
+# 횃불·촛대·통·나무 상자가 부서졌다. 횃불/촛대는 하트가, 통/상자는 골드가 잘 나온다
+func _on_prop_broken(pos: Vector2, kind: String, sub: String) -> void:
+	var sub_key: String = current_room_id + ":sub"
+	if sub != "" and not _collected.has(sub_key):
+		_spawn_drop("sub", pos, 0, sub, sub_key)
+		return
+	if randf() < SUB_DROP_CHANCE:
+		var all: Array = PlayerScript.SUBWEAPONS.keys()
+		_spawn_drop("sub", pos, 0, String(all[randi() % all.size()]))
+		return
+	var heart_side: bool = kind == "torch" or kind == "candle"
+	var r := randf()
+	if r < 0.08:
+		_spawn_drop("big_heart", pos)
+	elif r < (0.65 if heart_side else 0.3):
+		_spawn_drop("heart", pos)
+	elif r < 0.92:
+		_spawn_drop("gold", pos, _gold_amount(2, 6) * (1 if heart_side else 2))
 
 
 func _spawn_pickup(kind: String, id: String, pos: Vector2, key: String) -> void:
@@ -610,10 +923,30 @@ func _spawn_pickup(kind: String, id: String, pos: Vector2, key: String) -> void:
 
 
 func _on_pickup_collected(pk, who) -> void:
+	var pkind: String = String(pk.kind)
+	# 하트와 골드는 자주 줍기 때문에 메시지 없이 소리와 작은 반짝임만
+	if pkind == "heart" or pkind == "big_heart" or pkind == "gold":
+		RoomScript.fx_spawn_centered(room, "pickup", pk.global_position + Vector2(0, -14), false, 0.5)
+		if pkind == "gold":
+			RoomScript.sfx("pickup", 1.5, -4.0)
+			add_gold(int(pk.value))
+		else:
+			RoomScript.sfx("heal", 1.6 if pkind == "heart" else 1.2, -6.0)
+			PlayerScript.add_hearts(5 if pkind == "big_heart" else 1)
+			_update_res_hud()
+		return
 	RoomScript.fx_spawn_centered(room, "pickup", pk.global_position)   # 주울 때 반짝임 (pixelfx)
-	RoomScript.sfx("chest" if String(pk.kind) == "chest" else ("level_up" if String(pk.kind) == "ability" else "pickup"))   # 효과음
+	RoomScript.sfx("chest" if pkind == "chest" else ("level_up" if pkind == "ability" else "pickup"))   # 효과음
 	var msg := ""
-	match String(pk.kind):
+	if pkind == "chest":
+		for i in range(3):
+			_spawn_drop("gold", pk.global_position, _gold_amount(4, 9))   # 상자에서 골드도 쏟아진다
+	match pkind:
+		"sub":
+			PlayerScript.SUBS[String(who.char_id)] = String(pk.id)
+			var sw: Dictionary = PlayerScript.SUBWEAPONS.get(String(pk.id), {})
+			msg = "Subweapon: %s  (%d heart%s, L / ; / RT)" % [String(sw.get("label", pk.id)), int(sw.get("hearts", 1)), "" if int(sw.get("hearts", 1)) == 1 else "s"]
+			_update_res_hud()
 		"ability":
 			_grant_ability(pk.id)
 			msg = ""
@@ -781,6 +1114,10 @@ func _build_room_info() -> void:
 						items.append("%s:D" % id)
 					"J":
 						items.append("%s:J" % id)
+					"U":
+						items.append("%s:U" % id)
+					"V":
+						items.append("%s:V" % id)
 					"b":
 						breaks.append("%s:b%d_%d" % [id, c, r])
 					"Z":
@@ -794,6 +1131,9 @@ func _build_room_info() -> void:
 							gates.append("key")
 		if DJ_GATE_ROOMS.has(id) and not gates.has("double_jump"):
 			gates.append("double_jump")
+		for gab in ABILITY_GATE_ROOMS.keys():
+			if (ABILITY_GATE_ROOMS[gab] as Array).has(id) and not gates.has(String(gab)):
+				gates.append(String(gab))
 		_room_info[id] = {"save": has_save, "warp": has_warp, "items": items, "hidden": hidden, "breaks": breaks, "gates": gates}
 
 
@@ -841,6 +1181,97 @@ func _on_warp_chosen(id: String) -> void:
 	_go(id, "P")
 
 
+# ---------------------------------------------------------------- 상점 (휴식처의 떠돌이 상인)
+# 휴식처(세이브 석상과 워프 석상이 있는 방)에는 두 석상 사이에 상인이 선다. 지도 문자를 따로 쓰지 않는다
+func _place_merchant() -> void:
+	_shop_stand = Vector2.INF
+	if room == null or room.kind != "hub" or room.save_stands.is_empty() or room.warp_stands.is_empty():
+		return
+	var s: Vector2 = room.save_stands[0]
+	var w: Vector2 = room.warp_stands[0]
+	var x: float = (s.x + w.x) * 0.5
+	# 문과 겹치면 문에서 조금 떨어뜨린다
+	for d in room.door_stands.keys():
+		var dp: Vector2 = room.door_stands[d]
+		if absf(dp.y - s.y) < 40.0 and absf(dp.x - x) < 72.0:
+			x = dp.x + (72.0 if x >= dp.x else -72.0)
+	_shop_stand = Vector2(x, s.y)
+	var m := Merchant.new()
+	m.position = Vector2(x, s.y + 28.0)   # 발밑(바닥 높이)
+	room.add_child(m)
+
+
+func _shop_near(p) -> bool:
+	if _shop_stand == Vector2.INF:
+		return false
+	return absf(p.global_position.x - _shop_stand.x) < 40.0 and absf(p.global_position.y - _shop_stand.y) < 60.0
+
+
+# 휴식처 구역이 깊을수록 더 좋은 장비를 판다. 파티가 쓸 수 없는 장비는 늘어놓지 않는다
+func _shop_stock() -> Array:
+	var zone: int = int(RoomsData.ROOMS[current_room_id].get("zone", 1))
+	var cap: float = ShopMenu.SCORE_CAP_BASE + ShopMenu.SCORE_CAP_PER_ZONE * float(zone - 1)
+	var party: Array = []
+	for id in ROSTER:
+		if _unlocked.has(id):
+			party.append(id)
+	var groups := {}   # 무리(부위 + 무기/재질 종류) -> 고른 아이템 목록
+	for k in PlayerScript.ITEMS.keys():
+		var id: String = String(k)
+		var it: Dictionary = PlayerScript.ITEMS[id]
+		if int(it.get("drop", 0)) <= 0 or PlayerScript.item_score(id) > cap:
+			continue
+		if not PlayerScript.usable_by_any(party, id):
+			continue
+		var g: String = String(it["slot"]) + ":" + String(it.get("wtype", it.get("atype", "")))
+		if not groups.has(g):
+			groups[g] = []
+		groups[g].append(id)
+	var out: Array = []
+	for g in groups.keys():
+		var arr: Array = groups[g]
+		arr.sort_custom(func(a, b): return PlayerScript.item_score(String(a)) > PlayerScript.item_score(String(b)))
+		# 무리마다 가장 좋은 것 1개 (반지/귀걸이는 2개)
+		var slot: String = String(PlayerScript.ITEMS[String(arr[0])]["slot"])
+		var take: int = 2 if slot == "ring" or slot == "earring" else 1
+		for i in range(mini(take, arr.size())):
+			out.append(String(arr[i]))
+	out.sort_custom(_shop_sort_less)
+	return out
+
+
+func _shop_sort_less(a, b) -> bool:
+	var sa: int = InvMenu.SLOT_ORDER.find(String(PlayerScript.ITEMS[a]["slot"]))
+	var sb: int = InvMenu.SLOT_ORDER.find(String(PlayerScript.ITEMS[b]["slot"]))
+	if sa != sb:
+		return sa < sb
+	return PlayerScript.item_score(String(a)) < PlayerScript.item_score(String(b))
+
+
+func _open_shop(p) -> void:
+	if _transitioning or room == null or get_tree().paused:
+		return
+	var roster: Array = []
+	for id in ROSTER:
+		if _unlocked.has(id):
+			roster.append(id)
+	var top_lv := 1
+	var levels := {}
+	for a in _actives():
+		top_lv = maxi(top_lv, int(a.level))
+		levels[a.char_id] = int(a.level)
+	for id in roster:
+		if not levels.has(id):
+			levels[id] = top_lv
+	_prompt_label.visible = false
+	RoomScript.sfx("ui_ok")   # 효과음
+	_shop_menu.open(self, _shop_stock(), roster, String(p.char_id), levels, _actives(), _bag, BAG_MAX)
+
+
+func _on_shop_closed() -> void:
+	_warp_block_until = Time.get_ticks_msec() + 500
+
+
 func _save_game(sp: Vector2) -> void:
 	_save_room_id = current_room_id
 	_save_pos = sp
@@ -886,6 +1317,10 @@ func _write_save_file() -> bool:
 		"broken": _broken.duplicate(),
 		"cleared": _cleared.duplicate(),
 		"seen": _seen.duplicate(),
+		"gold": gold,
+		"hearts": PlayerScript.HEARTS,
+		"subs": PlayerScript.SUBS.duplicate(),
+		"play_time": _play_time,
 	}
 	var f := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
 	if f == null:
@@ -956,11 +1391,21 @@ func _read_save_file() -> bool:
 			_party_abilities[k] = bool(ad.get(k, false))
 
 	_shards = clampi(int(d.get("shards", 0)), 0, SHARD_TOTAL)
+	gold = maxi(int(d.get("gold", 0)), 0)
 	_visited = _true_set(d.get("visited", {}))
 	_collected = _true_set(d.get("collected", {}))
 	_broken = _true_set(d.get("broken", {}))
 	_cleared = _true_set(d.get("cleared", {}))
 	_seen = _true_set(d.get("seen", {}))
+	PlayerScript.HEARTS = clampi(int(d.get("hearts", PlayerScript.HEART_START)), 0, PlayerScript.HEART_MAX)
+	PlayerScript.SUBS.clear()
+	var sd = d.get("subs", {})
+	if sd is Dictionary:
+		for cid in sd.keys():
+			var sid: String = String(sd[cid])
+			if PlayerScript.CHARS.has(String(cid)) and PlayerScript.SUBWEAPONS.has(sid):
+				PlayerScript.SUBS[String(cid)] = sid
+	_play_time = maxf(float(d.get("play_time", 0.0)), 0.0)
 
 	_warps.clear()
 	var wd = d.get("warps", [])
@@ -1006,6 +1451,9 @@ func _request_new_game() -> void:
 	if FileAccess.file_exists(SAVE_PATH):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE_PATH))
 	PlayerScript.GEAR.clear()
+	PlayerScript.SUBS.clear()
+	PlayerScript.HEARTS = PlayerScript.HEART_START
+	_skip_title = true   # 다시 불러온 뒤 타이틀 없이 바로 새 게임
 	get_tree().paused = false
 	get_tree().reload_current_scene()
 
@@ -1068,18 +1516,119 @@ func _party_wipe() -> void:
 
 
 # ---------------------------------------------------------------- 엔딩
+# 마지막 보스(왕)를 쓰러뜨리면: 엔딩 대화 -> 화면이 어두워지고 -> 크레딧이 올라간다 -> THE END -> 타이틀로
 func _run_ending() -> void:
 	RoomScript.bgm("hub", 3.0)
-	var true_end := _shards >= SHARD_TOTAL
+	var true_end: bool = _shards >= SHARD_TOTAL
 	await _say(ENDING_TRUE if true_end else ENDING_NORMAL)
-	var title := "THE END"
-	var sub := "True Ending  -  all Shadow Shards collected"
-	if not true_end:
-		sub = "Normal Ending  -  collect all %d Shadow Shards for the true ending" % SHARD_TOTAL
+	var tw := create_tween()
+	tw.tween_property(_fade, "color:a", 1.0, 1.2)
+	await tw.finished
 	var es := EndScreen.new()
 	add_child(es)
-	es.build(title, sub, _font)
+	var sub: String = "진 엔딩  -  왕국에 아침이 찾아왔다"
+	if not true_end:
+		sub = "노멀 엔딩  -  그림자 조각 %d개를 모두 모으면 진 엔딩" % SHARD_TOTAL
+	es.build(_font, true_end, _credit_lines(true_end), sub)
 	get_tree().paused = true
+
+
+# 크레딧 줄 목록. [종류, 글자]  종류: title 큰 제목, sub 부제, h 머리말, n 이름, gap 빈 줄
+func _credit_lines(true_end: bool) -> Array:
+	var c: Array = []
+	c.append(["title", "그림자 성"])
+	c.append(["sub", "SHADOW CASTLE"])
+	c.append(["gap", ""])
+	for row in CREDITS:
+		c.append(["h", String(row[0])])
+		for i in range(1, row.size()):
+			c.append(["n", String(row[i])])
+		c.append(["gap", ""])
+	c.append(["h", "함께 싸운 영웅들"])
+	c.append(["n", "아르덴  -  기사"])
+	c.append(["n", "보르크  -  전사"])
+	c.append(["n", "리젤  -  마법사"])
+	c.append(["n", "이안  -  도적"])
+	c.append(["gap", ""])
+	c.append(["h", "쓰러뜨린 성의 주인들"])
+	for bid in BossScript.BOSSES.keys():
+		c.append(["n", String(BossScript.BOSSES[bid]["name"])])
+	c.append(["gap", ""])
+	c.append(["h", "이번 모험의 기록"])
+	c.append(["n", "플레이 시간   %s" % _fmt_time(_play_time)])
+	c.append(["n", "파티 레벨   %d" % _party_level()])
+	c.append(["n", "탐험한 방   %d / %d" % [_visited.size(), RoomsData.ROOMS.size()]])
+	c.append(["n", "그림자 조각   %d / %d" % [_shards, SHARD_TOTAL]])
+	c.append(["n", "엔딩   %s" % ("진 엔딩" if true_end else "노멀 엔딩")])
+	c.append(["gap", ""])
+	c.append(["gap", ""])
+	c.append(["sub", "플레이해 주셔서 감사합니다"])
+	return c
+
+
+# 초 -> "1:02:03"
+func _fmt_time(sec: float) -> String:
+	var h: int = int(sec / 3600.0)
+	var m: int = int(fmod(sec, 3600.0) / 60.0)
+	var r: int = int(fmod(sec, 60.0))
+	return "%d:%02d:%02d" % [h, m, r]
+
+
+# ---------------------------------------------------------------- 설정 (user://settings.cfg)
+func _load_settings() -> void:
+	var cf := ConfigFile.new()
+	if cf.load(SETTINGS_PATH) == OK:
+		_opt_bgm = clampi(int(cf.get_value("audio", "bgm", 10)), 0, 10)
+		_opt_sfx = clampi(int(cf.get_value("audio", "sfx", 10)), 0, 10)
+		_opt_full = bool(cf.get_value("video", "fullscreen", false))
+	_apply_settings()
+
+
+func _save_settings() -> void:
+	var cf := ConfigFile.new()
+	cf.set_value("audio", "bgm", _opt_bgm)
+	cf.set_value("audio", "sfx", _opt_sfx)
+	cf.set_value("video", "fullscreen", _opt_full)
+	cf.save(SETTINGS_PATH)
+
+
+func _apply_settings() -> void:
+	RoomScript.bgm_user_db = _vol_db(_opt_bgm)
+	RoomScript.sfx_user_db = _vol_db(_opt_sfx)
+	RoomScript.bgm_apply_volume()
+	var mode: int = DisplayServer.window_get_mode()
+	var is_full: bool = mode == DisplayServer.WINDOW_MODE_FULLSCREEN or mode == DisplayServer.WINDOW_MODE_EXCLUSIVE_FULLSCREEN
+	if _opt_full and not is_full:
+		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN)
+	elif not _opt_full and is_full:
+		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED)
+
+
+# 0~10 단계를 dB 로 (10 = 0dB 기본 크기, 0 = 끔)
+func _vol_db(level: int) -> float:
+	if level <= 0:
+		return -80.0
+	return linear_to_db(float(level) / 10.0)
+
+
+# 타이틀의 "이어하기" 옆에 보여 줄 세이브 요약 (레벨, 구역, 플레이 시간, 조각)
+func _save_summary() -> String:
+	if not FileAccess.file_exists(SAVE_PATH):
+		return ""
+	var parsed = JSON.parse_string(FileAccess.get_file_as_string(SAVE_PATH))
+	if typeof(parsed) != TYPE_DICTIONARY:
+		return ""
+	var d: Dictionary = parsed
+	var lv: int = 1
+	var p1d = d.get("p1", {})
+	if p1d is Dictionary:
+		lv = int(p1d.get("level", 1))
+	var rid: String = String(d.get("room", START_ROOM))
+	var zone_txt: String = ""
+	if RoomsData.ROOMS.has(rid):
+		var z: int = clampi(int(RoomsData.ROOMS[rid].get("zone", 1)), 1, ZONE_NAMES.size())
+		zone_txt = String(ZONE_NAMES[z - 1])
+	return "Lv %d    %s    %s    조각 %d/%d" % [lv, zone_txt, _fmt_time(float(d.get("play_time", 0.0))), int(d.get("shards", 0)), SHARD_TOTAL]
 
 
 # ---------------------------------------------------------------- HUD
@@ -1106,14 +1655,14 @@ func _make_hud() -> void:
 
 	var hint := Label.new()
 	hint.position = Vector2(16, 98)
-	hint.text = "P1: A/D Move  Space Jump  Shift Dodge  J Attack  W+J Uplift  Tap dir+J Thrust  Air S+J Plunge  K/W+K/S+K Special  Q Switch  E Save  Tab Status"
+	hint.text = "P1: A/D Move  Space Jump  Shift Dodge  J Attack  W+J Uplift  Tap dir+J Thrust  Air S+J Plunge  K/W+K/S+K Ranged(MP)  L Subweapon(Hearts)  Q Switch  E Save  Tab Status"
 	hint.add_theme_font_size_override("font_size", 14)
 	hint.modulate = Color(1, 1, 1, 0.6)
 	layer.add_child(hint)
 
 	var hint2 := Label.new()
 	hint2.position = Vector2(16, 118)
-	hint2.text = "P2: Enter to join (Arrows, Ctrl Jump, . Attack, / Dodge, , Special, ] Switch)   Gamepad: any button joins (A Jump, X Attack, B Dodge, Y Special, LB Switch, RB Save)"
+	hint2.text = "P2: Enter to join (Arrows, Ctrl Jump, . Attack, / Dodge, , Special, ; Sub, ] Switch)   Gamepad: any button joins (A Jump, X Attack, B Dodge, Y Special, RT Sub, LB Switch, RB Save)"
 	hint2.add_theme_font_size_override("font_size", 13)
 	hint2.modulate = Color(1, 1, 1, 0.45)
 	layer.add_child(hint2)
@@ -1135,6 +1684,12 @@ func _make_hud() -> void:
 	_shard_label.modulate = Color(0.8, 0.6, 1.0, 0.8)
 	layer.add_child(_shard_label)
 
+	_res_label = Label.new()
+	_res_label.position = Vector2(16, 186)
+	_res_label.add_theme_font_size_override("font_size", 15)
+	_res_label.modulate = Color(1.0, 0.85, 0.8, 0.9)
+	layer.add_child(_res_label)
+
 	_combo_label = Label.new()
 	_combo_label.position = Vector2(900, 196)   # 미니맵 아래
 	_combo_label.add_theme_font_size_override("font_size", 40)
@@ -1142,14 +1697,12 @@ func _make_hud() -> void:
 	_combo_label.visible = false
 	layer.add_child(_combo_label)
 
-	# 보스 체력 바 (화면 위 가운데)
+	# 보스 체력 바 (화면 아래 가운데, 이름은 바 위 왼쪽)
 	_boss_root = Control.new()
 	_boss_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_boss_root.visible = false
 	layer.add_child(_boss_root)
-	_boss_bar = _make_bar(_boss_root, Vector2(326, 34), Color(0.7, 0.2, 0.25), 500.0)
-	_boss_bar["label"].position = Vector2(0, -24)
-	_boss_bar["label"].text = "Boss"
+	_boss_bar = _make_boss_bar(_boss_root)
 
 	# 상태창 (Tab)
 	_status_panel = ColorRect.new()
@@ -1181,6 +1734,51 @@ func _make_hud() -> void:
 	_fade.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_fade.set_anchors_preset(Control.PRESET_FULL_RECT)
 	layer.add_child(_fade)
+
+
+# 아래쪽 보스 체력 바: 테두리, 깎인 부분 꼬리(trail), 체력(fill), 이름(label), 페이즈(phase), 페이즈 눈금(ticks)
+func _make_boss_bar(parent: Control) -> Dictionary:
+	var vs := get_viewport().get_visible_rect().size
+	var bar_pos := Vector2((vs.x - BOSS_BAR_W) * 0.5, vs.y - 40.0)
+	var frame := ColorRect.new()
+	frame.color = Color(0.0, 0.0, 0.0, 0.75)
+	frame.position = bar_pos - Vector2(4, 4)
+	frame.size = Vector2(BOSS_BAR_W + 8.0, 24.0)
+	frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	parent.add_child(frame)
+	var bg := ColorRect.new()
+	bg.color = Color(0.15, 0.08, 0.12)
+	bg.position = bar_pos
+	bg.size = Vector2(BOSS_BAR_W, 16.0)
+	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	parent.add_child(bg)
+	var trail := ColorRect.new()
+	trail.color = Color(1.0, 0.85, 0.6)
+	trail.size = Vector2(BOSS_BAR_W, 16.0)
+	trail.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	bg.add_child(trail)
+	var fill := ColorRect.new()
+	fill.color = Color(0.7, 0.2, 0.25)
+	fill.size = Vector2(BOSS_BAR_W, 16.0)
+	fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	bg.add_child(fill)
+	var lab := Label.new()
+	lab.position = Vector2(0, -34)
+	lab.add_theme_font_override("font", _font)
+	lab.add_theme_font_size_override("font_size", 22)
+	lab.add_theme_color_override("font_outline_color", Color(0, 0, 0))
+	lab.add_theme_constant_override("outline_size", 6)
+	bg.add_child(lab)
+	var ph := Label.new()
+	ph.position = Vector2(BOSS_BAR_W - 120.0, -30)
+	ph.size = Vector2(120.0, 24.0)
+	ph.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	ph.add_theme_font_size_override("font_size", 16)
+	ph.add_theme_color_override("font_outline_color", Color(0, 0, 0))
+	ph.add_theme_constant_override("outline_size", 5)
+	ph.modulate = Color(1.0, 0.45, 0.4)
+	bg.add_child(ph)
+	return {"bg": bg, "fill": fill, "trail": trail, "label": lab, "phase": ph, "ticks": [], "width": BOSS_BAR_W}
 
 
 func _make_compact_hud(layer: CanvasLayer, title: String, pos: Vector2, color: Color) -> Dictionary:
@@ -1225,6 +1823,26 @@ func _make_bar(parent: Node, pos: Vector2, color: Color, width: float = 200.0) -
 func _set_bar(bar: Dictionary, current: int, maximum: int, caption: String) -> void:
 	bar["fill"].size.x = bar["width"] * float(current) / float(maxi(maximum, 1))
 	bar["label"].text = "%s %d / %d" % [caption, current, maximum]
+
+
+# 하트 / 골드 / 플레이어별 서브웨폰 한 줄 (바뀔 때만 글자를 고친다)
+func _update_res_hud() -> void:
+	if _res_label == null:
+		return
+	var parts := PackedStringArray()
+	parts.append("Hearts %d" % PlayerScript.HEARTS)
+	parts.append("Gold %d" % gold)
+	for p in _actives():
+		var sid: String = PlayerScript.sub_of(String(p.char_id))
+		var sname := "-"
+		if sid != "":
+			var sw: Dictionary = PlayerScript.SUBWEAPONS[sid]
+			sname = "%s (%d)" % [String(sw["label"]), int(sw["hearts"])]
+		parts.append("P%d Sub: %s" % [p.player_id, sname])
+	var t: String = "    ".join(parts)
+	if t != _res_text:
+		_res_text = t
+		_res_label.text = t
 
 
 func _show_message(text: String) -> void:
@@ -1289,13 +1907,15 @@ func _refresh_status() -> void:
 			_item_name(p.equipment["weapon"]), _item_name(p.equipment["shield"]), _item_name(p.equipment["armor"])])
 	lines.append("")
 	var ab := PackedStringArray()
-	var ab_names := {"dash": "Dash", "double_jump": "Double Jump", "air_dash": "Air Dash", "glide": "Glide", "seal_break": "Seal Break", "key": "Key"}
+	var ab_names := {"dash": "Dash", "double_jump": "Double Jump", "air_dash": "Air Dash", "glide": "Glide", "seal_break": "Seal Break", "key": "Key", "wall_climb": "Wall Climb", "slide": "Slide"}
 	for k in ab_names.keys():
 		ab.append("%s %s" % [ab_names[k], "ON" if _party_abilities[k] else "-"])
-	lines.append("Abilities:  " + "   ".join(ab))
+	# 능력이 8개라 한 줄에 4개씩 두 줄로
+	lines.append("Abilities:  " + "   ".join(ab.slice(0, 4)))
+	lines.append("            " + "   ".join(ab.slice(4)))
 	lines.append("Shadow Shards:  %d / %d" % [_shards, SHARD_TOTAL])
 	_status_label.text = "\n".join(lines)
-	_status_panel.size = Vector2(832, 130 + 62 * maxi(count, 1))
+	_status_panel.size = Vector2(832, 156 + 62 * maxi(count, 1))
 
 
 # ---------------------------------------------------------------- 대화창
@@ -2152,7 +2772,7 @@ class MapCanvas extends Control:
 		var gx := lx + 130.0
 		draw_string(font, Vector2(gx, ly2 + 15), "능력이 필요한 길:", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, white)
 		gx += 140.0
-		for ab in ["dash", "double_jump", "seal_break", "key"]:
+		for ab in ["dash", "double_jump", "seal_break", "key", "wall_climb", "slide"]:
 			MapPainter.gate_icon(self, font, Rect2(gx, ly2 + 1, 16, 16), String(ab), false)
 			var label: String = String(MapPainter.GATE_NAMES[ab])
 			draw_string(font, Vector2(gx + 21, ly2 + 15), label, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, white)
@@ -2168,9 +2788,11 @@ class MapPainter:
 		"double_jump": Color(0.3, 0.8, 1.0),
 		"seal_break": Color(1.0, 0.45, 0.2),
 		"key": Color(0.95, 0.8, 0.25),
+		"wall_climb": Color(0.45, 0.9, 0.4),
+		"slide": Color(0.95, 0.55, 0.75),
 	}
-	const GATE_LETTERS := {"dash": "D", "double_jump": "J", "seal_break": "M", "key": "K"}
-	const GATE_NAMES := {"dash": "대시", "double_jump": "이단 점프", "seal_break": "봉인", "key": "열쇠"}
+	const GATE_LETTERS := {"dash": "D", "double_jump": "J", "seal_break": "M", "key": "K", "wall_climb": "W", "slide": "S"}
+	const GATE_NAMES := {"dash": "대시", "double_jump": "이단 점프", "seal_break": "봉인", "key": "열쇠", "wall_climb": "벽 타기", "slide": "슬라이드"}
 
 	static func pos_of(d: Dictionary) -> Vector2:
 		var p: Array = d["pos"]
@@ -2508,74 +3130,583 @@ class WarpMenu extends CanvasLayer:
 		chosen.emit(id)
 
 
-# ---------------------------------------------------------------- 엔딩 화면
-class EndScreen extends CanvasLayer:
+# ---------------------------------------------------------------- 타이틀 화면
+# 밤하늘(pixelfx 구름과 달) + 성 그림자 + 횃불 두 개. 메뉴: 이어하기 / 새 게임 / 설정 / 종료
+# 조작: W/S·방향키·패드 십자/스틱 이동, Enter/Space/J/패드 A 결정, Esc/K/패드 B 뒤로, 설정에서는 좌우로 값 바꾸기
+class TitleScreen extends CanvasLayer:
+	const RS := preload("res://scripts/room.gd")   # 이펙트 시트, 효과음
+	signal chosen(action: String)                   # "continue", "new", "quit"
+	signal option_changed(key: String, value: int)  # "bgm" / "sfx" (0~10), "full" (0/1)
+	const MENU_Y := 318.0
+	const ROW_H := 52.0
+	const SEL_COLOR := Color(1.0, 0.84, 0.45)
+	const ROW_COLOR := Color(0.82, 0.8, 0.9)
+	var _font: Font
+	var _mode: String = "main"   # main, settings, confirm
+	var _sel: int = 0
+	var _has_save: bool = false
+	var _summary: String = ""
+	var _opt: Dictionary = {"bgm": 10, "sfx": 10, "full": 0}
+	var _rows: Array = []   # [할 일, 글자]
+	var _labels: Array = []
+	var _menu: Control
+	var _prompt: Label
+	var _title_label: Label
+	var _windows: Array = []
+	var _active: bool = false
 	var _opened_at: int = 0
+	var _stick_latch: Dictionary = {}
+	var _t: float = 0.0
+
+	func _init() -> void:
+		layer = 45
+		process_mode = Node.PROCESS_MODE_ALWAYS   # 게임을 멈춰 둔 채로 동작한다
+
+	func build(font: Font, has_save: bool, summary: String, bgm: int, sfx: int, full: bool) -> void:
+		_font = font
+		_has_save = has_save
+		_summary = summary
+		_opt = {"bgm": bgm, "sfx": sfx, "full": 1 if full else 0}
+
+		var bg := ColorRect.new()
+		bg.color = Color(0.035, 0.03, 0.07)
+		bg.set_anchors_preset(Control.PRESET_FULL_RECT)
+		add_child(bg)
+		# 밤하늘 (시트가 없으면 어두운 배경만)
+		var sky: AnimatedSprite2D = RS.fx_make("title_sky", false, 2.0)
+		if sky != null:
+			sky.position = Vector2(576, 648)
+			add_child(sky)
+			sky.play()
+		_add_castle()
+		var n: int = 0
+		for x in [330.0, 822.0]:
+			var torch: AnimatedSprite2D = RS.fx_make("title_torch")
+			if torch != null:
+				torch.position = Vector2(x, 500)
+				add_child(torch)
+				torch.frame = n * 17   # 두 횃불이 똑같이 흔들리지 않게
+				torch.play()
+			n += 1
+
+		_title_label = _make_label("그림자 성", Vector2(0, 88), 76, Color(0.86, 0.8, 1.0))
+		_make_label("SHADOW CASTLE", Vector2(0, 186), 22, Color(0.75, 0.68, 0.95, 0.85))
+		_prompt = _make_label("", Vector2(0, 262), 18, Color(1.0, 0.6, 0.55))
+		_menu = Control.new()
+		_menu.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		add_child(_menu)
+		var hint := _make_label("W/S · ↑/↓  고르기      Enter · J · A  결정      Esc · B  뒤로", Vector2(0, 612), 15, Color(1, 1, 1, 0.5))
+		hint.add_theme_constant_override("outline_size", 4)
+
+		_set_mode("main", 0)
+		_active = true
+		_opened_at = Time.get_ticks_msec()
+		get_tree().paused = true
+
+	# 성 그림자: 가운데 높은 탑과 양옆 탑들, 창문 몇 개에 불빛
+	func _add_castle() -> void:
+		var pts := PackedVector2Array([
+			Vector2(0, 648), Vector2(0, 540), Vector2(40, 540), Vector2(40, 500), Vector2(56, 500), Vector2(56, 512), Vector2(72, 512), Vector2(72, 500), Vector2(88, 500), Vector2(88, 540),
+			Vector2(150, 540), Vector2(150, 440), Vector2(170, 400), Vector2(190, 440), Vector2(190, 540),
+			Vector2(270, 540), Vector2(270, 470), Vector2(290, 470), Vector2(290, 480), Vector2(306, 480), Vector2(306, 470), Vector2(326, 470), Vector2(326, 540),
+			Vector2(410, 540), Vector2(410, 390), Vector2(436, 330), Vector2(462, 390), Vector2(462, 540),
+			Vector2(500, 540), Vector2(500, 300), Vector2(530, 300), Vector2(552, 250), Vector2(576, 205), Vector2(600, 250), Vector2(622, 300), Vector2(652, 300), Vector2(652, 540),
+			Vector2(690, 540), Vector2(690, 390), Vector2(716, 330), Vector2(742, 390), Vector2(742, 540),
+			Vector2(826, 540), Vector2(826, 470), Vector2(846, 470), Vector2(846, 480), Vector2(862, 480), Vector2(862, 470), Vector2(882, 470), Vector2(882, 540),
+			Vector2(962, 540), Vector2(962, 440), Vector2(982, 400), Vector2(1002, 440), Vector2(1002, 540),
+			Vector2(1064, 540), Vector2(1064, 500), Vector2(1080, 500), Vector2(1080, 512), Vector2(1096, 512), Vector2(1096, 500), Vector2(1112, 500), Vector2(1112, 540),
+			Vector2(1152, 540), Vector2(1152, 648),
+		])
+		var poly := Polygon2D.new()
+		poly.polygon = pts
+		poly.color = Color(0.016, 0.012, 0.03)
+		add_child(poly)
+		for w in [Vector2(167, 452), Vector2(433, 400), Vector2(713, 420), Vector2(979, 456), Vector2(560, 330), Vector2(586, 330), Vector2(573, 268), Vector2(230, 560), Vector2(920, 575)]:
+			var win := ColorRect.new()
+			win.color = Color(1.0, 0.72, 0.3, 0.8)
+			win.position = w
+			win.size = Vector2(6, 10)
+			win.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			add_child(win)
+			_windows.append(win)
+
+	func _make_label(text: String, pos: Vector2, size: int, color: Color) -> Label:
+		var l := Label.new()
+		l.text = text
+		l.position = pos
+		l.size = Vector2(1152, float(size) + 16.0)
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		l.add_theme_font_override("font", _font)
+		l.add_theme_font_size_override("font_size", size)
+		l.add_theme_color_override("font_outline_color", Color(0.02, 0.01, 0.05))
+		l.add_theme_constant_override("outline_size", 8)
+		l.modulate = color
+		add_child(l)
+		return l
+
+	func _set_mode(mode: String, sel: int) -> void:
+		_mode = mode
+		_rows.clear()
+		match mode:
+			"main":
+				if _has_save:
+					_rows.append(["continue", "이어하기"])
+				_rows.append(["new", "새 게임"])
+				_rows.append(["settings", "설정"])
+				_rows.append(["quit", "종료"])
+				_prompt.text = ""
+			"settings":
+				_rows.append(["bgm", ""])
+				_rows.append(["sfx", ""])
+				_rows.append(["full", ""])
+				_rows.append(["back", "돌아가기"])
+				_prompt.text = ""
+			"confirm":
+				_rows.append(["no", "아니오"])
+				_rows.append(["yes", "예, 지우고 새로 시작"])
+				_prompt.text = "저장된 진행 상황이 지워집니다. 새로 시작할까요?"
+		_sel = clampi(sel, 0, _rows.size() - 1)
+		for l in _labels:
+			l.queue_free()
+		_labels.clear()
+		for i in range(_rows.size()):
+			var lb := Label.new()
+			lb.position = Vector2(0, MENU_Y + float(i) * ROW_H)
+			lb.size = Vector2(1152, 40)
+			lb.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			lb.add_theme_font_override("font", _font)
+			lb.add_theme_font_size_override("font_size", 28)
+			lb.add_theme_color_override("font_outline_color", Color(0.02, 0.01, 0.05))
+			lb.add_theme_constant_override("outline_size", 8)
+			_menu.add_child(lb)
+			_labels.append(lb)
+		# 이어하기 아래에 세이브 요약 (레벨, 구역, 시간, 조각)
+		if mode == "main" and _has_save and _summary != "":
+			var info := Label.new()
+			info.text = _summary
+			info.position = Vector2(0, MENU_Y + 34.0)
+			info.size = Vector2(1152, 20)
+			info.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			info.add_theme_font_override("font", _font)
+			info.add_theme_font_size_override("font_size", 13)
+			info.add_theme_color_override("font_outline_color", Color(0.02, 0.01, 0.05))
+			info.add_theme_constant_override("outline_size", 5)
+			info.modulate = Color(1, 1, 1, 0.55)
+			_menu.add_child(info)
+			_labels.append(info)
+			for i in range(1, _rows.size()):
+				var row_lb: Label = _labels[i]
+				row_lb.position.y += 14.0   # 요약 줄 자리만큼 아래로
+		_refresh()
+
+	func _row_text(i: int) -> String:
+		var key: String = String(_rows[i][0])
+		match key:
+			"bgm":
+				return "배경 음악   %s" % _bar(int(_opt["bgm"]))
+			"sfx":
+				return "효과음   %s" % _bar(int(_opt["sfx"]))
+			"full":
+				return "전체 화면   %s" % ("< 켬 >" if int(_opt["full"]) == 1 else "< 끔 >")
+		return String(_rows[i][1])
+
+	func _bar(v: int) -> String:
+		return "< %s%s >  %d" % ["■".repeat(v), "□".repeat(10 - v), v]
+
+	func _refresh() -> void:
+		for i in range(_rows.size()):
+			var lb: Label = _labels[i]
+			var txt: String = _row_text(i)
+			if i == _sel:
+				lb.text = "▶  " + txt + "  ◀"
+				lb.modulate = SEL_COLOR
+			else:
+				lb.text = txt
+				lb.modulate = ROW_COLOR
+
+	func _process(delta: float) -> void:
+		_t += delta
+		if _title_label != null:
+			_title_label.modulate.a = 0.82 + 0.18 * sin(_t * 1.6)
+		for i in range(_windows.size()):
+			var win: ColorRect = _windows[i]
+			win.color.a = 0.6 + 0.25 * sin(_t * (2.0 + float(i) * 0.7) + float(i))
+
+	func _input(event: InputEvent) -> void:
+		if not _active or Time.get_ticks_msec() - _opened_at < 400:
+			return
+		var cmd: String = _command(event)
+		if cmd == "":
+			return
+		get_viewport().set_input_as_handled()
+		match cmd:
+			"up":
+				_move(-1)
+			"down":
+				_move(1)
+			"left":
+				_adjust(-1)
+			"right":
+				_adjust(1)
+			"ok":
+				_confirm()
+			"back":
+				_back()
+
+	func _command(event: InputEvent) -> String:
+		if event is InputEventKey:
+			if not event.pressed:
+				return ""
+			match event.keycode:
+				KEY_W, KEY_UP:
+					return "up"
+				KEY_S, KEY_DOWN:
+					return "down"
+				KEY_A, KEY_LEFT:
+					return "left"
+				KEY_D, KEY_RIGHT:
+					return "right"
+				KEY_ENTER, KEY_KP_ENTER, KEY_SPACE, KEY_J:
+					return "" if event.echo else "ok"
+				KEY_ESCAPE, KEY_BACKSPACE, KEY_K:
+					return "" if event.echo else "back"
+		elif event is InputEventJoypadButton:
+			if not event.pressed:
+				return ""
+			match event.button_index:
+				JOY_BUTTON_DPAD_UP:
+					return "up"
+				JOY_BUTTON_DPAD_DOWN:
+					return "down"
+				JOY_BUTTON_DPAD_LEFT:
+					return "left"
+				JOY_BUTTON_DPAD_RIGHT:
+					return "right"
+				JOY_BUTTON_A, JOY_BUTTON_START:
+					return "ok"
+				JOY_BUTTON_B:
+					return "back"
+		elif event is InputEventJoypadMotion:
+			if event.axis != JOY_AXIS_LEFT_X and event.axis != JOY_AXIS_LEFT_Y:
+				return ""
+			var key: String = "%d:%d" % [event.device, event.axis]
+			var v: float = event.axis_value
+			if absf(v) < 0.35:
+				_stick_latch.erase(key)
+				return ""
+			if absf(v) < 0.6 or _stick_latch.has(key):
+				return ""
+			_stick_latch[key] = true
+			if event.axis == JOY_AXIS_LEFT_Y:
+				return "down" if v > 0.0 else "up"
+			return "right" if v > 0.0 else "left"
+		return ""
+
+	func _move(d: int) -> void:
+		_sel = wrapi(_sel + d, 0, _rows.size())
+		RS.sfx("ui_move")
+		_refresh()
+
+	func _adjust(d: int) -> void:
+		if _mode != "settings":
+			return
+		var key: String = String(_rows[_sel][0])
+		match key:
+			"bgm", "sfx":
+				var v: int = clampi(int(_opt[key]) + d, 0, 10)
+				if v == int(_opt[key]):
+					return
+				_opt[key] = v
+				option_changed.emit(key, v)
+			"full":
+				_opt["full"] = 1 - int(_opt["full"])
+				option_changed.emit("full", int(_opt["full"]))
+			_:
+				return
+		RS.sfx("ui_move")   # 효과음 크기를 바꾸면 바뀐 크기로 들린다
+		_refresh()
+
+	func _confirm() -> void:
+		var key: String = String(_rows[_sel][0])
+		match _mode:
+			"main":
+				match key:
+					"continue":
+						_finish("continue")
+					"new":
+						if _has_save:
+							RS.sfx("ui_ok")
+							_set_mode("confirm", 0)
+						else:
+							_finish("new")
+					"settings":
+						RS.sfx("ui_ok")
+						_set_mode("settings", 0)
+					"quit":
+						_finish("quit")
+			"settings":
+				if key == "back":
+					_back()
+				elif key == "full":
+					_adjust(1)
+			"confirm":
+				if key == "yes":
+					_finish("new")
+				else:
+					_back()
+
+	func _back() -> void:
+		if _mode == "main":
+			return
+		var from: String = _mode
+		RS.sfx("ui_move")
+		_set_mode("main", 0)
+		# 돌아온 자리에 커서를 둔다
+		for i in range(_rows.size()):
+			if String(_rows[i][0]) == ("settings" if from == "settings" else "new"):
+				_sel = i
+		_refresh()
+
+	# 화면을 어둡게 닫고 고른 것을 알린다
+	func _finish(action: String) -> void:
+		_active = false
+		RS.sfx("ui_ok")
+		var cover := ColorRect.new()
+		cover.color = Color(0, 0, 0, 0)
+		cover.set_anchors_preset(Control.PRESET_FULL_RECT)
+		add_child(cover)
+		var tw := create_tween()
+		tw.tween_property(cover, "color:a", 1.0, 0.5)
+		await tw.finished
+		get_tree().paused = false
+		chosen.emit(action)
+
+
+# ---------------------------------------------------------------- 엔딩 화면 (크레딧)
+# 밤하늘 위로 크레딧이 올라가고, 끝나면 THE END. 진 엔딩이면 불꽃놀이가 자주, 노멀 엔딩이면 가끔 터진다 (pixelfx)
+# Enter/Space/J/패드 A 를 누르고 있으면 빨리, Esc/패드 B 는 건너뛰기. 마지막 화면에서 결정 키를 누르면 타이틀로
+class EndScreen extends CanvasLayer:
+	const RS := preload("res://scripts/room.gd")
+	const SCROLL_SPEED := 46.0   # 크레딧이 올라가는 속도 (픽셀/초)
+	var _font: Font
+	var _roll: Control
+	var _roll_h: float = 0.0
+	var _final: Control
+	var _skip_hint: Label
+	var _fx: Node2D
+	var _phase: int = 0   # 0 = 크레딧, 1 = THE END
+	var _true_end: bool = false
+	var _fw_timer: float = 0.0
+	var _final_at: int = 0
 
 	func _init() -> void:
 		layer = 40
 		process_mode = Node.PROCESS_MODE_ALWAYS
 
-	func build(title: String, sub: String, font: Font) -> void:
-		_opened_at = Time.get_ticks_msec()
+	func build(font: Font, true_end: bool, lines: Array, sub_text: String) -> void:
+		_font = font
+		_true_end = true_end
 		var bg := ColorRect.new()
-		bg.color = Color(0, 0, 0, 1)
+		bg.color = Color(0.02, 0.015, 0.04)
 		bg.set_anchors_preset(Control.PRESET_FULL_RECT)
 		add_child(bg)
+		var sky: AnimatedSprite2D = RS.fx_make("title_sky", false, 2.0)
+		if sky != null:
+			sky.position = Vector2(576, 648)
+			sky.modulate = Color(1, 1, 1, 0.45)
+			add_child(sky)
+			sky.play()
+		_fx = Node2D.new()
+		add_child(_fx)
 
-		var t := Label.new()
-		t.text = title
-		t.position = Vector2(0, 230)
-		t.size = Vector2(1152, 80)
-		t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		t.add_theme_font_size_override("font_size", 64)
-		add_child(t)
+		_roll = Control.new()
+		_roll.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_roll.position = Vector2(0, 660)
+		add_child(_roll)
+		var y: float = 0.0
+		for l in lines:
+			var kind: String = String(l[0])
+			var size: int = 22
+			var col := Color(0.92, 0.9, 1.0)
+			var h: float = 36.0
+			match kind:
+				"title":
+					size = 62
+					col = Color(0.86, 0.8, 1.0)
+					h = 88.0
+				"sub":
+					size = 24
+					col = Color(0.75, 0.68, 0.95)
+					h = 46.0
+				"h":
+					size = 17
+					col = Color(1.0, 0.82, 0.45)
+					h = 32.0
+				"gap":
+					h = 44.0
+			if kind != "gap":
+				var lb: Label = _label(String(l[1]), size, col)
+				lb.position = Vector2(0, y)
+				_roll.add_child(lb)
+			y += h
+		_roll_h = y
 
-		var s := Label.new()
-		s.text = sub
+		_final = Control.new()
+		_final.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_final.visible = false
+		_final.modulate = Color(1, 1, 1, 0)
+		add_child(_final)
+		var t: Label = _label("THE END", 72, Color(0.95, 0.9, 1.0))
+		t.position = Vector2(0, 220)
+		_final.add_child(t)
+		var s: Label = _label(sub_text, 22, Color(1.0, 0.85, 0.55) if true_end else Color(0.8, 0.75, 1.0))
 		s.position = Vector2(0, 330)
-		s.size = Vector2(1152, 40)
-		s.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		s.add_theme_font_size_override("font_size", 22)
-		s.modulate = Color(0.85, 0.8, 1.0)
-		add_child(s)
+		_final.add_child(s)
+		var hnt: Label = _label("Enter / Space / A : 타이틀로", 16, Color(1, 1, 1, 0.5))
+		hnt.position = Vector2(0, 540)
+		_final.add_child(hnt)
 
-		var h := Label.new()
-		h.text = "Enter / Space / A : back to the start"
-		h.position = Vector2(0, 520)
-		h.size = Vector2(1152, 30)
-		h.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		h.add_theme_font_size_override("font_size", 16)
-		h.modulate = Color(1, 1, 1, 0.5)
-		add_child(h)
+		_skip_hint = _label("Enter 누르고 있기: 빨리     Esc / B: 건너뛰기", 14, Color(1, 1, 1, 0.35))
+		_skip_hint.position = Vector2(0, 618)
+		add_child(_skip_hint)
+
+	func _label(text: String, size: int, color: Color) -> Label:
+		var l := Label.new()
+		l.text = text
+		l.size = Vector2(1152, float(size) + 16.0)
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		l.add_theme_font_override("font", _font)
+		l.add_theme_font_size_override("font_size", size)
+		l.add_theme_color_override("font_outline_color", Color(0.02, 0.01, 0.05))
+		l.add_theme_constant_override("outline_size", 6)
+		l.modulate = color
+		return l
+
+	func _process(delta: float) -> void:
+		if _phase == 0:
+			var spd: float = SCROLL_SPEED * (5.0 if _fast_held() else 1.0)
+			_roll.position.y -= spd * delta
+			if _roll.position.y + _roll_h < 0.0:
+				_show_final()
+			return
+		_fw_timer -= delta
+		if _fw_timer <= 0.0:
+			_fw_timer = randf_range(0.5, 1.1) if _true_end else randf_range(1.6, 2.8)
+			var spr: AnimatedSprite2D = RS.fx_spawn_at(_fx, "end_firework", Vector2(randf_range(170.0, 982.0), randf_range(170.0, 330.0)))
+			if spr != null:
+				spr.z_index = 0   # 글자 뒤에서 터지게
+
+	func _fast_held() -> bool:
+		if Input.is_key_pressed(KEY_ENTER) or Input.is_key_pressed(KEY_SPACE) or Input.is_key_pressed(KEY_J):
+			return true
+		for d in Input.get_connected_joypads():
+			if Input.is_joy_button_pressed(d, JOY_BUTTON_A):
+				return true
+		return false
+
+	func _show_final() -> void:
+		if _phase == 1:
+			return
+		_phase = 1
+		_final_at = Time.get_ticks_msec()
+		_roll.visible = false
+		_skip_hint.visible = false
+		_final.visible = true
+		var tw := create_tween()
+		tw.tween_property(_final, "modulate:a", 1.0, 1.5)
+		RS.sfx("level_up", 0.8, -4.0)
 
 	func _input(event: InputEvent) -> void:
-		if Time.get_ticks_msec() - _opened_at < 800:
-			return
-		var go := false
+		var ok := false
+		var skip := false
 		if event is InputEventKey and event.pressed and not event.echo:
-			go = event.keycode in [KEY_ENTER, KEY_KP_ENTER, KEY_SPACE]
+			ok = event.keycode in [KEY_ENTER, KEY_KP_ENTER, KEY_SPACE, KEY_J]
+			skip = event.keycode in [KEY_ESCAPE, KEY_BACKSPACE]
 		elif event is InputEventJoypadButton and event.pressed:
-			go = event.button_index == JOY_BUTTON_A
-		if go:
+			ok = event.button_index == JOY_BUTTON_A or event.button_index == JOY_BUTTON_START
+			skip = event.button_index == JOY_BUTTON_B
+		if not ok and not skip:
+			return
+		get_viewport().set_input_as_handled()
+		if _phase == 0:
+			if skip:
+				_show_final()
+			return
+		if ok and Time.get_ticks_msec() - _final_at > 1500:
+			RS.sfx("ui_ok")
 			get_tree().paused = false
-			get_tree().reload_current_scene()
+			get_tree().reload_current_scene()   # 다시 불러오면 타이틀 화면부터
 
 
 # ---------------------------------------------------------------- 줍는 물건 (아이템, 능력 오브, 상자, 그림자 조각)
 class Pickup extends Node2D:
 	signal collected(pickup, who)
-	var kind: String = "item"   # item, ability, chest, shard
+	var kind: String = "item"   # item, ability, chest, shard, heart, big_heart, gold, sub
 	var id: String = ""
 	var key: String = ""
 	var color: Color = Color(1, 1, 1)
+	var value: int = 0          # gold: 골드 양
+	var falls: bool = false     # 떨어지는 중 (바닥에 닿으면 false)
+	var dropped: bool = false   # 떨어진 물건: 튀어 올랐다가 바닥에 내려앉는다 (위치 = 바닥)
+	var life: float = -1.0      # 0 보다 크면 그 시간이 지나면 사라진다 (마지막 3초는 깜빡임)
+	var vel: Vector2 = Vector2.ZERO
 	var _t: float = 0.0
+	var _fx = null              # pixelfx 하트/동전 시트
+
+	func _ready() -> void:
+		var fx_id := ""
+		var size_mul := 0.5
+		match kind:
+			"heart":
+				fx_id = "heart"
+			"big_heart":
+				fx_id = "heart"
+				size_mul = 1.0
+			"gold":
+				fx_id = "coin"
+		if fx_id != "":
+			_fx = RoomScript.fx_make(fx_id, false, size_mul)
+			if _fx != null:
+				add_child(_fx)
+				_fx.play()
+				_fx.frame = randi() % 20
+				if kind == "gold" and value >= 30:
+					_fx.self_modulate = Color(1.0, 0.85, 1.0)   # 큰 금액은 살짝 다른 빛
 
 	func _physics_process(delta: float) -> void:
 		_t += delta
-		queue_redraw()
-		var box := Rect2(global_position - Vector2(16, 16), Vector2(32, 32))
+		if life > 0.0:
+			life -= delta
+			if life <= 0.0:
+				queue_free()
+				return
+			visible = life > 3.0 or int(life * 10.0) % 2 == 0
+		if falls:
+			vel.y = minf(vel.y + 1100.0 * delta, 700.0)
+			var step: Vector2 = vel * delta
+			var q := PhysicsRayQueryParameters2D.create(global_position, global_position + step, 1 | 8)
+			var hit: Dictionary = get_world_2d().direct_space_state.intersect_ray(q)
+			if not hit.is_empty():
+				var n: Vector2 = hit["normal"]
+				if n.y < -0.5 and vel.y > 0.0:
+					global_position = hit["position"]
+					falls = false   # 바닥에 내려앉음
+					vel = Vector2.ZERO
+				else:
+					vel.x = -vel.x * 0.4   # 벽에 부딪히면 튕긴다
+			else:
+				global_position += step
+				if global_position.y > 6000.0:
+					queue_free()   # 구덩이로 떨어짐
+					return
+		if _fx == null:
+			queue_redraw()
+		# 떨어진 물건은 위치가 바닥이라 판정을 조금 위로 올린다
+		var c: Vector2 = global_position + (Vector2(0, -14) if dropped else Vector2.ZERO)
+		var box := Rect2(c - Vector2(16, 16), Vector2(32, 32))
 		for p in get_tree().get_nodes_in_group("players"):
+			if p.is_down:
+				continue
 			if box.intersects(p.hurt_rect()):
 				collected.emit(self, p)
 				queue_free()
@@ -2583,7 +3714,21 @@ class Pickup extends Node2D:
 
 	func _draw() -> void:
 		var bob := sin(_t * 4.0) * 3.0
+		if dropped:
+			bob = -16.0 + bob * 0.5   # 바닥 위에 떠 있게
 		match kind:
+			"heart", "big_heart":
+				var k: float = 1.7 if kind == "big_heart" else 1.0
+				draw_circle(Vector2(-3.5 * k, bob - 2.0 * k), 4.5 * k, Color(0.9, 0.2, 0.3))
+				draw_circle(Vector2(3.5 * k, bob - 2.0 * k), 4.5 * k, Color(0.9, 0.2, 0.3))
+				draw_colored_polygon(PackedVector2Array([Vector2(-8.0 * k, bob), Vector2(8.0 * k, bob), Vector2(0, bob + 9.0 * k)]), Color(0.9, 0.2, 0.3))
+				draw_circle(Vector2(-4.0 * k, bob - 3.0 * k), 1.5 * k, Color(1, 0.8, 0.8))
+			"gold":
+				draw_circle(Vector2(0, bob), 7.0, Color(0.95, 0.75, 0.2))
+				draw_circle(Vector2(0, bob), 4.5, Color(1.0, 0.88, 0.4))
+			"sub":
+				draw_circle(Vector2(0, bob), 20.0, Color(1.0, 0.85, 0.4, 0.2 + 0.08 * sin(_t * 5.0)))
+				_sub_icon(Vector2(0, bob))
 			"ability":
 				draw_circle(Vector2(0, bob), 24.0, Color(1.0, 0.85, 0.3, 0.18))
 				draw_colored_polygon(PackedVector2Array([
@@ -2604,3 +3749,439 @@ class Pickup extends Node2D:
 				draw_colored_polygon(PackedVector2Array([
 					Vector2(0, bob - 9), Vector2(8, bob), Vector2(0, bob + 9), Vector2(-8, bob)]), color)
 				draw_circle(Vector2(0, bob), 2.5, Color(1, 1, 1))
+
+	# 서브웨폰 아이콘 (단검 / 도끼 / 성수 / 십자가)
+	func _sub_icon(c: Vector2) -> void:
+		match id:
+			"dagger":
+				draw_colored_polygon(PackedVector2Array([c + Vector2(-4, -3), c + Vector2(14, 0), c + Vector2(-4, 3)]), Color(0.9, 0.92, 0.95))
+				draw_line(c + Vector2(-5, -7), c + Vector2(-5, 7), Color(0.85, 0.7, 0.4), 3.0)
+				draw_line(c + Vector2(-5, 0), c + Vector2(-13, 0), Color(0.5, 0.35, 0.25), 3.0)
+			"axe":
+				draw_line(c + Vector2(-2, 12), c + Vector2(-2, -12), Color(0.6, 0.45, 0.28), 4.0)
+				draw_colored_polygon(PackedVector2Array([c + Vector2(-1, -12), c + Vector2(12, -15), c + Vector2(13, 2), c + Vector2(-1, -2)]), Color(0.8, 0.82, 0.88))
+			"holy_water":
+				draw_circle(c + Vector2(0, 3), 8.0, Color(0.75, 0.85, 1.0, 0.9))
+				draw_circle(c + Vector2(0, 4), 5.5, Color(0.45, 0.65, 1.0))
+				draw_rect(Rect2(c + Vector2(-2.5, -10), Vector2(5, 6)), Color(0.8, 0.88, 1.0))
+				draw_rect(Rect2(c + Vector2(-3, -13), Vector2(6, 3)), Color(0.55, 0.38, 0.22))
+			"cross":
+				draw_rect(Rect2(c + Vector2(-3, -12), Vector2(6, 24)), Color(1.0, 0.85, 0.4))
+				draw_rect(Rect2(c + Vector2(-12, -3), Vector2(24, 6)), Color(1.0, 0.85, 0.4))
+				draw_rect(Rect2(c + Vector2(-1, -10), Vector2(2, 20)), Color(1, 1, 0.85))
+
+# ---------------------------------------------------------------- 상점 창 (사기 / 팔기)
+# ←→ 사기/팔기 탭, ↑↓ 고르기, Enter/A 사기(팔기는 한 번 더 눌러 확인), Q/E 또는 LB/RB 비교할 캐릭터, Esc/B 닫기
+class ShopMenu extends CanvasLayer:
+	const PS := preload("res://scripts/player.gd")
+	const RS := preload("res://scripts/room.gd")   # 효과음 (RS.sfx)
+	const SCORE_CAP_BASE := 16.0      # 1구역 휴식처에서 파는 장비의 최고 점수
+	const SCORE_CAP_PER_ZONE := 8.0   # 구역이 하나 깊어질 때마다 늘어나는 점수
+	const SELL_RATE := 0.25           # 되팔 때 받는 값 (사는 값의 비율)
+	const ORIGIN := Vector2(126, 54)
+	const PANEL_SIZE := Vector2(900, 540)
+	const ROWS := 11
+	const ROW_H := 34.0
+	const SHOW_STATS := ["atk", "mag", "def", "mdef", "max_hp", "max_mp", "str", "con", "int", "mnd", "lck"]
+	const STAT_NAMES := {"atk": "공격력", "mag": "마법력", "def": "방어력", "mdef": "마법 방어", "max_hp": "체력", "max_mp": "마나",
+		"str": "힘", "con": "체질", "int": "지능", "mnd": "정신력", "lck": "행운"}
+	signal closed
+
+	var font: Font
+	var _canvas: Control
+	var _active: bool = false
+	var _opened_at: int = 0
+	var _main = null
+	var _stock: Array = []
+	var _chars: Array = []
+	var _ci: int = 0
+	var _levels: Dictionary = {}
+	var _actives: Array = []
+	var _bag: Array = []
+	var _bag_max: int = 48
+	var _tab: String = "buy"
+	var _index: int = 0
+	var _scroll: int = 0
+	var _armed: int = -1
+	var _msg: String = ""
+	var _msg_color: Color = Color(1, 1, 1)
+	var _msg_until: int = 0
+	var _stick_next: int = 0
+
+	func _init() -> void:
+		layer = 30
+		process_mode = Node.PROCESS_MODE_ALWAYS
+		visible = false
+
+	func build(f: Font) -> void:
+		font = f
+		_canvas = InvCanvas.new()   # 그리기는 인벤토리와 같은 캔버스를 쓴다 (menu.paint 호출)
+		_canvas.menu = self
+		add_child(_canvas)
+
+	# 값 (골드). 점수가 높을수록 비싸진다
+	static func price_of(id: String) -> int:
+		var s: float = PS.item_score(id)
+		var p: float = 20.0 + s * 8.0 + s * s * 0.5
+		return maxi(int(round(p / 10.0)) * 10, 10)
+
+	static func sell_price_of(id: String) -> int:
+		return maxi(int(round(float(price_of(id)) * SELL_RATE / 5.0)) * 5, 5)
+
+	func open(main, stock: Array, chars: Array, start_char: String, levels: Dictionary, actives: Array, bag: Array, bag_max: int) -> void:
+		_main = main
+		_stock = stock
+		_chars = chars
+		_ci = maxi(chars.find(start_char), 0)
+		_levels = levels
+		_actives = actives
+		_bag = bag
+		_bag_max = bag_max
+		_tab = "buy"
+		_index = 0
+		_scroll = 0
+		_armed = -1
+		_msg = ""
+		_active = true
+		_opened_at = Time.get_ticks_msec()
+		visible = true
+		get_tree().paused = true
+
+	func _close() -> void:
+		_active = false
+		visible = false
+		get_tree().paused = false
+		closed.emit()
+
+	func _process(_delta: float) -> void:
+		if _active:
+			_canvas.queue_redraw()
+
+	func _list() -> Array:
+		return _stock if _tab == "buy" else _bag
+
+	func _char() -> String:
+		return String(_chars[_ci])
+
+	func _say(text: String, col: Color = Color(1.0, 0.95, 0.7)) -> void:
+		_msg = text
+		_msg_color = col
+		_msg_until = Time.get_ticks_msec() + 2600
+
+	func _gold() -> int:
+		return int(_main.gold) if _main != null else 0
+
+	# ---------- 입력
+	func _input(event: InputEvent) -> void:
+		if not _active:
+			return
+		if Time.get_ticks_msec() - _opened_at < 250:
+			get_viewport().set_input_as_handled()
+			return
+		var dir := Vector2i.ZERO
+		var ok := false
+		var cancel := false
+		var step := 0
+		if event is InputEventKey and event.pressed:
+			if event.echo and event.keycode not in [KEY_UP, KEY_DOWN, KEY_W, KEY_S]:
+				get_viewport().set_input_as_handled()
+				return
+			match event.keycode:
+				KEY_UP, KEY_W:
+					dir = Vector2i(0, -1)
+				KEY_DOWN, KEY_S:
+					dir = Vector2i(0, 1)
+				KEY_LEFT, KEY_A:
+					dir = Vector2i(-1, 0)
+				KEY_RIGHT, KEY_D:
+					dir = Vector2i(1, 0)
+				KEY_ENTER, KEY_KP_ENTER, KEY_SPACE, KEY_J, KEY_Z:
+					ok = true
+				KEY_ESCAPE, KEY_BACKSPACE, KEY_X, KEY_TAB, KEY_I:
+					cancel = true
+				KEY_Q, KEY_PAGEUP:
+					step = -1
+				KEY_E, KEY_PAGEDOWN:
+					step = 1
+		elif event is InputEventJoypadButton and event.pressed:
+			match event.button_index:
+				JOY_BUTTON_DPAD_UP:
+					dir = Vector2i(0, -1)
+				JOY_BUTTON_DPAD_DOWN:
+					dir = Vector2i(0, 1)
+				JOY_BUTTON_DPAD_LEFT:
+					dir = Vector2i(-1, 0)
+				JOY_BUTTON_DPAD_RIGHT:
+					dir = Vector2i(1, 0)
+				JOY_BUTTON_A:
+					ok = true
+				JOY_BUTTON_B, JOY_BUTTON_BACK, JOY_BUTTON_START:
+					cancel = true
+				JOY_BUTTON_LEFT_SHOULDER:
+					step = -1
+				JOY_BUTTON_RIGHT_SHOULDER:
+					step = 1
+		elif event is InputEventJoypadMotion and absf(event.axis_value) > 0.7 \
+				and (event.axis == JOY_AXIS_LEFT_X or event.axis == JOY_AXIS_LEFT_Y):
+			if Time.get_ticks_msec() >= _stick_next:
+				_stick_next = Time.get_ticks_msec() + 180
+				if event.axis == JOY_AXIS_LEFT_X:
+					dir = Vector2i(1 if event.axis_value > 0.0 else -1, 0)
+				else:
+					dir = Vector2i(0, 1 if event.axis_value > 0.0 else -1)
+		else:
+			if event is InputEventKey or event is InputEventJoypadButton or event is InputEventJoypadMotion:
+				get_viewport().set_input_as_handled()
+			return
+		get_viewport().set_input_as_handled()
+		if cancel:
+			RS.sfx("ui_move")   # 효과음
+			_close()
+		elif step != 0:
+			if _chars.size() > 1:
+				RS.sfx("ui_move")   # 효과음
+				_ci = (_ci + step + _chars.size()) % _chars.size()
+				_say("비교: %s  (%s)" % [String(PS.CHARS[_char()]["name"]), String(PS.CHARS[_char()]["job"])])
+		elif dir.x != 0:
+			RS.sfx("ui_move")   # 효과음
+			_tab = "sell" if _tab == "buy" else "buy"
+			_index = 0
+			_scroll = 0
+			_armed = -1
+		elif dir.y != 0:
+			var n: int = _list().size()
+			if n > 0:
+				RS.sfx("ui_move")   # 효과음
+				_index = (_index + dir.y + n) % n
+				_armed = -1
+				_fix_scroll()
+		elif ok:
+			if _tab == "buy":
+				_buy()
+			else:
+				_sell()
+
+	func _fix_scroll() -> void:
+		if _index < _scroll:
+			_scroll = _index
+		elif _index >= _scroll + ROWS:
+			_scroll = _index - ROWS + 1
+		_scroll = clampi(_scroll, 0, maxi(_list().size() - ROWS, 0))
+
+	func _buy() -> void:
+		if _index >= _stock.size():
+			return
+		var id: String = String(_stock[_index])
+		var price: int = price_of(id)
+		if _gold() < price:
+			RS.sfx("ui_move", 0.6)   # 효과음 (낮은 소리 = 안 됨)
+			_say("골드가 부족합니다  (%d G 필요)" % price, Color(1.0, 0.5, 0.45))
+			return
+		if _bag.size() >= _bag_max:
+			RS.sfx("ui_move", 0.6)
+			_say("가방이 가득 찼습니다. 팔기 탭에서 정리하세요", Color(1.0, 0.5, 0.45))
+			return
+		_main.add_gold(-price)
+		_bag.append(id)
+		RS.sfx("pickup")   # 효과음
+		_say("%s 구입  (-%d G)   인벤토리(I)에서 장착하세요" % [String(PS.ITEMS[id]["name"]), price])
+
+	func _sell() -> void:
+		if _index >= _bag.size():
+			return
+		var id: String = String(_bag[_index])
+		var val: int = sell_price_of(id)
+		if _armed != _index:
+			_armed = _index
+			RS.sfx("ui_move")
+			_say("한 번 더 누르면 %s 을(를) %d G에 팝니다" % [String(PS.ITEMS[id]["name"]), val], Color(1.0, 0.8, 0.4))
+			return
+		_armed = -1
+		_bag.remove_at(_index)
+		_main.add_gold(val)
+		RS.sfx("chest", 1.3)   # 효과음 (동전 소리 대신 밝은 상자 소리)
+		_say("%s 판매  (+%d G)" % [String(PS.ITEMS[id]["name"]), val])
+		if _index >= _bag.size():
+			_index = maxi(_bag.size() - 1, 0)
+		_fix_scroll()
+
+	# ---------- 그리기
+	func _item_kind(id: String) -> String:
+		var it: Dictionary = PS.ITEMS[id]
+		var s: String = String(PS.SLOT_LABELS.get(String(it["slot"]), String(it["slot"])))
+		if it.has("wtype"):
+			s += " / " + String(PS.WTYPE_LABELS.get(String(it["wtype"]), ""))
+		elif it.has("atype"):
+			s += " / " + String(PS.ATYPE_LABELS.get(String(it["atype"]), ""))
+		if PS.is_two_handed(id):
+			s += " (양손)"
+		return s
+
+	func paint(c: Control) -> void:
+		var vs: Vector2 = c.get_viewport_rect().size
+		c.draw_rect(Rect2(Vector2.ZERO, vs), Color(0, 0, 0, 0.62))
+		var panel := Rect2(ORIGIN, PANEL_SIZE)
+		c.draw_rect(panel, Color(0.06, 0.04, 0.05, 0.98))
+		c.draw_rect(panel, Color(0.75, 0.55, 0.3), false, 2.0)
+		c.draw_string(font, ORIGIN + Vector2(24, 38), "상점  -  떠돌이 상인", HORIZONTAL_ALIGNMENT_LEFT, -1, 24, Color(1.0, 0.85, 0.55))
+		c.draw_string(font, ORIGIN + Vector2(0, 38), "%d G" % _gold(), HORIZONTAL_ALIGNMENT_RIGHT, PANEL_SIZE.x - 28.0, 24, Color(1.0, 0.85, 0.3))
+		c.draw_circle(ORIGIN + Vector2(PANEL_SIZE.x - 40.0 - float(str(_gold()).length() + 2) * 13.0, 30), 9.0, Color(1.0, 0.8, 0.25))   # 동전 표시
+
+		# 탭
+		var tabs := [["buy", "사기"], ["sell", "팔기"]]
+		for i in range(2):
+			var r := Rect2(ORIGIN + Vector2(24 + i * 130, 56), Vector2(120, 34))
+			var on: bool = _tab == String(tabs[i][0])
+			c.draw_rect(r, Color(0.35, 0.22, 0.12) if on else Color(0.14, 0.1, 0.09))
+			c.draw_rect(r, Color(1.0, 0.8, 0.45) if on else Color(0.4, 0.32, 0.25), false, 2.0)
+			c.draw_string(font, r.position + Vector2(0, 24), String(tabs[i][1]), HORIZONTAL_ALIGNMENT_CENTER, r.size.x, 18,
+				Color(1, 0.95, 0.8) if on else Color(0.7, 0.65, 0.6))
+		c.draw_string(font, ORIGIN + Vector2(300, 80), "◀ ▶ 탭 바꾸기", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(1, 1, 1, 0.45))
+
+		# 목록
+		var list: Array = _list()
+		var lx: float = ORIGIN.x + 24.0
+		var ly: float = ORIGIN.y + 104.0
+		var lw: float = 470.0
+		if list.is_empty():
+			var empty_text: String = "팔 물건이 없습니다 (가방이 비어 있음)" if _tab == "sell" else "지금 팔 물건이 없습니다"
+			c.draw_string(font, Vector2(lx + 12, ly + 26), empty_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(0.7, 0.7, 0.75))
+		for row in range(ROWS):
+			var i: int = _scroll + row
+			if i >= list.size():
+				break
+			var id: String = String(list[i])
+			var r := Rect2(Vector2(lx, ly + float(row) * ROW_H), Vector2(lw, ROW_H - 4.0))
+			var sel: bool = i == _index
+			c.draw_rect(r, Color(0.3, 0.2, 0.12, 0.95) if sel else Color(0.1, 0.08, 0.08, 0.9))
+			if sel:
+				c.draw_rect(r, Color(1.0, 0.8, 0.45), false, 2.0)
+			c.draw_rect(Rect2(r.position + Vector2(8, 9), Vector2(12, 12)), PS.rarity_color(id))
+			var usable: bool = PS.can_use(_char(), id) == ""
+			var name_col: Color = Color(0.95, 0.92, 0.85) if usable else Color(0.55, 0.52, 0.5)
+			c.draw_string(font, r.position + Vector2(28, 21), String(PS.ITEMS[id]["name"]), HORIZONTAL_ALIGNMENT_LEFT, 300.0, 16, name_col)
+			var val: int = price_of(id) if _tab == "buy" else sell_price_of(id)
+			var val_col: Color = Color(1.0, 0.85, 0.35)
+			if _tab == "buy" and val > _gold():
+				val_col = Color(0.85, 0.4, 0.35)
+			c.draw_string(font, r.position + Vector2(0, 21), "%d G" % val, HORIZONTAL_ALIGNMENT_RIGHT, lw - 12.0, 16, val_col)
+		if _scroll > 0:
+			c.draw_string(font, Vector2(lx + lw * 0.5 - 6.0, ly - 4.0), "▲", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(1, 1, 1, 0.6))
+		if _scroll + ROWS < list.size():
+			c.draw_string(font, Vector2(lx + lw * 0.5 - 6.0, ly + float(ROWS) * ROW_H + 10.0), "▼", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(1, 1, 1, 0.6))
+
+		# 오른쪽: 고른 아이템 설명과 장착 비교
+		var dx: float = ORIGIN.x + 520.0
+		var dy: float = ORIGIN.y + 104.0
+		c.draw_rect(Rect2(Vector2(dx, dy), Vector2(356, 374)), Color(0.09, 0.07, 0.08, 0.9))
+		var ch: String = _char()
+		var kit: Dictionary = PS.CHARS[ch]
+		var who: String = "%s (%s)" % [String(kit["name"]), String(kit["job"])]
+		if _chars.size() > 1:
+			who = "◀ Q   " + who + "   E ▶"
+		c.draw_string(font, Vector2(dx + 14, dy + 24), "비교: " + who, HORIZONTAL_ALIGNMENT_LEFT, 330.0, 15, Color(0.8, 0.85, 1.0))
+		if _index < list.size():
+			var id2: String = String(list[_index])
+			var it: Dictionary = PS.ITEMS[id2]
+			c.draw_string(font, Vector2(dx + 14, dy + 54), String(it["name"]), HORIZONTAL_ALIGNMENT_LEFT, 330.0, 20, PS.rarity_color(id2))
+			c.draw_string(font, Vector2(dx + 14, dy + 76), _item_kind(id2), HORIZONTAL_ALIGNMENT_LEFT, 330.0, 14, Color(0.75, 0.72, 0.68))
+			var why: String = PS.can_use(ch, id2)
+			var gear: Dictionary = PS.gear_of(ch)
+			var key: String = PS.target_key_in(gear, id2)
+			var y: float = dy + 104.0
+			if why != "":
+				c.draw_string(font, Vector2(dx + 14, y), why, HORIZONTAL_ALIGNMENT_LEFT, 330.0, 14, Color(1.0, 0.5, 0.45))
+				y += 24.0
+			elif key == "":
+				c.draw_string(font, Vector2(dx + 14, y), "양손 무기를 들고 있어 방패를 쓸 수 없습니다", HORIZONTAL_ALIGNMENT_LEFT, 330.0, 14, Color(1.0, 0.5, 0.45))
+				y += 24.0
+			else:
+				var cur: String = String(gear.get(key, ""))
+				var cur_name: String = "없음" if cur == "" else String(PS.ITEMS[cur]["name"])
+				c.draw_string(font, Vector2(dx + 14, y), "지금 장착: " + cur_name, HORIZONTAL_ALIGNMENT_LEFT, 330.0, 14, Color(0.75, 0.75, 0.8))
+				y += 26.0
+				var lv: int = int(_levels.get(ch, 1))
+				var before: Dictionary = PS.stats_for(ch, lv, gear)
+				var g2: Dictionary = gear.duplicate()
+				PS.equip_in(g2, id2, key)
+				var after: Dictionary = PS.stats_for(ch, lv, g2)
+				var shown := 0
+				for k in SHOW_STATS:
+					var ks: String = String(k)
+					var a: int = int(after.get(ks, 0))
+					var b: int = int(before.get(ks, 0))
+					if a == b:
+						continue
+					var col: Color = Color(0.5, 1.0, 0.55) if a > b else Color(1.0, 0.5, 0.45)
+					var line: String = "%s   %d  →  %d   (%s%d)" % [String(STAT_NAMES[ks]), b, a, "+" if a > b else "", a - b]
+					c.draw_string(font, Vector2(dx + 14, y), line, HORIZONTAL_ALIGNMENT_LEFT, 330.0, 15, col)
+					y += 22.0
+					shown += 1
+				if shown == 0:
+					c.draw_string(font, Vector2(dx + 14, y), "능력치 변화 없음", HORIZONTAL_ALIGNMENT_LEFT, 330.0, 14, Color(0.7, 0.7, 0.75))
+					y += 22.0
+			if it.has("ranged"):
+				c.draw_string(font, Vector2(dx + 14, y + 6.0), "원거리 공격(K)이 바뀝니다", HORIZONTAL_ALIGNMENT_LEFT, 330.0, 14, Color(0.8, 0.7, 1.0))
+
+		# 가방 칸 수 / 메시지 / 조작 안내
+		c.draw_string(font, ORIGIN + Vector2(24, PANEL_SIZE.y - 46.0), "가방  %d / %d" % [_bag.size(), _bag_max], HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(0.75, 0.75, 0.8))
+		if _msg != "" and Time.get_ticks_msec() < _msg_until:
+			c.draw_string(font, ORIGIN + Vector2(0, PANEL_SIZE.y - 46.0), _msg, HORIZONTAL_ALIGNMENT_CENTER, PANEL_SIZE.x, 16, _msg_color)
+		var hint: String = "↑↓ 고르기   ◀▶ 사기/팔기   Enter / A  %s   Q/E (LB/RB) 비교 캐릭터   Esc / B 닫기" % ("사기" if _tab == "buy" else "팔기(두 번)")
+		c.draw_string(font, ORIGIN + Vector2(0, PANEL_SIZE.y - 18.0), hint, HORIZONTAL_ALIGNMENT_CENTER, PANEL_SIZE.x, 14, Color(1, 1, 1, 0.5))
+
+
+# ---------------------------------------------------------------- 휴식처의 떠돌이 상인 (그리기만, 충돌 없음)
+# 위치(position)는 발밑 바닥. 위로 그린다
+class Merchant extends Node2D:
+	var _t: float = 0.0
+
+	func _process(delta: float) -> void:
+		_t += delta
+		queue_redraw()
+
+	func _draw() -> void:
+		var wood := Color(0.32, 0.2, 0.12)
+		var wood_hi := Color(0.45, 0.3, 0.17)
+		var cloth := Color(0.42, 0.12, 0.14)
+		var cloak := Color(0.16, 0.12, 0.2)
+		# 노점 탁자 (오른쪽)
+		draw_rect(Rect2(10, -34, 56, 6), wood_hi)
+		draw_rect(Rect2(14, -28, 6, 28), wood)
+		draw_rect(Rect2(56, -28, 6, 28), wood)
+		draw_rect(Rect2(10, -28, 56, 10), Color(0.26, 0.17, 0.1))
+		# 탁자 위 물건: 동전 더미, 물약 병, 작은 상자
+		for i in range(4):
+			draw_circle(Vector2(24 + i * 4, -37 - i * 2), 4.0, Color(1.0, 0.8, 0.25))
+		draw_rect(Rect2(40, -46, 8, 12), Color(0.3, 0.6, 0.9, 0.85))
+		draw_rect(Rect2(42, -50, 4, 4), Color(0.6, 0.45, 0.3))
+		draw_rect(Rect2(52, -44, 12, 10), Color(0.5, 0.32, 0.18))
+		# 천막 기둥과 차양
+		draw_rect(Rect2(-36, -120, 5, 120), wood)
+		draw_rect(Rect2(64, -120, 5, 120), wood)
+		var sway := sin(_t * 1.5) * 1.5
+		var awn := PackedVector2Array([Vector2(-44, -124), Vector2(76, -124), Vector2(72, -104 + sway), Vector2(-40, -104 + sway)])
+		draw_colored_polygon(awn, cloth)
+		for i in range(6):
+			var x0: float = -40.0 + float(i) * 19.0
+			draw_colored_polygon(PackedVector2Array([Vector2(x0, -104 + sway), Vector2(x0 + 19, -104 + sway), Vector2(x0 + 9.5, -96 + sway)]),
+				cloth if i % 2 == 0 else Color(0.75, 0.6, 0.35))
+		# 두건 쓴 상인 (왼쪽)
+		var bob := sin(_t * 2.0) * 1.0
+		draw_colored_polygon(PackedVector2Array([Vector2(-26, 0), Vector2(6, 0), Vector2(0, -50 + bob), Vector2(-20, -50 + bob)]), cloak)
+		draw_circle(Vector2(-10, -58 + bob), 13.0, cloak)
+		draw_colored_polygon(PackedVector2Array([Vector2(-22, -60 + bob), Vector2(-10, -78 + bob), Vector2(2, -60 + bob)]), cloak)
+		draw_circle(Vector2(-10, -56 + bob), 8.0, Color(0.05, 0.04, 0.06))
+		# 빛나는 눈
+		var blink: float = 0.0 if fposmod(_t, 4.0) < 0.12 else 1.0
+		draw_circle(Vector2(-13, -57 + bob), 1.6 * blink, Color(1.0, 0.85, 0.4))
+		draw_circle(Vector2(-7, -57 + bob), 1.6 * blink, Color(1.0, 0.85, 0.4))
+		# 손에 든 등불 (흔들림)
+		var lx: float = -30.0 + sin(_t * 2.2) * 2.0
+		draw_line(Vector2(-22, -38 + bob), Vector2(lx, -30), Color(0.3, 0.25, 0.2), 2.0)
+		draw_circle(Vector2(lx, -24), 14.0 + sin(_t * 6.0), Color(1.0, 0.7, 0.3, 0.16))
+		draw_rect(Rect2(lx - 4, -30, 8, 10), Color(1.0, 0.75, 0.35))
+		# 간판
+		var f: Font = ThemeDB.fallback_font
+		draw_string(f, Vector2(-44, -132), "SHOP", HORIZONTAL_ALIGNMENT_CENTER, 120.0, 18, Color(1.0, 0.82, 0.45, 0.95))
+		draw_string(f, Vector2(-44, -150), "E : Shop", HORIZONTAL_ALIGNMENT_CENTER, 120.0, 13, Color(1, 1, 1, 0.55))
