@@ -38,6 +38,11 @@ const SKILL_DEFS := {
 	"chain": {"base": 26.0, "cooldown": 8.0, "windup": 0.7},        # 사슬로 끌어당긴 뒤 내려찍기
 	"gear": {"base": 26.0, "cooldown": 6.0, "windup": 0.6},         # 바닥을 구르는 톱니바퀴
 	"breath": {"base": 28.0, "cooldown": 7.0, "windup": 0.9},       # 위에서 아래로 훑는 화염 숨결
+	# --- 거대어 / 흑기사 단장 ---
+	"breach": {"base": 32.0, "cooldown": 5.5, "windup": 1.0},       # 물속에서 플레이어 아래로 와서 물 밖으로 솟구쳐 덮친다
+	"fishdash": {"base": 26.0, "cooldown": 5.0, "windup": 0.7},     # 물속을 가로질러 돌진
+	"spit": {"base": 26.0, "cooldown": 4.5, "windup": 0.6},         # 수면 위로 머리를 내밀고 물방울 탄을 뱉는다
+	"cleave": {"base": 30.0, "cooldown": 6.0, "windup": 0.9},       # 대검 내려찍기 + 양옆으로 땅을 타는 그림자 불길
 	# --- 2페이즈 공용 ---
 	"nova": {"base": 24.0, "cooldown": 10.0, "windup": 1.0},        # 사방으로 터지는 탄 고리 2겹 (모든 보스가 2페이즈부터)
 }
@@ -98,7 +103,19 @@ const BOSSES := {
 		"skills": [["charge", 1], ["smash", 1], ["leap", 1], ["wave", 1], ["counter", 1], ["fan", 1], ["quake", 1],
 			["pillar", 2], ["seeker", 2], ["rain", 2], ["teleport", 2], ["frenzy", 2], ["chain", 3], ["summon", 3]],
 		"drop": "", "reward": ""},
+	# 거대어 (지하 수로): 물속을 헤엄치며 공격하고, 물 밖으로 솟구칠 때가 가장 노리기 좋다. 물속에서도 맞지만 플레이어는 물속에서 느리다
+	"leviathan": {"name": "Abyssal Leviathan", "style": "fish", "hp": 820, "tempo": 1.4, "scale": 1.4, "size": Vector2(190.0, 84.0),
+		"dmg": 1.45, "xp": 600, "walk": 110.0, "approach": 50.0,
+		"color": Color(0.18, 0.36, 0.42), "rage": Color(0.25, 0.55, 0.7), "orb": Color(0.55, 0.85, 1.0), "phases": [0.5],
+		"skills": [["breach", 1], ["fishdash", 1], ["spit", 1], ["pillar", 1], ["rain", 2]],
+		"drop": "mail3_armor", "reward": "", "status": "freeze", "status_time": 1.5},
+	# 흑기사 단장 (버려진 병영): 흑기사들의 우두머리. 내려찍기 충격파, 3페이즈에 방패병을 부른다
+	"commander": {"name": "Dread Commander", "style": "knight", "hp": 1050, "tempo": 1.5, "scale": 1.5, "dmg": 1.7, "xp": 820, "walk": 105.0,
+		"color": Color(0.20, 0.18, 0.28), "rage": Color(0.5, 0.15, 0.6), "orb": Color(0.7, 0.45, 1.0), "phases": [0.6, 0.3],
+		"skills": [["charge", 1], ["smash", 1], ["cleave", 1], ["counter", 1], ["leap", 1], ["wave", 2], ["frenzy", 2], ["summon", 3]],
+		"drop": "doom_greatsword", "reward": ""},
 }
+const GEYSER_ERUPT := 1.15      # fish_geyser 시트에서 물기둥이 솟는 시각 (초). 예고가 끝나는 순간에 맞춰 중간부터 재생한다
 
 @export var boss_id: String = "knight"
 @export var hp_scale: float = 1.0   # 코옵 인원에 따른 체력 배율
@@ -143,6 +160,8 @@ var _anim: float = 0.0
 var _spr: Sprite2D = null        # 도트 스프라이트 (시트가 있으면 도형 대신 사용)
 var statuses: Dictionary = {}    # 걸린 상태 이상 (room.gd STATUS_INFO). apply_status / clear_status / has_status
 var _status_fx: Dictionary = {}  # 상태 이상 이펙트 노드
+var _pillar_ys: Array = []       # 거대어: 물기둥이 솟는 바닥 높이 (기둥마다)
+var _fish_air: bool = false      # 거대어: 물 밖으로 솟구쳐 공중에 있는지
 
 
 func _ready() -> void:
@@ -155,6 +174,8 @@ func _ready() -> void:
 	skill_list = (cfg["skills"] as Array).duplicate()
 	skill_list.append(["nova", 2])   # 2페이즈 공용 패턴
 	body_size = BASE_SIZE * float(cfg["scale"])
+	if cfg.has("size"):
+		body_size = cfg["size"]   # 거대어처럼 가로로 긴 몸
 	style = String(cfg.get("style", "knight"))
 	hover = float(cfg.get("hover", 0.0))
 	_home_y = global_position.y
@@ -162,6 +183,8 @@ func _ready() -> void:
 	add_to_group("enemies")
 	collision_layer = 4
 	collision_mask = 1
+	if style == "fish":
+		collision_mask = 0   # 거대어는 물속을 헤엄친다 (물 범위 안으로 직접 붙잡아 둔다)
 
 	var shape := CollisionShape2D.new()
 	var rect := RectangleShape2D.new()
@@ -197,7 +220,9 @@ func _physics_process(delta: float) -> void:
 	_anim += delta
 	_pillar_time = maxf(_pillar_time - delta, 0.0)
 	_chain_time = maxf(_chain_time - delta, 0.0)
-	if hover > 0.0 and state != "dead":
+	if style == "fish" and state != "dead":
+		_fish_move(delta)
+	elif hover > 0.0 and state != "dead":
 		# 마법사는 바닥에서 떠서 둥실거린다
 		var target_y := _home_y - hover + sin(_anim * 2.4) * 5.0
 		velocity.y = clampf((target_y - global_position.y) * 6.0, -220.0, 220.0)
@@ -254,6 +279,8 @@ func _physics_process(delta: float) -> void:
 				pl.take_damage(contact_damage, Vector2(kdir * 300.0, -250.0))
 
 	move_and_slide()
+	if style == "fish":
+		_fish_clamp()
 	_rescue_if_lost()
 	_update_sprite()
 	queue_redraw()
@@ -294,6 +321,9 @@ func _state_idle() -> void:
 
 func _state_windup() -> void:
 	velocity.x = 0.0
+	if skill == "breach" and _player != null:
+		# 솟구치기 전: 물속 깊이 가라앉으며 플레이어 바로 아래로 헤엄쳐 간다
+		velocity.x = clampf((_player.global_position.x - global_position.x) * 3.0, -320.0, 320.0) * tempo
 	# 기술을 정한 뒤에는 끝날 때까지 방향을 바꾸지 않는다 (플레이어가 뒤로 돌아가면 빈틈이 생긴다)
 	if state_time >= _windup_dur:
 		state = "active"
@@ -353,6 +383,24 @@ func _on_active_start() -> void:
 		"nova":
 			_stage = 0
 			_spawn_nova(0.0)
+		"breach":
+			var bx: float = _player.global_position.x if _player != null else global_position.x
+			velocity.x = clampf((bx - global_position.x) * 0.8, -260.0, 260.0) * tempo
+			velocity.y = -880.0 * tempo
+			_fish_air = true
+			_splash(global_position.x, 1.2)
+			RoomFx.sfx("boss_roar", 1.4, -6.0)
+		"fishdash":
+			velocity.x = facing * 620.0 * tempo
+			RoomFx.sfx("dodge", 0.6)
+		"spit":
+			_spit_bubbles()
+		"cleave":
+			_melee_fx("dread_slam", false, 0.75, body_size.x / 2.0 + 40.0 * _s())   # pixelfx impacts/ground-slam (그림자 색)
+			RoomFx.sfx("wall_break", 0.55)
+			_spawn_flames(330.0)
+			if phase >= 2:
+				_spawn_flames(210.0)   # 2페이즈부터 느린 불길이 한 겹 더
 
 
 func _state_active() -> void:
@@ -466,8 +514,9 @@ func _state_active() -> void:
 		"pillar":
 			velocity.x = 0.0
 			if state_time <= 0.2 and not _hit_done:
-				for px in _pillar_xs:
-					var box := Rect2(px - 30.0, _floor_y() - 300.0, 60.0, 300.0)
+				for pi in range(_pillar_xs.size()):
+					var px: float = float(_pillar_xs[pi])
+					var box := Rect2(px - 30.0, _pillar_base(pi) - 300.0, 60.0, 300.0)
 					for pl in get_tree().get_nodes_in_group("players"):
 						if box.intersects(pl.hurt_rect()):
 							pl.take_damage(_d(18), Vector2(signf(pl.global_position.x - px) * 260.0, -380.0))
@@ -516,6 +565,28 @@ func _state_active() -> void:
 				_spawn_nova(0.5)   # 두 번째 고리는 첫 고리의 틈을 메우도록 반 칸 돌려서
 			if state_time >= 0.7:
 				_to_recover(1.0)
+		"breach":
+			_body_hit(_d(20), -520.0)
+			if state_time > 0.2 and not _fish_air:
+				_to_recover(0.9)   # 물로 떨어진 직후: 수면에서 잠깐 허우적댄다
+			elif state_time > 3.0:
+				_fish_air = false
+				_to_recover(0.5)
+		"fishdash":
+			velocity.x = facing * 620.0 * tempo
+			_body_hit(_d(16), -300.0)
+			if state_time >= 0.75:
+				_to_recover(0.7)
+		"spit":
+			velocity.x = 0.0
+			if state_time >= 0.25:
+				_to_recover(0.8)
+		"cleave":
+			velocity.x = 0.0
+			if state_time <= 0.18 and not _hit_done:
+				_try_hit(120.0 * s, 100.0 * s, _d(22), Vector2(facing * 320.0, -320.0))
+			if state_time >= 0.4:
+				_to_recover(0.8)
 
 
 # 근접 공격 이펙트 (pixelfx 시트, room.gd FX_SHEETS). 기준점은 보스 발밑, 보는 쪽으로 뒤집는다.
@@ -696,6 +767,28 @@ func _score(skill_name: String, dx: float, dy: float) -> float:
 				s += 30.0
 			elif adx < 120.0:
 				s -= 15.0
+		"breach":  # 바로 위에 있거나 공중(발판)에 있을 때
+			if adx < 220.0:
+				s += 25.0
+			if airborne or dy < -60.0:
+				s += 15.0
+		"fishdash":  # 멀리 있을 때
+			if adx > 150.0:
+				s += 30.0
+			else:
+				s -= 10.0
+		"spit":  # 중거리, 또는 물 밖 높은 곳에 있을 때
+			if adx > 120.0:
+				s += 20.0
+			if dy < -60.0:
+				s += 15.0
+		"cleave":  # 가까이 있을 때
+			if adx < 170.0:
+				s += 35.0
+			elif adx < 260.0:
+				s += 5.0
+			else:
+				s -= 25.0
 		"nova":  # 가까이 있거나 여럿이 둘러쌀 때
 			if adx < 260.0:
 				s += 15.0
@@ -730,6 +823,9 @@ func _start_skill(skill_name: String) -> void:
 		if phase >= 2 and _player != null:
 			_pillar_xs.append(_player.global_position.x - 150.0)
 			_pillar_xs.append(_player.global_position.x + 150.0)
+		_pillar_ys = []
+		for pxv in _pillar_xs:
+			_pillar_ys.append(_ground_under(float(pxv)))
 	last_skills.append(skill_name)
 	if last_skills.size() > 3:
 		last_skills.pop_front()
@@ -739,6 +835,13 @@ func _start_skill(skill_name: String) -> void:
 	elif phase >= 3:
 		time_scale = 0.7
 	_windup_dur = float(SKILL_DEFS[skill_name]["windup"]) * time_scale
+	if skill_name == "pillar" and style == "fish":
+		# 물기둥 (pixelfx water/geyser): 바닥이 끓어오르다 예고가 끝나는 순간 솟도록 중간부터 재생
+		var lead: float = _windup_dur / maxf(tempo, 0.1)
+		for gi in range(_pillar_xs.size()):
+			var gsp: AnimatedSprite2D = RoomFx.fx_spawn_at(get_parent(), "fish_geyser", Vector2(float(_pillar_xs[gi]), _pillar_base(gi)), false, 1.4)
+			if gsp != null:
+				gsp.frame = clampi(int((GEYSER_ERUPT - lead) * 30.0), 0, 60)
 
 
 # ---------------------------------------------------------------- 공격 판정과 탄
@@ -962,6 +1065,119 @@ func _spawn_gear() -> void:
 	get_parent().add_child(p)
 
 
+# ---------------------------------------------------------------- 거대어 (물속 보스)
+# 물 범위 (방의 w 칸, 전역 좌표). 물이 없는 방이면 크기 0
+func _water_rect() -> Rect2:
+	var room = get_parent()
+	if room == null or not ("water_rect" in room):
+		return Rect2()
+	var r: Rect2 = room.water_rect
+	if r.size.x <= 0.0:
+		return r
+	return Rect2(room.to_global(r.position), r.size)
+
+
+func _water_top() -> float:
+	var wr: Rect2 = _water_rect()
+	if wr.size.x <= 0.0:
+		return global_position.y - 120.0
+	return wr.position.y
+
+
+# 헤엄치기: 공중에 솟구쳤을 때만 중력을 받고, 물속에서는 정해진 깊이를 따라 오르내린다
+func _fish_move(delta: float) -> void:
+	if _fish_air:
+		velocity.y += gravity * 0.85 * tempo * tempo * delta
+		if velocity.y > 0.0 and global_position.y > _water_top() + body_size.y * 0.3:
+			_fish_air = false
+			velocity.y *= 0.2
+			_splash(global_position.x, 1.4)   # 물로 떨어지는 큰 물보라
+			_shock_timer = 0.2
+		return
+	var ty: float = _home_y + sin(_anim * 1.5) * 12.0
+	if skill == "spit" and state in ["windup", "active", "recover"]:
+		ty = _water_top() - body_size.y * 0.1   # 수면 위로 머리를 내민다 (이때 물 밖에서도 때리기 쉽다)
+	elif skill == "breach" and state == "windup":
+		ty = _home_y + 30.0   # 깊이 가라앉아 힘을 모은다
+	velocity.y = clampf((ty - global_position.y) * 4.0, -320.0, 320.0) * tempo
+
+
+# 물 밖으로 헤엄쳐 나가지 않게 붙잡는다 (솟구친 동안에도 가로로는 물 위에만 있다)
+func _fish_clamp() -> void:
+	var wr: Rect2 = _water_rect()
+	if wr.size.x <= 0.0:
+		return
+	var hw: float = minf(body_size.x * 0.5, wr.size.x * 0.5)
+	global_position.x = clampf(global_position.x, wr.position.x + hw, wr.end.x - hw)
+	if not _fish_air:
+		global_position.y = minf(global_position.y, wr.end.y - body_size.y * 0.5)
+
+
+func _splash(x: float, size_k: float) -> void:
+	RoomFx.fx_spawn_at(get_parent(), "fish_splash", Vector2(x, _water_top() + 4.0), randf() < 0.5, size_k)   # pixelfx water/splash
+	RoomFx.sfx("dodge", 0.5, -2.0)
+
+
+# 몸통 박치기 (솟구치기, 돌진)
+func _body_hit(damage: int, up: float) -> void:
+	if _hit_done:
+		return
+	var box := hurt_rect()
+	for pl in get_tree().get_nodes_in_group("players"):
+		if box.intersects(pl.hurt_rect()):
+			var kd: float = signf(pl.global_position.x - global_position.x)
+			if kd == 0.0:
+				kd = float(facing)
+			pl.take_damage(damage, Vector2(kd * 380.0, up))
+			_hit_done = true
+
+
+# 물방울 탄: 가장 가까운 플레이어를 조준해 부채꼴로 뱉는다
+func _spit_bubbles() -> void:
+	var mouth := Vector2(facing * body_size.x * 0.45, -body_size.y * 0.2)
+	var aim := Vector2(float(facing), -0.3).normalized()
+	if _player != null:
+		aim = (_player.global_position - (global_position + mouth)).normalized()
+	var count := 3 + 2 * (phase - 1)
+	for i in range(count):
+		var ang := (float(i) - float(count - 1) / 2.0) * deg_to_rad(12.0)
+		_spawn_orb(mouth, aim.rotated(ang) * 340.0 * tempo, _d(11), 13.0)
+	RoomFx.sfx("magic", 0.6, -4.0)
+
+
+# 물기둥이 솟는 바닥 높이: 그 자리 아래의 단단한 바닥 (물 바닥 또는 둑)
+func _ground_under(x: float) -> float:
+	var top: float = global_position.y - 400.0
+	if _player != null:
+		top = minf(top, _player.global_position.y - 40.0)
+	var q := PhysicsRayQueryParameters2D.create(Vector2(x, top), Vector2(x, top + 1400.0), 1)
+	var hit: Dictionary = get_world_2d().direct_space_state.intersect_ray(q)
+	if hit.is_empty():
+		return _floor_y()
+	return float(hit["position"].y)
+
+
+func _pillar_base(i: int) -> float:
+	if i < _pillar_ys.size():
+		return float(_pillar_ys[i])
+	return _floor_y()
+
+
+# 흑기사 단장: 양옆으로 땅을 타고 달리는 그림자 불길
+func _spawn_flames(speed: float) -> void:
+	for dir in [-1.0, 1.0]:
+		var p := Projectile.new()
+		p.position = global_position + Vector2(dir * body_size.x / 2.0, body_size.y / 2.0 - 14.0)
+		p.velocity = Vector2(dir * speed * tempo, 0.0)
+		p.damage = _d(14)
+		p.radius = 16.0
+		p.ground = true
+		p.flame = true
+		p.color = cfg["orb"]
+		p.life = 3.0
+		get_parent().add_child(p)
+
+
 func _floor_y() -> float:
 	if hover > 0.0:
 		return _home_y + body_size.y / 2.0
@@ -1171,9 +1387,9 @@ func _draw() -> void:
 				for sd in [-1.0, 1.0]:
 					draw_circle(Vector2(sd * 30.0, -30.0), 12.0 + 4.0 * sin(state_time * 20.0), Color(cfg["orb"].r, cfg["orb"].g, cfg["orb"].b, 0.6))
 			"pillar":
-				for px in _pillar_xs:
-					var lx: float = px - global_position.x
-					var fy: float = _floor_y() - global_position.y
+				for pi in range(_pillar_xs.size()):
+					var lx: float = float(_pillar_xs[pi]) - global_position.x
+					var fy: float = _pillar_base(pi) - global_position.y
 					draw_rect(Rect2(lx - 30.0, fy - 300.0, 60.0, 300.0), Color(1.0, 0.2, 0.2, pulse * 0.5))
 					draw_rect(Rect2(lx - 34.0, fy - 8.0, 68.0, 8.0), Color(1.0, 0.3, 0.3, pulse + 0.35))
 			"chain":
@@ -1184,6 +1400,19 @@ func _draw() -> void:
 					draw_line(Vector2(facing * 40.0 * s, -8.0 * s), Vector2(facing * 40.0 * s, -8.0 * s) + dir * 360.0, Color(1.0, 0.4, 0.2, pulse + 0.1), 3.0)
 			"gear":
 				draw_rect(_local_front(320.0, 30.0), Color(1.0, 0.2, 0.2, pulse))
+			"breach":
+				var sy: float = _water_top() - global_position.y
+				draw_rect(Rect2(-body_size.x * 0.3, sy - 300.0, body_size.x * 0.6, 300.0), Color(1.0, 0.2, 0.2, pulse * 0.45))
+				for bi in range(4):
+					draw_circle(Vector2(sin(state_time * 9.0 + float(bi) * 1.7) * body_size.x * 0.25, sy - 4.0 - float(bi) * 7.0), 4.0 + float(bi), Color(0.8, 0.95, 1.0, 0.7))
+			"fishdash":
+				draw_rect(Rect2(-body_size.x / 2.0 if facing > 0 else -body_size.x / 2.0 - 420.0, -body_size.y / 2.0, body_size.x + 420.0, body_size.y), Color(1.0, 0.2, 0.2, pulse))
+			"spit":
+				if _player != null:
+					draw_line(Vector2(facing * body_size.x * 0.45, -body_size.y * 0.2), _player.global_position - global_position, Color(0.6, 0.9, 1.0, pulse + 0.2), 3.0)
+			"cleave":
+				draw_rect(_local_front(120.0 * s, 100.0 * s), Color(1.0, 0.2, 0.2, pulse))
+				draw_rect(Rect2(-320.0, body_size.y / 2.0 - 10.0, 640.0, 10.0), Color(0.8, 0.3, 1.0, pulse))
 			"nova":
 				var oc0: Color = cfg["orb"]
 				draw_arc(Vector2.ZERO, (36.0 + 70.0 * (1.0 - clampf(state_time / maxf(_windup_dur, 0.01), 0.0, 1.0))) * s, 0.0, TAU, 32, Color(oc0.r, oc0.g, oc0.b, pulse + 0.35), 4.0)
@@ -1197,11 +1426,11 @@ func _draw() -> void:
 	if _shock_timer > 0.0:
 		draw_rect(Rect2(-120.0 * _s(), body_size.y / 2.0 - 20.0, 240.0 * _s(), 20.0), Color(1.0, 0.6, 0.2, 0.5))
 	# 솟아오른 기둥
-	if _pillar_time > 0.0 and state == "active" and skill == "pillar":
+	if _pillar_time > 0.0 and state == "active" and skill == "pillar" and style != "fish":   # 거대어는 물기둥 이펙트가 대신한다
 		var oc: Color = cfg["orb"]
-		for px in _pillar_xs:
-			var lx2: float = px - global_position.x
-			var fy2: float = _floor_y() - global_position.y
+		for pi2 in range(_pillar_xs.size()):
+			var lx2: float = float(_pillar_xs[pi2]) - global_position.x
+			var fy2: float = _pillar_base(pi2) - global_position.y
 			draw_rect(Rect2(lx2 - 30.0, fy2 - 300.0, 60.0, 300.0), Color(oc.r, oc.g, oc.b, 0.55))
 			draw_rect(Rect2(lx2 - 14.0, fy2 - 300.0, 28.0, 300.0), Color(1, 1, 1, 0.75))
 	# 사슬
@@ -1435,6 +1664,7 @@ class Projectile extends Node2D:
 	var color: Color = Color(0.6, 0.9, 1.0)
 	var ground: bool = false   # 땅을 따라 가는 낮은 충격파
 	var gear: bool = false     # 구르는 톱니바퀴 모양
+	var flame: bool = false    # 그림자 불길 모양 (흑기사 단장). ground 와 함께 쓴다
 	var homing: float = 0.0    # 이 시간(초) 동안 가장 가까운 플레이어를 쫓아간다
 	var status: String = ""    # 맞은 플레이어에게 거는 상태 이상 (poison/burn/freeze)
 	var status_time: float = 0.0
@@ -1442,6 +1672,11 @@ class Projectile extends Node2D:
 	var _fx = null             # pixelfx 탄 그림 (구슬 탄만. 시트가 없으면 null 이고 _draw 로 그린다)
 
 	func _ready() -> void:
+		if flame:
+			_fx = RoomFx.fx_attach(self, "dread_flame", 0.42)   # pixelfx shadow/shadow-flames
+			if _fx != null:
+				_fx.position = Vector2(0.0, 14.0)   # 불길 밑동을 바닥에
+			return
 		if ground or gear:
 			return
 		_fx = RoomFx.fx_attach(self, "proj_orb", clampf(radius / 12.0, 0.7, 1.5))
@@ -1487,7 +1722,7 @@ class Projectile extends Node2D:
 				queue_free()
 				return
 
-		if _fx != null:
+		if _fx != null and not flame:
 			_fx.rotation = velocity.angle()
 		queue_redraw()
 

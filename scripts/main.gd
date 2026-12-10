@@ -22,7 +22,8 @@ const ROSTER := ["arden", "borg", "lisel", "ian"]
 # 보스 등장 컷인에 이름 아래로 나오는 칭호
 const BOSS_TITLES := {"knight": "성문을 지키는 기사", "captain": "진홍의 그림자 대장", "gravekeeper": "망자의 묘지기",
 	"clockwarden": "시계탑의 파수꾼", "librarian": "금서고의 사서", "warden": "지하 감옥의 간수",
-	"wyrm": "그림자 비룡", "king": "그림자 성의 주인"}
+	"wyrm": "그림자 비룡", "king": "그림자 성의 주인",
+	"leviathan": "수로에 잠든 거대어", "commander": "흑기사단의 단장"}
 const BOSS_BAR_W := 640.0   # 화면 아래 보스 체력 바 너비
 const ZONE_NAMES := ["Castle Entrance", "Great Hall", "Catacombs", "Clock Tower", "Grand Library", "Prison", "Ramparts", "Throne Approach"]
 

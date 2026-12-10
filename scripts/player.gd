@@ -894,6 +894,8 @@ func _physics_process(delta: float) -> void:
 	guard_time = maxf(guard_time - delta, 0.0)
 	_wall_lock = maxf(_wall_lock - delta, 0.0)
 	_swamp_time = maxf(_swamp_time - delta, 0.0)
+	_water_time = maxf(_water_time - delta, 0.0)
+	_stroke_cd = maxf(_stroke_cd - delta, 0.0)
 	for k in _sp_cd.keys():
 		_sp_cd[k] = maxf(_sp_cd[k] - delta, 0.0)
 	_sub_cd = maxf(_sub_cd - delta, 0.0)
@@ -930,7 +932,11 @@ func _physics_process(delta: float) -> void:
 		var g := gravity
 		if velocity.y > 0.0:
 			g *= fall_gravity_mult
-		velocity.y = minf(velocity.y + g * delta, max_fall_speed)
+		if _water_time > 0.0:
+			# 물속: 사람이라 천천히 가라앉는다 (중력이 약하고 떨어지는 속도도 느리다)
+			velocity.y = minf(velocity.y + g * WATER_GRAVITY * delta, WATER_MAX_FALL) if velocity.y < WATER_MAX_FALL else move_toward(velocity.y, WATER_MAX_FALL, 2400.0 * delta)
+		else:
+			velocity.y = minf(velocity.y + g * delta, max_fall_speed)
 		# 활공: 떨어지는 동안 점프를 누르고 있으면 천천히 내려온다
 		if bool(abilities.get("glide", false)) and has_input and velocity.y > 90.0 and Input.is_action_pressed(_act_jump):
 			velocity.y = 90.0
@@ -1038,7 +1044,15 @@ func _physics_process(delta: float) -> void:
 	var jump_mult: float = float(_kit.get("jump", 1.0))
 	if _swamp_time > 0.0:
 		jump_mult *= SWAMP_JUMP   # 독 늪에 발이 빠져 있으면 점프가 낮아진다
-	if has_input and wall_climber and not is_on_floor() and is_on_wall() and Input.is_action_just_pressed(_act_jump):
+	if has_input and _water_time > 0.0 and Input.is_action_just_pressed(_act_jump):
+		# 물속에서는 점프 대신 짧게 헤엄쳐 오른다 (연타하면 수면까지 올라가 물 밖으로 뛰어오를 수 있다)
+		if _stroke_cd <= 0.0:
+			velocity.y = jump_velocity * WATER_STROKE * jump_mult
+			_stroke_cd = WATER_STROKE_CD
+			RoomFx.sfx("dodge", 1.4, -10.0)
+		_jump_buffer = 0.0
+		_coyote = 0.0
+	elif has_input and wall_climber and not is_on_floor() and is_on_wall() and Input.is_action_just_pressed(_act_jump):
 		# 벽 점프: 벽을 박차고 반대쪽으로 뛴다 (연속으로 벽을 타고 올라갈 수 있다)
 		velocity.y = jump_velocity * 0.95 * jump_mult
 		RoomFx.sfx("jump", 1.1)   # 효과음
@@ -1070,13 +1084,15 @@ func _physics_process(delta: float) -> void:
 		RoomFx.sfx("jump", 1.3)   # 효과음 (이단 점프는 조금 높게)
 		_double_used = true
 		_jump_buffer = 0.0
-	if has_input and velocity.y < 0.0 and Input.is_action_just_released(_act_jump):
+	if has_input and velocity.y < 0.0 and Input.is_action_just_released(_act_jump) and _stroke_cd <= 0.0:   # 헤엄 직후는 떼도 줄지 않는다
 		velocity.y *= jump_cut
 
 	# 좌우 이동 (공격 중에는 느려지고, 공격 초반에는 바라보는 방향으로 전진한다)
 	var speed := move_speed * float(_kit.get("speed", 1.0)) * RoomFx.status_speed(statuses)   # 빙결이면 느려진다
 	if _swamp_time > 0.0:
 		speed *= SWAMP_SLOW   # 독 늪 안에서는 느리게 걷는다
+	if _water_time > 0.0:
+		speed *= WATER_SLOW   # 물속에서는 물살을 헤치느라 느리다
 	if _wall_lock > 0.0:
 		pass  # 벽 점프 직후에는 잠깐 입력을 무시하고 튕겨 나간다
 	elif attacking and atk_kind != "plunge":
@@ -2050,6 +2066,29 @@ func touch_swamp(amount: int, tick: float) -> void:
 	_swamp_tick = tick
 	hazard_dot(amount)
 	apply_status("poison", 2.5, 1)   # 늪에서 나와도 잠깐 독이 남는다 (상태 이상, 해독제로 풀림)
+
+
+# ---------------------------------------------------------------- 물 (room.gd 가 몸 가운데가 물 칸(w)에 있는 동안 매 프레임 부른다)
+const WATER_SLOW := 0.55       # 물속 걷기·헤엄 속도 배율
+const WATER_GRAVITY := 0.3     # 물속 중력 배율 (천천히 가라앉는다)
+const WATER_MAX_FALL := 140.0  # 물속에서 가라앉는 최대 속도 (px/초)
+const WATER_STROKE := 0.75     # 헤엄쳐 오르기 힘 (점프 힘에 곱한다)
+const WATER_STROKE_CD := 0.28  # 헤엄 사이 간격 (초)
+var _water_time: float = 0.0   # 물속에 있는 동안 남은 시간
+var _stroke_cd: float = 0.0
+
+
+func touch_water(surface: Vector2) -> void:
+	if _water_time <= 0.0 and velocity.y > 220.0:
+		# 첨벙: 높은 곳에서 물에 떨어지면 물보라가 튀고 확 느려진다 (pixelfx water/splash)
+		RoomFx.fx_spawn_at(get_parent(), "fish_splash", Vector2(global_position.x, surface.y + 4.0), randf() < 0.5, 0.55)
+		RoomFx.sfx("dodge", 0.7, -6.0)
+		velocity.y *= 0.35
+	_water_time = 0.12
+
+
+func in_water() -> bool:
+	return _water_time > 0.0
 
 
 # 지속 피해 (경직·밀려남·무적 시간 없음, 방어력 무시). 독 늪 같은 지형 피해
