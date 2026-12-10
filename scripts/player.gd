@@ -1606,12 +1606,12 @@ func apply_consumable(id: String) -> bool:
 		mp_changed.emit(mp, max_mp)
 		notice.emit("%s  MP +%d" % [cname, amt2])
 	elif c.has("cure"):
-		# 상태 이상 훅: 상태 이상 기능이 has_status(종류) -> bool, cure_status(종류) 를 만들면 그대로 이어진다
+		# 상태 이상 훅: 상태 이상 기능이 has_status(종류) -> bool, clear_status(종류) 를 만들면 그대로 이어진다
 		var kind: String = String(c["cure"])
-		if not has_method("cure_status") or (has_method("has_status") and not bool(call("has_status", kind))):
+		if not has_method("clear_status") or (has_method("has_status") and not bool(call("has_status", kind))):
 			notice.emit("지금은 독에 걸리지 않았습니다")
 			return false
-		call("cure_status", kind)
+		call("clear_status", kind)
 		notice.emit("%s  독이 사라졌다" % cname)
 	else:
 		return false

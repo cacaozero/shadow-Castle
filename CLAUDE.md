@@ -50,7 +50,7 @@
 ## 소모품·최대치 증가
 - 소모품 `player.gd CONSUMABLES`(potion/hi_potion/ether/antidote/elixir), 파티 공용 주머니 `PlayerScript.POUCH`(종류별 최대 9, 영약 3, 시작 회복 물약 2), 고른 것 `pouch_sel`(플레이어별). `use_selected_item`/`apply_consumable`, 안내는 `notice` 신호 → main `_show_message`
 - 부활의 영약: `_die()`에서 저절로 쓰여 체력 50%로 되살아남(이펙트 `revive`)
-- 해독제 훅: player.gd에 `has_status(kind) -> bool`, `cure_status(kind)`가 생기면 그대로 연결됨(지금은 "독에 걸리지 않았습니다")
+- 해독제 훅: player.gd에 `has_status(kind) -> bool`, `clear_status(kind)`(PR 21 상태 이상)와 이어짐. 그 전에는 "독에 걸리지 않았습니다"
 - 얻는 곳: 상점 맨 위("use:" 번호, 주머니로 들어감), 적 처치 5%(`POTION_DROP_CHANCE`), 장식 3%, `_roll_potion`. 주머니가 가득이면 그 자리에서 마시거나 골드로
 - 생명/마나의 결정 `MAX_UP`(hp_up +20, mp_up +10, 파티 공용 `MAX_UPS`, `stats_for`에 더함). 지도 `secrets`/`chests` 목록에 "hp_up"/"mp_up"을 적으면 상자 대신 떠 있는 결정(room.gd `_chest_kind`, Pickup kind "maxup"). 지금: hp_up tut1·tut2·hall2·wall2, mp_up rest1·cata1·loop0a
 - 세이브 키 "pouch", "max_ups". 이펙트(pixelfx): item_* 물약 5색(pickups/potion), vessel_hp/mp(pickups/gem-spin), use_hp/mp/cure(holy/heal), revive(holy/resurrection)
