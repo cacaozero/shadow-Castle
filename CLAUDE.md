@@ -32,6 +32,7 @@
 
 ## 시스템 요약
 - 직업: 아르덴=기사(검/대검, 가죽/사슬, 방패 O), 보르크=전사(대검/도끼/둔기, 사슬/판금, 방패 O), 리젤=마법사(지팡이/완드, 천, 방패 X), 이안=도적(단검/검, 천/가죽, 방패 X)
+- 레벨업 성장: player.gd CHARS의 "grow"(레벨당), "key"(직업 중요 능력치). 기사 힘·체질 2.0, 전사 힘·체질 2.5, 마법사 지능 2.5·정신력 2.0, 도적 힘 1.8·행운 2.0. 오른 수치는 `level_gains` → main `_on_level_up` 안내문
 - 능력치: STR/CON/INT/MND/LCK. ATK=STR/2+무기, MAG=INT/2+무기, DEF=CON/2+직업+방어구, MDEF=MND/2, 치명타=min(0.3, LCK*0.004) 피해 x1.5, 드롭 확률=0.15+운*0.005
 - 장비 11칸: helmet, armor, pants, gloves, boots, ear1, ear2, ring1, ring2, weapon, shield. 양손 무기(hands=2)는 방패 칸 차단
 - 아이템 108종+ (`ITEMS`), 방어구는 재질 4 x 부위 5 x 3단계 자동 생성 (`cloth1_helmet`, `plate3_armor` ...)
