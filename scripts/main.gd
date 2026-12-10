@@ -1967,7 +1967,14 @@ func _on_xp_changed(level: int, current: int, needed: int, slot: int) -> void:
 
 
 func _on_level_up(level: int, slot: int) -> void:
-	_show_message("%sLEVEL UP!  Lv %d  (HP/MP restored)" % [_tag(slot), level])
+	var gains: String = ""
+	for p in _actives():
+		if p.player_id == slot:
+			gains = String(p.level_gains)
+	if gains != "":
+		_show_message("%sLEVEL UP!  Lv %d   %s" % [_tag(slot), level, gains])
+	else:
+		_show_message("%sLEVEL UP!  Lv %d  (HP/MP restored)" % [_tag(slot), level])
 
 
 func _item_name(id: String) -> String:

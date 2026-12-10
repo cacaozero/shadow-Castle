@@ -489,7 +489,7 @@ const CHARS := {
 		"ranged": "arrow",
 		"job": "나이트", "weapons": ["sword", "greatsword"], "armors": ["leather", "mail"], "shield": true, "caster": false,
 		"stats": {"str": 6, "con": 6, "int": 4, "mnd": 4, "lck": 4},
-		"grow": {"str": 1.6, "con": 1.2, "int": 0.5, "mnd": 0.5, "lck": 0.3},
+		"grow": {"str": 2.0, "con": 2.0, "int": 0.5, "mnd": 0.8, "lck": 0.4}, "key": ["str", "con"],   # 기사: 힘·체질
 		"start": {"weapon": "wanderer_sword", "armor": "worn_tunic"},
 		"basic": [
 			{"duration": 0.30, "active_start": 0.06, "active_end": 0.16, "cancel_from": 0.16,
@@ -521,7 +521,7 @@ const CHARS := {
 		"ranged": "throwing_axe",
 		"job": "워리어", "weapons": ["greatsword", "axe", "mace"], "armors": ["mail", "plate"], "shield": true, "caster": false,
 		"stats": {"str": 9, "con": 8, "int": 2, "mnd": 3, "lck": 3},
-		"grow": {"str": 1.9, "con": 1.6, "int": 0.2, "mnd": 0.4, "lck": 0.2},
+		"grow": {"str": 2.5, "con": 2.5, "int": 0.2, "mnd": 0.4, "lck": 0.2}, "key": ["str", "con"],   # 전사: 힘·체질
 		"start": {"weapon": "rusty_axe", "armor": "rusty_mail"},
 		"basic": [
 			{"duration": 0.50, "active_start": 0.16, "active_end": 0.30, "cancel_from": 0.30,
@@ -554,7 +554,7 @@ const CHARS := {
 		"ranged": "magic_bolt",
 		"job": "메이지", "weapons": ["staff", "wand"], "armors": ["cloth"], "shield": false, "caster": true,
 		"stats": {"str": 2, "con": 4, "int": 10, "mnd": 8, "lck": 5},
-		"grow": {"str": 0.2, "con": 0.6, "int": 1.8, "mnd": 1.4, "lck": 0.3},
+		"grow": {"str": 0.2, "con": 0.6, "int": 2.5, "mnd": 2.0, "lck": 0.4}, "key": ["int", "mnd"],   # 마법사: 지능·정신력
 		"start": {"weapon": "apprentice_wand", "armor": "novice_robe"},
 		"basic": [
 			{"duration": 0.35, "active_start": 0.08, "active_end": 0.08, "cancel_from": 0.20,
@@ -589,7 +589,7 @@ const CHARS := {
 		"ranged": "dagger",
 		"job": "도적", "weapons": ["dagger", "sword"], "armors": ["cloth", "leather"], "shield": false, "caster": false,
 		"stats": {"str": 5, "con": 4, "int": 4, "mnd": 4, "lck": 9},
-		"grow": {"str": 1.3, "con": 0.8, "int": 0.4, "mnd": 0.5, "lck": 0.8},
+		"grow": {"str": 1.8, "con": 0.8, "int": 0.4, "mnd": 0.5, "lck": 2.0}, "key": ["str", "lck"],   # 도적: 힘·행운
 		"start": {"weapon": "rusty_dagger", "armor": "worn_tunic"},
 		"wall_climb": true,
 		"basic": [
@@ -622,6 +622,7 @@ const CHARS := {
 }
 
 const MAX_LEVEL := 20
+const STAT_LABEL_KO := {"str": "힘", "con": "체질", "int": "지능", "mnd": "정신력", "lck": "행운"}
 const DASH_SPEED := 760.0           # 대시 능력을 얻으면 회피가 대시로 바뀐다 (약 228px)
 const DASH_DURATION := 0.30
 const DOUBLE_JUMP_POWER := 0.95     # 이단 점프의 힘 (첫 점프 대비)
@@ -653,6 +654,7 @@ var luck: int = 0        # 행운 LCK
 var crit: float = 0.0    # 치명타 확률
 var stats: Dictionary = {}   # 힘/체질/지능/정신력/행운 등 최종 능력치
 var level: int = 1
+var level_gains: String = ""   # 마지막 레벨업에서 오른 능력치 (main 이 안내문에 붙인다)
 var xp: int = 0
 var energy: int = 0
 var mp: int = 50
@@ -1864,11 +1866,13 @@ func gain_xp(amount: int) -> void:
 		return
 	xp += amount
 	var leveled := false
+	var old_level: int = level
 	while level < MAX_LEVEL and xp >= xp_needed():
 		xp -= xp_needed()
 		level += 1
 		leveled = true
 	if leveled:
+		level_gains = _level_gain_text(old_level, level)
 		recalc_stats()
 		hp = max_hp  # 레벨이 오르면 체력과 마나가 가득 찬다
 		mp = max_mp
@@ -1882,6 +1886,30 @@ func gain_xp(amount: int) -> void:
 			lv_fx.show_behind_parent = true
 			lv_fx.z_index = 0
 	_emit_xp()
+
+
+# 레벨업으로 오른 능력치 글 ("힘 +3  체질 +2 ..."). 직업의 중요 능력치("key")를 앞에 쓴다
+func _level_gain_text(from_level: int, to_level: int) -> String:
+	var before: Dictionary = stats_for(char_id, from_level, {})
+	var after: Dictionary = stats_for(char_id, to_level, {})
+	var order: Array = []
+	for k in CHARS[char_id].get("key", []):
+		order.append(String(k))
+	for k in BASE_STAT_KEYS:
+		if not order.has(String(k)):
+			order.append(String(k))
+	var parts := PackedStringArray()
+	for k in order:
+		var d: int = int(after[k]) - int(before[k])
+		if d > 0:
+			parts.append("%s +%d" % [String(STAT_LABEL_KO.get(k, k)), d])
+	var dhp: int = int(after["max_hp"]) - int(before["max_hp"])
+	var dmp: int = int(after["max_mp"]) - int(before["max_mp"])
+	if dhp > 0:
+		parts.append("HP +%d" % dhp)
+	if dmp > 0:
+		parts.append("MP +%d" % dmp)
+	return "  ".join(parts)
 
 
 func _emit_xp() -> void:
