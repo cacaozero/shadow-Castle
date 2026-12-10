@@ -394,7 +394,7 @@ def zone1_old():   # (이전 버전) 성 입구: 무거운 현악과 하프시�
 	return s
 
 
-def zone2():   # 대연회장: 유령들의 왈츠 (3/4), 오르간
+def zone2_old():   # (이전 버전) 대연회장: 유령들의 왈츠 (3/4), 오르간
 	s = Song(43, MINOR, 138, 3, [0, 0, 3, 3, 6, 6, 2, 4] * 4 + [5, 5, 3, 3, 4, 4, 0, 0] * 2, seed=202)
 	s.chords("organ", R(0, 48)[::2], octave=1, gain=0.55)
 	for b in R(0, 48):
@@ -478,7 +478,7 @@ def zone7_old():   # (이전 버전) 성벽: 바람 속 영웅적인 행진, 북
 	return s
 
 
-def zone8():   # 옥좌로 가는 길: 장엄한 오르간과 합창
+def zone8_old():   # (이전 버전) 옥좌로 가는 길: 장엄한 오르간과 합창
 	s = Song(48, HARM, 88, 4, [0, 5, 3, 4, 0, 2, 5, 4] * 3 + [3, 1, 4, 4, 5, 3, 4, 4], seed=808)
 	s.chords("organ", R(0, 32), octave=0, gain=0.55)
 	s.chords("choir", R(8, 32), octave=0, gain=0.45)
@@ -767,7 +767,7 @@ D_MINOR = {2, 4, 5, 7, 9, 10, 0, 1}       # D minor + C# (harmonic)
 E_MINOR = {4, 6, 7, 9, 11, 0, 2, 3}
 
 
-def zone1():   # 성 입구 "성문을 넘어": D단조 148bpm, 오르간 도입 -> 기타 리드 -> 트윈 리드 -> 하프시코드 질주
+def gate_rock():   # "성문을 넘어" (옥좌로 가는 길 zone8에 사용): D단조 148bpm, 오르간 도입 -> 기타 리드 -> 트윈 리드 -> 하프시코드 질주
 	s = Tune(148, "Dm Dm Bb A  " + "Dm Bb C Dm Dm Bb Gm A  " + "Dm Bb C F Gm Dm Bb A  " + "Bb C Am Dm Gm C F A  " + "Dm Gm A A", seed=101)
 	INTRO, A1, A2, B, BR = R(0, 4), R(4, 12), R(12, 20), R(20, 28), R(28, 32)
 	# 도입: 파이프 오르간과 하프시코드 16분 아르페지오, 북이 점점 쌓인다
@@ -1041,7 +1041,7 @@ def heroic():   # "푸른 쇠의 맹세": G단조 156bpm, 현악 16분 오스티
 	return s
 
 
-EXTRA = dict(heroic=heroic)   # previews not used by the game yet: render with `python3 tools/make_bgm.py <dir> heroic`
+EXTRA = dict()   # previews not used by the game yet: render with `python3 tools/make_bgm.py <dir> <name>`
 
 # ---------------------------------------------------------------- 참고곡 3곡 분위기 시안 (멜로디는 모두 직접 작곡)
 B_MINOR = {11, 1, 2, 4, 6, 7, 9, 10}
@@ -1167,10 +1167,11 @@ def knight():   # 기사 "서약의 기사": F단조 140bpm, 호른 부름 -> �
 	return s
 
 
-EXTRA.update(fortress=fortress, ruins2=ruins2, knight=knight)
 
-TRACKS = dict(zone1=zone1, zone2=zone2, zone3=zone3, zone4=zone4, zone5=zone5, zone6=zone6, zone7=zone7, zone8=zone8,
-	hub=hub, boss=boss, boss_final=boss_final)
+# 구역 곡 배치: 성 입구=푸른 쇠의 맹세, 대연회장=서약의 기사, 지하 묘지=잠든 유적, 성벽=무너진 성벽 위에서, 옥좌로 가는 길=성문을 넘어
+# 새 구역(방 데이터의 "bgm"): 지하 수로=ruins2(모래에 묻힌 신전), 버려진 병영=fortress(잿빛 요새)
+TRACKS = dict(zone1=heroic, zone2=knight, zone3=zone3, zone4=zone4, zone5=zone5, zone6=zone6, zone7=zone7, zone8=gate_rock,
+	hub=hub, boss=boss, boss_final=boss_final, ruins2=ruins2, fortress=fortress)
 
 if __name__ == "__main__":
 	for name, fn in list(TRACKS.items()) + list(EXTRA.items()):
