@@ -41,6 +41,13 @@ const ENDING_TRUE := [
 	["그림자의 왕", "…이제야 약속을 지킬 수 있겠군. 백성들이여, 이제 돌아가도 좋다."],
 	["내레이션", "그리고 오랜 밤이 끝나고, 왕국에 아침이 찾아왔다."],
 ]
+# 엔딩 크레딧 (머리말, 이름...) 자유롭게 고쳐도 된다
+const CREDITS := [
+	["기획 · 감독", "내일은 게임 개발자"],
+	["프로그래밍 · 도트 · 사운드", "Claude (Anthropic) 와 함께 만든 바이브 코딩"],
+	["이펙트", "pixelfx  (Patch · Hugo Duprez, MIT 라이선스)"],
+	["엔진", "Godot Engine"],
+]
 
 var players: Array = [null, null, null, null]  # 1~4번 플레이어 (인덱스 0~3)
 var cam: Camera2D
@@ -99,6 +106,13 @@ const SUB_DROP_CHANCE := 0.04    # 장식을 부술 때 아무 서브웨폰이�
 var _shop_menu = null
 var _shop_stand: Vector2 = Vector2.INF   # 지금 방의 상인 위치 (휴식처에만 있다)
 
+const SETTINGS_PATH := "user://settings.cfg"   # 설정 (음악/효과음 크기, 전체 화면). 세이브와 따로 저장
+var _opt_bgm: int = 10    # 배경 음악 크기 0~10 (10 = 기본 크기, 0 = 끔)
+var _opt_sfx: int = 10    # 효과음 크기 0~10
+var _opt_full: bool = false
+var _play_time: float = 0.0   # 플레이 시간(초). 세이브에 함께 저장, 엔딩 크레딧에 표시
+var _title = null
+static var _skip_title: bool = false   # F9 새 게임처럼 바로 시작할 때는 타이틀을 건너뛴다
 
 
 func _ready() -> void:
@@ -137,9 +151,55 @@ func _ready() -> void:
 
 	# 장비 보관함은 static 이라 장면을 다시 불러와도 남는다. 새로 시작할 때 비운다
 	PlayerScript.GEAR.clear()
+	_load_settings()
+	if _skip_title:
+		_skip_title = false
+		_start_game(false)
+	else:
+		_show_title()
+
+
+# 타이틀 화면을 띄우고, 고른 메뉴에 따라 이어하기 / 새 게임 / 종료
+func _show_title() -> void:
+	RoomScript.bgm("hub", 1.0)
+	_title = TitleScreen.new()
+	add_child(_title)
+	_title.option_changed.connect(_on_title_option)
+	_title.build(_font, FileAccess.file_exists(SAVE_PATH), _save_summary(), _opt_bgm, _opt_sfx, _opt_full)
+	var action: String = await _title.chosen
+	if action == "quit":
+		get_tree().quit()
+		return
+	if action == "new" and FileAccess.file_exists(SAVE_PATH):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE_PATH))
+	_fade.color.a = 1.0
+	_title.queue_free()
+	_title = null
+	_start_game(action == "continue")
+	var tw := create_tween()
+	tw.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)   # 프롤로그 대화로 멈춰도 화면은 밝아진다
+	tw.tween_property(_fade, "color:a", 0.0, 0.6)
+
+
+func _on_title_option(key: String, value: int) -> void:
+	match key:
+		"bgm":
+			_opt_bgm = clampi(value, 0, 10)
+		"sfx":
+			_opt_sfx = clampi(value, 0, 10)
+		"full":
+			_opt_full = value != 0
+	_apply_settings()
+	_save_settings()
+
+
+# 실제 게임 시작. want_continue 면 세이브 파일을 읽고, 아니면(또는 읽지 못하면) 처음부터
+func _start_game(want_continue: bool) -> void:
 	PlayerScript.SUBS.clear()
 	PlayerScript.HEARTS = PlayerScript.HEART_START
-	var continued := _read_save_file()
+	var continued := false
+	if want_continue:
+		continued = _read_save_file()
 	var p1 = _spawn_player(1)
 	_shard_label.text = "Shadow Shards  %d / %d" % [_shards, SHARD_TOTAL]
 	if continued:
@@ -360,6 +420,8 @@ func _unhandled_input(event: InputEvent) -> void:
 
 # ---------------------------------------------------------------- 매 프레임
 func _physics_process(_delta: float) -> void:
+	if room != null:
+		_play_time += _delta   # 메뉴/대화로 멈춰 있는 동안은 세지 않는다
 	if _transitioning or room == null:
 		return
 	var alive: Array = _alive()
@@ -1249,6 +1311,7 @@ func _write_save_file() -> bool:
 		"gold": gold,
 		"hearts": PlayerScript.HEARTS,
 		"subs": PlayerScript.SUBS.duplicate(),
+		"play_time": _play_time,
 	}
 	var f := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
 	if f == null:
@@ -1325,7 +1388,6 @@ func _read_save_file() -> bool:
 	_broken = _true_set(d.get("broken", {}))
 	_cleared = _true_set(d.get("cleared", {}))
 	_seen = _true_set(d.get("seen", {}))
-	gold = maxi(int(d.get("gold", 0)), 0)
 	PlayerScript.HEARTS = clampi(int(d.get("hearts", PlayerScript.HEART_START)), 0, PlayerScript.HEART_MAX)
 	PlayerScript.SUBS.clear()
 	var sd = d.get("subs", {})
@@ -1334,6 +1396,7 @@ func _read_save_file() -> bool:
 			var sid: String = String(sd[cid])
 			if PlayerScript.CHARS.has(String(cid)) and PlayerScript.SUBWEAPONS.has(sid):
 				PlayerScript.SUBS[String(cid)] = sid
+	_play_time = maxf(float(d.get("play_time", 0.0)), 0.0)
 
 	_warps.clear()
 	var wd = d.get("warps", [])
@@ -1381,6 +1444,7 @@ func _request_new_game() -> void:
 	PlayerScript.GEAR.clear()
 	PlayerScript.SUBS.clear()
 	PlayerScript.HEARTS = PlayerScript.HEART_START
+	_skip_title = true   # 다시 불러온 뒤 타이틀 없이 바로 새 게임
 	get_tree().paused = false
 	get_tree().reload_current_scene()
 
@@ -1443,18 +1507,119 @@ func _party_wipe() -> void:
 
 
 # ---------------------------------------------------------------- 엔딩
+# 마지막 보스(왕)를 쓰러뜨리면: 엔딩 대화 -> 화면이 어두워지고 -> 크레딧이 올라간다 -> THE END -> 타이틀로
 func _run_ending() -> void:
 	RoomScript.bgm("hub", 3.0)
-	var true_end := _shards >= SHARD_TOTAL
+	var true_end: bool = _shards >= SHARD_TOTAL
 	await _say(ENDING_TRUE if true_end else ENDING_NORMAL)
-	var title := "THE END"
-	var sub := "True Ending  -  all Shadow Shards collected"
-	if not true_end:
-		sub = "Normal Ending  -  collect all %d Shadow Shards for the true ending" % SHARD_TOTAL
+	var tw := create_tween()
+	tw.tween_property(_fade, "color:a", 1.0, 1.2)
+	await tw.finished
 	var es := EndScreen.new()
 	add_child(es)
-	es.build(title, sub, _font)
+	var sub: String = "진 엔딩  -  왕국에 아침이 찾아왔다"
+	if not true_end:
+		sub = "노멀 엔딩  -  그림자 조각 %d개를 모두 모으면 진 엔딩" % SHARD_TOTAL
+	es.build(_font, true_end, _credit_lines(true_end), sub)
 	get_tree().paused = true
+
+
+# 크레딧 줄 목록. [종류, 글자]  종류: title 큰 제목, sub 부제, h 머리말, n 이름, gap 빈 줄
+func _credit_lines(true_end: bool) -> Array:
+	var c: Array = []
+	c.append(["title", "그림자 성"])
+	c.append(["sub", "SHADOW CASTLE"])
+	c.append(["gap", ""])
+	for row in CREDITS:
+		c.append(["h", String(row[0])])
+		for i in range(1, row.size()):
+			c.append(["n", String(row[i])])
+		c.append(["gap", ""])
+	c.append(["h", "함께 싸운 영웅들"])
+	c.append(["n", "아르덴  -  기사"])
+	c.append(["n", "보르크  -  전사"])
+	c.append(["n", "리젤  -  마법사"])
+	c.append(["n", "이안  -  도적"])
+	c.append(["gap", ""])
+	c.append(["h", "쓰러뜨린 성의 주인들"])
+	for bid in BossScript.BOSSES.keys():
+		c.append(["n", String(BossScript.BOSSES[bid]["name"])])
+	c.append(["gap", ""])
+	c.append(["h", "이번 모험의 기록"])
+	c.append(["n", "플레이 시간   %s" % _fmt_time(_play_time)])
+	c.append(["n", "파티 레벨   %d" % _party_level()])
+	c.append(["n", "탐험한 방   %d / %d" % [_visited.size(), RoomsData.ROOMS.size()]])
+	c.append(["n", "그림자 조각   %d / %d" % [_shards, SHARD_TOTAL]])
+	c.append(["n", "엔딩   %s" % ("진 엔딩" if true_end else "노멀 엔딩")])
+	c.append(["gap", ""])
+	c.append(["gap", ""])
+	c.append(["sub", "플레이해 주셔서 감사합니다"])
+	return c
+
+
+# 초 -> "1:02:03"
+func _fmt_time(sec: float) -> String:
+	var h: int = int(sec / 3600.0)
+	var m: int = int(fmod(sec, 3600.0) / 60.0)
+	var r: int = int(fmod(sec, 60.0))
+	return "%d:%02d:%02d" % [h, m, r]
+
+
+# ---------------------------------------------------------------- 설정 (user://settings.cfg)
+func _load_settings() -> void:
+	var cf := ConfigFile.new()
+	if cf.load(SETTINGS_PATH) == OK:
+		_opt_bgm = clampi(int(cf.get_value("audio", "bgm", 10)), 0, 10)
+		_opt_sfx = clampi(int(cf.get_value("audio", "sfx", 10)), 0, 10)
+		_opt_full = bool(cf.get_value("video", "fullscreen", false))
+	_apply_settings()
+
+
+func _save_settings() -> void:
+	var cf := ConfigFile.new()
+	cf.set_value("audio", "bgm", _opt_bgm)
+	cf.set_value("audio", "sfx", _opt_sfx)
+	cf.set_value("video", "fullscreen", _opt_full)
+	cf.save(SETTINGS_PATH)
+
+
+func _apply_settings() -> void:
+	RoomScript.bgm_user_db = _vol_db(_opt_bgm)
+	RoomScript.sfx_user_db = _vol_db(_opt_sfx)
+	RoomScript.bgm_apply_volume()
+	var mode: int = DisplayServer.window_get_mode()
+	var is_full: bool = mode == DisplayServer.WINDOW_MODE_FULLSCREEN or mode == DisplayServer.WINDOW_MODE_EXCLUSIVE_FULLSCREEN
+	if _opt_full and not is_full:
+		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN)
+	elif not _opt_full and is_full:
+		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED)
+
+
+# 0~10 단계를 dB 로 (10 = 0dB 기본 크기, 0 = 끔)
+func _vol_db(level: int) -> float:
+	if level <= 0:
+		return -80.0
+	return linear_to_db(float(level) / 10.0)
+
+
+# 타이틀의 "이어하기" 옆에 보여 줄 세이브 요약 (레벨, 구역, 플레이 시간, 조각)
+func _save_summary() -> String:
+	if not FileAccess.file_exists(SAVE_PATH):
+		return ""
+	var parsed = JSON.parse_string(FileAccess.get_file_as_string(SAVE_PATH))
+	if typeof(parsed) != TYPE_DICTIONARY:
+		return ""
+	var d: Dictionary = parsed
+	var lv: int = 1
+	var p1d = d.get("p1", {})
+	if p1d is Dictionary:
+		lv = int(p1d.get("level", 1))
+	var rid: String = String(d.get("room", START_ROOM))
+	var zone_txt: String = ""
+	if RoomsData.ROOMS.has(rid):
+		var z: int = clampi(int(RoomsData.ROOMS[rid].get("zone", 1)), 1, ZONE_NAMES.size())
+		zone_txt = String(ZONE_NAMES[z - 1])
+	return "Lv %d    %s    %s    조각 %d/%d" % [lv, zone_txt, _fmt_time(float(d.get("play_time", 0.0))), int(d.get("shards", 0)), SHARD_TOTAL]
 
 
 # ---------------------------------------------------------------- HUD
@@ -2952,58 +3117,512 @@ class WarpMenu extends CanvasLayer:
 		chosen.emit(id)
 
 
-# ---------------------------------------------------------------- 엔딩 화면
-class EndScreen extends CanvasLayer:
+# ---------------------------------------------------------------- 타이틀 화면
+# 밤하늘(pixelfx 구름과 달) + 성 그림자 + 횃불 두 개. 메뉴: 이어하기 / 새 게임 / 설정 / 종료
+# 조작: W/S·방향키·패드 십자/스틱 이동, Enter/Space/J/패드 A 결정, Esc/K/패드 B 뒤로, 설정에서는 좌우로 값 바꾸기
+class TitleScreen extends CanvasLayer:
+	const RS := preload("res://scripts/room.gd")   # 이펙트 시트, 효과음
+	signal chosen(action: String)                   # "continue", "new", "quit"
+	signal option_changed(key: String, value: int)  # "bgm" / "sfx" (0~10), "full" (0/1)
+	const MENU_Y := 318.0
+	const ROW_H := 52.0
+	const SEL_COLOR := Color(1.0, 0.84, 0.45)
+	const ROW_COLOR := Color(0.82, 0.8, 0.9)
+	var _font: Font
+	var _mode: String = "main"   # main, settings, confirm
+	var _sel: int = 0
+	var _has_save: bool = false
+	var _summary: String = ""
+	var _opt: Dictionary = {"bgm": 10, "sfx": 10, "full": 0}
+	var _rows: Array = []   # [할 일, 글자]
+	var _labels: Array = []
+	var _menu: Control
+	var _prompt: Label
+	var _title_label: Label
+	var _windows: Array = []
+	var _active: bool = false
 	var _opened_at: int = 0
+	var _stick_latch: Dictionary = {}
+	var _t: float = 0.0
+
+	func _init() -> void:
+		layer = 45
+		process_mode = Node.PROCESS_MODE_ALWAYS   # 게임을 멈춰 둔 채로 동작한다
+
+	func build(font: Font, has_save: bool, summary: String, bgm: int, sfx: int, full: bool) -> void:
+		_font = font
+		_has_save = has_save
+		_summary = summary
+		_opt = {"bgm": bgm, "sfx": sfx, "full": 1 if full else 0}
+
+		var bg := ColorRect.new()
+		bg.color = Color(0.035, 0.03, 0.07)
+		bg.set_anchors_preset(Control.PRESET_FULL_RECT)
+		add_child(bg)
+		# 밤하늘 (시트가 없으면 어두운 배경만)
+		var sky: AnimatedSprite2D = RS.fx_make("title_sky", false, 2.0)
+		if sky != null:
+			sky.position = Vector2(576, 648)
+			add_child(sky)
+			sky.play()
+		_add_castle()
+		var n: int = 0
+		for x in [330.0, 822.0]:
+			var torch: AnimatedSprite2D = RS.fx_make("title_torch")
+			if torch != null:
+				torch.position = Vector2(x, 500)
+				add_child(torch)
+				torch.frame = n * 17   # 두 횃불이 똑같이 흔들리지 않게
+				torch.play()
+			n += 1
+
+		_title_label = _make_label("그림자 성", Vector2(0, 88), 76, Color(0.86, 0.8, 1.0))
+		_make_label("SHADOW CASTLE", Vector2(0, 186), 22, Color(0.75, 0.68, 0.95, 0.85))
+		_prompt = _make_label("", Vector2(0, 262), 18, Color(1.0, 0.6, 0.55))
+		_menu = Control.new()
+		_menu.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		add_child(_menu)
+		var hint := _make_label("W/S · ↑/↓  고르기      Enter · J · A  결정      Esc · B  뒤로", Vector2(0, 612), 15, Color(1, 1, 1, 0.5))
+		hint.add_theme_constant_override("outline_size", 4)
+
+		_set_mode("main", 0)
+		_active = true
+		_opened_at = Time.get_ticks_msec()
+		get_tree().paused = true
+
+	# 성 그림자: 가운데 높은 탑과 양옆 탑들, 창문 몇 개에 불빛
+	func _add_castle() -> void:
+		var pts := PackedVector2Array([
+			Vector2(0, 648), Vector2(0, 540), Vector2(40, 540), Vector2(40, 500), Vector2(56, 500), Vector2(56, 512), Vector2(72, 512), Vector2(72, 500), Vector2(88, 500), Vector2(88, 540),
+			Vector2(150, 540), Vector2(150, 440), Vector2(170, 400), Vector2(190, 440), Vector2(190, 540),
+			Vector2(270, 540), Vector2(270, 470), Vector2(290, 470), Vector2(290, 480), Vector2(306, 480), Vector2(306, 470), Vector2(326, 470), Vector2(326, 540),
+			Vector2(410, 540), Vector2(410, 390), Vector2(436, 330), Vector2(462, 390), Vector2(462, 540),
+			Vector2(500, 540), Vector2(500, 300), Vector2(530, 300), Vector2(552, 250), Vector2(576, 205), Vector2(600, 250), Vector2(622, 300), Vector2(652, 300), Vector2(652, 540),
+			Vector2(690, 540), Vector2(690, 390), Vector2(716, 330), Vector2(742, 390), Vector2(742, 540),
+			Vector2(826, 540), Vector2(826, 470), Vector2(846, 470), Vector2(846, 480), Vector2(862, 480), Vector2(862, 470), Vector2(882, 470), Vector2(882, 540),
+			Vector2(962, 540), Vector2(962, 440), Vector2(982, 400), Vector2(1002, 440), Vector2(1002, 540),
+			Vector2(1064, 540), Vector2(1064, 500), Vector2(1080, 500), Vector2(1080, 512), Vector2(1096, 512), Vector2(1096, 500), Vector2(1112, 500), Vector2(1112, 540),
+			Vector2(1152, 540), Vector2(1152, 648),
+		])
+		var poly := Polygon2D.new()
+		poly.polygon = pts
+		poly.color = Color(0.016, 0.012, 0.03)
+		add_child(poly)
+		for w in [Vector2(167, 452), Vector2(433, 400), Vector2(713, 420), Vector2(979, 456), Vector2(560, 330), Vector2(586, 330), Vector2(573, 268), Vector2(230, 560), Vector2(920, 575)]:
+			var win := ColorRect.new()
+			win.color = Color(1.0, 0.72, 0.3, 0.8)
+			win.position = w
+			win.size = Vector2(6, 10)
+			win.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			add_child(win)
+			_windows.append(win)
+
+	func _make_label(text: String, pos: Vector2, size: int, color: Color) -> Label:
+		var l := Label.new()
+		l.text = text
+		l.position = pos
+		l.size = Vector2(1152, float(size) + 16.0)
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		l.add_theme_font_override("font", _font)
+		l.add_theme_font_size_override("font_size", size)
+		l.add_theme_color_override("font_outline_color", Color(0.02, 0.01, 0.05))
+		l.add_theme_constant_override("outline_size", 8)
+		l.modulate = color
+		add_child(l)
+		return l
+
+	func _set_mode(mode: String, sel: int) -> void:
+		_mode = mode
+		_rows.clear()
+		match mode:
+			"main":
+				if _has_save:
+					_rows.append(["continue", "이어하기"])
+				_rows.append(["new", "새 게임"])
+				_rows.append(["settings", "설정"])
+				_rows.append(["quit", "종료"])
+				_prompt.text = ""
+			"settings":
+				_rows.append(["bgm", ""])
+				_rows.append(["sfx", ""])
+				_rows.append(["full", ""])
+				_rows.append(["back", "돌아가기"])
+				_prompt.text = ""
+			"confirm":
+				_rows.append(["no", "아니오"])
+				_rows.append(["yes", "예, 지우고 새로 시작"])
+				_prompt.text = "저장된 진행 상황이 지워집니다. 새로 시작할까요?"
+		_sel = clampi(sel, 0, _rows.size() - 1)
+		for l in _labels:
+			l.queue_free()
+		_labels.clear()
+		for i in range(_rows.size()):
+			var lb := Label.new()
+			lb.position = Vector2(0, MENU_Y + float(i) * ROW_H)
+			lb.size = Vector2(1152, 40)
+			lb.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			lb.add_theme_font_override("font", _font)
+			lb.add_theme_font_size_override("font_size", 28)
+			lb.add_theme_color_override("font_outline_color", Color(0.02, 0.01, 0.05))
+			lb.add_theme_constant_override("outline_size", 8)
+			_menu.add_child(lb)
+			_labels.append(lb)
+		# 이어하기 아래에 세이브 요약 (레벨, 구역, 시간, 조각)
+		if mode == "main" and _has_save and _summary != "":
+			var info := Label.new()
+			info.text = _summary
+			info.position = Vector2(0, MENU_Y + 34.0)
+			info.size = Vector2(1152, 20)
+			info.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			info.add_theme_font_override("font", _font)
+			info.add_theme_font_size_override("font_size", 13)
+			info.add_theme_color_override("font_outline_color", Color(0.02, 0.01, 0.05))
+			info.add_theme_constant_override("outline_size", 5)
+			info.modulate = Color(1, 1, 1, 0.55)
+			_menu.add_child(info)
+			_labels.append(info)
+			for i in range(1, _rows.size()):
+				var row_lb: Label = _labels[i]
+				row_lb.position.y += 14.0   # 요약 줄 자리만큼 아래로
+		_refresh()
+
+	func _row_text(i: int) -> String:
+		var key: String = String(_rows[i][0])
+		match key:
+			"bgm":
+				return "배경 음악   %s" % _bar(int(_opt["bgm"]))
+			"sfx":
+				return "효과음   %s" % _bar(int(_opt["sfx"]))
+			"full":
+				return "전체 화면   %s" % ("< 켬 >" if int(_opt["full"]) == 1 else "< 끔 >")
+		return String(_rows[i][1])
+
+	func _bar(v: int) -> String:
+		return "< %s%s >  %d" % ["■".repeat(v), "□".repeat(10 - v), v]
+
+	func _refresh() -> void:
+		for i in range(_rows.size()):
+			var lb: Label = _labels[i]
+			var txt: String = _row_text(i)
+			if i == _sel:
+				lb.text = "▶  " + txt + "  ◀"
+				lb.modulate = SEL_COLOR
+			else:
+				lb.text = txt
+				lb.modulate = ROW_COLOR
+
+	func _process(delta: float) -> void:
+		_t += delta
+		if _title_label != null:
+			_title_label.modulate.a = 0.82 + 0.18 * sin(_t * 1.6)
+		for i in range(_windows.size()):
+			var win: ColorRect = _windows[i]
+			win.color.a = 0.6 + 0.25 * sin(_t * (2.0 + float(i) * 0.7) + float(i))
+
+	func _input(event: InputEvent) -> void:
+		if not _active or Time.get_ticks_msec() - _opened_at < 400:
+			return
+		var cmd: String = _command(event)
+		if cmd == "":
+			return
+		get_viewport().set_input_as_handled()
+		match cmd:
+			"up":
+				_move(-1)
+			"down":
+				_move(1)
+			"left":
+				_adjust(-1)
+			"right":
+				_adjust(1)
+			"ok":
+				_confirm()
+			"back":
+				_back()
+
+	func _command(event: InputEvent) -> String:
+		if event is InputEventKey:
+			if not event.pressed:
+				return ""
+			match event.keycode:
+				KEY_W, KEY_UP:
+					return "up"
+				KEY_S, KEY_DOWN:
+					return "down"
+				KEY_A, KEY_LEFT:
+					return "left"
+				KEY_D, KEY_RIGHT:
+					return "right"
+				KEY_ENTER, KEY_KP_ENTER, KEY_SPACE, KEY_J:
+					return "" if event.echo else "ok"
+				KEY_ESCAPE, KEY_BACKSPACE, KEY_K:
+					return "" if event.echo else "back"
+		elif event is InputEventJoypadButton:
+			if not event.pressed:
+				return ""
+			match event.button_index:
+				JOY_BUTTON_DPAD_UP:
+					return "up"
+				JOY_BUTTON_DPAD_DOWN:
+					return "down"
+				JOY_BUTTON_DPAD_LEFT:
+					return "left"
+				JOY_BUTTON_DPAD_RIGHT:
+					return "right"
+				JOY_BUTTON_A, JOY_BUTTON_START:
+					return "ok"
+				JOY_BUTTON_B:
+					return "back"
+		elif event is InputEventJoypadMotion:
+			if event.axis != JOY_AXIS_LEFT_X and event.axis != JOY_AXIS_LEFT_Y:
+				return ""
+			var key: String = "%d:%d" % [event.device, event.axis]
+			var v: float = event.axis_value
+			if absf(v) < 0.35:
+				_stick_latch.erase(key)
+				return ""
+			if absf(v) < 0.6 or _stick_latch.has(key):
+				return ""
+			_stick_latch[key] = true
+			if event.axis == JOY_AXIS_LEFT_Y:
+				return "down" if v > 0.0 else "up"
+			return "right" if v > 0.0 else "left"
+		return ""
+
+	func _move(d: int) -> void:
+		_sel = wrapi(_sel + d, 0, _rows.size())
+		RS.sfx("ui_move")
+		_refresh()
+
+	func _adjust(d: int) -> void:
+		if _mode != "settings":
+			return
+		var key: String = String(_rows[_sel][0])
+		match key:
+			"bgm", "sfx":
+				var v: int = clampi(int(_opt[key]) + d, 0, 10)
+				if v == int(_opt[key]):
+					return
+				_opt[key] = v
+				option_changed.emit(key, v)
+			"full":
+				_opt["full"] = 1 - int(_opt["full"])
+				option_changed.emit("full", int(_opt["full"]))
+			_:
+				return
+		RS.sfx("ui_move")   # 효과음 크기를 바꾸면 바뀐 크기로 들린다
+		_refresh()
+
+	func _confirm() -> void:
+		var key: String = String(_rows[_sel][0])
+		match _mode:
+			"main":
+				match key:
+					"continue":
+						_finish("continue")
+					"new":
+						if _has_save:
+							RS.sfx("ui_ok")
+							_set_mode("confirm", 0)
+						else:
+							_finish("new")
+					"settings":
+						RS.sfx("ui_ok")
+						_set_mode("settings", 0)
+					"quit":
+						_finish("quit")
+			"settings":
+				if key == "back":
+					_back()
+				elif key == "full":
+					_adjust(1)
+			"confirm":
+				if key == "yes":
+					_finish("new")
+				else:
+					_back()
+
+	func _back() -> void:
+		if _mode == "main":
+			return
+		var from: String = _mode
+		RS.sfx("ui_move")
+		_set_mode("main", 0)
+		# 돌아온 자리에 커서를 둔다
+		for i in range(_rows.size()):
+			if String(_rows[i][0]) == ("settings" if from == "settings" else "new"):
+				_sel = i
+		_refresh()
+
+	# 화면을 어둡게 닫고 고른 것을 알린다
+	func _finish(action: String) -> void:
+		_active = false
+		RS.sfx("ui_ok")
+		var cover := ColorRect.new()
+		cover.color = Color(0, 0, 0, 0)
+		cover.set_anchors_preset(Control.PRESET_FULL_RECT)
+		add_child(cover)
+		var tw := create_tween()
+		tw.tween_property(cover, "color:a", 1.0, 0.5)
+		await tw.finished
+		get_tree().paused = false
+		chosen.emit(action)
+
+
+# ---------------------------------------------------------------- 엔딩 화면 (크레딧)
+# 밤하늘 위로 크레딧이 올라가고, 끝나면 THE END. 진 엔딩이면 불꽃놀이가 자주, 노멀 엔딩이면 가끔 터진다 (pixelfx)
+# Enter/Space/J/패드 A 를 누르고 있으면 빨리, Esc/패드 B 는 건너뛰기. 마지막 화면에서 결정 키를 누르면 타이틀로
+class EndScreen extends CanvasLayer:
+	const RS := preload("res://scripts/room.gd")
+	const SCROLL_SPEED := 46.0   # 크레딧이 올라가는 속도 (픽셀/초)
+	var _font: Font
+	var _roll: Control
+	var _roll_h: float = 0.0
+	var _final: Control
+	var _skip_hint: Label
+	var _fx: Node2D
+	var _phase: int = 0   # 0 = 크레딧, 1 = THE END
+	var _true_end: bool = false
+	var _fw_timer: float = 0.0
+	var _final_at: int = 0
 
 	func _init() -> void:
 		layer = 40
 		process_mode = Node.PROCESS_MODE_ALWAYS
 
-	func build(title: String, sub: String, font: Font) -> void:
-		_opened_at = Time.get_ticks_msec()
+	func build(font: Font, true_end: bool, lines: Array, sub_text: String) -> void:
+		_font = font
+		_true_end = true_end
 		var bg := ColorRect.new()
-		bg.color = Color(0, 0, 0, 1)
+		bg.color = Color(0.02, 0.015, 0.04)
 		bg.set_anchors_preset(Control.PRESET_FULL_RECT)
 		add_child(bg)
+		var sky: AnimatedSprite2D = RS.fx_make("title_sky", false, 2.0)
+		if sky != null:
+			sky.position = Vector2(576, 648)
+			sky.modulate = Color(1, 1, 1, 0.45)
+			add_child(sky)
+			sky.play()
+		_fx = Node2D.new()
+		add_child(_fx)
 
-		var t := Label.new()
-		t.text = title
-		t.position = Vector2(0, 230)
-		t.size = Vector2(1152, 80)
-		t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		t.add_theme_font_size_override("font_size", 64)
-		add_child(t)
+		_roll = Control.new()
+		_roll.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_roll.position = Vector2(0, 660)
+		add_child(_roll)
+		var y: float = 0.0
+		for l in lines:
+			var kind: String = String(l[0])
+			var size: int = 22
+			var col := Color(0.92, 0.9, 1.0)
+			var h: float = 36.0
+			match kind:
+				"title":
+					size = 62
+					col = Color(0.86, 0.8, 1.0)
+					h = 88.0
+				"sub":
+					size = 24
+					col = Color(0.75, 0.68, 0.95)
+					h = 46.0
+				"h":
+					size = 17
+					col = Color(1.0, 0.82, 0.45)
+					h = 32.0
+				"gap":
+					h = 44.0
+			if kind != "gap":
+				var lb: Label = _label(String(l[1]), size, col)
+				lb.position = Vector2(0, y)
+				_roll.add_child(lb)
+			y += h
+		_roll_h = y
 
-		var s := Label.new()
-		s.text = sub
+		_final = Control.new()
+		_final.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_final.visible = false
+		_final.modulate = Color(1, 1, 1, 0)
+		add_child(_final)
+		var t: Label = _label("THE END", 72, Color(0.95, 0.9, 1.0))
+		t.position = Vector2(0, 220)
+		_final.add_child(t)
+		var s: Label = _label(sub_text, 22, Color(1.0, 0.85, 0.55) if true_end else Color(0.8, 0.75, 1.0))
 		s.position = Vector2(0, 330)
-		s.size = Vector2(1152, 40)
-		s.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		s.add_theme_font_size_override("font_size", 22)
-		s.modulate = Color(0.85, 0.8, 1.0)
-		add_child(s)
+		_final.add_child(s)
+		var hnt: Label = _label("Enter / Space / A : 타이틀로", 16, Color(1, 1, 1, 0.5))
+		hnt.position = Vector2(0, 540)
+		_final.add_child(hnt)
 
-		var h := Label.new()
-		h.text = "Enter / Space / A : back to the start"
-		h.position = Vector2(0, 520)
-		h.size = Vector2(1152, 30)
-		h.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		h.add_theme_font_size_override("font_size", 16)
-		h.modulate = Color(1, 1, 1, 0.5)
-		add_child(h)
+		_skip_hint = _label("Enter 누르고 있기: 빨리     Esc / B: 건너뛰기", 14, Color(1, 1, 1, 0.35))
+		_skip_hint.position = Vector2(0, 618)
+		add_child(_skip_hint)
+
+	func _label(text: String, size: int, color: Color) -> Label:
+		var l := Label.new()
+		l.text = text
+		l.size = Vector2(1152, float(size) + 16.0)
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		l.add_theme_font_override("font", _font)
+		l.add_theme_font_size_override("font_size", size)
+		l.add_theme_color_override("font_outline_color", Color(0.02, 0.01, 0.05))
+		l.add_theme_constant_override("outline_size", 6)
+		l.modulate = color
+		return l
+
+	func _process(delta: float) -> void:
+		if _phase == 0:
+			var spd: float = SCROLL_SPEED * (5.0 if _fast_held() else 1.0)
+			_roll.position.y -= spd * delta
+			if _roll.position.y + _roll_h < 0.0:
+				_show_final()
+			return
+		_fw_timer -= delta
+		if _fw_timer <= 0.0:
+			_fw_timer = randf_range(0.5, 1.1) if _true_end else randf_range(1.6, 2.8)
+			var spr: AnimatedSprite2D = RS.fx_spawn_at(_fx, "end_firework", Vector2(randf_range(170.0, 982.0), randf_range(170.0, 330.0)))
+			if spr != null:
+				spr.z_index = 0   # 글자 뒤에서 터지게
+
+	func _fast_held() -> bool:
+		if Input.is_key_pressed(KEY_ENTER) or Input.is_key_pressed(KEY_SPACE) or Input.is_key_pressed(KEY_J):
+			return true
+		for d in Input.get_connected_joypads():
+			if Input.is_joy_button_pressed(d, JOY_BUTTON_A):
+				return true
+		return false
+
+	func _show_final() -> void:
+		if _phase == 1:
+			return
+		_phase = 1
+		_final_at = Time.get_ticks_msec()
+		_roll.visible = false
+		_skip_hint.visible = false
+		_final.visible = true
+		var tw := create_tween()
+		tw.tween_property(_final, "modulate:a", 1.0, 1.5)
+		RS.sfx("level_up", 0.8, -4.0)
 
 	func _input(event: InputEvent) -> void:
-		if Time.get_ticks_msec() - _opened_at < 800:
-			return
-		var go := false
+		var ok := false
+		var skip := false
 		if event is InputEventKey and event.pressed and not event.echo:
-			go = event.keycode in [KEY_ENTER, KEY_KP_ENTER, KEY_SPACE]
+			ok = event.keycode in [KEY_ENTER, KEY_KP_ENTER, KEY_SPACE, KEY_J]
+			skip = event.keycode in [KEY_ESCAPE, KEY_BACKSPACE]
 		elif event is InputEventJoypadButton and event.pressed:
-			go = event.button_index == JOY_BUTTON_A
-		if go:
+			ok = event.button_index == JOY_BUTTON_A or event.button_index == JOY_BUTTON_START
+			skip = event.button_index == JOY_BUTTON_B
+		if not ok and not skip:
+			return
+		get_viewport().set_input_as_handled()
+		if _phase == 0:
+			if skip:
+				_show_final()
+			return
+		if ok and Time.get_ticks_msec() - _final_at > 1500:
+			RS.sfx("ui_ok")
 			get_tree().paused = false
-			get_tree().reload_current_scene()
+			get_tree().reload_current_scene()   # 다시 불러오면 타이틀 화면부터
 
 
 # ---------------------------------------------------------------- 줍는 물건 (아이템, 능력 오브, 상자, 그림자 조각)
