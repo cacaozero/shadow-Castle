@@ -844,6 +844,9 @@ const FX_SHEETS := {
 	"proj_ice": [176, 64, 3, 24, 30, true, 146, 32],  # ice/ice-lance
 	"proj_lightning": [144, 60, 4, 24, 30, true, 108, 30],  # projectiles/plasma-shot
 	"proj_orb": [144, 60, 4, 24, 30, true, 108, 30],  # projectiles/plasma-shot
+	"title_sky": [320, 180, 9, 144, 12, true, 160, 180],  # weather/clouds (타이틀/엔딩 밤하늘)
+	"title_torch": [72, 120, 9, 40, 20, true, 36, 94],  # fire/torch (타이틀 횃불)
+	"end_firework": [240, 248, 9, 73, 20, false, 120, 100],  # explosions/firework-burst (엔딩 불꽃놀이)
 }
 # 효과 중심이 기준점보다 얼마나 위에 있는지 (시트 픽셀). 맞은 자리 한가운데에 띄울 때 쓴다
 const FX_CENTER_UP := {"hit_spark": 20.0, "blink": 30.0, "pickup": 30.0, "enemy_death": 17.0, "parry": 30.0}
@@ -936,10 +939,13 @@ const SFX_MIN_GAP_MS := 45         # 같은 소리의 최소 간격 (여러 적�
 const SFX_MAX_VOICES := 16         # 동시에 울리는 효과음 최대 개수
 
 static var _sfx_cache: Dictionary = {}
+static var sfx_user_db: float = 0.0   # 설정 화면의 효과음 크기 (0 = 기본, 음수 = 작게). main.gd 가 정한다
 static var _sfx_last: Dictionary = {}
 
 
 static func sfx(id: String, pitch: float = 1.0, volume_db: float = 0.0) -> void:
+	if sfx_user_db <= -60.0:
+		return   # 설정에서 효과음을 껐다
 	var tree: SceneTree = Engine.get_main_loop() as SceneTree
 	if tree == null or tree.root == null:
 		return
@@ -959,7 +965,7 @@ static func sfx(id: String, pitch: float = 1.0, volume_db: float = 0.0) -> void:
 	_sfx_last[id] = now
 	var p: AudioStreamPlayer = AudioStreamPlayer.new()
 	p.stream = stream
-	p.volume_db = SFX_VOLUME_DB + volume_db
+	p.volume_db = SFX_VOLUME_DB + sfx_user_db + volume_db
 	p.pitch_scale = maxf(0.1, pitch * (1.0 + randf_range(-SFX_PITCH_JITTER, SFX_PITCH_JITTER)))
 	p.process_mode = Node.PROCESS_MODE_ALWAYS   # 메뉴로 게임이 멈춰 있어도 울린다
 	p.autoplay = true
@@ -984,6 +990,7 @@ static var _bgm_tweens: Array = [null, null]
 static var _bgm_cur: int = 0
 static var _bgm_id: String = ""
 static var _bgm_cache: Dictionary = {}
+static var bgm_user_db: float = 0.0   # 설정 화면의 배경 음악 크기 (0 = 기본, 음수 = 작게). main.gd 가 정한다
 
 
 static func bgm(id: String, fade: float = BGM_FADE_SEC) -> void:
@@ -1010,7 +1017,21 @@ static func bgm(id: String, fade: float = BGM_FADE_SEC) -> void:
 		p.play()
 	else:
 		p.play.call_deferred()   # 막 만든 플레이어는 다음 프레임에 트리에 들어간다
-	_bgm_fade(tree, _bgm_cur, BGM_VOLUME_DB, fade, false)
+	_bgm_fade(tree, _bgm_cur, _bgm_target_db(), fade, false)
+
+
+# 설정에서 음악 크기를 바꿨을 때 지금 곡에 바로 적용한다
+static func bgm_apply_volume() -> void:
+	var tree: SceneTree = Engine.get_main_loop() as SceneTree
+	if tree == null or _bgm_id == "" or _bgm_players.size() != 2:
+		return
+	_bgm_fade(tree, _bgm_cur, _bgm_target_db(), 0.15, false)
+
+
+static func _bgm_target_db() -> float:
+	if bgm_user_db <= -60.0:
+		return BGM_SILENT_DB
+	return BGM_VOLUME_DB + bgm_user_db
 
 
 # 방 데이터에 맞는 곡 이름
