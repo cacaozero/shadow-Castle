@@ -153,3 +153,12 @@ AI(Claude)와 대화하며 만든 과정을 단계별로 정리했습니다. 각
 - 사기: 휴식처 구역이 깊을수록 좋은 장비(점수 상한 16 + 구역당 8, `SCORE_CAP_*`), 파티가 쓸 수 있는 것만, 무기 종류/방어구 재질별 최고 1개(반지·귀걸이 2개). 산 물건은 가방으로
 - 팔기: 가방 물건을 사는 값의 1/4(`SELL_RATE`)에 판매, 두 번 눌러 확인. 비교 캐릭터(Q/E) 기준 착용 시 능력치 변화 표시
 - 값: 20 + 점수x8 + 점수²x0.5 (10 단위). 골드는 `gold` / `add_gold(n)` / 세이브 키 "gold" (하트·파괴 오브젝트 작업과 같은 이름)
+
+## 15. 상태 이상 (독·화상·빙결)
+- 요청: 독·화상·빙결 상태 이상을 플레이어·적·보스에 넣고 오브 반지 등 장비와 연결
+- 공용 규칙: room.gd `STATUS_INFO`(독 1초마다, 화상 0.5초마다 피해, 빙결은 이동 50%), `status_add/status_tick/status_speed/status_tint/status_fx_sync/status_text`
+- 세 스크립트 공통 함수: `apply_status(kind, 시간, 한 번 피해)`, `clear_status(kind)`(빈 글자면 전부), `has_status(kind)`. 불과 얼음은 서로를 지움
+- 플레이어: 독으로는 쓰러지지 않음(체력 1), 정신력(MDEF)만큼 시간 감소(최대 40%), 세이브·부활 때 풀림, HUD 자원 줄에 "P1 [독 4]"
+- 플레이어 → 적: 파이어볼 화상, 얼음 파편 빙결, 라이트닝 볼 짧은 경직. 무기 Dragon Fang 화상, Steel/Shadow Dagger 독, Crystal Staff 빙결(맞힐 때 35%)
+- 적 → 플레이어: 단검병 탄·구울 몸통 독, 마검사 탄·그림자 빙결, 임프 몸통·화룡 탄 화상. 보스 탄: 붉은 그림자 대장·묘지기 독, 대도서관장 빙결, 그림자 용 화상. 보스는 시간 절반, 2페이즈 포효 때 풀림
+- 이펙트: pixelfx에 몸 없이 겹치는 루프 3종을 새로 만듦(status/burn-overlay, poison-overlay, frost-overlay) → `assets/fx/status_burn/poison/frost`

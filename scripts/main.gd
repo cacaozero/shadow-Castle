@@ -1839,6 +1839,8 @@ func _update_res_hud() -> void:
 			var sw: Dictionary = PlayerScript.SUBWEAPONS[sid]
 			sname = "%s (%d)" % [String(sw["label"]), int(sw["hearts"])]
 		parts.append("P%d Sub: %s" % [p.player_id, sname])
+		if not p.statuses.is_empty():
+			parts.append("P%d [%s]" % [p.player_id, RoomScript.status_text(p.statuses)])   # 상태 이상과 남은 초
 	var t: String = "    ".join(parts)
 	if t != _res_text:
 		_res_text = t
@@ -2514,6 +2516,9 @@ class InvMenu extends CanvasLayer:
 			if it.has("ranged"):
 				c.draw_string(font, Vector2(tx, ty + 48.0 + 3.0 * 21.0 + 6.0), "착용 시 K 원거리 → " + String(PS.RANGED[it["ranged"]]["label"]),
 					HORIZONTAL_ALIGNMENT_LEFT, 372.0, 15, Color(1.0, 0.95, 0.5))
+			elif it.has("status"):
+				c.draw_string(font, Vector2(tx, ty + 48.0 + 3.0 * 21.0 + 6.0), "공격 시 가끔 %s" % String(PS.STATUS_LABELS.get(String(it["status"]), "")),
+					HORIZONTAL_ALIGNMENT_LEFT, 372.0, 15, Color(0.6, 1.0, 0.6))
 			var by: float = dbox.end.y - 14.0
 			if usable != "":
 				c.draw_string(font, Vector2(tx, by), usable, HORIZONTAL_ALIGNMENT_LEFT, 372.0, 14, Color(1, 0.5, 0.5))
@@ -4122,6 +4127,8 @@ class ShopMenu extends CanvasLayer:
 					y += 22.0
 			if it.has("ranged"):
 				c.draw_string(font, Vector2(dx + 14, y + 6.0), "원거리 공격(K)이 바뀝니다", HORIZONTAL_ALIGNMENT_LEFT, 330.0, 14, Color(0.8, 0.7, 1.0))
+			elif it.has("status"):
+				c.draw_string(font, Vector2(dx + 14, y + 6.0), "공격 시 가끔 %s" % String(PS.STATUS_LABELS.get(String(it["status"]), "")), HORIZONTAL_ALIGNMENT_LEFT, 330.0, 14, Color(0.6, 1.0, 0.6))
 
 		# 가방 칸 수 / 메시지 / 조작 안내
 		c.draw_string(font, ORIGIN + Vector2(24, PANEL_SIZE.y - 46.0), "가방  %d / %d" % [_bag.size(), _bag_max], HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(0.75, 0.75, 0.8))

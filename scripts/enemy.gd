@@ -13,6 +13,7 @@ const OBSTACLE_JUMP := -480.0
 const CLIMB_JUMP := -600.0
 
 # tint: 몸 색, hp/spd/dmg: 배율, ai: 행동, shape: 모양, shot: 쏘는 탄 정보
+# status / status_time: 몸이 닿거나(바깥) 탄에 맞은(shot 안) 플레이어에게 거는 상태 이상 (poison 독, burn 화상, freeze 빙결)
 const KINDS := {
 	# ---- 1구역: 성문의 기사들
 	"grunt": {"tint": Color(0.70, 0.20, 0.25), "hp": 1.0, "spd": 1.0, "dmg": 1.0, "ai": "melee", "shape": "knight"},
@@ -22,10 +23,10 @@ const KINDS := {
 	"soldier": {"tint": Color(0.75, 0.40, 0.20), "hp": 1.1, "spd": 1.0, "dmg": 1.0, "ai": "melee", "shape": "knight"},
 	"thief": {"tint": Color(0.55, 0.15, 0.30), "hp": 0.7, "spd": 1.45, "dmg": 0.9, "ai": "lunger", "shape": "rogue", "dash": 560.0, "jumper": true},
 	"knifer": {"tint": Color(0.80, 0.30, 0.40), "hp": 0.7, "spd": 1.2, "dmg": 1.0, "ai": "shooter", "shape": "rogue",
-		"shot": {"speed": 520.0, "cd": 1.5, "burst": 2, "dmg": 0.8, "color": Color(0.9, 0.9, 1.0), "radius": 6.0}},
+		"shot": {"speed": 520.0, "cd": 1.5, "burst": 2, "dmg": 0.8, "color": Color(0.9, 0.9, 1.0), "radius": 6.0, "status": "poison", "status_time": 4.0}},
 	# ---- 3구역: 언데드 (묘지)
 	"skeleton": {"tint": Color(0.80, 0.80, 0.70), "hp": 1.0, "spd": 1.0, "dmg": 1.0, "ai": "melee", "shape": "skeleton"},
-	"ghoul": {"tint": Color(0.45, 0.60, 0.40), "hp": 0.85, "spd": 1.3, "dmg": 1.1, "ai": "lunger", "shape": "ghoul", "dash": 460.0, "hop": true, "jumper": true},
+	"ghoul": {"tint": Color(0.45, 0.60, 0.40), "hp": 0.85, "spd": 1.3, "dmg": 1.1, "ai": "lunger", "shape": "ghoul", "dash": 460.0, "hop": true, "jumper": true, "status": "poison", "status_time": 5.0},
 	"bonethrower": {"tint": Color(0.85, 0.82, 0.70), "hp": 0.8, "spd": 0.9, "dmg": 1.0, "ai": "lobber", "shape": "skeleton",
 		"shot": {"speed": 230.0, "lift": 380.0, "cd": 2.2, "burst": 1, "dmg": 1.1, "color": Color(0.92, 0.9, 0.8), "radius": 8.0, "lob": true}},
 	# ---- 4구역: 기계 (시계탑)
@@ -36,7 +37,7 @@ const KINDS := {
 		"shot": {"speed": 460.0, "cd": 2.4, "burst": 3, "dmg": 0.8, "color": Color(1.0, 0.85, 0.35), "radius": 6.0}},
 	# ---- 5구역: 마법 (대도서관)
 	"spellblade": {"tint": Color(0.40, 0.45, 0.90), "hp": 1.3, "spd": 1.0, "dmg": 1.1, "ai": "spellblade", "shape": "spellblade",
-		"shot": {"speed": 380.0, "cd": 3.6, "burst": 1, "dmg": 1.3, "color": Color(0.5, 0.7, 1.0), "radius": 13.0}},
+		"shot": {"speed": 380.0, "cd": 3.6, "burst": 1, "dmg": 1.3, "color": Color(0.5, 0.7, 1.0), "radius": 13.0, "status": "freeze", "status_time": 2.5}},
 	"acolyte": {"tint": Color(0.55, 0.30, 0.70), "hp": 0.9, "spd": 0.9, "dmg": 1.0, "ai": "shooter", "shape": "mage", "keep_min": 130.0, "keep_max": 300.0,
 		"shot": {"speed": 260.0, "cd": 2.6, "burst": 1, "dmg": 1.0, "color": Color(0.8, 0.5, 1.0), "radius": 10.0}},
 	"mage": {"tint": Color(0.50, 0.30, 0.85), "hp": 0.65, "spd": 1.0, "dmg": 0.8, "ai": "caster", "shape": "mage", "hover": 54.0,
@@ -49,11 +50,11 @@ const KINDS := {
 		"shot": {"speed": 600.0, "cd": 2.6, "burst": 1, "dmg": 2.0, "color": Color(0.8, 0.8, 0.85)}},
 	# ---- 7구역: 용의 둥지
 	"gargoyle": {"tint": Color(0.45, 0.50, 0.50), "hp": 1.4, "spd": 1.0, "dmg": 1.2, "ai": "lunger", "shape": "gargoyle", "dash": 480.0, "hop": true, "jumper": true},
-	"imp": {"tint": Color(0.80, 0.35, 0.20), "hp": 0.55, "spd": 1.3, "dmg": 0.9, "ai": "flyer", "shape": "imp"},
+	"imp": {"tint": Color(0.80, 0.35, 0.20), "hp": 0.55, "spd": 1.3, "dmg": 0.9, "ai": "flyer", "shape": "imp", "status": "burn", "status_time": 2.0},
 	"firedrake": {"tint": Color(0.75, 0.30, 0.15), "hp": 1.0, "spd": 0.9, "dmg": 1.0, "ai": "shooter", "shape": "drake", "keep_min": 130.0, "keep_max": 300.0,
-		"shot": {"speed": 340.0, "cd": 2.6, "burst": 3, "dmg": 0.9, "color": Color(1.0, 0.55, 0.15), "radius": 9.0, "spread": 0.18}},
+		"shot": {"speed": 340.0, "cd": 2.6, "burst": 3, "dmg": 0.9, "color": Color(1.0, 0.55, 0.15), "radius": 9.0, "spread": 0.18, "status": "burn", "status_time": 2.5}},
 	# ---- 8구역: 그림자
-	"shade": {"tint": Color(0.30, 0.22, 0.45), "hp": 1.1, "spd": 1.3, "dmg": 1.2, "ai": "melee", "shape": "shade"},
+	"shade": {"tint": Color(0.30, 0.22, 0.45), "hp": 1.1, "spd": 1.3, "dmg": 1.2, "ai": "melee", "shape": "shade", "status": "freeze", "status_time": 2.0},
 }
 
 @export var variant: String = "grunt"
@@ -103,6 +104,8 @@ var _t: float = 0.0
 var _spr: Sprite2D = null        # 도트 스프라이트 (시트가 있으면 도형 대신 사용)
 var _pose_atk: float = 0.0       # 공격 동작을 보여 줄 남은 시간
 var _near_x: float = 9999.0      # 가장 가까운 플레이어까지 가로 거리
+var statuses: Dictionary = {}    # 걸린 상태 이상 (room.gd STATUS_INFO). apply_status / clear_status / has_status
+var _status_fx: Dictionary = {}  # 상태 이상 이펙트 노드
 
 
 func _ready() -> void:
@@ -154,12 +157,17 @@ func _physics_process(delta: float) -> void:
 		return
 
 	_t += delta
+	if not statuses.is_empty() or not _status_fx.is_empty():
+		_update_status(delta)
+		if is_queued_for_deletion():
+			return
+	var slow: float = RoomFx.status_speed(statuses)   # 빙결이면 움직임과 공격 준비가 느려진다
 	stun = maxf(stun - delta, 0.0)
 	flash = maxf(flash - delta, 0.0)
 	jump_cooldown = maxf(jump_cooldown - delta, 0.0)
 	taunt_time = maxf(taunt_time - delta, 0.0)
-	_shoot_cd = maxf(_shoot_cd - delta, 0.0)
-	_cd = maxf(_cd - delta, 0.0)
+	_shoot_cd = maxf(_shoot_cd - delta * slow, 0.0)
+	_cd = maxf(_cd - delta * slow, 0.0)
 	_tp_cd = maxf(_tp_cd - delta, 0.0)
 
 	if hover > 0.0:
@@ -190,6 +198,10 @@ func _physics_process(delta: float) -> void:
 				facing = int(dir)
 			_special(player, delta)
 		_update_burst(delta)
+		if slow < 1.0:
+			velocity.x *= slow
+			if ai == "flyer":
+				velocity.y *= slow
 
 		# 접촉 피해 (모든 플레이어가 대상). 돌진 중에는 더 아프다
 		if contact_damage > 0:
@@ -199,7 +211,7 @@ func _physics_process(delta: float) -> void:
 					var kdir := signf(pl.global_position.x - global_position.x)
 					if kdir == 0.0:
 						kdir = 1.0
-					pl.take_damage(cdmg, Vector2(kdir * 300.0, -250.0))
+					pl.take_damage(cdmg, Vector2(kdir * 300.0, -250.0), false, String(cfg.get("status", "")), float(cfg.get("status_time", 0.0)))
 
 	move_and_slide()
 
@@ -408,6 +420,8 @@ func _fire_one() -> void:
 	b.color = sh.get("color", Color(0.85, 0.75, 0.5))
 	b.radius = float(sh.get("radius", 0.0))
 	b.homing = float(sh.get("homing", 0.0))
+	b.status = String(sh.get("status", ""))
+	b.status_time = float(sh.get("status_time", 0.0))
 	if sh.get("lob", false):
 		b.velocity = Vector2(float(facing) * spd, -float(sh.get("lift", 360.0)))
 		b.gravity = 900.0
@@ -470,6 +484,35 @@ func apply_stun(duration: float) -> void:
 
 func hurt_rect() -> Rect2:
 	return Rect2(global_position - SIZE / 2.0, SIZE)
+
+
+# ---------------------------------------------------------------- 상태 이상 (독 / 화상 / 빙결)
+# 규칙과 숫자는 room.gd STATUS_INFO. power 는 한 번에 들어가는 지속 피해
+func apply_status(kind: String, duration: float, power: int = 1) -> void:
+	if hp <= 0:
+		return
+	RoomFx.status_add(statuses, kind, duration, power)
+
+
+func clear_status(kind: String = "") -> void:
+	if kind == "":
+		statuses.clear()
+	else:
+		statuses.erase(kind)
+
+
+func has_status(kind: String) -> bool:
+	return statuses.has(kind)
+
+
+func _update_status(delta: float) -> void:
+	var dots: Dictionary = RoomFx.status_tick(statuses, delta)
+	RoomFx.status_fx_sync(self, statuses, _status_fx, Vector2(0.0, SIZE.y / 2.0), SIZE.y / 56.0)
+	var total: int = 0
+	for kind in dots.keys():
+		total += int(dots[kind])
+	if total > 0:
+		take_dot(total)
 
 
 func take_damage(amount: int, knock: Vector2) -> void:
@@ -556,6 +599,8 @@ func _update_sprite() -> void:
 		m = Color(2.6, 2.6, 2.6)
 	elif _wind > 0.0:
 		m = m.lightened(0.2 + 0.15 * sin(_t * 40.0))
+	if not statuses.is_empty() and flash <= 0.0:
+		m = m * RoomFx.status_tint(statuses, _t)   # 독은 초록, 화상은 주황, 빙결은 푸르게
 	_spr.self_modulate = m
 
 
@@ -704,6 +749,8 @@ class Bolt extends Node2D:
 	var radius: float = 0.0       # 0이면 화살 모양, 아니면 구슬
 	var gravity: float = 0.0
 	var homing: float = 0.0
+	var status: String = ""       # 맞은 플레이어에게 거는 상태 이상 (poison/burn/freeze)
+	var status_time: float = 0.0
 	var _fx = null   # pixelfx 탄 그림 (시트가 없으면 null 이고 아래 _draw 로 그린다)
 
 	func _ready() -> void:
@@ -745,7 +792,7 @@ class Bolt extends Node2D:
 		var box := Rect2(global_position - half, half * 2.0)
 		for p in get_tree().get_nodes_in_group("players"):
 			if box.intersects(p.hurt_rect()):
-				p.take_damage(damage, Vector2(signf(velocity.x) * 200.0, -150.0), radius > 0.0 and gravity <= 0.0)  # 구슬 모양 마법탄은 마법 피해
+				p.take_damage(damage, Vector2(signf(velocity.x) * 200.0, -150.0), radius > 0.0 and gravity <= 0.0, status, status_time)  # 구슬 모양 마법탄은 마법 피해
 				queue_free()
 				return
 		if _fx != null:

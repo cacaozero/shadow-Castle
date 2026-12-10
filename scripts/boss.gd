@@ -55,6 +55,8 @@ const RAGE_TIME := 1.3          # 2페이즈 돌입 포효 시간 (실제 초). 
 const RAGE_PUSH_RANGE := 260.0  # 포효 충격파가 플레이어를 밀어내는 거리 (보스 크기 배율을 곱한다)
 const NOVA_COUNT := 12          # 탄 고리 한 겹의 탄 개수
 
+# status / status_time: 이 보스의 탄(구슬)에 맞은 플레이어에게 거는 상태 이상 (poison 독, burn 화상, freeze 빙결)
+const STATUS_RESIST := 0.5      # 보스는 빙결 감속이 절반만, 지속 시간도 절반만 듣는다
 const BOSSES := {
 	"knight": {"name": "Gatekeeper Knight", "style": "knight", "hp": 320, "tempo": 1.4, "scale": 1.0, "dmg": 1.0, "xp": 200, "walk": 90.0,
 		"color": Color(0.42, 0.47, 0.62), "rage": Color(0.55, 0.42, 0.55), "orb": Color(0.6, 0.9, 1.0), "phases": [0.5],
@@ -64,12 +66,12 @@ const BOSSES := {
 	"captain": {"name": "Crimson Shadow Captain", "style": "rogue", "hp": 480, "tempo": 1.7, "scale": 0.92, "dmg": 1.1, "xp": 300, "walk": 150.0, "approach": 80.0,
 		"color": Color(0.55, 0.16, 0.24), "rage": Color(0.9, 0.2, 0.3), "orb": Color(0.9, 0.9, 1.0), "phases": [0.5],
 		"skills": [["slash_dash", 1], ["dagger", 1], ["backstab", 1], ["evade", 1], ["frenzy", 1], ["leap", 2]],
-		"drop": "knight_armor", "reward": "dash"},
+		"drop": "knight_armor", "reward": "dash", "status": "poison", "status_time": 4.0},
 	# 사령술사: 거대한 묘지기. 땅에서 손이 솟고 해골을 부른다
 	"gravekeeper": {"name": "Gravekeeper", "style": "necro", "hp": 700, "tempo": 1.2, "scale": 1.4, "dmg": 1.3, "xp": 420, "walk": 70.0,
 		"color": Color(0.55, 0.62, 0.48), "rage": Color(0.75, 0.55, 0.45), "orb": Color(0.6, 1.0, 0.55), "phases": [0.5],
 		"skills": [["smash", 1], ["leap", 1], ["quake", 1], ["pillar", 1], ["summon", 2], ["charge", 2]],
-		"drop": "grave_charm", "reward": "double_jump"},
+		"drop": "grave_charm", "reward": "double_jump", "status": "poison", "status_time": 6.0},
 	# 기계: 순간이동과 탄막, 바닥을 구르는 톱니바퀴
 	"clockwarden": {"name": "Clock Warden", "style": "machine", "hp": 620, "tempo": 1.8, "scale": 1.0, "dmg": 1.35, "xp": 520, "walk": 120.0,
 		"color": Color(0.75, 0.60, 0.25), "rage": Color(1.0, 0.8, 0.3), "orb": Color(1.0, 0.9, 0.4), "phases": [0.5],
@@ -80,7 +82,7 @@ const BOSSES := {
 		"approach": 420.0, "retreat": 230.0, "hover": 26.0,
 		"color": Color(0.50, 0.35, 0.70), "rage": Color(0.75, 0.3, 0.95), "orb": Color(0.8, 0.5, 1.0), "phases": [0.5],
 		"skills": [["seeker", 1], ["pillar", 1], ["rain", 1], ["fan", 1], ["teleport", 1], ["summon", 2]],
-		"drop": "arcane_blade", "reward": "seal_break"},
+		"drop": "arcane_blade", "reward": "seal_break", "status": "freeze", "status_time": 2.5},
 	# 간수: 느리고 단단하다. 사슬로 끌어당긴 뒤 내려찍는다
 	"warden": {"name": "Prison Warden", "style": "jailer", "hp": 950, "tempo": 1.3, "scale": 1.45, "dmg": 1.6, "xp": 780, "walk": 80.0,
 		"color": Color(0.40, 0.45, 0.50), "rage": Color(0.65, 0.4, 0.4), "orb": Color(0.9, 0.7, 0.4), "phases": [0.5],
@@ -90,7 +92,7 @@ const BOSSES := {
 	"wyrm": {"name": "Shadow Wyrm", "style": "dragon", "hp": 900, "tempo": 1.6, "scale": 1.5, "dmg": 1.7, "xp": 920, "walk": 110.0,
 		"color": Color(0.20, 0.40, 0.35), "rage": Color(0.3, 0.7, 0.5), "orb": Color(1.0, 0.6, 0.25), "phases": [0.5],
 		"skills": [["breath", 1], ["fan", 1], ["rain", 1], ["charge", 1], ["leap", 1], ["quake", 2]],
-		"drop": "dragon_fang", "reward": "glide"},
+		"drop": "dragon_fang", "reward": "glide", "status": "burn", "status_time": 3.0},
 	"king": {"name": "The Shadow King", "style": "king", "hp": 1800, "tempo": 1.5, "scale": 1.3, "dmg": 1.9, "xp": 0, "walk": 100.0,
 		"color": Color(0.30, 0.25, 0.45), "rage": Color(0.55, 0.2, 0.65), "orb": Color(0.7, 0.4, 1.0), "phases": [0.66, 0.33],
 		"skills": [["charge", 1], ["smash", 1], ["leap", 1], ["wave", 1], ["counter", 1], ["fan", 1], ["quake", 1],
@@ -139,6 +141,8 @@ var _pillar_time: float = 0.0
 var _chain_time: float = 0.0
 var _anim: float = 0.0
 var _spr: Sprite2D = null        # 도트 스프라이트 (시트가 있으면 도형 대신 사용)
+var statuses: Dictionary = {}    # 걸린 상태 이상 (room.gd STATUS_INFO). apply_status / clear_status / has_status
+var _status_fx: Dictionary = {}  # 상태 이상 이펙트 노드
 
 
 func _ready() -> void:
@@ -182,8 +186,11 @@ func _physics_process(delta: float) -> void:
 	_shock_timer = maxf(_shock_timer - delta, 0.0)
 	taunt_time = maxf(taunt_time - delta, 0.0)
 
+	if not statuses.is_empty() or not _status_fx.is_empty():
+		_update_status(delta)
 	# 보스의 시간만 tempo배로 흐르게 한다: 상태 시간, 재사용 대기, 중력이 함께 빨라진다
-	var dt := delta * tempo
+	# 빙결에 걸리면 보스의 시간이 조금 느려진다 (STATUS_RESIST 만큼 덜 듣는다)
+	var dt := delta * tempo * RoomFx.status_speed(statuses, STATUS_RESIST)
 	for k in cooldowns.keys():
 		cooldowns[k] = maxf(cooldowns[k] - dt, 0.0)
 
@@ -746,6 +753,8 @@ func _spawn_orb(offset: Vector2, vel: Vector2, damage: int, radius: float) -> vo
 	p.damage = damage
 	p.radius = radius
 	p.color = cfg["orb"]
+	p.status = String(cfg.get("status", ""))
+	p.status_time = float(cfg.get("status_time", 0.0))
 	get_parent().add_child(p)
 
 
@@ -908,6 +917,8 @@ func _spawn_seekers() -> void:
 		p.color = cfg["orb"]
 		p.life = 3.5
 		p.homing = 1.8
+		p.status = String(cfg.get("status", ""))
+		p.status_time = float(cfg.get("status_time", 0.0))
 		get_parent().add_child(p)
 
 
@@ -964,6 +975,37 @@ func take_dot(amount: int) -> void:
 	take_damage(amount, Vector2.ZERO)
 
 
+# ---------------------------------------------------------------- 상태 이상 (독 / 화상 / 빙결)
+# 규칙과 숫자는 room.gd STATUS_INFO. 보스는 지속 시간이 절반 (STATUS_RESIST)
+func apply_status(kind: String, duration: float, power: int = 1) -> void:
+	if state in ["sleep", "intro", "rage", "dead"]:
+		return
+	RoomFx.status_add(statuses, kind, duration * (1.0 - STATUS_RESIST), power)
+
+
+func clear_status(kind: String = "") -> void:
+	if kind == "":
+		statuses.clear()
+	else:
+		statuses.erase(kind)
+
+
+func has_status(kind: String) -> bool:
+	return statuses.has(kind)
+
+
+func _update_status(delta: float) -> void:
+	if state == "dead":
+		statuses.clear()
+	var dots: Dictionary = RoomFx.status_tick(statuses, delta)
+	RoomFx.status_fx_sync(self, statuses, _status_fx, Vector2(0.0, body_size.y / 2.0), body_size.y / 56.0)
+	var total: int = 0
+	for kind in dots.keys():
+		total += int(dots[kind])
+	if total > 0 and state != "dead":
+		take_dot(total)
+
+
 func take_damage(amount: int, _knock: Vector2) -> void:
 	if state == "intro" or state == "rage" or state == "dead":
 		return
@@ -1005,6 +1047,7 @@ func take_damage(amount: int, _knock: Vector2) -> void:
 
 # 페이즈 전환: 하던 기술을 끊고 멈춰 서서 포효한다 (붉은 기운이 터지고 주변을 밀어낸다)
 func _enter_rage() -> void:
+	statuses.clear()   # 포효로 상태 이상을 떨쳐 낸다
 	state = "rage"
 	state_time = 0.0
 	_stage = 0
@@ -1196,6 +1239,8 @@ func _update_sprite() -> void:
 	elif phase >= 2:
 		var rage: Color = cfg["rage"]
 		m = Color(1, 1, 1).lerp(Color(rage.r * 1.6, rage.g * 1.6, rage.b * 1.6), 0.35)
+	if not statuses.is_empty() and flash <= 0.0:
+		m = m * RoomFx.status_tint(statuses, _anim)   # 독은 초록, 화상은 주황, 빙결은 푸르게
 	_spr.self_modulate = m
 
 
@@ -1364,6 +1409,8 @@ class Projectile extends Node2D:
 	var ground: bool = false   # 땅을 따라 가는 낮은 충격파
 	var gear: bool = false     # 구르는 톱니바퀴 모양
 	var homing: float = 0.0    # 이 시간(초) 동안 가장 가까운 플레이어를 쫓아간다
+	var status: String = ""    # 맞은 플레이어에게 거는 상태 이상 (poison/burn/freeze)
+	var status_time: float = 0.0
 	var _spin: float = 0.0
 	var _fx = null             # pixelfx 탄 그림 (구슬 탄만. 시트가 없으면 null 이고 _draw 로 그린다)
 
@@ -1409,7 +1456,7 @@ class Projectile extends Node2D:
 		var box := Rect2(global_position - Vector2(radius, radius), Vector2(radius * 2.0, radius * 2.0))
 		for p in get_tree().get_nodes_in_group("players"):
 			if box.intersects(p.hurt_rect()):
-				p.take_damage(damage, Vector2(signf(velocity.x) * 300.0, -250.0), not ground and not gear)  # 충격파/톱니바퀴가 아니면 마법 피해
+				p.take_damage(damage, Vector2(signf(velocity.x) * 300.0, -250.0), not ground and not gear, status, status_time)  # 충격파/톱니바퀴가 아니면 마법 피해
 				queue_free()
 				return
 

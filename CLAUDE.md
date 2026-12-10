@@ -34,6 +34,7 @@
 - 장비 11칸: helmet, armor, pants, gloves, boots, ear1, ear2, ring1, ring2, weapon, shield. 양손 무기(hands=2)는 방패 칸 차단
 - 아이템 108종+ (`ITEMS`), 방어구는 재질 4 x 부위 5 x 3단계 자동 생성 (`cloth1_helmet`, `plate3_armor` ...)
 - 마법 피해(마법탄, 보스 비접지 투사체)는 MDEF 적용
+- 상태 이상(독 poison/화상 burn/빙결 freeze): 규칙 room.gd `STATUS_INFO`와 `status_*` 정적 함수. player/enemy/boss 모두 `apply_status(kind, 시간, 한 번 피해)`, `clear_status(kind)`, `has_status(kind)`, 변수 `statuses`. 적 KINDS·보스 BOSSES·탄의 "status"/"status_time", 무기 ITEMS "status", RANGED "status"/"stun_hit". 플레이어 take_damage 5·6번째 인자로 상태 이상 전달. 이펙트 status_burn/poison/frost (pixelfx overlay)
 - 원거리(K): 아르덴 활, 보르크 투척 도끼, 리젤 마탄, 이안 단검. 오브 반지(lightning/flame/frost_orb) 착용 시 교체
 - 능력 게이트: 보스 보상 dash(boss2)→double_jump(boss3)→air_dash→seal_break→key→glide. rest2의 아래 문은 그림자 장막(Z) 안(대시 필요), rest3의 아래 문은 5칸 기둥 위(이단 점프 필요). tut2/tut3(이단 점프), hall1/loop0a(대시)에 재방문 숨은 상자. 높이 게이트는 5칸(160px): 일반 점프 최대 약 144px, 이단 점프 약 206px 이상
 - 탐색 능력(오브): 벽 타기 `wall_climb`(clock2 U, 모두 이안처럼 벽에 붙고 벽 점프), 슬라이드 `slide`(lib2 V, 땅에서 S+회피, 몸 높이 24px로 낮아져 1칸 높이 통로 통과, 일어설 자리가 없으면 기어감 `_crouched`/`_can_stand`). 게이트: tut1·rest1 천장 굴뚝(벽 타기), hall2·cata1 바닥 아래 통로(슬라이드), 모두 숨은 상자. 먼지 이펙트 `dust_kick`(pixelfx impacts/dust-kick, 벽 차기는 90도 돌려 씀). 새 숨은 상자 T는 기존 T보다 지도 뒤쪽(행 우선 순서)에 둬야 세이브 키가 안 밀림

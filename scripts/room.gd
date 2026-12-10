@@ -1178,6 +1178,9 @@ const FX_SHEETS := {
 	"title_torch": [72, 120, 9, 40, 20, true, 36, 94],  # fire/torch (타이틀 횃불)
 	"end_firework": [240, 248, 9, 73, 20, false, 120, 100],  # explosions/firework-burst (엔딩 불꽃놀이)
 	"wall_crumble": [224, 112, 7, 51, 30, false, 68, 90],  # ice/ice-shatter (돌 색, 부서지는 순간부터)
+	"status_burn": [48, 56, 6, 29, 24, true, 24, 50],  # status/burn-overlay (화상: 몸에 붙는 불꽃)
+	"status_poison": [48, 56, 7, 38, 24, true, 24, 50],  # status/poison-overlay (독: 초록 거품)
+	"status_frost": [48, 56, 8, 48, 24, true, 24, 50],  # status/frost-overlay (빙결: 얼음 결정과 눈)
 }
 # 효과 중심이 기준점보다 얼마나 위에 있는지 (시트 픽셀). 맞은 자리 한가운데에 띄울 때 쓴다
 const FX_CENTER_UP := {"boss_rage": 30.0, "hit_spark": 20.0, "blink": 30.0, "pickup": 30.0, "enemy_death": 17.0, "parry": 30.0}
@@ -1416,3 +1419,105 @@ static func _bgm_stream(id: String) -> AudioStream:
 			ogg.loop = true   # 곡 끝에서 처음으로 이음매 없이 돌아간다
 	_bgm_cache[id] = stream
 	return stream
+
+
+# ---------- 상태 이상 (독 / 화상 / 빙결) ----------
+# 플레이어·적·보스가 같은 규칙을 쓴다. 각 스크립트에는 이 이름의 함수가 있다:
+#   apply_status(kind, duration, power)  상태 이상을 건다 (이미 걸려 있으면 시간과 세기 중 큰 쪽으로 갱신)
+#   clear_status(kind)                   하나를 푼다. kind 가 "" 이면 전부 푼다 (해독제 등)
+#   has_status(kind)                     걸려 있는지
+# kind: "poison" 독 (1초마다 power 피해, 플레이어는 체력 1 아래로는 안 내려감)
+#       "burn" 화상 (0.5초마다 power 피해, 빙결을 녹인다)
+#       "freeze" 빙결 (움직임이 느려진다, 화상을 끈다)
+# 숫자를 바꾸면 모든 캐릭터에 함께 적용된다.
+const STATUS_INFO := {
+	"poison": {"label": "독", "tick": 1.0, "max_time": 12.0, "color": Color(0.62, 1.0, 0.5), "fx": "status_poison"},
+	"burn": {"label": "화상", "tick": 0.5, "max_time": 6.0, "color": Color(1.0, 0.62, 0.38), "fx": "status_burn"},
+	"freeze": {"label": "빙결", "tick": 0.0, "max_time": 5.0, "color": Color(0.62, 0.85, 1.25), "fx": "status_frost", "slow": 0.5},
+}
+
+
+# st(상태 사전)에 상태 이상을 더한다. 새로 걸렸으면 true
+static func status_add(st: Dictionary, kind: String, duration: float, power: int) -> bool:
+	if not STATUS_INFO.has(kind) or duration <= 0.0:
+		return false
+	var info: Dictionary = STATUS_INFO[kind]
+	# 불과 얼음은 서로를 지운다
+	if kind == "burn":
+		st.erase("freeze")
+	elif kind == "freeze":
+		st.erase("burn")
+	duration = minf(duration, float(info["max_time"]))
+	if st.has(kind):
+		var cur: Dictionary = st[kind]
+		cur["time"] = maxf(float(cur["time"]), duration)
+		cur["power"] = maxi(int(cur["power"]), power)
+		return false
+	st[kind] = {"time": duration, "power": maxi(power, 1), "tick": float(info["tick"])}
+	return true
+
+
+# 시간을 흘리고, 이번 프레임에 들어갈 지속 피해를 종류별로 돌려준다 ({"poison": 3} 처럼). 끝난 상태는 지운다
+static func status_tick(st: Dictionary, delta: float) -> Dictionary:
+	var out: Dictionary = {}
+	for kind in st.keys():
+		var s: Dictionary = st[kind]
+		s["time"] = float(s["time"]) - delta
+		var tick_len: float = float(STATUS_INFO[kind]["tick"])
+		if tick_len > 0.0:
+			s["tick"] = float(s["tick"]) - delta
+			if float(s["tick"]) <= 0.0:
+				s["tick"] = float(s["tick"]) + tick_len
+				out[kind] = int(s["power"])
+		if float(s["time"]) <= 0.0:
+			st.erase(kind)
+	return out
+
+
+# 움직임 배율 (빙결이면 느려진다). resist 0 = 그대로, 1 = 빙결이 전혀 듣지 않음 (보스는 0.5)
+static func status_speed(st: Dictionary, resist: float = 0.0) -> float:
+	if not st.has("freeze"):
+		return 1.0
+	var slow: float = float(STATUS_INFO["freeze"]["slow"])
+	return 1.0 - (1.0 - slow) * (1.0 - resist)
+
+
+# 몸 색 (스프라이트 self_modulate 에 곱한다). 걸린 상태 이상 색이 은은하게 깜빡인다
+static func status_tint(st: Dictionary, t: float) -> Color:
+	if st.is_empty():
+		return Color(1, 1, 1)
+	var c := Color(1, 1, 1)
+	for kind in st.keys():
+		var k: Color = STATUS_INFO[kind]["color"]
+		c = Color(c.r * k.r, c.g * k.g, c.b * k.b)
+	var pulse: float = 0.55 + 0.2 * sin(t * 6.0)
+	return Color(1, 1, 1).lerp(c, pulse)
+
+
+# 걸린 상태 이상마다 몸에 붙는 pixelfx 이펙트를 만들고, 풀린 것은 지운다.
+# nodes: 캐릭터가 들고 있는 사전 (종류 -> 이펙트 노드), feet: 발밑의 로컬 좌표, size_mul: 몸 크기 배율 (플레이어 1.0)
+static func status_fx_sync(owner_node: Node2D, st: Dictionary, nodes: Dictionary, feet: Vector2, size_mul: float = 1.0) -> void:
+	for kind in nodes.keys():
+		if not st.has(kind):
+			var old = nodes[kind]
+			if old != null and is_instance_valid(old):
+				old.queue_free()
+			nodes.erase(kind)
+	for kind in st.keys():
+		if nodes.has(kind):
+			continue
+		var spr: AnimatedSprite2D = fx_make(String(STATUS_INFO[kind]["fx"]), false, size_mul)
+		if spr != null:
+			spr.position = feet
+			spr.z_index = 1
+			owner_node.add_child(spr)
+			spr.play()
+		nodes[kind] = spr   # 시트가 없으면 null 로 기억 (몸 색만 바뀐다)
+
+
+# HUD 등에 쓰는 짧은 글 ("독 4  빙결 2")
+static func status_text(st: Dictionary) -> String:
+	var parts := PackedStringArray()
+	for kind in st.keys():
+		parts.append("%s %d" % [String(STATUS_INFO[kind]["label"]), int(ceil(float(st[kind]["time"])))])
+	return "  ".join(parts)

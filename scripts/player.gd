@@ -29,7 +29,7 @@ const ITEMS := {
 	"silver_sword": {"name": "Silver Sword", "slot": "weapon", "wtype": "sword", "atk": 12, "drop": 0},
 	"arcane_blade": {"name": "Arcane Blade", "slot": "weapon", "wtype": "sword", "atk": 12, "mag": 6, "mp": 10, "int": 2, "drop": 0},
 	"royal_blade": {"name": "Royal Blade", "slot": "weapon", "wtype": "sword", "atk": 17, "str": 2, "drop": 0},
-	"dragon_fang": {"name": "Dragon Fang", "slot": "weapon", "wtype": "sword", "atk": 20, "str": 3, "drop": 0},
+	"dragon_fang": {"name": "Dragon Fang", "slot": "weapon", "wtype": "sword", "atk": 20, "str": 3, "drop": 0, "status": "burn"},
 	"greatsword": {"name": "Greatsword", "slot": "weapon", "wtype": "greatsword", "atk": 10, "str": 2, "drop": 4, "hands": 2},
 	"knight_greatsword": {"name": "Knight's Greatsword", "slot": "weapon", "wtype": "greatsword", "atk": 15, "str": 3, "drop": 1, "hands": 2},
 	"doom_greatsword": {"name": "Doom Greatsword", "slot": "weapon", "wtype": "greatsword", "atk": 25, "str": 5, "drop": 1, "hands": 2},
@@ -41,10 +41,10 @@ const ITEMS := {
 	"war_hammer": {"name": "War Hammer", "slot": "weapon", "wtype": "mace", "atk": 18, "str": 3, "con": 2, "drop": 1, "hands": 2},
 	"rusty_dagger": {"name": "Rusty Dagger", "slot": "weapon", "wtype": "dagger", "atk": 2, "lck": 1, "drop": 0},
 	"iron_dagger": {"name": "Iron Dagger", "slot": "weapon", "wtype": "dagger", "atk": 4, "lck": 1, "drop": 6},
-	"steel_dagger": {"name": "Steel Dagger", "slot": "weapon", "wtype": "dagger", "atk": 8, "str": 1, "lck": 2, "drop": 3},
-	"shadow_dagger": {"name": "Shadow Dagger", "slot": "weapon", "wtype": "dagger", "atk": 13, "str": 2, "lck": 4, "drop": 1},
+	"steel_dagger": {"name": "Steel Dagger", "slot": "weapon", "wtype": "dagger", "atk": 8, "str": 1, "lck": 2, "drop": 3, "status": "poison"},
+	"shadow_dagger": {"name": "Shadow Dagger", "slot": "weapon", "wtype": "dagger", "atk": 13, "str": 2, "lck": 4, "drop": 1, "status": "poison"},
 	"oak_staff": {"name": "Oak Staff", "slot": "weapon", "wtype": "staff", "mag": 5, "mp": 8, "int": 2, "drop": 6, "hands": 2},
-	"crystal_staff": {"name": "Crystal Staff", "slot": "weapon", "wtype": "staff", "mag": 10, "mp": 15, "int": 4, "drop": 2, "hands": 2},
+	"crystal_staff": {"name": "Crystal Staff", "slot": "weapon", "wtype": "staff", "mag": 10, "mp": 15, "int": 4, "drop": 2, "hands": 2, "status": "freeze"},
 	"arcane_staff": {"name": "Arcane Staff", "slot": "weapon", "wtype": "staff", "mag": 16, "mp": 25, "int": 6, "mnd": 2, "drop": 1, "hands": 2},
 	"apprentice_wand": {"name": "Apprentice's Wand", "slot": "weapon", "wtype": "wand", "mag": 2, "int": 1, "drop": 0},
 	"silver_wand": {"name": "Silver Wand", "slot": "weapon", "wtype": "wand", "mag": 7, "mp": 8, "int": 2, "drop": 5},
@@ -168,12 +168,19 @@ const RANGED := {
 	"dagger": {"label": "단검 투척", "type": "proj", "mp": 5, "cd": 0.25, "damage": 9, "speed": 840.0, "life": 0.6,
 		"pierce": false, "size": 7.0, "shape": "dagger", "magic": false, "color": Color(0.9, 0.92, 0.95)},
 	"lightning_ball": {"label": "라이트닝 볼", "type": "proj", "mp": 18, "cd": 0.9, "damage": 22, "speed": 380.0, "life": 1.4,
-		"pierce": true, "size": 16.0, "shape": "lightning", "magic": true, "color": Color(1.0, 0.95, 0.35)},
+		"pierce": true, "size": 16.0, "shape": "lightning", "magic": true, "color": Color(1.0, 0.95, 0.35), "stun_hit": 0.4},
 	"fireball": {"label": "파이어볼", "type": "proj", "mp": 16, "cd": 0.8, "damage": 26, "speed": 460.0, "life": 1.2,
-		"pierce": false, "size": 15.0, "shape": "fire", "magic": true, "color": Color(1.0, 0.5, 0.2)},
+		"pierce": false, "size": 15.0, "shape": "fire", "magic": true, "color": Color(1.0, 0.5, 0.2), "status": "burn", "status_time": 3.0},
 	"frost_shard": {"label": "얼음 파편", "type": "proj", "mp": 12, "cd": 0.4, "damage": 15, "speed": 700.0, "life": 1.0,
-		"pierce": true, "size": 9.0, "shape": "ice", "magic": true, "color": Color(0.55, 0.85, 1.0)},
+		"pierce": true, "size": 9.0, "shape": "ice", "magic": true, "color": Color(0.55, 0.85, 1.0), "status": "freeze", "status_time": 2.5},
 }
+# 무기·원거리가 적에게 거는 상태 이상. 무기는 ITEMS 의 "status" (맞힐 때 STATUS_WEAPON_CHANCE 확률),
+# 원거리는 RANGED 의 "status"/"status_time" (항상), 번개는 "stun_hit" (짧은 경직).
+# 지속 피해 한 번 = 맞힌 피해 x 배율 (최소 1). 시간과 피해 간격은 room.gd STATUS_INFO
+const STATUS_WEAPON_CHANCE := 0.35
+const STATUS_TIME := {"poison": 5.0, "burn": 3.0, "freeze": 2.5}
+const STATUS_POWER := {"poison": 0.12, "burn": 0.1, "freeze": 0.0}
+const STATUS_LABELS := {"poison": "독", "burn": "화상", "freeze": "빙결"}
 
 
 # ---------------------------------------------------------------- 서브웨폰 (하트 사용)
@@ -644,6 +651,8 @@ var _mp_acc: float = 0.0
 var _spr: Sprite2D = null        # 도트 스프라이트 (시트가 있으면 도형 대신 사용)
 var _spr_char: String = ""
 var _anim_t: float = 0.0
+var statuses: Dictionary = {}    # 걸린 상태 이상 (room.gd STATUS_INFO). apply_status / clear_status / has_status
+var _status_fx: Dictionary = {}  # 상태 이상 이펙트 노드
 var _shoot_pose: float = 0.0     # 원거리 발사 자세를 보여 줄 남은 시간
 var _act_left: StringName
 var _act_right: StringName
@@ -804,6 +813,8 @@ func _add_key_action(action: StringName, keycode: int) -> void:
 # ---------------------------------------------------------------- 매 프레임
 func _physics_process(delta: float) -> void:
 	_update_sprite(delta)
+	if not statuses.is_empty() or not _status_fx.is_empty():
+		_update_status(delta)
 	stun = maxf(stun - delta, 0.0)
 	invincible = maxf(invincible - delta, 0.0)
 	# 발판에서 내려가는 중: 잠깐 지나면 다시 발판을 밟을 수 있다
@@ -986,7 +997,7 @@ func _physics_process(delta: float) -> void:
 		velocity.y *= jump_cut
 
 	# 좌우 이동 (공격 중에는 느려지고, 공격 초반에는 바라보는 방향으로 전진한다)
-	var speed := move_speed * float(_kit.get("speed", 1.0))
+	var speed := move_speed * float(_kit.get("speed", 1.0)) * RoomFx.status_speed(statuses)   # 빙결이면 느려진다
 	if _wall_lock > 0.0:
 		pass  # 벽 점프 직후에는 잠깐 입력을 무시하고 튕겨 나간다
 	elif attacking and atk_kind != "plunge":
@@ -1364,6 +1375,7 @@ func _hit_in_box(box: Rect2, base_dmg: int, knock: Vector2, breaker: bool, radia
 			if radial_knock != 0.0:
 				k.x = signf(e.global_position.x - global_position.x) * radial_knock
 			e.take_damage(dmg, k)
+			_weapon_status(e, dmg)
 			if is_crit:
 				RoomFx.sfx("crit")   # 효과음 (치명타)
 			_on_hit_landed()
@@ -1382,6 +1394,21 @@ func _hit_in_box(box: Rect2, base_dmg: int, knock: Vector2, breaker: bool, radia
 				_hit_list.append(b)
 				b.hit()
 				RoomFx.sfx("hit", 0.6, -3.0)   # 효과음 (벽을 치는 둔탁한 소리)
+
+
+# 무기에 붙은 상태 이상 (ITEMS "status")을 확률로 건다
+func _weapon_status(e, dmg: int) -> void:
+	var w: String = String(equipment.get("weapon", ""))
+	if w == "" or not ITEMS.has(w):
+		return
+	var kind: String = String(ITEMS[w].get("status", ""))
+	if kind == "" or randf() >= STATUS_WEAPON_CHANCE:
+		return
+	if not is_instance_valid(e) or not e.has_method("apply_status"):
+		return
+	# 지속 피해 한 번 = 맞힌 피해 x STATUS_POWER (최소 1)
+	var power: int = maxi(int(round(float(dmg) * float(STATUS_POWER.get(kind, 0.1)))), 1)
+	e.apply_status(kind, float(STATUS_TIME.get(kind, 3.0)), power)
 
 
 func _on_hit_landed() -> void:
@@ -1496,6 +1523,9 @@ func _spawn_proj(p: Dictionary, dmg: int, special: bool) -> void:
 	w.boomerang = bool(p.get("boomerang", false))
 	w.flask = bool(p.get("flask", false))
 	w.walls = bool(p.get("walls", true))
+	w.status = String(p.get("status", ""))
+	w.status_time = float(p.get("status_time", 0.0))
+	w.stun_hit = float(p.get("stun_hit", 0.0))
 	var y := -4.0
 	if w.ground:
 		y = 20.0
@@ -1708,13 +1738,62 @@ func wants_switch() -> bool:
 
 
 # ---------------------------------------------------------------- 피격 / 쓰러짐 / 부활
+# ---------------------------------------------------------------- 상태 이상 (독 / 화상 / 빙결)
+# 규칙과 숫자는 room.gd STATUS_INFO. 다른 작업(해독제, 독 늪 함정 등)은 이 세 함수만 부르면 된다:
+#   apply_status("poison", 시간, 한 번 피해)  /  clear_status("poison") (빈 글자면 전부)  /  has_status("burn")
+# 정신력(MDEF)이 높을수록 걸리는 시간이 줄어든다 (최대 40%)
+func apply_status(kind: String, duration: float, power: int = 1) -> void:
+	if god_mode or hp <= 0 or is_down:
+		return
+	var resist: float = minf(float(mdef) * 0.01, 0.4)
+	if RoomFx.status_add(statuses, kind, duration * (1.0 - resist), power):
+		match kind:
+			"poison":
+				RoomFx.sfx("magic", 0.6, -8.0)
+			"burn":
+				RoomFx.sfx("magic", 1.3, -8.0)
+			"freeze":
+				RoomFx.sfx("magic", 1.7, -8.0)
+
+
+func clear_status(kind: String = "") -> void:
+	if kind == "":
+		statuses.clear()
+	else:
+		statuses.erase(kind)
+
+
+func has_status(kind: String) -> bool:
+	return statuses.has(kind)
+
+
+func _update_status(delta: float) -> void:
+	var dots: Dictionary = RoomFx.status_tick(statuses, delta)
+	RoomFx.status_fx_sync(self, statuses, _status_fx, Vector2(0.0, 28.0), 1.0)
+	if dots.is_empty() or god_mode or hp <= 0:
+		return
+	var total: int = 0
+	for kind in dots.keys():
+		var n: int = int(dots[kind])
+		if kind == "poison":
+			n = mini(n, maxi(hp - 1 - total, 0))   # 독만으로는 쓰러지지 않는다 (체력 1 에서 멈춤)
+		total += n
+	if total <= 0:
+		return
+	hp = maxi(hp - total, 0)   # 지속 피해: 방어력 무시, 경직·밀림 없음
+	hp_changed.emit(hp, max_hp)
+	if hp <= 0:
+		_die()
+
+
 func hurt_rect() -> Rect2:
 	if _crouched:
 		return Rect2(global_position + Vector2(-12, 4), Vector2(24, 24))   # 엎드리면 맞는 범위도 낮아진다
 	return Rect2(global_position - Vector2(12, 28), Vector2(24, 56))
 
 
-func take_damage(amount: int, knock: Vector2, magic: bool = false) -> void:
+# status / status_time: 맞으면 함께 걸리는 상태 이상 (적·보스의 탄과 몸통 박치기가 넘겨 준다). 받아치기·무적이면 걸리지 않는다
+func take_damage(amount: int, knock: Vector2, magic: bool = false, status: String = "", status_time: float = 0.0) -> void:
 	if god_mode or invincible > 0.0 or hp <= 0:
 		return
 
@@ -1732,6 +1811,9 @@ func take_damage(amount: int, knock: Vector2, magic: bool = false) -> void:
 	var final_amount := maxi(amount - (mdef if magic else defense), 1)
 	hp = maxi(hp - final_amount, 0)
 	RoomFx.sfx("hurt")   # 효과음
+	if status != "" and hp > 0:
+		# 지속 피해 한 번 = 맞은 피해의 1/6 (최소 1)
+		apply_status(status, status_time, maxi(int(round(float(final_amount) / 6.0)), 1))
 
 	# 슈퍼 아머: 공격 중에는 맞아도 경직되지 않고 밀려나지 않는다 (보르크)
 	if attacking and bool(atk_data.get("armor", false)):
@@ -1776,6 +1858,7 @@ func revive() -> void:
 		add_to_group("players")
 	hp = max_hp
 	stun = 0.0
+	clear_status()
 	invincible = 1.5
 	dodge_time = 0.0
 	attacking = false
@@ -1791,6 +1874,7 @@ func revive() -> void:
 # 코옵: 쓰러진 상태로 만든다 (보이지 않고, 적의 목표가 되지 않는다)
 func down() -> void:
 	is_down = true
+	clear_status()
 	attacking = false
 	atk_index = 0
 	atk_kind = "basic"
@@ -1812,6 +1896,7 @@ func revive_at(pos: Vector2, hp_ratio: float) -> void:
 	velocity = Vector2.ZERO
 	hp = maxi(int(float(max_hp) * hp_ratio), 1)
 	stun = 0.0
+	clear_status()
 	invincible = 1.5
 	dodge_time = 0.0
 	attacking = false
@@ -1826,6 +1911,7 @@ func revive_at(pos: Vector2, hp_ratio: float) -> void:
 func restore_full() -> void:
 	hp = max_hp
 	mp = max_mp
+	clear_status()   # 세이브 지점에서 쉬면 상태 이상도 풀린다
 	hp_changed.emit(hp, max_hp)
 	mp_changed.emit(mp, max_mp)
 
@@ -1903,6 +1989,7 @@ func _update_sprite(delta: float) -> void:
 		col = int(_anim_t * 5.0) % 4
 	_spr.frame = row * SPRITE_COLS + col
 	_spr.flip_h = facing < 0
+	_spr.self_modulate = RoomFx.status_tint(statuses, _anim_t)   # 독은 초록, 화상은 주황, 빙결은 푸르게
 
 
 # ---------------------------------------------------------------- 그리기 (효과와, 스프라이트가 없을 때의 임시 도형)
@@ -2016,6 +2103,9 @@ class Wave extends Node2D:
 	var boomerang: bool = false  # 서브웨폰 십자가: 앞으로 날아갔다가 되돌아온다
 	var flask: bool = false      # 서브웨폰 성수: 땅이나 적에 닿으면 깨져서 푸른 불길이 남는다
 	var walls: bool = true       # false 면 벽을 뚫고 날아간다 (서브웨폰 도끼/십자가)
+	var status: String = ""      # 맞은 적에게 거는 상태 이상 (파이어볼 화상, 얼음 파편 빙결)
+	var status_time: float = 0.0
+	var stun_hit: float = 0.0    # 맞은 적을 잠깐 굳힌다 (라이트닝 볼)
 	var _dir0: float = 1.0
 	var _returning: bool = false
 	var _hit: Array = []
@@ -2085,6 +2175,10 @@ class Wave extends Node2D:
 			if box.intersects(e.hurt_rect()):
 				_hit.append(e)
 				e.take_damage(damage, Vector2(signf(velocity.x) * 120.0, -60.0))
+				if status != "" and e.has_method("apply_status"):
+					e.apply_status(status, status_time, maxi(int(round(float(damage) * float(STATUS_POWER.get(status, 0.1)))), 1))
+				if stun_hit > 0.0 and e.has_method("apply_stun"):
+					e.apply_stun(stun_hit)
 				if shooter != null and is_instance_valid(shooter):
 					shooter._on_hit_landed()
 				if flask:
