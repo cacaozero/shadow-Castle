@@ -184,3 +184,11 @@ AI(Claude)와 대화하며 만든 과정을 단계별로 정리했습니다. 각
 - 함정 피해는 방어력을 무시해서 후반에도 위험. 독 늪은 지속 피해 + 느려짐, 그리고 상태 이상 독(2.5초, 늪에서 나와도 잠깐 남음, 해독제로 풀림)
 - 이펙트(pixelfx): 떨어지는 천장 착지 먼지 `crusher_dust`(impacts/heavy-landing), 독 늪 거품과 김 `swamp_bubble`(nature/toxic-puddle)
 - 배치 12방: 1구역 tut3부터 8구역 throne1까지 (CLAUDE.md "함정" 참고)
+
+## 맵 확장과 새 몬스터
+- 요청: 맵을 더 넓히고 새 몬스터와 도트 작업
+- 새 구역 2곳(방 8개): 지하 수로(rest3 문 2 아래, 구역 4 난이도), 버려진 병영(rest5 문 2 아래, 구역 6 난이도). 방마다 적 목록·곡을 따로 정하는 키(pool/ranged/elite/bgm) 추가
+- 새 몬스터 4종: 방패병(정면 방어, 위·뒤·방패 치기 직후가 약점), 천장 박쥐(매달렸다 급강하), 원령(벽 통과, 흐려지면 무적), 흑기사 정예(내려찍기 + 그림자 충격파, 돌진)
+- 도트 스프라이트 4장(tools/make_sprites.py `python3 tools/make_sprites.py assets/sprites new`), pixelfx 이펙트 3종(방패 막기, 내려찍기, 충격파 불길)
+- 새 곡 2개를 새 구역에 사용: ruins2(지하 수로), fortress(버려진 병영)
+

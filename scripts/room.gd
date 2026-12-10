@@ -74,6 +74,9 @@ var boss_id: String = ""
 var intro: Array = []            # 처음 들어왔을 때 나오는 대화
 var unlock_char: String = ""     # 대화가 끝나면 동료로 합류하는 캐릭터
 var enemy_variant: String = "grunt"
+var _pool: Array = []            # E 자리 적 목록 (방 데이터 "pool" 이 있으면 그것, 없으면 구역 기본)
+var _ranged_kind: String = ""    # a 자리 적 (방 데이터 "ranged")
+var _elite_kind: String = ""     # e 자리 정예 (방 데이터 "elite", 없으면 pool 의 마지막)
 var width_px: float = 0.0
 var height_px: float = 0.0
 var enemy_spawns: Array = []     # {pos, variant, elite}
@@ -142,6 +145,9 @@ func setup(id: String, data: Dictionary, cleared: bool = false) -> void:
 	var zinfo: Dictionary = ZONE_ENEMIES.get(zone, ZONE_ENEMIES[1])
 	var zpool: Array = zinfo["pool"]
 	enemy_variant = String(zpool[1]) if zpool.size() > 1 else String(zpool[0])   # 보스가 부르는 졸개
+	_pool = data.get("pool", zpool)
+	_ranged_kind = String(data.get("ranged", zinfo["ranged"]))
+	_elite_kind = String(data.get("elite", String(_pool[_pool.size() - 1])))
 
 
 func _ready() -> void:
@@ -184,15 +190,12 @@ func _parse() -> void:
 				"r":
 					_entries["r"] = stand
 				"E":
-					var pool: Array = ZONE_ENEMIES.get(zone, ZONE_ENEMIES[1])["pool"]
-					enemy_spawns.append({"pos": foot, "variant": String(pool[_enemy_counter % pool.size()]), "elite": false})
+					enemy_spawns.append({"pos": foot, "variant": String(_pool[_enemy_counter % _pool.size()]), "elite": false})
 					_enemy_counter += 1
 				"e":
-					var pool2: Array = ZONE_ENEMIES.get(zone, ZONE_ENEMIES[1])["pool"]
-					enemy_spawns.append({"pos": foot, "variant": String(pool2[pool2.size() - 1]), "elite": true})
+					enemy_spawns.append({"pos": foot, "variant": _elite_kind, "elite": true})
 				"a":
-					var rv: String = String(ZONE_ENEMIES.get(zone, ZONE_ENEMIES[1])["ranged"])
-					enemy_spawns.append({"pos": foot, "variant": rv, "elite": false})
+					enemy_spawns.append({"pos": foot, "variant": _ranged_kind, "elite": false})
 				"S":
 					save_stands.append(stand)
 				"W":
@@ -1898,6 +1901,9 @@ const FX_SHEETS := {
 	"bg_arcane": [56, 76, 10, 60, 15, true, 28, 64],  # fire/candle 보라 불꽃 (도서관 배경 촛대)
 	"bg_wisp": [80, 124, 9, 45, 15, true, 40, 94],  # fire/spirit-flame 초록 도깨비불 (묘지 배경 벽 촛대)
 	"bg_brazier": [112, 148, 8, 45, 15, true, 56, 136],  # fire/brazier (성벽 배경 화로)
+	"shield_block": [148, 104, 5, 34, 30, false, 40, 88],  # impacts/shield-block (쇳빛, 방패병이 막을 때)
+	"dread_slam": [288, 208, 9, 97, 30, false, 144, 164],  # impacts/ground-slam (그림자 색, 흑기사 내려찍기)
+	"dread_flame": [104, 112, 9, 72, 30, true, 52, 102],  # shadow/shadow-flames (흑기사 충격파 불길)
 }
 # 효과 중심이 기준점보다 얼마나 위에 있는지 (시트 픽셀). 맞은 자리 한가운데에 띄울 때 쓴다
 const FX_CENTER_UP := {"boss_rage": 30.0, "hit_spark": 20.0, "blink": 30.0, "pickup": 30.0, "enemy_death": 17.0, "parry": 30.0}
@@ -2087,6 +2093,8 @@ static func _bgm_target_db() -> float:
 
 # 방 데이터에 맞는 곡 이름
 static func bgm_for_room(data: Dictionary) -> String:
+	if data.has("bgm"):
+		return String(data["bgm"])   # 방마다 곡을 따로 정할 수 있다 (지하 수로, 버려진 병영)
 	if String(data.get("kind", "")) == "hub":
 		return "hub"
 	return "zone%d" % clampi(int(data.get("zone", 1)), 1, 8)
