@@ -538,6 +538,9 @@ const DODGE_DURATION := 0.28        # 회피(구르기) 지속 시간
 const DODGE_SPEED := 520.0          # 회피 속도 (약 145px 이동)
 const DODGE_COOLDOWN := 0.55        # 다시 회피할 수 있을 때까지 시간
 const DODGE_INVINCIBLE := 0.30      # 회피 중 무적 시간
+const SLIDE_SPEED := 620.0          # 슬라이드 능력: S + 회피로 낮게 미끄러진다 (한 칸 높이 통로를 지나감)
+const SLIDE_DURATION := 0.42
+const CRAWL_SPEED := 140.0          # 낮은 통로 안에서 기어가는 속도 (일어설 자리가 없으면 계속 엎드려 있다)
 const TAP_TIME := 0.25              # 방향키를 누른 직후 이 시간 안에 공격하면 '방향 + 공격'
 const BUFFER_TIME := 0.15           # 공격 입력 선행
 const ASSIST_RANGE := 160.0         # 공격 시작 시 이 거리 안의 적 쪽으로 자동으로 돌아봄
@@ -565,7 +568,7 @@ var combo_count: int = 0
 var _drop_time: float = 0.0   # 발판 아래로 내려가는 중 남은 시간
 var facing: int = 1
 var equipment: Dictionary = {}   # 지금 캐릭터의 장비 (GEAR 보관함과 같은 사전)
-var abilities: Dictionary = {"dash": false, "double_jump": false, "air_dash": false, "glide": false, "seal_break": false, "key": false}
+var abilities: Dictionary = {"dash": false, "double_jump": false, "air_dash": false, "glide": false, "seal_break": false, "key": false, "wall_climb": false, "slide": false}
 
 var attacking: bool = false
 var atk_kind: String = "basic"    # "basic" 또는 기술 이름
@@ -601,6 +604,11 @@ var _double_used: bool = false
 var _air_hop_used: bool = false   # 이번 공중 체공 중 올려베기 점프를 썼는지
 var _in_veil: bool = false        # 그림자 장막과 겹쳐 있는지 (지나가는 중)
 var _wall_lock: float = 0.0
+var _crouched: bool = false       # 슬라이드 중이거나 낮은 통로 안에 엎드려 있는지 (몸 충돌이 낮아진다)
+var _slide_time: float = 0.0
+var _slide_dir: int = 1
+var _body_shape: CollisionShape2D = null
+var _body_rect: RectangleShape2D = null
 var _parry_damage: int = 20
 var _sp_cd: Dictionary = {}
 var _mp_acc: float = 0.0
@@ -663,6 +671,8 @@ func _ready() -> void:
 	rect.size = Vector2(24, 56)
 	shape.shape = rect
 	add_child(shape)
+	_body_shape = shape
+	_body_rect = rect
 
 	hp_changed.emit(hp, max_hp)
 	energy_changed.emit(energy, max_energy)
@@ -797,7 +807,7 @@ func _physics_process(delta: float) -> void:
 			mp_changed.emit(mp, max_mp)
 
 	var has_input := InputMap.has_action(_act_left)
-	var wall_climber: bool = bool(_kit.get("wall_climb", false))
+	var wall_climber: bool = bool(_kit.get("wall_climb", false)) or bool(abilities.get("wall_climb", false))   # 이안은 처음부터, 다른 캐릭터는 벽 타기 능력을 얻으면
 	var on_wall := is_on_wall() and not is_on_floor()
 
 	# 중력 (내려올 때는 더 빠르게 떨어진다)
@@ -863,6 +873,15 @@ func _physics_process(delta: float) -> void:
 
 	# 회피(구르기) / 대시: 짧은 시간 무적. 공격 후딜 중에도 사용할 수 있다
 	dodge_cooldown = maxf(dodge_cooldown - delta, 0.0)
+	# 슬라이드: 땅에서 S(아래) + 회피. 몸을 낮춰 한 칸 높이 통로로 미끄러져 들어간다
+	if has_input and not _crouched and bool(abilities.get("slide", false)) and is_on_floor() and not attacking \
+			and Input.is_action_just_pressed(_act_dodge) and Input.is_action_pressed(_act_down) \
+			and dodge_cooldown <= 0.0 and dodge_time <= 0.0:
+		_start_slide(dir)
+	if _crouched:
+		if _update_slide(dir, has_input):
+			queue_redraw()
+			return
 	if has_input and Input.is_action_just_pressed(_act_dodge) and dodge_cooldown <= 0.0 and dodge_time <= 0.0:
 		var max_air := 2 if bool(abilities.get("air_dash", false)) else 1
 		var can_air: bool = bool(abilities.get("dash", false)) and _air_dashes < max_air
@@ -896,7 +915,12 @@ func _physics_process(delta: float) -> void:
 		# 벽 점프: 벽을 박차고 반대쪽으로 뛴다 (연속으로 벽을 타고 올라갈 수 있다)
 		velocity.y = jump_velocity * 0.95 * jump_mult
 		RoomFx.sfx("jump", 1.1)   # 효과음
-		velocity.x = get_wall_normal().x * 320.0
+		var wn: float = get_wall_normal().x
+		# 벽을 박찬 자리에서 먼지가 벽을 따라 흩날린다 (pixelfx dust_kick 을 벽 방향으로 돌려서)
+		var kick: AnimatedSprite2D = RoomFx.fx_spawn_at(get_parent(), "dust_kick", global_position + Vector2(-wn * 12.0, 10.0), wn < 0.0, 0.7)
+		if kick != null:
+			kick.rotation = PI * 0.5 if wn > 0.0 else -PI * 0.5
+		velocity.x = wn * 320.0
 		_wall_lock = 0.18
 		facing = 1 if get_wall_normal().x > 0.0 else -1
 		_jump_buffer = 0.0
@@ -984,6 +1008,73 @@ func _start_dodge(dir: float) -> void:
 	invincible = maxf(invincible, DODGE_INVINCIBLE)
 	_update_veil_mask()
 	queue_redraw()
+
+
+# 슬라이드 시작: 방향키 쪽(없으면 바라보는 쪽)으로 낮게 미끄러진다
+func _start_slide(dir: float) -> void:
+	if dir != 0.0:
+		_slide_dir = 1 if dir > 0.0 else -1
+	else:
+		_slide_dir = facing
+	facing = _slide_dir
+	attacking = false
+	atk_index = 0
+	atk_kind = "basic"
+	buffer = 0.0
+	_slide_time = SLIDE_DURATION
+	dodge_cooldown = DODGE_COOLDOWN * 0.6
+	_set_crouch(true)
+	RoomFx.sfx("dodge", 0.8)   # 효과음 (구르기 소리를 낮게)
+	# 발밑에서 뒤쪽으로 먼지가 일어난다 (pixelfx)
+	RoomFx.fx_spawn_at(get_parent(), "dust_kick", global_position + Vector2(0.0, 28.0), _slide_dir > 0, 0.8)
+
+
+# 엎드린 동안의 움직임. 아직 엎드려 있으면 true (이번 프레임 처리 끝), 일어섰으면 false (보통 조작으로 이어감)
+func _update_slide(dir: float, has_input: bool) -> bool:
+	var can_stand: bool = _can_stand()
+	if _slide_time > 0.0:
+		_slide_time = maxf(_slide_time - get_physics_process_delta_time(), 0.0)
+		# 머리 위가 비어 있으면 점프로 슬라이드를 끊고 바로 뛸 수 있다
+		if can_stand and _jump_buffer > 0.0:
+			_set_crouch(false)
+			return false
+		var k: float = _slide_time / SLIDE_DURATION
+		velocity.x = float(_slide_dir) * lerpf(CRAWL_SPEED, SLIDE_SPEED, k)
+	else:
+		if can_stand:
+			_set_crouch(false)
+			return false
+		# 낮은 통로 안: 일어설 수 없으니 기어간다. 회피를 다시 누르면 또 미끄러진다
+		velocity.x = dir * CRAWL_SPEED
+		if dir != 0.0:
+			facing = 1 if dir > 0.0 else -1
+		if has_input and Input.is_action_just_pressed(_act_dodge):
+			_start_slide(dir)
+	move_and_slide()
+	return true
+
+
+func _set_crouch(on: bool) -> void:
+	_crouched = on
+	if not on:
+		_slide_time = 0.0
+	if _body_rect != null:
+		_body_rect.size = Vector2(24.0, 24.0) if on else Vector2(24.0, 56.0)
+		_body_shape.position = Vector2(0.0, 16.0) if on else Vector2.ZERO
+	queue_redraw()
+
+
+# 일어설 자리(서 있는 몸 크기)가 비어 있는지
+func _can_stand() -> bool:
+	if not is_inside_tree():
+		return true
+	var shape := RectangleShape2D.new()
+	shape.size = Vector2(22.0, 52.0)
+	var q := PhysicsShapeQueryParameters2D.new()
+	q.shape = shape
+	q.collision_mask = 1
+	q.transform = Transform2D(0.0, global_position + Vector2(0.0, -1.0))
+	return get_world_2d().direct_space_state.intersect_shape(q, 1).is_empty()
 
 
 # 그림자 장막(Z): 대시 중이거나 이미 장막 안에 들어와 있으면 통과, 아니면 벽처럼 막힌다
@@ -1533,6 +1624,10 @@ func unlock_ability(id: String) -> String:
 			return "Ability acquired: SEAL BREAK  (purple seals open)"
 		"key":
 			return "Ability acquired: PRISON KEY  (locked doors open)"
+		"wall_climb":
+			return "Ability acquired: WALL CLIMB  (cling to walls, press Jump to kick off and climb)"
+		"slide":
+			return "Ability acquired: SLIDE  (S + Shift on the ground: slide into low tunnels)"
 	return "Ability acquired: %s" % id
 
 
@@ -1546,6 +1641,8 @@ func wants_switch() -> bool:
 
 # ---------------------------------------------------------------- 피격 / 쓰러짐 / 부활
 func hurt_rect() -> Rect2:
+	if _crouched:
+		return Rect2(global_position + Vector2(-12, 4), Vector2(24, 24))   # 엎드리면 맞는 범위도 낮아진다
 	return Rect2(global_position - Vector2(12, 28), Vector2(24, 56))
 
 
@@ -1697,7 +1794,13 @@ func _update_sprite(delta: float) -> void:
 		return
 	var row := 0
 	var col := 0
-	if dodge_time > 0.0:
+	# 엎드린 동안은 구르기 그림을 납작하게 눌러서 쓴다 (발밑 위치는 그대로)
+	_spr.scale.y = 1.3 if _crouched else 2.0
+	_spr.position.y = 10.0 if _crouched else 0.0
+	if _crouched:
+		row = 5
+		col = int(_anim_t * 16.0) % 4 if absf(velocity.x) > 20.0 else 0
+	elif dodge_time > 0.0:
 		row = 5
 		col = int(_anim_t * 16.0) % 4
 	elif stun > 0.0:

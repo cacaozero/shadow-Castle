@@ -171,6 +171,10 @@ func _parse() -> void:
 					pickup_spawns.append({"kind": "ability", "id": "dash", "pos": center, "key": "%s:D" % room_id})
 				"J":
 					pickup_spawns.append({"kind": "ability", "id": "double_jump", "pos": center, "key": "%s:J" % room_id})
+				"U":
+					pickup_spawns.append({"kind": "ability", "id": "wall_climb", "pos": center, "key": "%s:U" % room_id})
+				"V":
+					pickup_spawns.append({"kind": "ability", "id": "slide", "pos": center, "key": "%s:V" % room_id})
 				"H":
 					pickup_spawns.append({"kind": "shard", "id": "shard", "pos": Vector2(center.x, center.y + 4.0),
 						"key": "%s:H%d" % [room_id, _shard_count]})
@@ -833,6 +837,7 @@ const FX_PIXEL := 2.0   # 시트 1픽셀을 화면 2픽셀로 키운다 (도트�
 const FX_SHEETS := {
 	"blink": [112, 108, 7, 42, 30, false, 56, 94],  # pickups/collect-burst
 	"boss_death": [280, 248, 9, 77, 20, false, 140, 206],  # shadow/dark-explosion
+	"dust_kick": [96, 48, 4, 24, 30, false, 24, 40],  # impacts/dust-kick (벽 차기, 슬라이드 먼지)
 	"enemy_death": [112, 92, 7, 49, 30, false, 56, 80],  # spawn/poof
 	"heal_aoe": [256, 136, 6, 59, 20, false, 128, 104],  # holy/heal-aoe
 	"hit_spark": [136, 80, 4, 16, 30, false, 44, 64],  # impacts/hit-spark
