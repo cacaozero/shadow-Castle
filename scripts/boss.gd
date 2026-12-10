@@ -49,6 +49,14 @@ const COOLDOWN_MULT := 0.7      # 기술 재사용 대기 배율 (작을수록 �
 const RECOVER_MULT := [0.7, 0.5, 0.4]   # 페이즈별 공격 후 빈틈 배율
 const PHASE_TEMPO := 0.14       # 페이즈가 오를 때마다 빨라지는 비율
 const CHAIN_CHANCE := [0.2, 0.45, 0.6] # 페이즈별로 공격 직후 바로 다음 기술을 쓸 확률
+# 강화 난이도: 첫 보스(EASY_BOSSES)를 뺀 모든 보스에 곱해진다 (새 보스도 자동으로 포함)
+const EASY_BOSSES := ["knight"]
+const HARD_HP := 1.3            # 체력 배율
+const HARD_DMG := 1.25          # 공격력 배율
+const HARD_TEMPO := 1.1         # 움직임·패턴 속도 배율
+const HARD_COOLDOWN := 0.85     # 기술 재사용 대기 배율 (작을수록 자주 쓴다)
+const HARD_RECOVER := 0.8       # 공격 후 빈틈 배율
+const HARD_CHAIN := 0.1         # 연속 공격 확률에 더하는 값
 # 보스 연출
 const INTRO_TIME := 2.4         # 등장 연출(이름 컷인) 동안 가만히 있는 시간 (실제 초)
 const RAGE_TIME := 1.3          # 2페이즈 돌입 포효 시간 (실제 초). 이 동안은 피해를 받지 않는다
@@ -112,6 +120,7 @@ var hp: int = 320
 var tempo: float = 1.4
 var walk_speed: float = 90.0
 var dmg_mult: float = 1.0
+var hard: bool = false   # 강화 난이도 보스인지 (EASY_BOSSES가 아니면 true)
 var body_size: Vector2 = BASE_SIZE
 var phase: int = 1
 var state: String = "sleep"   # sleep, intro, idle, windup, active, recover, rage(페이즈 전환 포효), dead
@@ -147,11 +156,12 @@ var _status_fx: Dictionary = {}  # 상태 이상 이펙트 노드
 
 func _ready() -> void:
 	cfg = BOSSES[boss_id]
-	max_hp = int(round(float(cfg["hp"]) * HP_MULT * hp_scale))
+	hard = not (boss_id in EASY_BOSSES)
+	max_hp = int(round(float(cfg["hp"]) * HP_MULT * hp_scale * (HARD_HP if hard else 1.0)))
 	hp = max_hp
-	tempo = cfg["tempo"]
+	tempo = float(cfg["tempo"]) * (HARD_TEMPO if hard else 1.0)
 	walk_speed = cfg["walk"]
-	dmg_mult = cfg["dmg"]
+	dmg_mult = float(cfg["dmg"]) * (HARD_DMG if hard else 1.0)
 	skill_list = (cfg["skills"] as Array).duplicate()
 	skill_list.append(["nova", 2])   # 2페이즈 공용 패턴
 	body_size = BASE_SIZE * float(cfg["scale"])
@@ -547,13 +557,18 @@ func _to_idle() -> void:
 
 
 func state_time_chain_roll() -> bool:
-	return randf() < float(CHAIN_CHANCE[clampi(phase - 1, 0, CHAIN_CHANCE.size() - 1)])
+	var chance: float = float(CHAIN_CHANCE[clampi(phase - 1, 0, CHAIN_CHANCE.size() - 1)])
+	if hard:
+		chance += HARD_CHAIN
+	return randf() < chance
 
 
 func _to_recover(t: float) -> void:
 	state = "recover"
 	state_time = 0.0
 	_recover_time = t * float(RECOVER_MULT[clampi(phase - 1, 0, RECOVER_MULT.size() - 1)])
+	if hard:
+		_recover_time *= HARD_RECOVER
 	stance = false
 
 
@@ -722,7 +737,7 @@ func _start_skill(skill_name: String) -> void:
 	state_time = 0.0
 	_hit_done = false
 	stance = false
-	cooldowns[skill_name] = float(SKILL_DEFS[skill_name]["cooldown"]) * COOLDOWN_MULT
+	cooldowns[skill_name] = float(SKILL_DEFS[skill_name]["cooldown"]) * COOLDOWN_MULT * (HARD_COOLDOWN if hard else 1.0)
 	if skill_name == "pillar":
 		_pillar_xs = []
 		for pl in get_tree().get_nodes_in_group("players"):
@@ -1064,7 +1079,7 @@ func take_damage(amount: int, _knock: Vector2) -> void:
 	if new_phase > phase:
 		phase = new_phase
 		flash = 0.4
-		tempo = float(cfg["tempo"]) * (1.0 + PHASE_TEMPO * float(phase - 1))   # 분노: 더 빨라진다
+		tempo = float(cfg["tempo"]) * (HARD_TEMPO if hard else 1.0) * (1.0 + PHASE_TEMPO * float(phase - 1))   # 분노: 더 빨라진다
 		if hp > 0:
 			_enter_rage()
 
