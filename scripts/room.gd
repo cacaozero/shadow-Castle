@@ -1157,6 +1157,17 @@ const FX_DIR := "res://assets/fx/"
 const FX_PIXEL := 2.0   # 시트 1픽셀을 화면 2픽셀로 키운다 (도트가 고르게 보이도록 정수 배율)
 # [칸 너비, 칸 높이, 열 수, 프레임 수, fps, 반복, 기준점 x, 기준점 y]  기준점 = 이펙트의 발밑(원점)
 const FX_SHEETS := {
+	"item_potion": [56, 72, 10, 72, 30, true, 28, 64],  # pickups/potion 붉은 색 (회복 물약)
+	"item_hi_potion": [56, 72, 10, 72, 30, true, 28, 64],  # pickups/potion 분홍 (고급 회복 물약)
+	"item_ether": [56, 72, 10, 72, 30, true, 28, 64],  # pickups/potion 푸른 색 (마나 물약)
+	"item_antidote": [56, 72, 10, 72, 30, true, 28, 64],  # pickups/potion 초록 (해독제)
+	"item_elixir": [56, 72, 10, 72, 30, true, 28, 64],  # pickups/potion 금빛 (부활의 영약)
+	"vessel_hp": [64, 64, 9, 72, 30, true, 32, 56],  # pickups/gem-spin 붉은 보석 (생명의 결정)
+	"vessel_mp": [64, 64, 9, 72, 30, true, 32, 56],  # pickups/gem-spin 보랏빛 (마나의 결정)
+	"use_hp": [80, 104, 9, 58, 30, false, 40, 92],  # holy/heal 붉은 빛 (체력 물약을 마실 때)
+	"use_mp": [80, 104, 9, 58, 30, false, 40, 92],  # holy/heal 푸른 빛 (마나 물약)
+	"use_cure": [80, 104, 9, 58, 30, false, 40, 92],  # holy/heal 초록 빛 (해독제)
+	"revive": [192, 160, 11, 145, 45, false, 96, 140],  # holy/resurrection (부활의 영약, 조금 빠르게)
 	"blink": [112, 108, 7, 42, 30, false, 56, 94],  # pickups/collect-burst
 	"boss_death": [280, 248, 9, 77, 20, false, 140, 206],  # shadow/dark-explosion
 	"boss_intro": [208, 150, 10, 115, 30, false, 104, 122],  # spawn/spawn-portal (보스 등장 균열)
@@ -1183,17 +1194,6 @@ const FX_SHEETS := {
 	"title_torch": [72, 120, 9, 40, 20, true, 36, 94],  # fire/torch (타이틀 횃불)
 	"end_firework": [240, 248, 9, 73, 20, false, 120, 100],  # explosions/firework-burst (엔딩 불꽃놀이)
 	"wall_crumble": [224, 112, 7, 51, 30, false, 68, 90],  # ice/ice-shatter (돌 색, 부서지는 순간부터)
-	"item_potion": [56, 72, 10, 72, 30, true, 28, 64],  # pickups/potion 붉은 색 (회복 물약)
-	"item_hi_potion": [56, 72, 10, 72, 30, true, 28, 64],  # pickups/potion 분홍 (고급 회복 물약)
-	"item_ether": [56, 72, 10, 72, 30, true, 28, 64],  # pickups/potion 푸른 색 (마나 물약)
-	"item_antidote": [56, 72, 10, 72, 30, true, 28, 64],  # pickups/potion 초록 (해독제)
-	"item_elixir": [56, 72, 10, 72, 30, true, 28, 64],  # pickups/potion 금빛 (부활의 영약)
-	"vessel_hp": [64, 64, 9, 72, 30, true, 32, 56],  # pickups/gem-spin 붉은 보석 (생명의 결정)
-	"vessel_mp": [64, 64, 9, 72, 30, true, 32, 56],  # pickups/gem-spin 보랏빛 (마나의 결정)
-	"use_hp": [80, 104, 9, 58, 30, false, 40, 92],  # holy/heal 붉은 빛 (체력 물약을 마실 때)
-	"use_mp": [80, 104, 9, 58, 30, false, 40, 92],  # holy/heal 푸른 빛 (마나 물약)
-	"use_cure": [80, 104, 9, 58, 30, false, 40, 92],  # holy/heal 초록 빛 (해독제)
-	"revive": [192, 160, 11, 145, 45, false, 96, 140],  # holy/resurrection (부활의 영약, 조금 빠르게)
 }
 # 효과 중심이 기준점보다 얼마나 위에 있는지 (시트 픽셀). 맞은 자리 한가운데에 띄울 때 쓴다
 const FX_CENTER_UP := {"boss_rage": 30.0, "hit_spark": 20.0, "blink": 30.0, "pickup": 30.0, "enemy_death": 17.0, "parry": 30.0}

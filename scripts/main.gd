@@ -1901,14 +1901,9 @@ func _update_res_hud() -> void:
 	var parts := PackedStringArray()
 	parts.append("Hearts %d" % PlayerScript.HEARTS)
 	parts.append("Gold %d" % gold)
-	for p in _actives():
-		var sid: String = PlayerScript.sub_of(String(p.char_id))
-		var sname := "-"
-		if sid != "":
-			var sw: Dictionary = PlayerScript.SUBWEAPONS[sid]
-			sname = "%s (%d)" % [String(sw["label"]), int(sw["hearts"])]
-		parts.append("P%d Sub: %s" % [p.player_id, sname])
-		var sel: String = String(p.pouch_sel)
+	# 물약: 플레이어별로 고른 것과 개수, 부활의 영약 개수
+	for pp in _actives():
+		var sel: String = String(pp.pouch_sel)
 		if PlayerScript.pouch_count(sel) <= 0:
 			sel = ""
 			for cid in PlayerScript.POUCH_ORDER:
@@ -1916,11 +1911,18 @@ func _update_res_hud() -> void:
 					sel = String(cid)
 					break
 		if sel == "":
-			parts.append("P%d 물약 -" % p.player_id)
+			parts.append("P%d 물약 -" % pp.player_id)
 		else:
-			parts.append("P%d %s x%d" % [p.player_id, String(PlayerScript.CONSUMABLES[sel]["name"]), PlayerScript.pouch_count(sel)])
+			parts.append("P%d %s x%d" % [pp.player_id, String(PlayerScript.CONSUMABLES[sel]["name"]), PlayerScript.pouch_count(sel)])
 	if PlayerScript.pouch_count("elixir") > 0:
 		parts.append("영약 x%d" % PlayerScript.pouch_count("elixir"))
+	for p in _actives():
+		var sid: String = PlayerScript.sub_of(String(p.char_id))
+		var sname := "-"
+		if sid != "":
+			var sw: Dictionary = PlayerScript.SUBWEAPONS[sid]
+			sname = "%s (%d)" % [String(sw["label"]), int(sw["hearts"])]
+		parts.append("P%d Sub: %s" % [p.player_id, sname])
 	var t: String = "    ".join(parts)
 	if t != _res_text:
 		_res_text = t
