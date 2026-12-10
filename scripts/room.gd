@@ -1904,6 +1904,18 @@ const FX_SHEETS := {
 	"shield_block": [148, 104, 5, 34, 30, false, 40, 88],  # impacts/shield-block (쇳빛, 방패병이 막을 때)
 	"dread_slam": [288, 208, 9, 97, 30, false, 144, 164],  # impacts/ground-slam (그림자 색, 흑기사 내려찍기)
 	"dread_flame": [104, 112, 9, 72, 30, true, 52, 102],  # shadow/shadow-flames (흑기사 충격파 불길)
+	# 근접 공격 (melee/*). 기준점은 공격하는 쪽 발밑, 오른쪽을 본다
+	"slash": [136, 104, 8, 24, 40, false, 44, 92],  # melee/sword-slash (기본 베기, 강철 푸른빛)
+	"slash_gold": [136, 104, 8, 24, 40, false, 44, 92],  # melee/sword-slash 금빛 (콤보 마무리)
+	"slash_ember": [136, 104, 8, 24, 36, false, 44, 92],  # melee/sword-slash 불씨 색 (보르크의 묵직한 베기)
+	"slash_up": [136, 104, 8, 24, 40, false, 44, 12],  # melee/sword-slash 위아래 뒤집음 (올려베기)
+	"slash_blood": [136, 104, 8, 24, 36, false, 44, 92],  # melee/sword-slash 핏빛 (적의 베기)
+	"slash_shadow": [136, 104, 8, 24, 36, false, 44, 92],  # melee/sword-slash 어둠 보라 (보스의 베기)
+	"thrust": [196, 76, 8, 24, 40, false, 34, 62],  # melee/thrust (돌진 찌르기)
+	"thrust_blood": [196, 76, 8, 24, 36, false, 34, 62],  # melee/thrust 핏빛 (보스 돌진 베기)
+	"claw": [128, 96, 8, 28, 36, false, 36, 84],  # melee/claw-swipe (구울·가고일 같은 짐승의 할퀴기)
+	"smash": [208, 112, 8, 57, 30, false, 80, 92],  # melee/hammer-smash 내려치는 순간부터 (내려찍기 착지)
+	"smash_dark": [208, 112, 8, 57, 30, false, 80, 92],  # melee/hammer-smash 어둠 보라 (보스 내려찍기/도약 착지)
 }
 # 효과 중심이 기준점보다 얼마나 위에 있는지 (시트 픽셀). 맞은 자리 한가운데에 띄울 때 쓴다
 const FX_CENTER_UP := {"boss_rage": 30.0, "hit_spark": 20.0, "blink": 30.0, "pickup": 30.0, "enemy_death": 17.0, "parry": 30.0}
