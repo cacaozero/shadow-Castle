@@ -38,14 +38,21 @@
 - 공중 올려베기 점프는 체공 한 번에 한 번, 절반 힘(AIR_HOP_MULT). 올려베기 연타로 높이를 올리지 못하게
 - 콤보 중 방향 전환: 타격 구간 이후 방향키 + 공격 입력 시 회전 (`_buffered_face`, `can_turn`)
 
+## 하트·골드·장식
+- 서브웨폰 4종 `player.gd SUBWEAPONS`: dagger(1하트), axe(1, 포물선·관통·벽 통과), holy_water(2, 깨지면 푸른 불길 HolyFire), cross(3, 부메랑). 캐릭터마다 하나(`PlayerScript.SUBS`), 하트는 파티 공용(`PlayerScript.HEARTS`, 최대 99, 시작 5)
+- 골드: main.gd `gold`, `add_gold(n)` (상점은 음수로 깎음), 세이브 키 gold/hearts/subs
+- 부술 수 있는 장식(torch/candle/barrel/crate): room.gd `_place_props`가 지도 수정 없이 방 이름 시드로 자동 배치(보스방 제외), `Prop` 내부 클래스, 그룹 "props", 어떤 공격으로도 부서짐, `prop_broken` 신호 → main `_on_prop_broken`이 드롭. 방에 다시 들어오면 되살아남
+- 서브웨폰 고정 위치 `room.gd SUB_ROOMS` (tut2 단검, hall1 도끼, cata1 성수, clock1 십자가): 첫 장식이 금빛 횃불, 한 번 주우면 "방:sub" 키로 기억. 그 밖에 장식에서 4% 확률
+- 드롭: main `_spawn_drop`(튀어 올라 바닥에 내려앉음, 12초 뒤 사라짐), 적 처치/장식/상자/보스. 이펙트 시트(pixelfx): torch, candle, heart, coin, obj_break, holy_flame
+
 ## 조작
-- P1: A/D 이동, Space 점프, J 공격, K 원거리, Shift 회피, E 상호작용, Q 전환, W/S, I 인벤토리
-- P2: 방향키, Ctrl, `.`, `,`, `/`, Enter, `]`, `[` 인벤토리
-- 패드: A 점프, X 공격, Y 특수, B 회피, RB 상호작용, LB 전환, R3 인벤토리, Start 지도
+- P1: A/D 이동, Space 점프, J 공격, K 원거리(MP), L 서브웨폰(하트), Shift 회피, E 상호작용, Q 전환, W/S, I 인벤토리
+- P2: 방향키, Ctrl, `.`, `,`, `;` 서브웨폰, `/`, Enter, `]`, `[` 인벤토리
+- 패드: A 점프, X 공격, Y 특수, RT 서브웨폰, B 회피, RB 상호작용, LB 전환, R3 인벤토리, Start 지도
 - M 지도, Tab 상태창, F9 두 번 새 게임(세이브 삭제). 인벤토리: Q/E 캐릭터, Enter/J/A 착용, X/Del 버리기(두 번), T/Y 정렬
 
 ## 미완료 / 다음 후보
-- HEART/서브웨폰 미구현
+- 하트/서브웨폰/부술 수 있는 장식: 구현됨 (아래 "하트·골드·장식" 참고). 원거리 K는 MP, 서브웨폰은 하트
 - 파일 세이브: `user://savegame.json` (main.gd `_write_save_file`/`_read_save_file`), 세이브 지점에서 저장, 시작 시 자동 이어하기, F9 두 번 = 새 게임. 타이틀 화면 없음
 - 도트 스프라이트: `tools/make_sprites.py`(PIL)로 `assets/sprites/player_<id>.png`(6열x7행), `enemy_<variant>.png`(4열x4행, 48x48), `boss_<id>.png`(4열x4행 서기/걷기/예고/공격, 96x96, 2배x보스 scale) 생성. 오른쪽 보기+flip_h. player.gd/enemy.gd/boss.gd `_update_sprite`, 시트 없으면 옛 `_draw` 도형. 플레이어 4, 적 21, 보스 8 모두 있음
 - 온라인 코옵 미구현
