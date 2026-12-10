@@ -15,7 +15,7 @@
 - 사용자 설명은 한국어, 요청 하나씩 구현 후 간단히 보고
 
 ## 구조
-- `scripts/rooms_data.gd`: 방 데이터 45개. 문자열 지도(48x22, 보스방 40폭). 문자: `#` 벽 `.` 빈칸 `P` 시작 `l/r` 가장자리 도착 `S` 저장 `W` 워프 `E/e/a` 적 `B` 보스 `g/G` 문 `M` 봉인 `L` 잠금 `b` 부서지는 벽 `C` 상자 `H` 조각 `D/J` 오브 `U/V` 벽 타기/슬라이드 오브 `1`–`9` 문 `=` 얇은 발판 `-` 난간 발판 `/` `\` 계단(지도 문자열에서는 `\\`) `f` 가짜 벽 `T` 숨겨진 상자(`secrets` 목록) `Z` 그림자 장막(대시로만 통과)
+- `scripts/rooms_data.gd`: 방 데이터 45개. 문자열 지도(48x22, 보스방 40폭). 문자: `#` 벽 `.` 빈칸 `P` 시작 `l/r` 가장자리 도착 `S` 저장 `W` 워프 `E/e/a` 적 `B` 보스 `g/G` 문 `M` 봉인 `L` 잠금 `b` 부서지는 벽 `C` 상자 `H` 조각 `D/J` 오브 `U/V` 벽 타기/슬라이드 오브 `1`–`9` 문 `=` 얇은 발판 `-` 난간 발판 `/` `\` 계단(지도 문자열에서는 `\\`) `f` 가짜 벽 `T` 숨겨진 상자(`secrets` 목록) `Z` 그림자 장막(대시로만 통과) `^` 가시 `K` 떨어지는 천장 `m`+`_` 움직이는 가로 발판과 길 `k`+`:` 움직이는 세로 발판과 길 `~` 독 늪
   - 방 키: name, kind("hub"), zone, enemy, boss, unlock, pos, exits, doors, chests, secrets, hints, intro, outro, map
   - 월드는 뱀 모양 행 배치. 시작: room1(0,0) → tut1 → tut2 → rest0(허브) → tut3 → boss1(5,0)
 - `scripts/room.gd`: 방 그리기/충돌/안내문(`hints`)
@@ -55,6 +55,12 @@
 - 얻는 곳: 상점 맨 위("use:" 번호, 주머니로 들어감), 적 처치 5%(`POTION_DROP_CHANCE`), 장식 3%, `_roll_potion`. 주머니가 가득이면 그 자리에서 마시거나 골드로
 - 생명/마나의 결정 `MAX_UP`(hp_up +20, mp_up +10, 파티 공용 `MAX_UPS`, `stats_for`에 더함). 지도 `secrets`/`chests` 목록에 "hp_up"/"mp_up"을 적으면 상자 대신 떠 있는 결정(room.gd `_chest_kind`, Pickup kind "maxup"). 지금: hp_up tut1·tut2·hall2·wall2, mp_up rest1·cata1·loop0a
 - 세이브 키 "pouch", "max_ups". 이펙트(pixelfx): item_* 물약 5색(pickups/potion), vessel_hp/mp(pickups/gem-spin), use_hp/mp/cure(holy/heal), revive(holy/resurrection)
+## 함정 (room.gd `_build_traps` 구역, `TrapNode`/`TrapPlatform` 내부 클래스)
+- `^` 가시: 바닥 위 칸. 닿으면 SPIKE_DMG+구역xSPIKE_DMG_ZONE 피해(방어력 무시, `_hazard_hit`)와 위로 튕김. 회피·무적 중엔 안 맞음
+- `K` 떨어지는 천장: 천장 바로 아래, 가로로 이어진 K가 한 덩어리. 아래에 오면 흔들림(CRUSH_SHAKE) → 낙하 → 바닥 쿵(pixelfx `crusher_dust`, 화면 흔들림) → 다시 올라감. 비고체, 떨어지는 동안만 피해
+- `m` + `_`: 같은 줄 `_` 끝까지 왕복하는 가로 발판. `k` + `:`: 발판 맨 왼쪽 칸 기둥의 `:` 끝까지 왕복하는 세로 발판. AnimatableBody2D, 얇은 발판과 같은 층 8(S+점프로 내려감)
+- `~` 독 늪: 바닥 줄(`#`)을 한 칸 파서 넣음. 발이 잠기면 player.gd `touch_swamp` → 느려짐(SWAMP_SLOW 0.5, 점프 0.8), 0.5초마다 2 피해(`hazard_dot`, 경직 없음). 거품 pixelfx `swamp_bubble`. 상태 이상(독)이 생기면 그쪽으로 바꿀 자리
+- 배치: tut3·loop1a·pris1·pris2·wall1·throne1 가시, clock1·wall1·throne1 떨어지는 천장, clock2 가로 발판(가시 구덩이 위), clock1 세로 발판(오른쪽 끝, 위 난간으로), cata2·loop5a·loop5b 독 늪
 
 ## 조작
 - P1: A/D 이동, Space 점프, J 공격, K 원거리(MP), L 서브웨폰(하트), R 물약 마시기, F 물약 고르기, Shift 회피, E 상호작용, Q 전환, W/S, I 인벤토리

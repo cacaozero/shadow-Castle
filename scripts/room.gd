@@ -127,6 +127,7 @@ func _ready() -> void:
 	_build_breakables()
 	_cover_secret_pockets()
 	_place_props()
+	_build_traps()   # 함정: 가시 ^, 떨어지는 천장 K, 움직이는 발판 m/k, 독 늪 ~
 	set_ability_gates(abilities)
 	queue_redraw()
 
@@ -919,6 +920,459 @@ class Prop extends Node2D:
 				draw_colored_polygon(PackedVector2Array([Vector2(-3.0, -22.0), Vector2(3.0, -22.0), Vector2(f2 * 0.4, -32.0 - f2)]), Color(1.0, 0.7, 0.25))
 
 
+# ================================================================ 함정
+# 지도 문자
+#   ^  가시: 바닥 위 칸에 둔다. 밟으면 피해를 받고 튕겨 오른다 (방어력 무시)
+#   K  떨어지는 천장: 천장(벽) 바로 아래에 둔다. 가로로 이어진 K가 한 덩어리. 아래에 사람이 오면 흔들리다가 떨어진다
+#   m  움직이는 가로 발판 + _ 가로 길: 같은 줄에서 이어진 _ 끝에서 끝까지 왕복한다
+#   k  움직이는 세로 발판 + : 세로 길: 발판 맨 왼쪽 칸의 위아래로 이어진 : 끝에서 끝까지 왕복한다
+#   ~  독 늪: 바닥을 한 칸 파서 넣는다. 들어가면 느려지고 조금씩 피해 (방어력 무시)
+const SPIKE_DMG := 8            # 가시 피해 = SPIKE_DMG + 구역 x SPIKE_DMG_ZONE
+const SPIKE_DMG_ZONE := 3
+const CRUSH_DMG := 14           # 떨어지는 천장 피해 = CRUSH_DMG + 구역 x CRUSH_DMG_ZONE
+const CRUSH_DMG_ZONE := 4
+const SWAMP_DMG := 2            # 독 늪 피해 (SWAMP_TICK 초마다). 상태 이상(독)이 생기면 그쪽으로 바꿀 자리
+const SWAMP_TICK := 0.5
+const PLAT_SPEED := 80.0        # 움직이는 발판 속도 (px/초)
+const PLAT_WAIT := 0.6          # 발판이 끝에서 멈추는 시간
+const CRUSH_SHAKE := 0.45       # 떨어지기 전에 흔들리는 시간 (피할 틈)
+const CRUSH_GRAVITY := 2600.0
+const CRUSH_MAX_FALL := 1100.0
+const CRUSH_HOLD := 0.9         # 바닥에 닿은 뒤 머무는 시간
+const CRUSH_RISE := 110.0       # 다시 올라가는 속도 (px/초)
+const CRUSH_REST := 0.8         # 다 올라간 뒤 다시 떨어질 수 있을 때까지
+const TRAP_SOLID := ["#", "=", "-", "b", "f", "/", "\\", "M", "L", "g", "G"]
+
+var spike_tiles: Array = []      # 가시 칸 Vector2i
+var swamp_tiles: Dictionary = {} # 독 늪 칸 Vector2i -> true
+
+
+func _build_traps() -> void:
+	for r in range(map.size()):
+		var line: String = map[r]
+		var c := 0
+		while c < line.length():
+			var ch: String = line[c]
+			if ch == "K" or ch == "m" or ch == "k":
+				var start := c
+				while c < line.length() and line[c] == ch:
+					c += 1
+				_make_trap(ch, r, start, c - 1)
+				continue
+			if ch == "^":
+				spike_tiles.append(Vector2i(c, r))
+			elif ch == "~":
+				swamp_tiles[Vector2i(c, r)] = true
+			c += 1
+	if spike_tiles.is_empty() and swamp_tiles.is_empty():
+		return
+	var ground := TrapNode.new()
+	ground.room = self
+	ground.kind = "ground"
+	add_child(ground)
+	if swamp_tiles.is_empty():
+		return
+	# 늪 겉면은 캐릭터 앞에 그린다 (발이 늪에 잠겨 보이게)
+	var front := TrapNode.new()
+	front.room = self
+	front.kind = "swamp_front"
+	front.z_index = 3
+	add_child(front)
+	# 거품과 김 (pixelfx nature/toxic-puddle). 늪 겉면 두 칸마다 하나
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash(room_id + ":swamp")
+	var n := 0
+	for t in swamp_tiles:
+		var tv: Vector2i = t
+		if swamp_tiles.has(tv + Vector2i(0, -1)):
+			continue
+		n += 1
+		if n % 2 == 0:
+			continue
+		var spr: AnimatedSprite2D = fx_make("swamp_bubble", rng.randf() < 0.5, 0.5)
+		if spr == null:
+			break
+		spr.position = Vector2(tv.x * TILE + TILE, tv.y * TILE + 8.0)
+		spr.modulate.a = 0.85
+		front.add_child(spr)
+		spr.play()
+		spr.frame = rng.randi_range(0, 119)
+
+
+func _trap_floor_below(r: int, c0: int, c1: int) -> int:
+	var best: int = map.size()
+	for c in range(c0, c1 + 1):
+		var rr: int = r + 1
+		while rr < map.size() and not TRAP_SOLID.has(_map_ch(rr, c)):
+			rr += 1
+		best = mini(best, rr)
+	return best
+
+
+func _make_trap(ch: String, r: int, c0: int, c1: int) -> void:
+	var w: float = float((c1 - c0 + 1) * TILE)
+	if ch == "K":
+		var cr := TrapNode.new()
+		cr.room = self
+		cr.kind = "crusher"
+		cr.position = Vector2(c0 * TILE, r * TILE)
+		var floor_r: int = _trap_floor_below(r, c0, c1)
+		cr.d = {"w": w, "drop": float((floor_r - r - 1) * TILE), "y": 0.0, "v": 0.0, "state": "idle", "t": CRUSH_REST}
+		add_child(cr)
+		return
+	var line: String = map[r]
+	var p0 := Vector2(c0 * TILE, r * TILE)
+	var p1 := p0
+	if ch == "m":
+		var a: int = c0
+		while a - 1 >= 0 and line[a - 1] == "_":
+			a -= 1
+		var b: int = c1
+		while b + 1 < line.length() and line[b + 1] == "_":
+			b += 1
+		p0 = Vector2(a * TILE, r * TILE)
+		p1 = Vector2((b + 1) * TILE - w, r * TILE)
+	else:
+		var top: int = r
+		while top - 1 >= 0 and _map_ch(top - 1, c0) == ":":
+			top -= 1
+		var bot: int = r
+		while bot + 1 < map.size() and _map_ch(bot + 1, c0) == ":":
+			bot += 1
+		p0 = Vector2(c0 * TILE, top * TILE)
+		p1 = Vector2(c0 * TILE, bot * TILE)
+	# 길(레일)
+	var track := TrapNode.new()
+	track.room = self
+	track.kind = "track"
+	track.d = {"a": p0 + Vector2(w * 0.5, 6.0), "b": p1 + Vector2(w * 0.5, 6.0), "w": w, "h": ch == "m"}
+	add_child(track)
+	# 발판 몸체: 얇은 발판과 같은 한쪽 방향 충돌 (S+점프로 내려갈 수 있다)
+	var body := TrapPlatform.new()
+	body.room = self
+	body.w = w
+	body.p0 = p0
+	body.p1 = p1
+	body.speed = PLAT_SPEED
+	body.wait_time = PLAT_WAIT
+	body.start_pos = Vector2(c0 * TILE, r * TILE)
+	body.collision_layer = PLATFORM_LAYER
+	body.collision_mask = 0
+	body.sync_to_physics = true
+	var shape := CollisionShape2D.new()
+	var box := RectangleShape2D.new()
+	box.size = Vector2(w, PLATFORM_THICK)
+	shape.shape = box
+	shape.position = Vector2(w * 0.5, PLATFORM_THICK * 0.5)
+	shape.one_way_collision = true
+	shape.one_way_collision_margin = 8.0
+	body.add_child(shape)
+	add_child(body)
+
+
+# 함정 노드가 매 물리 프레임 부른다
+func _trap_step(n, delta: float) -> void:
+	match String(n.kind):
+		"ground":
+			_check_ground_traps()
+			if not swamp_tiles.is_empty():
+				n.d["t"] = float(n.d.get("t", 0.0)) + delta
+		"swamp_front":
+			n.d["t"] = float(n.d.get("t", 0.0)) + delta
+			n.queue_redraw()
+		"crusher":
+			_crusher_step(n, delta)
+
+
+# 가시와 독 늪: 플레이어의 몸이 닿았는지
+func _check_ground_traps() -> void:
+	for p in get_tree().get_nodes_in_group("players"):
+		if bool(p.is_down):
+			continue
+		var hr: Rect2 = p.hurt_rect()
+		var lr := Rect2(to_local(hr.position), hr.size)
+		for t in spike_tiles:
+			var tv: Vector2i = t
+			var sr := Rect2(tv.x * TILE + 4.0, tv.y * TILE + 18.0, TILE - 8.0, TILE - 18.0)
+			if lr.intersects(sr):
+				var dir: float = signf(lr.get_center().x - (tv.x * TILE + TILE / 2.0))
+				if dir == 0.0:
+					dir = -float(p.facing)
+				_hazard_hit(p, SPIKE_DMG + zone * SPIKE_DMG_ZONE, Vector2(dir * 200.0, -430.0))
+				break
+		if not swamp_tiles.is_empty():
+			var foot := Vector2(lr.get_center().x, lr.end.y - 6.0)
+			var ft := Vector2i(int(floor(foot.x / TILE)), int(floor(foot.y / TILE)))
+			if swamp_tiles.has(ft) and p.has_method("touch_swamp"):
+				p.touch_swamp(SWAMP_DMG, SWAMP_TICK)
+
+
+# 함정 피해: 방어력을 무시한다 (take_damage 가 빼는 만큼 미리 더해 준다). 무적·회피 중에는 안 맞는다
+func _hazard_hit(p, amount: int, knock: Vector2) -> void:
+	if float(p.invincible) > 0.0 or bool(p.is_down) or int(p.hp) <= 0:
+		return
+	var before: int = int(p.hp)
+	p.take_damage(amount + int(p.defense), knock)
+	if int(p.hp) < before:
+		fx_spawn_centered(self, "hit_spark", p.global_position, knock.x < 0.0, 0.6)
+
+
+func _crusher_step(n, delta: float) -> void:
+	var d: Dictionary = n.d
+	var st: String = String(d["state"])
+	d["t"] = float(d["t"]) + delta
+	var t: float = float(d["t"])
+	match st:
+		"idle":
+			if t >= CRUSH_REST and float(d["drop"]) > 0.0 and _crusher_sees_player(n):
+				d["state"] = "shake"
+				d["t"] = 0.0
+				sfx("wall_break", 0.55, -16.0)   # 덜컹, 사슬이 풀리는 소리
+		"shake":
+			if t >= CRUSH_SHAKE:
+				d["state"] = "fall"
+				d["t"] = 0.0
+				d["v"] = 0.0
+		"fall":
+			var v: float = minf(float(d["v"]) + CRUSH_GRAVITY * delta, CRUSH_MAX_FALL)
+			d["v"] = v
+			var y: float = float(d["y"]) + v * delta
+			if y >= float(d["drop"]):
+				y = float(d["drop"])
+				d["state"] = "down"
+				d["t"] = 0.0
+				d["y"] = y
+				_crusher_land(n)
+			d["y"] = y
+			_crusher_hurt(n)
+		"down":
+			if t >= CRUSH_HOLD:
+				d["state"] = "rise"
+				d["t"] = 0.0
+		"rise":
+			var y2: float = maxf(float(d["y"]) - CRUSH_RISE * delta, 0.0)
+			d["y"] = y2
+			if y2 <= 0.0:
+				d["state"] = "idle"
+				d["t"] = 0.0
+	if st != "idle" or String(d["state"]) != "idle":
+		n.queue_redraw()
+
+
+func _crusher_sees_player(n) -> bool:
+	var w: float = float(n.d["w"])
+	var top: float = n.position.y + TILE * 0.5
+	var bottom: float = n.position.y + TILE + float(n.d["drop"]) + 8.0
+	for p in get_tree().get_nodes_in_group("players"):
+		if bool(p.is_down):
+			continue
+		var lp: Vector2 = to_local(p.global_position)
+		if lp.x > n.position.x - 10.0 and lp.x < n.position.x + w + 10.0 and lp.y > top and lp.y < bottom:
+			return true
+	return false
+
+
+func _crusher_hurt(n) -> void:
+	var w: float = float(n.d["w"])
+	var block := Rect2(n.position.x + 3.0, n.position.y + float(n.d["y"]), w - 6.0, TILE)
+	var cx: float = n.position.x + w * 0.5
+	for p in get_tree().get_nodes_in_group("players"):
+		if bool(p.is_down):
+			continue
+		var hr: Rect2 = p.hurt_rect()
+		var lr := Rect2(to_local(hr.position), hr.size)
+		if lr.intersects(block):
+			var dir: float = 1.0 if lr.get_center().x >= cx else -1.0
+			_hazard_hit(p, CRUSH_DMG + zone * CRUSH_DMG_ZONE, Vector2(dir * 340.0, -180.0))
+
+
+func _crusher_land(n) -> void:
+	var w: float = float(n.d["w"])
+	var foot := Vector2(n.position.x + w * 0.5, n.position.y + TILE + float(n.d["drop"]))
+	fx_spawn_at(self, "crusher_dust", to_global(foot), false, clampf(w / 96.0, 0.4, 0.8))   # 쿵 먼지 (pixelfx impacts/heavy-landing)
+	# 가까이 있을 때만 크게 들리고 화면이 흔들린다
+	var near := false
+	for p in get_tree().get_nodes_in_group("players"):
+		if to_local(p.global_position).distance_to(foot) < 520.0:
+			near = true
+			break
+	sfx("wall_break", 0.6, -3.0 if near else -14.0)
+	if near and get_parent() != null and get_parent().has_method("_shake_camera"):
+		get_parent().call("_shake_camera", 4.0, 0.22)
+
+
+# ---------------------------------------------------------------- 함정 그리기
+func _trap_draw(n) -> void:
+	match String(n.kind):
+		"ground":
+			_draw_spikes(n)
+			for t in swamp_tiles:
+				var tv: Vector2i = t
+				n.draw_rect(Rect2(tv.x * TILE, tv.y * TILE, TILE, TILE), Color(0.05, 0.08, 0.04))
+		"swamp_front":
+			_draw_swamp_front(n)
+		"crusher":
+			_draw_crusher(n)
+		"track":
+			_draw_track(n)
+
+
+func _draw_spikes(n: CanvasItem) -> void:
+	var dark := Color(0.16, 0.15, 0.19)
+	var steel := Color(0.52, 0.52, 0.6)
+	var lit := Color(0.78, 0.78, 0.86)
+	for t in spike_tiles:
+		var tv: Vector2i = t
+		var x: float = float(tv.x * TILE)
+		var y: float = float(tv.y * TILE)
+		n.draw_rect(Rect2(x, y + 27.0, TILE, 5.0), dark)
+		for i in range(4):
+			var bx: float = x + float(i * 8)
+			# 왼쪽 면은 밝게, 오른쪽 면은 어둡게 (빛이 왼쪽 위에서)
+			n.draw_colored_polygon(PackedVector2Array([Vector2(bx, y + 28.0), Vector2(bx + 4.0, y + 14.0), Vector2(bx + 4.0, y + 28.0)]), lit)
+			n.draw_colored_polygon(PackedVector2Array([Vector2(bx + 4.0, y + 14.0), Vector2(bx + 8.0, y + 28.0), Vector2(bx + 4.0, y + 28.0)]), steel)
+			n.draw_rect(Rect2(bx + 3.0, y + 14.0, 2.0, 2.0), Color(0.62, 0.12, 0.12))   # 녹슨 핏자국 끝
+
+
+func _draw_swamp_front(n) -> void:
+	var t: float = float(n.d.get("t", 0.0))
+	var body := Color(0.22, 0.36, 0.08, 0.6)
+	var glow := Color(0.66, 0.86, 0.18, 0.9)
+	for s in swamp_tiles:
+		var tv: Vector2i = s
+		var x: float = float(tv.x * TILE)
+		var y: float = float(tv.y * TILE)
+		var top: bool = not swamp_tiles.has(tv + Vector2i(0, -1))
+		var y0: float = y + (6.0 if top else 0.0)
+		n.draw_rect(Rect2(x, y0, TILE, y + TILE - y0), body)
+		if top:
+			# 출렁이는 겉면: 4px 조각마다 높이를 조금씩 흔든다
+			for i in range(8):
+				var wy: float = round(1.5 * sin(t * 2.2 + float(tv.x * 8 + i) * 0.7))
+				n.draw_rect(Rect2(x + float(i * 4), y0 + wy, 4.0, 2.0), glow)
+
+
+func _draw_crusher(n) -> void:
+	var w: float = float(n.d["w"])
+	var y: float = float(n.d["y"])
+	var sx: float = 0.0
+	if String(n.d["state"]) == "shake":
+		sx = 2.0 if int(float(n.d["t"]) * 30.0) % 2 == 0 else -2.0
+	var iron := Color(0.24, 0.23, 0.28)
+	var iron_lit := Color(0.4, 0.39, 0.46)
+	var iron_dark := Color(0.12, 0.11, 0.14)
+	var teeth := Color(0.6, 0.6, 0.68)
+	# 사슬 (천장에서 덩어리까지)
+	var chain := Color(0.34, 0.32, 0.36)
+	var k: float = 0.0
+	while k < y + 4.0:
+		for cx in [10.0, w - 10.0]:
+			n.draw_rect(Rect2(cx - 2.0 + sx, k, 4.0, 6.0), chain, false, 1.0)
+		k += 6.0
+	# 무쇠 덩어리
+	var body := Rect2(sx, y, w, 22.0)
+	n.draw_rect(body, iron)
+	n.draw_rect(Rect2(sx, y, w, 3.0), iron_lit)
+	n.draw_rect(Rect2(sx, y + 19.0, w, 3.0), iron_dark)
+	n.draw_rect(body, iron_dark, false, 1.0)
+	var bx: float = 6.0
+	while bx < w - 4.0:
+		n.draw_rect(Rect2(sx + bx, y + 8.0, 3.0, 3.0), iron_lit)   # 리벳
+		bx += 16.0
+	# 아래쪽 이빨
+	var i: float = 0.0
+	while i < w:
+		n.draw_colored_polygon(PackedVector2Array([Vector2(sx + i, y + 22.0), Vector2(sx + i + 8.0, y + 22.0), Vector2(sx + i + 4.0, y + 32.0)]), teeth)
+		n.draw_line(Vector2(sx + i + 4.0, y + 22.0), Vector2(sx + i + 4.0, y + 31.0), iron_dark, 1.0)
+		i += 8.0
+	# 흔들릴 때 위에서 떨어지는 돌가루
+	if String(n.d["state"]) == "shake":
+		var ft: float = float(n.d["t"])
+		for j in range(3):
+			var px: float = w * (0.25 + 0.25 * float(j))
+			n.draw_rect(Rect2(px, -4.0 + fmod(ft * 90.0 + float(j) * 7.0, 20.0), 2.0, 2.0), Color(0.6, 0.55, 0.5, 0.8))
+
+
+func _draw_track(n) -> void:
+	var a: Vector2 = n.d["a"]
+	var b: Vector2 = n.d["b"]
+	var col := Color(0.3, 0.28, 0.32, 0.8)
+	n.draw_line(a, b, col, 2.0)
+	for e in [a, b]:
+		var ev: Vector2 = e
+		n.draw_circle(ev, 5.0, Color(0.36, 0.33, 0.3))
+		n.draw_circle(ev, 2.0, Color(0.18, 0.16, 0.16))
+
+
+# 함정 노드 하나 (가시·늪 바닥, 늪 겉면, 떨어지는 천장, 길). 움직임과 그리기는 방(room.gd)이 맡는다
+class TrapNode extends Node2D:
+	var room = null      # 방 (room.gd). 타입을 안 붙여야 _trap_step/_trap_draw 를 부를 수 있다
+	var kind: String = ""
+	var d: Dictionary = {}
+
+	func _physics_process(delta: float) -> void:
+		if room != null:
+			room._trap_step(self, delta)
+
+	func _draw() -> void:
+		if room != null:
+			room._trap_draw(self)
+
+
+# 움직이는 발판: p0 와 p1 사이를 왕복한다 (위치는 발판 왼쪽 위 모서리)
+class TrapPlatform extends AnimatableBody2D:
+	var room = null
+	var w: float = 64.0
+	var p0: Vector2 = Vector2.ZERO
+	var p1: Vector2 = Vector2.ZERO
+	var start_pos: Vector2 = Vector2.ZERO
+	var speed: float = 80.0
+	var wait_time: float = 0.6
+	var _len: float = 0.0
+	var _s: float = 0.0
+	var _dir: float = 1.0
+	var _wait: float = 0.0
+
+	func _ready() -> void:
+		_len = p0.distance_to(p1)
+		_s = clampf(p0.distance_to(start_pos), 0.0, _len)
+		position = start_pos
+		queue_redraw()
+
+	func _physics_process(delta: float) -> void:
+		if _len <= 0.0:
+			return
+		if _wait > 0.0:
+			_wait -= delta
+			return
+		_s += _dir * speed * delta
+		if _s >= _len:
+			_s = _len
+			_dir = -1.0
+			_wait = wait_time
+		elif _s <= 0.0:
+			_s = 0.0
+			_dir = 1.0
+			_wait = wait_time
+		position = p0 + (p1 - p0) * (_s / _len)
+
+	func _draw() -> void:
+		var wood := Color(0.42, 0.29, 0.17)
+		var iron := Color(0.26, 0.25, 0.3)
+		draw_rect(Rect2(0.0, 0.0, w, 10.0), wood)
+		draw_rect(Rect2(0.0, 0.0, w, 2.0), wood.lightened(0.25))
+		draw_rect(Rect2(0.0, 10.0, w, 4.0), iron)
+		var x: float = 0.0
+		while x <= w:
+			draw_line(Vector2(x, 1.0), Vector2(x, 9.0), wood.darkened(0.35), 1.0)
+			x += 16.0
+		# 양 끝 쇠붙이와 가운데 고리 (레일에 걸려 있다)
+		draw_rect(Rect2(0.0, -1.0, 5.0, 15.0), iron)
+		draw_rect(Rect2(w - 5.0, -1.0, 5.0, 15.0), iron)
+		draw_circle(Vector2(w * 0.5, 6.0), 4.0, iron.lightened(0.2))
+		draw_circle(Vector2(w * 0.5, 6.0), 1.5, iron.darkened(0.5))
+
+
 # ---------------------------------------------------------------- 세이브 룸 / 워프 룸 장식
 func _process(delta: float) -> void:
 	if not fake_tiles.is_empty():
@@ -1197,6 +1651,8 @@ const FX_SHEETS := {
 	"status_burn": [48, 56, 6, 29, 24, true, 24, 50],  # status/burn-overlay (화상: 몸에 붙는 불꽃)
 	"status_poison": [48, 56, 7, 38, 24, true, 24, 50],  # status/poison-overlay (독: 초록 거품)
 	"status_frost": [48, 56, 8, 48, 24, true, 24, 50],  # status/frost-overlay (빙결: 얼음 결정과 눈)
+	"crusher_dust": [176, 80, 5, 49, 30, false, 88, 60],  # impacts/heavy-landing (떨어지는 천장이 바닥에 쿵)
+	"swamp_bubble": [176, 100, 9, 120, 30, true, 88, 86],  # nature/toxic-puddle width 24 (독 늪 거품과 김)
 }
 # 효과 중심이 기준점보다 얼마나 위에 있는지 (시트 픽셀). 맞은 자리 한가운데에 띄울 때 쓴다
 const FX_CENTER_UP := {"boss_rage": 30.0, "hit_spark": 20.0, "blink": 30.0, "pickup": 30.0, "enemy_death": 17.0, "parry": 30.0}

@@ -170,3 +170,10 @@ AI(Claude)와 대화하며 만든 과정을 단계별로 정리했습니다. 각
 - 생명의 결정(최대 체력 +20) 4개, 마나의 결정(최대 MP +10) 3개를 능력 게이트 뒤 숨은 상자 자리에 배치 (tut1·tut2·hall2·wall2 / rest1·cata1·loop0a)
 - 이펙트는 pixelfx 시트 11개 (물약 5색, 결정 2색, 마실 때 빛 3색, 부활)
 
+
+## 함정과 지형 위험
+- 요청: 가시, 떨어지는 천장, 움직이는 발판 같은 함정 (추천 목록 3번)
+- 지도 문자 5종: `^` 가시, `K` 떨어지는 천장, `m`+`_` 가로 발판, `k`+`:` 세로 발판, `~` 독 늪. 코드는 room.gd `_build_traps` 한 구역과 player.gd 독 늪 처리(`touch_swamp`, `hazard_dot`)
+- 함정 피해는 방어력을 무시해서 후반에도 위험. 독 늪은 지속 피해 + 느려짐, 그리고 상태 이상 독(2.5초, 늪에서 나와도 잠깐 남음, 해독제로 풀림)
+- 이펙트(pixelfx): 떨어지는 천장 착지 먼지 `crusher_dust`(impacts/heavy-landing), 독 늪 거품과 김 `swamp_bubble`(nature/toxic-puddle)
+- 배치 12방: 1구역 tut3부터 8구역 throne1까지 (CLAUDE.md "함정" 참고)
