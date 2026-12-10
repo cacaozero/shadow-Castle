@@ -105,6 +105,8 @@ var gold: int = 0
 var _res_label: Label            # 하트 / 골드 / 서브웨폰 표시
 var _res_text: String = ""
 const SUB_DROP_CHANCE := 0.04    # 장식을 부술 때 아무 서브웨폰이나 나올 확률
+const POTION_DROP_CHANCE := 0.05   # 적을 쓰러뜨렸을 때 물약이 나올 확률
+const PROP_POTION_CHANCE := 0.03   # 장식을 부술 때 물약이 나올 확률
 var _shop_menu = null
 var _shop_stand: Vector2 = Vector2.INF   # 지금 방의 상인 위치 (휴식처에만 있다)
 
@@ -199,6 +201,7 @@ func _on_title_option(key: String, value: int) -> void:
 func _start_game(want_continue: bool) -> void:
 	PlayerScript.SUBS.clear()
 	PlayerScript.HEARTS = PlayerScript.HEART_START
+	PlayerScript.reset_pouch()   # 물약 주머니, 생명/마나의 결정
 	var continued := false
 	if want_continue:
 		continued = _read_save_file()
@@ -342,6 +345,7 @@ func _spawn_player(slot: int) -> Node:
 	p.level_up.connect(_on_level_up.bind(slot))
 	p.stats_changed.connect(_refresh_status)
 	p.died.connect(_on_player_died.bind(slot))
+	p.notice.connect(func(t: String) -> void: _show_message(_tag(slot) + t))   # 물약을 마셨다 등
 
 	var start := Vector2(200, 540)
 	if room != null:
@@ -862,6 +866,22 @@ func _on_enemy_killed(pos: Vector2, xp: int) -> void:
 		_spawn_drop("heart", pos)
 	if randf() < 0.55:
 		_spawn_drop("gold", pos, _gold_amount(3, 7) + int(xp / 6.0))
+	# 물약 (가끔): 회복 물약이 가장 흔하고, 깊은 구역일수록 고급 물약이 섞인다
+	if randf() < POTION_DROP_CHANCE:
+		_spawn_drop("potion", pos, 0, _roll_potion())
+
+
+# 떨어뜨릴 물약 종류: 회복 물약 > 마나 물약 > 해독제, 3구역부터 고급 회복 물약
+func _roll_potion() -> String:
+	var z: int = room.zone if room != null else 1
+	var r := randf()
+	if z >= 3 and r < 0.2:
+		return "hi_potion"
+	if r < 0.6:
+		return "potion"
+	if r < 0.85:
+		return "ether"
+	return "antidote"
 
 
 # 구역이 깊을수록 골드가 많다 (1구역 x1 ... 8구역 약 x5)
@@ -897,6 +917,9 @@ func _on_prop_broken(pos: Vector2, kind: String, sub: String) -> void:
 	if randf() < SUB_DROP_CHANCE:
 		var all: Array = PlayerScript.SUBWEAPONS.keys()
 		_spawn_drop("sub", pos, 0, String(all[randi() % all.size()]))
+		return
+	if randf() < PROP_POTION_CHANCE:
+		_spawn_drop("potion", pos, 0, _roll_potion())
 		return
 	var heart_side: bool = kind == "torch" or kind == "candle"
 	var r := randf()
@@ -935,8 +958,11 @@ func _on_pickup_collected(pk, who) -> void:
 			PlayerScript.add_hearts(5 if pkind == "big_heart" else 1)
 			_update_res_hud()
 		return
+	if pkind == "potion":
+		_collect_potion(String(pk.id), who, pk.global_position)
+		return
 	RoomScript.fx_spawn_centered(room, "pickup", pk.global_position)   # 주울 때 반짝임 (pixelfx)
-	RoomScript.sfx("chest" if pkind == "chest" else ("level_up" if pkind == "ability" else "pickup"))   # 효과음
+	RoomScript.sfx("chest" if pkind == "chest" else ("level_up" if pkind == "ability" or pkind == "maxup" else "pickup"))   # 효과음
 	var msg := ""
 	if pkind == "chest":
 		for i in range(3):
@@ -950,6 +976,15 @@ func _on_pickup_collected(pk, who) -> void:
 		"ability":
 			_grant_ability(pk.id)
 			msg = ""
+		"maxup":
+			# 생명/마나의 결정: 파티 모두의 최대 체력/마나가 영구히 늘어난다
+			var mu: Dictionary = PlayerScript.MAX_UP.get(String(pk.id), {})
+			if not mu.is_empty():
+				var st: String = String(mu["stat"])
+				PlayerScript.MAX_UPS[st] = int(PlayerScript.MAX_UPS.get(st, 0)) + 1
+				for ap in _actives():
+					ap.on_max_up(st, int(mu["amount"]))
+				msg = "%s!  최대 %s +%d" % [String(mu["name"]), "체력" if st == "hp" else "마나", int(mu["amount"])]
 		"shard":
 			_shards += 1
 			_shard_label.text = "Shadow Shards  %d / %d" % [_shards, SHARD_TOTAL]
@@ -968,6 +1003,22 @@ func _on_pickup_collected(pk, who) -> void:
 			msg = "Secret found!  " + msg   # 숨겨진 상자 (가짜 벽 / 부서지는 벽 / 계단 아래)
 	if msg != "":
 		_show_message(_tag(who.player_id) + msg)
+
+
+# 물약을 주웠다: 주머니에 넣고, 가득 찼으면 그 자리에서 마신다 (마실 필요도 없으면 골드로)
+func _collect_potion(pid: String, who, at: Vector2) -> void:
+	if not PlayerScript.CONSUMABLES.has(pid):
+		return
+	RoomScript.fx_spawn_centered(room, "pickup", at + Vector2(0, -14), false, 0.5)
+	RoomScript.sfx("pickup", 1.2, -2.0)
+	var c: Dictionary = PlayerScript.CONSUMABLES[pid]
+	if PlayerScript.pouch_add(pid):
+		_show_message(_tag(who.player_id) + "%s  x%d   (R 마시기 / F 고르기)" % [String(c["name"]), PlayerScript.pouch_count(pid)])
+		_update_res_hud()
+	elif not who.apply_consumable(pid):
+		var g: int = maxi(int(int(c["price"]) / 4.0), 5)
+		add_gold(g)
+		_show_message(_tag(who.player_id) + "%s 주머니가 가득 - %d G 로 바꿨습니다" % [String(c["name"]), g])
 
 
 func _on_player_fell(p) -> void:
@@ -1237,7 +1288,11 @@ func _shop_stock() -> Array:
 		for i in range(mini(take, arr.size())):
 			out.append(String(arr[i]))
 	out.sort_custom(_shop_sort_less)
-	return out
+	# 맨 위에 소모품 ("use:" 로 시작하는 번호. 사면 가방이 아니라 물약 주머니로 들어간다)
+	var uses: Array = []
+	for cid in PlayerScript.POUCH_ORDER:
+		uses.append("use:" + String(cid))
+	return uses + out
 
 
 func _shop_sort_less(a, b) -> bool:
@@ -1320,6 +1375,8 @@ func _write_save_file() -> bool:
 		"gold": gold,
 		"hearts": PlayerScript.HEARTS,
 		"subs": PlayerScript.SUBS.duplicate(),
+		"pouch": PlayerScript.POUCH.duplicate(),
+		"max_ups": PlayerScript.MAX_UPS.duplicate(),
 		"play_time": _play_time,
 	}
 	var f := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
@@ -1406,6 +1463,17 @@ func _read_save_file() -> bool:
 			if PlayerScript.CHARS.has(String(cid)) and PlayerScript.SUBWEAPONS.has(sid):
 				PlayerScript.SUBS[String(cid)] = sid
 	_play_time = maxf(float(d.get("play_time", 0.0)), 0.0)
+	# 물약 주머니와 생명/마나의 결정 (옛 세이브에는 없다: 시작 물약 그대로)
+	var pd = d.get("pouch", null)
+	if pd is Dictionary:
+		PlayerScript.POUCH.clear()
+		for k in pd.keys():
+			var cid: String = String(k)
+			if PlayerScript.CONSUMABLES.has(cid):
+				PlayerScript.POUCH[cid] = clampi(int(pd[k]), 0, int(PlayerScript.CONSUMABLES[cid]["max"]))
+	var md = d.get("max_ups", {})
+	if md is Dictionary:
+		PlayerScript.MAX_UPS = {"hp": maxi(int(md.get("hp", 0)), 0), "mp": maxi(int(md.get("mp", 0)), 0)}
 
 	_warps.clear()
 	var wd = d.get("warps", [])
@@ -1453,6 +1521,7 @@ func _request_new_game() -> void:
 	PlayerScript.GEAR.clear()
 	PlayerScript.SUBS.clear()
 	PlayerScript.HEARTS = PlayerScript.HEART_START
+	PlayerScript.reset_pouch()   # 물약 주머니, 생명/마나의 결정
 	_skip_title = true   # 다시 불러온 뒤 타이틀 없이 바로 새 게임
 	get_tree().paused = false
 	get_tree().reload_current_scene()
@@ -1832,6 +1901,21 @@ func _update_res_hud() -> void:
 	var parts := PackedStringArray()
 	parts.append("Hearts %d" % PlayerScript.HEARTS)
 	parts.append("Gold %d" % gold)
+	# 물약: 플레이어별로 고른 것과 개수, 부활의 영약 개수
+	for pp in _actives():
+		var sel: String = String(pp.pouch_sel)
+		if PlayerScript.pouch_count(sel) <= 0:
+			sel = ""
+			for cid in PlayerScript.POUCH_ORDER:
+				if String(cid) != "elixir" and PlayerScript.pouch_count(String(cid)) > 0:
+					sel = String(cid)
+					break
+		if sel == "":
+			parts.append("P%d 물약 -" % pp.player_id)
+		else:
+			parts.append("P%d %s x%d" % [pp.player_id, String(PlayerScript.CONSUMABLES[sel]["name"]), PlayerScript.pouch_count(sel)])
+	if PlayerScript.pouch_count("elixir") > 0:
+		parts.append("영약 x%d" % PlayerScript.pouch_count("elixir"))
 	for p in _actives():
 		var sid: String = PlayerScript.sub_of(String(p.char_id))
 		var sname := "-"
@@ -1839,6 +1923,8 @@ func _update_res_hud() -> void:
 			var sw: Dictionary = PlayerScript.SUBWEAPONS[sid]
 			sname = "%s (%d)" % [String(sw["label"]), int(sw["hearts"])]
 		parts.append("P%d Sub: %s" % [p.player_id, sname])
+		if not p.statuses.is_empty():
+			parts.append("P%d [%s]" % [p.player_id, RoomScript.status_text(p.statuses)])   # 상태 이상과 남은 초
 	var t: String = "    ".join(parts)
 	if t != _res_text:
 		_res_text = t
@@ -2514,6 +2600,9 @@ class InvMenu extends CanvasLayer:
 			if it.has("ranged"):
 				c.draw_string(font, Vector2(tx, ty + 48.0 + 3.0 * 21.0 + 6.0), "착용 시 K 원거리 → " + String(PS.RANGED[it["ranged"]]["label"]),
 					HORIZONTAL_ALIGNMENT_LEFT, 372.0, 15, Color(1.0, 0.95, 0.5))
+			elif it.has("status"):
+				c.draw_string(font, Vector2(tx, ty + 48.0 + 3.0 * 21.0 + 6.0), "공격 시 가끔 %s" % String(PS.STATUS_LABELS.get(String(it["status"]), "")),
+					HORIZONTAL_ALIGNMENT_LEFT, 372.0, 15, Color(0.6, 1.0, 0.6))
 			var by: float = dbox.end.y - 14.0
 			if usable != "":
 				c.draw_string(font, Vector2(tx, by), usable, HORIZONTAL_ALIGNMENT_LEFT, 372.0, 14, Color(1, 0.5, 0.5))
@@ -3641,7 +3730,7 @@ class EndScreen extends CanvasLayer:
 # ---------------------------------------------------------------- 줍는 물건 (아이템, 능력 오브, 상자, 그림자 조각)
 class Pickup extends Node2D:
 	signal collected(pickup, who)
-	var kind: String = "item"   # item, ability, chest, shard, heart, big_heart, gold, sub
+	var kind: String = "item"   # item, ability, chest, shard, heart, big_heart, gold, sub, potion, maxup
 	var id: String = ""
 	var key: String = ""
 	var color: Color = Color(1, 1, 1)
@@ -3664,9 +3753,16 @@ class Pickup extends Node2D:
 				size_mul = 1.0
 			"gold":
 				fx_id = "coin"
+			"potion":
+				fx_id = String(PlayerScript.CONSUMABLES.get(id, {}).get("icon", ""))
+			"maxup":
+				fx_id = String(PlayerScript.MAX_UP.get(id, {}).get("icon", ""))
+				size_mul = 0.75
 		if fx_id != "":
 			_fx = RoomScript.fx_make(fx_id, false, size_mul)
 			if _fx != null:
+				if kind == "maxup":
+					_fx.position = Vector2(0, 14)   # 놓인 자리(상자 위치)에서 바닥에 맞춘다
 				add_child(_fx)
 				_fx.play()
 				_fx.frame = randi() % 20
@@ -3741,6 +3837,18 @@ class Pickup extends Node2D:
 					Vector2(0, bob - 16), Vector2(9, bob - 2), Vector2(5, bob + 14), Vector2(-5, bob + 14), Vector2(-9, bob - 2)]),
 					Color(0.75, 0.45, 1.0))
 				draw_circle(Vector2(0, bob), 3.5, Color(1, 1, 1))
+			"potion":
+				if _fx == null:   # 이펙트 시트가 없을 때만 도형으로
+					draw_circle(Vector2(0, bob - 6.0), 7.0, Color(0.85, 0.2, 0.3))
+					draw_rect(Rect2(-2.5, bob - 17.0, 5, 6), Color(0.8, 0.85, 0.9))
+					draw_rect(Rect2(-3, bob - 20.0, 6, 3), Color(0.55, 0.38, 0.22))
+			"maxup":
+				if _fx == null:
+					var mc: Color = Color(0.95, 0.25, 0.35) if id == "hp_up" else Color(0.6, 0.35, 1.0)
+					draw_circle(Vector2(0, bob), 22.0, Color(mc.r, mc.g, mc.b, 0.18))
+					draw_colored_polygon(PackedVector2Array([
+						Vector2(0, bob - 12), Vector2(10, bob - 3), Vector2(0, bob + 12), Vector2(-10, bob - 3)]), mc)
+					draw_circle(Vector2(-3, bob - 4), 2.5, Color(1, 1, 1))
 			"chest":
 				draw_rect(Rect2(-14, -6, 28, 16), Color(0.5, 0.32, 0.18))
 				draw_rect(Rect2(-14, -12, 28, 7), Color(0.38, 0.24, 0.13))
@@ -3821,6 +3929,8 @@ class ShopMenu extends CanvasLayer:
 
 	# 값 (골드). 점수가 높을수록 비싸진다
 	static func price_of(id: String) -> int:
+		if id.begins_with("use:"):
+			return int(PS.CONSUMABLES[id.substr(4)]["price"])
 		var s: float = PS.item_score(id)
 		var p: float = 20.0 + s * 8.0 + s * s * 0.5
 		return maxi(int(round(p / 10.0)) * 10, 10)
@@ -3977,6 +4087,16 @@ class ShopMenu extends CanvasLayer:
 			RS.sfx("ui_move", 0.6)   # 효과음 (낮은 소리 = 안 됨)
 			_say("골드가 부족합니다  (%d G 필요)" % price, Color(1.0, 0.5, 0.45))
 			return
+		if id.begins_with("use:"):
+			var cid: String = id.substr(4)
+			if not PS.pouch_add(cid):
+				RS.sfx("ui_move", 0.6)
+				_say("더 들 수 없습니다  (최대 %d개)" % int(PS.CONSUMABLES[cid]["max"]), Color(1.0, 0.5, 0.45))
+				return
+			_main.add_gold(-price)
+			RS.sfx("pickup")   # 효과음
+			_say("%s 구입  (-%d G)   가진 개수 %d" % [String(PS.CONSUMABLES[cid]["name"]), price, PS.pouch_count(cid)])
+			return
 		if _bag.size() >= _bag_max:
 			RS.sfx("ui_move", 0.6)
 			_say("가방이 가득 찼습니다. 팔기 탭에서 정리하세요", Color(1.0, 0.5, 0.45))
@@ -4006,6 +4126,20 @@ class ShopMenu extends CanvasLayer:
 		_fix_scroll()
 
 	# ---------- 그리기
+	func _use_color(cid: String) -> Color:
+		match cid:
+			"potion":
+				return Color(0.95, 0.3, 0.35)
+			"hi_potion":
+				return Color(1.0, 0.45, 0.85)
+			"ether":
+				return Color(0.4, 0.7, 1.0)
+			"antidote":
+				return Color(0.45, 0.85, 0.45)
+			"elixir":
+				return Color(1.0, 0.8, 0.3)
+		return Color(1, 1, 1)
+
 	func _item_kind(id: String) -> String:
 		var it: Dictionary = PS.ITEMS[id]
 		var s: String = String(PS.SLOT_LABELS.get(String(it["slot"]), String(it["slot"])))
@@ -4056,10 +4190,17 @@ class ShopMenu extends CanvasLayer:
 			c.draw_rect(r, Color(0.3, 0.2, 0.12, 0.95) if sel else Color(0.1, 0.08, 0.08, 0.9))
 			if sel:
 				c.draw_rect(r, Color(1.0, 0.8, 0.45), false, 2.0)
-			c.draw_rect(Rect2(r.position + Vector2(8, 9), Vector2(12, 12)), PS.rarity_color(id))
-			var usable: bool = PS.can_use(_char(), id) == ""
-			var name_col: Color = Color(0.95, 0.92, 0.85) if usable else Color(0.55, 0.52, 0.5)
-			c.draw_string(font, r.position + Vector2(28, 21), String(PS.ITEMS[id]["name"]), HORIZONTAL_ALIGNMENT_LEFT, 300.0, 16, name_col)
+			var is_use: bool = id.begins_with("use:")
+			if is_use:
+				var cu: String = id.substr(4)
+				c.draw_circle(r.position + Vector2(14, 15), 6.0, _use_color(cu))   # 물약 색 동그라미
+				var have: String = "  (%d/%d)" % [PS.pouch_count(cu), int(PS.CONSUMABLES[cu]["max"])]
+				c.draw_string(font, r.position + Vector2(28, 21), String(PS.CONSUMABLES[cu]["name"]) + have, HORIZONTAL_ALIGNMENT_LEFT, 300.0, 16, Color(0.95, 0.92, 0.85))
+			else:
+				c.draw_rect(Rect2(r.position + Vector2(8, 9), Vector2(12, 12)), PS.rarity_color(id))
+				var usable: bool = PS.can_use(_char(), id) == ""
+				var name_col: Color = Color(0.95, 0.92, 0.85) if usable else Color(0.55, 0.52, 0.5)
+				c.draw_string(font, r.position + Vector2(28, 21), String(PS.ITEMS[id]["name"]), HORIZONTAL_ALIGNMENT_LEFT, 300.0, 16, name_col)
 			var val: int = price_of(id) if _tab == "buy" else sell_price_of(id)
 			var val_col: Color = Color(1.0, 0.85, 0.35)
 			if _tab == "buy" and val > _gold():
@@ -4080,7 +4221,17 @@ class ShopMenu extends CanvasLayer:
 		if _chars.size() > 1:
 			who = "◀ Q   " + who + "   E ▶"
 		c.draw_string(font, Vector2(dx + 14, dy + 24), "비교: " + who, HORIZONTAL_ALIGNMENT_LEFT, 330.0, 15, Color(0.8, 0.85, 1.0))
-		if _index < list.size():
+		if _index < list.size() and String(list[_index]).begins_with("use:"):
+			# 소모품 설명
+			var cu2: String = String(list[_index]).substr(4)
+			var cd: Dictionary = PS.CONSUMABLES[cu2]
+			c.draw_string(font, Vector2(dx + 14, dy + 54), String(cd["name"]), HORIZONTAL_ALIGNMENT_LEFT, 330.0, 20, _use_color(cu2))
+			c.draw_string(font, Vector2(dx + 14, dy + 76), "소모품 (파티 공용 주머니)", HORIZONTAL_ALIGNMENT_LEFT, 330.0, 14, Color(0.75, 0.72, 0.68))
+			c.draw_string(font, Vector2(dx + 14, dy + 108), String(cd["desc"]), HORIZONTAL_ALIGNMENT_LEFT, 330.0, 15, Color(0.9, 0.9, 0.95))
+			c.draw_string(font, Vector2(dx + 14, dy + 134), "가진 개수  %d / %d" % [PS.pouch_count(cu2), int(cd["max"])], HORIZONTAL_ALIGNMENT_LEFT, 330.0, 15, Color(0.8, 0.85, 1.0))
+			var how: String = "쓰러질 때 저절로 쓰입니다" if cu2 == "elixir" else "R 마시기 / F 고르기  (패드 LT / L3)"
+			c.draw_string(font, Vector2(dx + 14, dy + 160), how, HORIZONTAL_ALIGNMENT_LEFT, 330.0, 14, Color(1, 1, 1, 0.55))
+		elif _index < list.size():
 			var id2: String = String(list[_index])
 			var it: Dictionary = PS.ITEMS[id2]
 			c.draw_string(font, Vector2(dx + 14, dy + 54), String(it["name"]), HORIZONTAL_ALIGNMENT_LEFT, 330.0, 20, PS.rarity_color(id2))
@@ -4122,6 +4273,8 @@ class ShopMenu extends CanvasLayer:
 					y += 22.0
 			if it.has("ranged"):
 				c.draw_string(font, Vector2(dx + 14, y + 6.0), "원거리 공격(K)이 바뀝니다", HORIZONTAL_ALIGNMENT_LEFT, 330.0, 14, Color(0.8, 0.7, 1.0))
+			elif it.has("status"):
+				c.draw_string(font, Vector2(dx + 14, y + 6.0), "공격 시 가끔 %s" % String(PS.STATUS_LABELS.get(String(it["status"]), "")), HORIZONTAL_ALIGNMENT_LEFT, 330.0, 14, Color(0.6, 1.0, 0.6))
 
 		# 가방 칸 수 / 메시지 / 조작 안내
 		c.draw_string(font, ORIGIN + Vector2(24, PANEL_SIZE.y - 46.0), "가방  %d / %d" % [_bag.size(), _bag_max], HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(0.75, 0.75, 0.8))
