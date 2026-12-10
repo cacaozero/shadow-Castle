@@ -48,10 +48,18 @@
 - 서브웨폰 고정 위치 `room.gd SUB_ROOMS` (tut2 단검, hall1 도끼, cata1 성수, clock1 십자가): 첫 장식이 금빛 횃불, 한 번 주우면 "방:sub" 키로 기억. 그 밖에 장식에서 4% 확률
 - 드롭: main `_spawn_drop`(튀어 올라 바닥에 내려앉음, 12초 뒤 사라짐), 적 처치/장식/상자/보스. 이펙트 시트(pixelfx): torch, candle, heart, coin, obj_break, holy_flame
 
+## 소모품·최대치 증가
+- 소모품 `player.gd CONSUMABLES`(potion/hi_potion/ether/antidote/elixir), 파티 공용 주머니 `PlayerScript.POUCH`(종류별 최대 9, 영약 3, 시작 회복 물약 2), 고른 것 `pouch_sel`(플레이어별). `use_selected_item`/`apply_consumable`, 안내는 `notice` 신호 → main `_show_message`
+- 부활의 영약: `_die()`에서 저절로 쓰여 체력 50%로 되살아남(이펙트 `revive`)
+- 해독제 훅: player.gd에 `has_status(kind) -> bool`, `clear_status(kind)`(PR 21 상태 이상)와 이어짐. 그 전에는 "독에 걸리지 않았습니다"
+- 얻는 곳: 상점 맨 위("use:" 번호, 주머니로 들어감), 적 처치 5%(`POTION_DROP_CHANCE`), 장식 3%, `_roll_potion`. 주머니가 가득이면 그 자리에서 마시거나 골드로
+- 생명/마나의 결정 `MAX_UP`(hp_up +20, mp_up +10, 파티 공용 `MAX_UPS`, `stats_for`에 더함). 지도 `secrets`/`chests` 목록에 "hp_up"/"mp_up"을 적으면 상자 대신 떠 있는 결정(room.gd `_chest_kind`, Pickup kind "maxup"). 지금: hp_up tut1·tut2·hall2·wall2, mp_up rest1·cata1·loop0a
+- 세이브 키 "pouch", "max_ups". 이펙트(pixelfx): item_* 물약 5색(pickups/potion), vessel_hp/mp(pickups/gem-spin), use_hp/mp/cure(holy/heal), revive(holy/resurrection)
+
 ## 조작
-- P1: A/D 이동, Space 점프, J 공격, K 원거리(MP), L 서브웨폰(하트), Shift 회피, E 상호작용, Q 전환, W/S, I 인벤토리
-- P2: 방향키, Ctrl, `.`, `,`, `;` 서브웨폰, `/`, Enter, `]`, `[` 인벤토리
-- 패드: A 점프, X 공격, Y 특수, RT 서브웨폰, B 회피, RB 상호작용, LB 전환, R3 인벤토리, Start 지도
+- P1: A/D 이동, Space 점프, J 공격, K 원거리(MP), L 서브웨폰(하트), R 물약 마시기, F 물약 고르기, Shift 회피, E 상호작용, Q 전환, W/S, I 인벤토리
+- P2: 방향키, Ctrl, `.`, `,`, `;` 서브웨폰, `'` 물약, `\` 물약 고르기, `/`, Enter, `]`, `[` 인벤토리
+- 패드: A 점프, X 공격, Y 특수, RT 서브웨폰, LT 물약, L3 물약 고르기, B 회피, RB 상호작용, LB 전환, R3 인벤토리, Start 지도
 - M 지도, Tab 상태창, F9 두 번 새 게임(세이브 삭제). 인벤토리: Q/E 캐릭터, Enter/J/A 착용, X/Del 버리기(두 번), T/Y 정렬
 
 ## 미완료 / 다음 후보

@@ -202,16 +202,21 @@ func _parse() -> void:
 				"T":
 					# 숨겨진 상자: 일반 상자와 따로 세어서 기존 상자 번호(세이브 기록)가 바뀌지 않게 한다
 					if _secret_count < _secret_items.size():
-						pickup_spawns.append({"kind": "chest", "id": _secret_items[_secret_count],
+						pickup_spawns.append({"kind": _chest_kind(String(_secret_items[_secret_count])), "id": _secret_items[_secret_count],
 							"pos": Vector2(c * TILE + TILE / 2.0, (r + 1) * TILE - 14.0),
 							"key": "%s:T%d" % [room_id, _secret_count]})
 					_secret_count += 1
 				"C":
 					if _chest_count < _chest_items.size():
-						pickup_spawns.append({"kind": "chest", "id": _chest_items[_chest_count],
+						pickup_spawns.append({"kind": _chest_kind(String(_chest_items[_chest_count])), "id": _chest_items[_chest_count],
 							"pos": Vector2(c * TILE + TILE / 2.0, (r + 1) * TILE - 14.0),
 							"key": "%s:C%d" % [room_id, _chest_count]})
 					_chest_count += 1
+
+
+# 상자 목록의 번호가 hp_up / mp_up 이면 상자 대신 떠 있는 결정(최대 체력/마나 증가)으로 놓는다
+func _chest_kind(id: String) -> String:
+	return "maxup" if id == "hp_up" or id == "mp_up" else "chest"
 
 
 # 같은 모양으로 이어진 벽 칸을 큰 직사각형 하나로 합쳐서 충돌체를 만든다
@@ -1152,6 +1157,17 @@ const FX_DIR := "res://assets/fx/"
 const FX_PIXEL := 2.0   # 시트 1픽셀을 화면 2픽셀로 키운다 (도트가 고르게 보이도록 정수 배율)
 # [칸 너비, 칸 높이, 열 수, 프레임 수, fps, 반복, 기준점 x, 기준점 y]  기준점 = 이펙트의 발밑(원점)
 const FX_SHEETS := {
+	"item_potion": [56, 72, 10, 72, 30, true, 28, 64],  # pickups/potion 붉은 색 (회복 물약)
+	"item_hi_potion": [56, 72, 10, 72, 30, true, 28, 64],  # pickups/potion 분홍 (고급 회복 물약)
+	"item_ether": [56, 72, 10, 72, 30, true, 28, 64],  # pickups/potion 푸른 색 (마나 물약)
+	"item_antidote": [56, 72, 10, 72, 30, true, 28, 64],  # pickups/potion 초록 (해독제)
+	"item_elixir": [56, 72, 10, 72, 30, true, 28, 64],  # pickups/potion 금빛 (부활의 영약)
+	"vessel_hp": [64, 64, 9, 72, 30, true, 32, 56],  # pickups/gem-spin 붉은 보석 (생명의 결정)
+	"vessel_mp": [64, 64, 9, 72, 30, true, 32, 56],  # pickups/gem-spin 보랏빛 (마나의 결정)
+	"use_hp": [80, 104, 9, 58, 30, false, 40, 92],  # holy/heal 붉은 빛 (체력 물약을 마실 때)
+	"use_mp": [80, 104, 9, 58, 30, false, 40, 92],  # holy/heal 푸른 빛 (마나 물약)
+	"use_cure": [80, 104, 9, 58, 30, false, 40, 92],  # holy/heal 초록 빛 (해독제)
+	"revive": [192, 160, 11, 145, 45, false, 96, 140],  # holy/resurrection (부활의 영약, 조금 빠르게)
 	"blink": [112, 108, 7, 42, 30, false, 56, 94],  # pickups/collect-burst
 	"boss_death": [280, 248, 9, 77, 20, false, 140, 206],  # shadow/dark-explosion
 	"boss_intro": [208, 150, 10, 115, 30, false, 104, 122],  # spawn/spawn-portal (보스 등장 균열)
