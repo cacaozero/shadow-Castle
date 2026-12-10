@@ -16,6 +16,8 @@ const ENEMY_HP_PER_EXTRA := 0.5   # 인원이 1명 늘 때마다 적 체력이 �
 const BOSS_HP_PER_EXTRA := 0.6    # 인원이 1명 늘 때마다 보스 체력이 늘어나는 비율
 const SHARD_TOTAL := 5            # 그림자 조각 개수 (모두 모으면 진 엔딩)
 const DJ_GATE_ROOMS := ["rest3", "tut2", "tut3"]   # 지도에 "이단 점프 필요" 표시를 할 방 (높은 기둥/천장 구멍은 지도 문자로 알 수 없어서 직접 적는다)
+# 벽 타기(높은 굴뚝)와 슬라이드(바닥 아래 낮은 통로)가 필요한 방도 지도 문자로 알 수 없어서 직접 적는다
+const ABILITY_GATE_ROOMS := {"wall_climb": ["tut1", "rest1"], "slide": ["hall2", "cata1"]}
 const ROSTER := ["arden", "borg", "lisel", "ian"]
 # 보스 등장 컷인에 이름 아래로 나오는 칭호
 const BOSS_TITLES := {"knight": "성문을 지키는 기사", "captain": "진홍의 그림자 대장", "gravekeeper": "망자의 묘지기",
@@ -75,7 +77,7 @@ var _prompt_label: Label
 var _fade: ColorRect
 
 var _unlocked: Array = ["arden"]  # 파티에 합류한 캐릭터
-var _party_abilities: Dictionary = {"dash": false, "double_jump": false, "air_dash": false, "glide": false, "seal_break": false, "key": false}
+var _party_abilities: Dictionary = {"dash": false, "double_jump": false, "air_dash": false, "glide": false, "seal_break": false, "key": false, "wall_climb": false, "slide": false}
 var _collected: Dictionary = {}  # 이미 얻은 상자/조각/보스 보상 (이번 실행 동안만 기억)
 var _broken: Dictionary = {}     # 이미 부순 벽
 var _cleared: Dictionary = {}    # 쓰러뜨린 보스방
@@ -1112,6 +1114,10 @@ func _build_room_info() -> void:
 						items.append("%s:D" % id)
 					"J":
 						items.append("%s:J" % id)
+					"U":
+						items.append("%s:U" % id)
+					"V":
+						items.append("%s:V" % id)
 					"b":
 						breaks.append("%s:b%d_%d" % [id, c, r])
 					"Z":
@@ -1125,6 +1131,9 @@ func _build_room_info() -> void:
 							gates.append("key")
 		if DJ_GATE_ROOMS.has(id) and not gates.has("double_jump"):
 			gates.append("double_jump")
+		for gab in ABILITY_GATE_ROOMS.keys():
+			if (ABILITY_GATE_ROOMS[gab] as Array).has(id) and not gates.has(String(gab)):
+				gates.append(String(gab))
 		_room_info[id] = {"save": has_save, "warp": has_warp, "items": items, "hidden": hidden, "breaks": breaks, "gates": gates}
 
 
@@ -1898,13 +1907,15 @@ func _refresh_status() -> void:
 			_item_name(p.equipment["weapon"]), _item_name(p.equipment["shield"]), _item_name(p.equipment["armor"])])
 	lines.append("")
 	var ab := PackedStringArray()
-	var ab_names := {"dash": "Dash", "double_jump": "Double Jump", "air_dash": "Air Dash", "glide": "Glide", "seal_break": "Seal Break", "key": "Key"}
+	var ab_names := {"dash": "Dash", "double_jump": "Double Jump", "air_dash": "Air Dash", "glide": "Glide", "seal_break": "Seal Break", "key": "Key", "wall_climb": "Wall Climb", "slide": "Slide"}
 	for k in ab_names.keys():
 		ab.append("%s %s" % [ab_names[k], "ON" if _party_abilities[k] else "-"])
-	lines.append("Abilities:  " + "   ".join(ab))
+	# 능력이 8개라 한 줄에 4개씩 두 줄로
+	lines.append("Abilities:  " + "   ".join(ab.slice(0, 4)))
+	lines.append("            " + "   ".join(ab.slice(4)))
 	lines.append("Shadow Shards:  %d / %d" % [_shards, SHARD_TOTAL])
 	_status_label.text = "\n".join(lines)
-	_status_panel.size = Vector2(832, 130 + 62 * maxi(count, 1))
+	_status_panel.size = Vector2(832, 156 + 62 * maxi(count, 1))
 
 
 # ---------------------------------------------------------------- 대화창
@@ -2761,7 +2772,7 @@ class MapCanvas extends Control:
 		var gx := lx + 130.0
 		draw_string(font, Vector2(gx, ly2 + 15), "능력이 필요한 길:", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, white)
 		gx += 140.0
-		for ab in ["dash", "double_jump", "seal_break", "key"]:
+		for ab in ["dash", "double_jump", "seal_break", "key", "wall_climb", "slide"]:
 			MapPainter.gate_icon(self, font, Rect2(gx, ly2 + 1, 16, 16), String(ab), false)
 			var label: String = String(MapPainter.GATE_NAMES[ab])
 			draw_string(font, Vector2(gx + 21, ly2 + 15), label, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, white)
@@ -2777,9 +2788,11 @@ class MapPainter:
 		"double_jump": Color(0.3, 0.8, 1.0),
 		"seal_break": Color(1.0, 0.45, 0.2),
 		"key": Color(0.95, 0.8, 0.25),
+		"wall_climb": Color(0.45, 0.9, 0.4),
+		"slide": Color(0.95, 0.55, 0.75),
 	}
-	const GATE_LETTERS := {"dash": "D", "double_jump": "J", "seal_break": "M", "key": "K"}
-	const GATE_NAMES := {"dash": "대시", "double_jump": "이단 점프", "seal_break": "봉인", "key": "열쇠"}
+	const GATE_LETTERS := {"dash": "D", "double_jump": "J", "seal_break": "M", "key": "K", "wall_climb": "W", "slide": "S"}
+	const GATE_NAMES := {"dash": "대시", "double_jump": "이단 점프", "seal_break": "봉인", "key": "열쇠", "wall_climb": "벽 타기", "slide": "슬라이드"}
 
 	static func pos_of(d: Dictionary) -> Vector2:
 		var p: Array = d["pos"]
