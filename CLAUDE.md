@@ -15,8 +15,8 @@
 - 사용자 설명은 한국어, 요청 하나씩 구현 후 간단히 보고
 
 ## 구조
-- `scripts/rooms_data.gd`: 방 데이터 45개. 문자열 지도(48x22, 보스방 40폭). 문자: `#` 벽 `.` 빈칸 `P` 시작 `l/r` 가장자리 도착 `S` 저장 `W` 워프 `E/e/a` 적 `B` 보스 `g/G` 문 `M` 봉인 `L` 잠금 `b` 부서지는 벽 `C` 상자 `H` 조각 `D/J` 오브 `U/V` 벽 타기/슬라이드 오브 `1`–`9` 문 `=` 얇은 발판 `-` 난간 발판 `/` `\` 계단(지도 문자열에서는 `\\`) `f` 가짜 벽 `T` 숨겨진 상자(`secrets` 목록) `Z` 그림자 장막(대시로만 통과)
-  - 방 키: name, kind("hub"), zone, enemy, boss, unlock, pos, exits, doors, chests, secrets, hints, intro, outro, map
+- `scripts/rooms_data.gd`: 방 데이터 53개. 문자열 지도(48x22, 보스방 40폭). 문자: `#` 벽 `.` 빈칸 `P` 시작 `l/r` 가장자리 도착 `S` 저장 `W` 워프 `E/e/a` 적 `B` 보스 `g/G` 문 `M` 봉인 `L` 잠금 `b` 부서지는 벽 `C` 상자 `H` 조각 `D/J` 오브 `U/V` 벽 타기/슬라이드 오브 `1`–`9` 문 `=` 얇은 발판 `-` 난간 발판 `/` `\` 계단(지도 문자열에서는 `\\`) `f` 가짜 벽 `T` 숨겨진 상자(`secrets` 목록) `Z` 그림자 장막(대시로만 통과)
+  - 방 키: name, kind("hub"), zone, enemy, boss, unlock, pos, exits, doors, chests, secrets, hints, intro, outro, map, (선택) pool/ranged/elite(이 방의 E/a/e 적), bgm(이 방 곡)
   - 월드는 뱀 모양 행 배치. 시작: room1(0,0) → tut1 → tut2 → rest0(허브) → tut3 → boss1(5,0)
 - `scripts/room.gd`: 방 그리기/충돌/안내문(`hints`)
   - 숨은 상자 감추기: `f` 가짜 벽과 `T`가 든 작은 막힌 구멍(벽/`f`/`b`/`Z`로 둘러싸인 빈칸 24칸 이하, `_cover_secret_pockets`)은 드러나기 전 FakeCover 노드(z 4)가 진짜 벽과 똑같이 덮어 그림(상자·사람도 가려짐). 닿으면 이어진 칸 전체가 드러남. `b` 벽도 보통 벽 색, 한 번 맞으면 금이 감. 부서지거나 드러날 때 `wall_crumble` 이펙트(pixelfx ice/ice-shatter 돌 색)
@@ -24,6 +24,7 @@
   - 점프 높이 약 120px(3.75칸): 발판끼리 세로 3칸, 가로 4칸 이내로 배치. 보스방에는 발판을 넣지 않음
 - `scripts/player.gd`: 캐릭터 4종, 아이템/장비/능력치, 원거리(RANGED), 콤보와 방향 전환
 - `scripts/enemy.gd`: 몬스터 종류(KINDS). `jumper: true`인 것만 점프 추격 (도적/구울/죄수/가고일)
+  - 맵 확장 몬스터: shieldbearer(ai shield, 정면 공격 1/6 피해, 4번 막으면 방패가 튕겨 나감, 느리게 돌아섬), bat(ai bat, 천장에 매달렸다 내리꽂음, 시트 예고 행 = 매달림), specter(ai specter, 벽 통과·`_fade`로 흐려지면 무적), dread_knight(ai dread, 정예용, 내려찍기 + 땅 타는 충격파 `Bolt.ground`, 돌진). `sprite_scale` 키로 그림 크기. 이펙트 shield_block/dread_slam/dread_flame (pixelfx)
 - `scripts/boss.gd`: 보스 AI와 8가지 스타일. 상단 튜닝 상수 HP_MULT 1.9, COOLDOWN_MULT 0.7, RECOVER_MULT, PHASE_TEMPO, CHAIN_CHANCE. 연출: 등장 컷인 `INTRO_TIME`, 2페이즈 포효 `RAGE_TIME`(state "rage", `phase_changed` 신호), 2페이즈 공용 탄 고리 `nova`. 보스 체력 바는 main.gd `_make_boss_bar`(화면 아래), 컷인 `_play_boss_cutin`, 흔들림 `_shake_camera`
 - `scripts/main.gd`: 게임 흐름, HUD, 지도(M), 상태창(Tab), 워프 메뉴, 인벤토리 UI(InvMenu/InvCanvas 내부 클래스)
   - 지도: MapPainter(큰 지도와 미니맵 공통 그리기), MiniMap(HUD 오른쪽 위), `_build_room_info`(방별 상자/숨은 상자/벽/능력 게이트 키), `DJ_GATE_ROOMS`(이단 점프 게이트 방 목록, 새 게이트 방을 만들면 추가), `ABILITY_GATE_ROOMS`(벽 타기/슬라이드 게이트 방 목록)
@@ -39,6 +40,10 @@
 - 탐색 능력(오브): 벽 타기 `wall_climb`(clock2 U, 모두 이안처럼 벽에 붙고 벽 점프), 슬라이드 `slide`(lib2 V, 땅에서 S+회피, 몸 높이 24px로 낮아져 1칸 높이 통로 통과, 일어설 자리가 없으면 기어감 `_crouched`/`_can_stand`). 게이트: tut1·rest1 천장 굴뚝(벽 타기), hall2·cata1 바닥 아래 통로(슬라이드), 모두 숨은 상자. 먼지 이펙트 `dust_kick`(pixelfx impacts/dust-kick, 벽 차기는 90도 돌려 씀). 새 숨은 상자 T는 기존 T보다 지도 뒤쪽(행 우선 순서)에 둬야 세이브 키가 안 밀림
 - 공중 올려베기 점프는 체공 한 번에 한 번, 절반 힘(AIR_HOP_MULT). 올려베기 연타로 높이를 올리지 못하게
 - 콤보 중 방향 전환: 타격 구간 이후 방향키 + 공격 입력 시 회전 (`_buffered_face`, `can_turn`)
+
+## 맵 확장 (지하 수로 / 버려진 병영)
+- 지하 수로 aq1~aq4 (구역 4, pos (7,3)~(4,3)): rest3 바닥 문 2 → aq1 문 1. 해골·박쥐·원령, 정예 방패병, 곡 ruins2
+- 버려진 병영 bar1~bar4 (구역 6, pos (7,7)~(4,7)): rest5 바닥 문 2 → bar1 문 1. 방패병·간수·박쥐, 석궁병, 정예 흑기사, 곡 fortress. bar4가 흑기사 방
 
 ## 하트·골드·장식
 - 서브웨폰 4종 `player.gd SUBWEAPONS`: dagger(1하트), axe(1, 포물선·관통·벽 통과), holy_water(2, 깨지면 푸른 불길 HolyFire), cross(3, 부메랑). 캐릭터마다 하나(`PlayerScript.SUBS`), 하트는 파티 공용(`PlayerScript.HEARTS`, 최대 99, 시작 5)

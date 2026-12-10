@@ -999,9 +999,139 @@ for _b in BOSSES.values():
         del _b['front_fn']
 
 
+# ================================================================== 3차: 맵 확장 몬스터 (방패병, 박쥐, 원령, 흑기사)
+def front_tower(d, s, hand, pose):
+    # 몸을 가리는 큰 방패. 공격(방패 치기) 때는 앞으로 밀려 나간다
+    push = 3 if pose.get('kind') == 'atk' and pose.get('i', 0) == 0 else (-1 if pose.get('kind') == 'wind' else 0)
+    if pose.get('kind') == 'hurt':
+        push = -2
+    sx = hand[0] - 2 + push
+    sy = s['ground'] - 26 + (1 if pose.get('kind') == 'walk' and pose.get('i', 0) % 2 else 0)
+    sh = s['shield']
+    rect(d, sx, sy, 6, 20, sh)
+    rect(d, sx + 5, sy, 1, 20, light(sh, 0.35))
+    rect(d, sx, sy, 1, 20, dark(sh, 0.6))
+    rect(d, sx, sy, 6, 1, light(sh, 0.5))
+    rect(d, sx, sy + 19, 6, 1, dark(sh, 0.5))
+    rect(d, sx + 2, sy + 7, 3, 5, s.get('emblem', C('c8a040')))
+    rect(d, sx + 3, sy + 8, 1, 3, light(s.get('emblem', C('c8a040')), 0.4))
+    for k in (2, 16):
+        rect(d, sx + 2, sy + k, 2, 1, dark(sh, 0.45))
+
+
+def wpn_spear(d, s, hand, ang, pose):
+    v = vec(ang, s.get('wlen', 13))
+    tip = (hand[0] + v[0], hand[1] + v[1])
+    bv = vec(ang + 180, 5)
+    line(d, (hand[0] + bv[0], hand[1] + bv[1]), tip, C('6a4a2a'), 1)
+    pv = vec(ang, 3)
+    line(d, tip, (tip[0] + pv[0], tip[1] + pv[1]), s['blade'], 2)
+
+
+def body_bat(d, s, pose):
+    cx = _cx(s)
+    i = pose.get('i', 0)
+    kind = pose.get('kind', 'walk')
+    k = s['fur']
+    w = s['wing']
+    if kind == 'wind':
+        # 천장에 거꾸로 매달린 모습 (날개로 몸을 감쌌다)
+        top = 6
+        rect(d, cx - 1, top, 1, 2, dark(k, 0.6))
+        rect(d, cx + 1, top, 1, 2, dark(k, 0.6))
+        sway = i
+        poly(d, [(cx - 5, top + 2), (cx + 5, top + 2), (cx + 4 + sway, top + 12), (cx, top + 15), (cx - 4 + sway, top + 12)], w)
+        line(d, (cx, top + 3), (cx + sway, top + 13), dark(w, 0.7))
+        rect(d, cx - 2 + sway, top + 12, 5, 4, k)
+        rect(d, cx - 1 + sway, top + 13, 1, 1, s['eye'])
+        rect(d, cx + 1 + sway, top + 13, 1, 1, s['eye'])
+        return
+    cy = 20 + ([0, -2, -3, -1][i % 4] if kind == 'walk' else (4 if kind == 'atk' else 0))
+    if kind == 'walk':
+        flap = [-6, -2, 4, 0][i % 4]
+    elif kind == 'atk':
+        flap = 6 if i == 0 else 3          # 날개를 접고 내리꽂는다
+    else:
+        flap = -3
+    for side, col in ((-1, dark(w, 0.7)), (1, w)):
+        tipx = cx + side * (12 if kind != 'atk' else 8)
+        pts = [(cx + side * 2, cy - 1), (cx + side * 7, cy - 5 + flap // 2), (tipx, cy - 3 + flap),
+               (cx + side * 9, cy + 2 + flap // 2), (cx + side * 6, cy + 1), (cx + side * 4, cy + 3)]
+        poly(d, pts, col)
+        line(d, (cx + side * 2, cy - 1), (tipx, cy - 3 + flap), light(col, 0.2))
+    d.ellipse([cx - 3, cy - 3, cx + 3, cy + 4], fill=k)
+    rect(d, cx - 2, cy - 3, 3, 1, light(k, 0.3))
+    poly(d, [(cx - 3, cy - 2), (cx - 3, cy - 6), (cx - 1, cy - 3)], dark(k, 0.8))
+    poly(d, [(cx + 2, cy - 2), (cx + 3, cy - 6), (cx + 3, cy - 2)], k)
+    rect(d, cx, cy - 1, 1, 1, s['eye'])
+    rect(d, cx + 2, cy - 1, 1, 1, s['eye'])
+    if kind in ('atk', 'hurt'):
+        rect(d, cx + 1, cy + 2, 2, 1, (240, 240, 230, 255))   # 송곳니
+
+
+def body_specter(d, s, pose):
+    cx = _cx(s)
+    g = s['ground']
+    i = pose.get('i', 0)
+    kind = pose.get('kind', 'walk')
+    c = s['veil']
+    a = c[3]
+    float_y = [0, -1, -2, -1][i % 4]
+    top = g - 28 + float_y
+    wob = [0, 1, 2, 1][i % 4]
+    # 흐늘거리는 옷자락 (반투명)
+    pts = [(cx - 3, top), (cx + 4, top + 1), (cx + 7, top + 7), (cx + 9, g - 10), (cx + 6, g - 4 + wob),
+           (cx + 3, g - 8), (cx, g - 2 - wob), (cx - 3, g - 8), (cx - 7, g - 5 + wob), (cx - 8, top + 9)]
+    poly(d, pts, c)
+    poly(d, [(cx - 2, top + 5), (cx + 1, top + 5), (cx - 4, g - 7)], dark(c, 0.6))
+    # 해골 얼굴과 빛나는 눈
+    bone = s['bone']
+    d.ellipse([cx - 2, top + 2, cx + 5, top + 9], fill=bone)
+    rect(d, cx, top + 5, 2, 2, (20, 30, 40, 255))
+    rect(d, cx + 3, top + 5, 1, 2, (20, 30, 40, 255))
+    eye = s['eye'] if kind != 'wind' else light(s['eye'], 0.6)
+    rect(d, cx, top + 5, 1, 1, eye)
+    rect(d, cx + 3, top + 5, 1, 1, eye)
+    # 사슬
+    line(d, (cx - 2, top + 12), (cx - 6, top + 18 + wob), s['chain'])
+    rect(d, cx - 7, top + 18 + wob, 2, 2, s['chain'])
+    # 팔 (뻗는 손)
+    reach = {'walk': 3, 'wind': -1, 'atk': 9 if i == 0 else 6, 'hurt': 0}[kind]
+    line(d, (cx + 4, top + 11), (cx + 8 + reach, top + 12 - (2 if kind == 'wind' else 0)), c, 2)
+    for k in range(3):
+        rect(d, cx + 9 + reach, top + 10 + k, 1, 1, bone)
+    # 흩날리는 영기
+    for k in range(3):
+        rect(d, cx - 9 - k * 2 + ((i + k) % 2), top + 14 + k * 4, 1, 1, light(c, 0.5)[:3] + (int(a * 0.8),))
+
+
+ENEMIES.update({
+    # 방패병: 큰 방패로 앞을 막는다. 뒤나 방패 치기 직후를 노려야 한다
+    'shieldbearer': dict(ENEMY, head_fn=head_knight, weapon_fn=wpn_spear, front_fn=front_tower, tw=9, wlen=12,
+                         helm=C('7a6a58'), plume=C('8a2a2a'), eye=C('ffb040'), body=C('5a4c40'), tabard=C('6a2a2a'),
+                         belt=C('2a1e16'), legs=C('4a3e34'), boots=C('2a1e16'), sleeve=C('5a4c40'), hand=C('4a3e34'),
+                         blade=C('c8ccd4'), shield=C('6e5a44'), emblem=C('c8a040'), walk_wpn=70),
+    # 천장 박쥐: 매달려 있다가 내리꽂는다 (예고 행 = 매달린 모습)
+    'bat': dict(ENEMY, body_fn=body_bat, fur=C('4a3a52'), wing=C('3a2a44'), eye=C('ff4040')),
+    # 원령: 벽을 뚫고 떠다니는 반투명 유령
+    'specter': dict(ENEMY, body_fn=body_specter, veil=C('7ab8c8', 170), bone=C('d8e4e0'), eye=C('80fff0'), chain=C('6a7a80')),
+    # 흑기사(정예): 대검으로 내려찍어 그림자 충격파를 보낸다
+    'dread_knight': dict(ENEMY, head_fn=head_knight, weapon_fn=wpn_sword, tw=10, leg=9, torso=8, wlen=15, ww=3, blade_glow=True,
+                         helm=C('2e2a3a'), plume=C('6a2a8a'), eye=C('c060ff'), body=C('3a3448'), tabard=C('4a1e5a'),
+                         belt=C('1e1a26'), legs=C('2a2636'), boots=C('16141e'), sleeve=C('3a3448'), hand=C('2a2636'),
+                         blade=C('a080e0'), guard=C('8a6ab0'), cape=C('2a1236'), mantle=C('4a4460')),
+})
+NEW_ENEMIES = ['shieldbearer', 'bat', 'specter', 'dread_knight']
+
+
 if __name__ == '__main__':
     out = sys.argv[1] if len(sys.argv) > 1 else 'assets/sprites'
     os.makedirs(out, exist_ok=True)
+    if len(sys.argv) > 2 and sys.argv[2] == 'new':   # 새로 추가한 적만 다시 그린다
+        for k in NEW_ENEMIES:
+            make_enemy(ENEMIES[k], os.path.join(out, 'enemy_%s.png' % k))
+        print('ok', NEW_ENEMIES)
+        sys.exit(0)
     for k, s in CHARS.items():
         make_player(s, os.path.join(out, 'player_%s.png' % k))
     for k, s in ENEMIES.items():
