@@ -1043,6 +1043,132 @@ def heroic():   # "푸른 쇠의 맹세": G단조 156bpm, 현악 16분 오스티
 
 EXTRA = dict(heroic=heroic)   # previews not used by the game yet: render with `python3 tools/make_bgm.py <dir> heroic`
 
+# ---------------------------------------------------------------- 참고곡 3곡 분위기 시안 (멜로디는 모두 직접 작곡)
+B_MINOR = {11, 1, 2, 4, 6, 7, 9, 10}
+A_MINOR = {9, 11, 0, 2, 4, 5, 7, 8}
+F_MINOR = {5, 7, 8, 10, 0, 1, 3, 4}
+
+
+def _riff(s, bars, pat_home, pat_other, home, gain=0.6, bass_gain=0.8, accent=(0, 6, 8)):
+	# rhythm guitar + bass in unison; the home chord gets the melodic riff, other chords a plain one
+	for b in bars:
+		pat = pat_home if s.chords[b] == home else pat_other
+		s.chug([b], pat, gain=gain, accent=accent)
+		r, _ = s.ch(b)
+		low = r - 24 + (12 if r - 24 < 28 else 0)
+		for i, st in enumerate(pat):
+			if st is not None and st != "P":
+				s.play("rbass", low + st, b, i * 0.25, 0.22, bass_gain, rev=0.03)
+
+
+def fortress():   # 성 "잿빛 요새": B단조 176bpm, 무거운 갤럽 리프, 바이올린과 기타 리드, 트윈 기타
+	s = Tune(176, "Bm Bm Bm Bm  " + "Bm G A Bm Bm G Em F#  " + "Em F#m G A Em F#m G F#  " + "Bm G A Bm Bm G Em F#  " + "Bm G A F#", seed=616)
+	INTRO, A, B, C, BR = R(0, 4), R(4, 12), R(12, 20), R(20, 28), R(28, 32)
+	gallop = [0, None, 0, 0, 0, None, 0, 0, 0, None, 0, 0, 3, None, 5, 7]
+	plain = [0, None, 0, 0] * 4
+	_riff(s, INTRO + A + C, gallop, plain, "Bm", accent=(0, 4, 8, 12))
+	_riff(s, B, plain, plain, "-", gain=0.5)
+	s.chug(B, ["P", None, None, None, None, None, None, None, "P", None, None, None, None, None, None, None], gain=0.5)
+	s.drums(INTRO[2:], [(p_rkick, [0, 4, 8, 12], 0.8), (p_rsnare, [14, 15], 0.6)])
+	s.drums(A + C, [(p_rkick, list(range(0, 16, 2)) + [3, 11], 0.85), (p_rsnare, [4, 12], 0.75), (p_hat, list(range(0, 16, 2)), 0.7)])
+	s.drums(B, [(p_rkick, list(range(16)), 0.55), (p_rsnare, [4, 12], 0.75), (p_ride, list(range(0, 16, 2)), 0.9)])
+	s.drums(BR, [(p_rkick, list(range(16)), 0.6), (p_rsnare, [4, 12], 0.75), (p_crash, [0], 0.6)])
+	for b in (4, 12, 20, 28):
+		s.hit(p_crash(), b, 0, 0.85, pan=-0.3)
+	s.drums([11, 19, 27], [(lambda: p_tom(130), [12, 13], 0.7), (lambda: p_tom(95), [14, 15], 0.7)])
+	s.pads("porgan", B + C, octave=1, gain=0.3, rev=0.45, top=False)
+	s.pads("choir", C, octave=1, gain=0.25, rev=0.5)
+	At = ("F#5:1.5 B5:.5 C#6:.5 D6:1.5  E6:1 D6:.5 B5:.5 G5:2  A5:.5 B5:.5 C#6:1 E6:1 C#6:1  D6:.75 C#6:.75 B5:.5 F#5:2  "
+		"B4:.5 D5:.5 F#5:.5 B5:.5 D6:1.5 C#6:.5  B5:1 G5:.5 B5:.5 E6:2  D6:.5 E6:.5 G6:1 F#6:.5 E6:.5 D6:1  C#6:.5 A#5:.5 F#5:.5 E5:.5 F#5:2")
+	s.line("violin", 4, At, gain=0.9, rev=0.35, echo=0.15)
+	Bt = ("G5:1 F#5:.5 E5:.5 B4:2  C#5:1 D5:.5 E5:.5 F#5:2  G5:1.5 F#5:.5 G5:.5 A5:.5 B5:1  C#6:2.5 B5:.5 A5:1  "
+		"B5:1 G5:.5 E5:.5 B5:1 E6:1  C#6:1.5 A5:.5 F#5:1 C#6:1  D6:.5 C#6:.5 B5:.5 A5:.5 G5:.5 F#5:.5 E5:.5 D5:.5  E#5:.5 F#5:.5 A#5:1 C#6:2")
+	s.line("guitar", 12, Bt, gain=0.9, rev=0.3, echo=0.2)
+	s.twin("guitar", 20, At, B_MINOR, gain=0.75, rev=0.3, echo=0.12)
+	s.line("violin", 20, At, gain=0.4, rev=0.35, shift=-12)
+	BRt = ("B4:.25 C#5:.25 D5:.25 E5:.25 C#5:.25 D5:.25 E5:.25 F#5:.25 D5:.25 E5:.25 F#5:.25 G5:.25 E5:.25 F#5:.25 G5:.25 A5:.25  "
+		"B5:.25 A5:.25 G5:.25 F#5:.25 A5:.25 G5:.25 F#5:.25 E5:.25 G5:.25 F#5:.25 E5:.25 D5:.25 F#5:.25 E5:.25 D5:.25 C#5:.25  "
+		"C#5:.25 D5:.25 E5:.25 C#5:.25 E5:.25 F#5:.25 G5:.25 E5:.25 G5:.25 A5:.25 B5:.25 G5:.25 A5:.25 B5:.25 C#6:.25 A5:.25  "
+		"A#5:.5 C#6:.5 F#6:1 E6:.5 C#6:.5 A#5:1")
+	s.line("violin", 28, BRt, gain=0.7, rev=0.3, pan=0.2)
+	s.line("guitar", 28, BRt, gain=0.6, rev=0.3, pan=-0.2)
+	return s
+
+
+def ruins2():   # 유적 "모래에 묻힌 신전": A단조 150bpm, 엇박 기타 리프(Bb 프리지안 색), 기타 리드와 바이올린, 으스스한 다리
+	s = Tune(150, "Am Am Bb Am  " + "Am F G Am Am F E E  " + "Dm Am Bb E Dm Am Bb E  " + "Am F G Am Am F E E  " + "F E F E", seed=717)
+	INTRO, A, B, C, BR = R(0, 4), R(4, 12), R(12, 20), R(20, 28), R(28, 32)
+	sync_home = [0, None, None, 0, None, None, 0, None, 0, 0, None, 0, None, 1, None, 0]
+	sync = [0, None, None, 0, None, None, 0, None, 0, 0, None, 0, None, None, 0, None]
+	_riff(s, R(0, 28), sync_home, sync, "Am", gain=0.6, accent=(0, 3, 6))
+	_riff(s, BR, [0, None, None, None, None, None, 0, None, None, None, 0, None, None, None, None, None], sync, "-", gain=0.55)
+	s.arp16("fmkey", INTRO + BR, [0, 2, 1, 3, 2, 4, 3, 2], octave=2, gain=0.35, pan=0.45)
+	s.drums(INTRO[1:], [(p_rkick, [0, 3, 6, 9, 11], 0.8), (p_hat, list(range(0, 16, 2)), 0.5)])
+	s.drums(A + C, [(p_rkick, [0, 3, 6, 8, 9, 11, 14], 0.85), (p_rsnare, [4, 12], 0.75), (p_hat, list(range(0, 16, 2)), 0.7)])
+	s.drums(B, [(p_rkick, [0, 3, 6, 8, 11, 14], 0.85), (p_rsnare, [4, 12], 0.75), (p_ride, list(range(0, 16, 2)), 0.9)])
+	s.drums(BR, [(lambda: p_tom(90), [0, 6, 10], 0.8), (p_rsnare, [8], 0.6), (p_ride, [0, 4, 8, 12], 0.6)])
+	s.drums([31], [(lambda: p_tom(130), [12, 13], 0.7), (lambda: p_tom(95), [14, 15], 0.7)])
+	for b in (4, 12, 20):
+		s.hit(p_crash(), b, 0, 0.85, pan=0.3)
+	s.pads("choir_oo", INTRO + BR, octave=1, gain=0.15, rev=0.55)
+	s.pads("porgan", B, octave=1, gain=0.28, rev=0.45, top=False)
+	At = ("E5:1.5 A5:.5 B5:1 C6:1  A5:1.5 F5:.5 C5:2  D5:.5 G5:.5 B5:1.5 A5:.5 G5:1  A5:2.5 G5:.5 E5:1  "
+		"C6:1.5 B5:.5 A5:1 E5:1  F5:.5 A5:.5 C6:1.5 D6:.5 C6:1  B5:1 G#5:1 E5:1 D5:1  E5:.5 F5:.5 G#5:.5 B5:.5 D6:1 B5:1")
+	s.line("guitar", 4, At, gain=0.9, rev=0.3, echo=0.2)
+	Bt = ("F5:3 A5:1  E5:3 C6:1  D6:1.5 C6:.5 Bb5:1 F5:1  G#5:3 B5:1  "
+		"D6:1.5 F6:.5 E6:1 D6:1  C6:1.5 B5:.5 A5:1 E5:1  F5:.5 G5:.5 A5:.5 Bb5:.5 D6:1 F6:1  E6:3 r:1")
+	s.line("violin", 12, Bt, gain=0.9, rev=0.4, echo=0.15)
+	s.twin("guitar", 20, At, A_MINOR, gain=0.75, rev=0.3, echo=0.12)
+	s.line("violin", 20, At, gain=0.35, rev=0.35, shift=12)
+	s.line("violin", 28, "A5:4  G#5:4  A5:2 C6:2  B5:4", gain=0.7, rev=0.55, echo=0.3)
+	return s
+
+
+def knight():   # 기사 "서약의 기사": F단조 140bpm, 호른 부름 -> 금관 주제 -> 바이올린 -> 전원 합주, 영웅적인 오케스트라 록
+	s = Tune(140, "Fm Fm Db C  " + "Fm Db Eb C Fm Db Bbm C  " + "Db Eb Cm Fm Bbm Eb Ab C  " + "Fm Db Eb C Fm Db C Fm  " + "Db Eb C C", seed=818)
+	INTRO, A, B, A2, END = R(0, 4), R(4, 12), R(12, 20), R(20, 28), R(28, 32)
+	s.arp16("stacc", R(4, 32), [0, None, 2, None, 3, None, 2, None, 0, None, 2, None, 3, None, 4, None], octave=1, gain=0.5, rev=0.25, pan=0.4)
+	s.pads("strings", INTRO, octave=1, gain=0.25, rev=0.45)
+	s.pads("choir", INTRO + B + A2, octave=1, gain=0.22, rev=0.5)
+	for b in INTRO:
+		s.hit(p_timp(hz(s.ch(b)[0] - 12)), b, 0, 0.7)
+		s.hit(p_timp(hz(s.ch(b)[0] - 12)), b, 2.5, 0.45)
+	s.hit(p_crash(), 0, 0, 0.7)
+	s.line("brass", 0, "F4:.5 C5:.5 F5:3  Eb5:.5 F5:.5 Ab5:3  Bb5:1 Ab5:1 F5:1 Db5:1  C5:2 E5:1 G5:1", gain=0.8, rev=0.4)
+	s.bass("rbass", A + B + A2 + END, [(i * 0.5, 0.45, "r" if i % 4 != 3 else "o") for i in range(8)], gain=0.85)
+	s.bass("rbass", INTRO, [(0, 3.8, "r")], gain=0.8)
+	march = [(p_rkick, [0, 8], 0.85), (p_rsnare, [4, 12], 0.75), (p_rsnare, [14, 15], 0.3), (p_hat, list(range(0, 16, 2)), 0.6)]
+	s.drums(A, march)
+	s.drums(B + A2, [(p_rkick, [0, 3, 6, 8, 11, 14], 0.9), (p_rsnare, [4, 12], 0.8), (p_ride, list(range(0, 16, 2)), 0.9)])
+	s.drums(END, [(p_rkick, [0, 6, 8, 14], 0.85), (p_rsnare, [4, 12], 0.75), (p_hat, list(range(0, 16, 2)), 0.6)])
+	s.drums([31], [(p_rsnare, list(range(8, 16)), 0.6)])
+	for b in (4, 12, 20, 28):
+		s.hit(p_crash(), b, 0, 0.8, pan=-0.3)
+	s.chug(B + A2, ["P", None, None, None, None, None, None, None, "P", None, None, None, None, None, None, None], gain=0.5)
+	Atxt = ("C5:1 F5:1 Ab5:1.5 G5:.5  F5:1 Db5:1 Ab4:2  Bb4:.5 Eb5:.5 G5:2 Bb5:.5 G5:.5  E5:2 C5:2  "
+		"F5:.5 G5:.5 Ab5:1 C6:2  Db6:1 C6:.5 Bb5:.5 Ab5:2  ")
+	At = Atxt + "Bb5:1 Db6:1 F5:1 Ab5:1  G5:2 E5:1 C5:1"
+	A2t = Atxt + "Bb5:.5 Ab5:.5 G5:.5 F5:.5 E5:1 G5:1  F5:4"
+	s.line("brass", 4, At, gain=0.75, rev=0.35, shift=-12, echo=0.1)
+	s.line("violin", 4, At, gain=0.35, rev=0.35)
+	Bt = ("F5:.5 Ab5:.5 Db6:2 C6:1  Bb5:2 G5:1 Eb5:1  Eb5:.5 G5:.5 C6:2 Bb5:.5 G5:.5  Ab5:2 C6:1 F6:1  "
+		"F6:1.5 Eb6:.5 Db6:1 Bb5:1  Eb6:1.5 Db6:.5 Bb5:1 G5:1  C6:.5 Bb5:.5 Ab5:.5 Eb5:.5 Ab5:1 C6:1  C6:1 G5:1 E5:1 G5:1")
+	s.line("violin", 12, Bt, gain=0.9, rev=0.4, echo=0.12)
+	s.line("brass", 12, Bt, gain=0.35, rev=0.4, shift=-12)
+	s.line("violin", 20, A2t, gain=0.8, rev=0.35, pan=0.2)
+	s.line("guitar", 20, A2t, gain=0.7, rev=0.3, pan=-0.2, echo=0.15)
+	s.line("brass", 20, A2t, gain=0.55, rev=0.35, shift=-12)
+	s.line("violin", 28, "Ab5:4  Bb5:4  C6:2 G5:1 E5:1  C5:4", gain=0.8, rev=0.4)
+	for b in END:
+		r, iv = s.ch(b)
+		for beat in (0, 1.5, 3):
+			for k, i in enumerate(iv):
+				s.play("brass", r + i, b, beat, 0.6, 0.45, pan=(k - 1) * 0.35, rev=0.3)
+	return s
+
+
+EXTRA.update(fortress=fortress, ruins2=ruins2, knight=knight)
+
 TRACKS = dict(zone1=zone1, zone2=zone2, zone3=zone3, zone4=zone4, zone5=zone5, zone6=zone6, zone7=zone7, zone8=zone8,
 	hub=hub, boss=boss, boss_final=boss_final)
 
