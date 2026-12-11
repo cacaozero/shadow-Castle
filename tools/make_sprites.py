@@ -157,7 +157,8 @@ def humanoid(spec, pose):
     av = vec(pose.get('arm', 20), s['arm'])
     hand = (fsh[0] + av[0], fsh[1] + av[1])
     if pose.get('weapon', True):
-        s['weapon_fn'](d, s, hand, pose.get('wpn', pose.get('arm', 20) + 50), pose)
+        wfn = pose.get('weapon_override', s['weapon_fn'])   # 원거리 자세에서 활처럼 다른 무기를 들 때
+        wfn(d, s, hand, pose.get('wpn', pose.get('arm', 20) + 50), pose)
     line(d, fsh, hand, s['sleeve'], lw)
     rect(d, hand[0] - 1, hand[1] - 1, lw, lw, s['hand'])
     if 'front_fn' in s:
@@ -339,9 +340,17 @@ def player_frames(spec):
                  dict(lean=-1, arm=-10, barm=-40, wpn=70, legs=[(-3, 0), (2, 0)], cape=-1)])
     rows.append('dodge')
     shoot_wpn = 175 if caster else 70
-    rows.append([dict(arm=95, wpn=shoot_wpn if caster else 95, barm=-20, lean=1, glow=True, legs=[(-4, 0), (4, 0)], pull=0),
+    rows.append(shoot_row(spec) or [dict(arm=95, wpn=shoot_wpn if caster else 95, barm=-20, lean=1, glow=True, legs=[(-4, 0), (4, 0)], pull=0),
                  dict(arm=90, wpn=shoot_wpn if caster else 90, barm=-10, lean=2, glow=True, legs=[(-4, 0), (4, 0)])])
     return rows
+
+
+# 원거리 자세(시트 7번째 줄)를 따로 쓰는 캐릭터: 아르덴은 검 대신 활을 들고 당겼다(0) 놓는다(1)
+def shoot_row(spec):
+    if spec.get('shoot') == 'bow':
+        return [dict(arm=90, wpn=90, barm=88, pull=5, lean=-1, legs=[(-5, 0), (4, 0)], weapon_override=wpn_bow, cape=1),
+                dict(arm=88, wpn=88, barm=-35, pull=0, lean=1, legs=[(-5, 0), (4, 0)], weapon_override=wpn_bow, cape=2)]
+    return None
 
 
 # ------------------------------------------------------------------ 무기 종류별 잡는 자세와 공격 동작
@@ -434,7 +443,7 @@ def grip_frames(spec, g):
                  dict(lean=-1, arm=-10, barm=-40, wpn=70, legs=[(-3, 0), (2, 0)], cape=-1)])
     rows.append('dodge')
     sw = 175 if caster else 95
-    rows.append([dict(arm=95, wpn=sw, barm=-20, lean=1, glow=True, legs=[(-4, 0), (4, 0)], pull=0),
+    rows.append(shoot_row(spec) or [dict(arm=95, wpn=sw, barm=-20, lean=1, glow=True, legs=[(-4, 0), (4, 0)], pull=0),
                  dict(arm=90, wpn=sw if caster else 90, barm=-10, lean=2, glow=True, legs=[(-4, 0), (4, 0)])])
     return rows
 
@@ -523,7 +532,7 @@ PLAYER = dict(ground=38, leg=10, torso=9, head=8, tw=8, arm=7)
 ENEMY = dict(ground=34, leg=8, torso=7, head=7, tw=8, arm=6)
 
 CHARS = {
-    'arden': dict(PLAYER, head_fn=head_knight, weapon_fn=wpn_sword,
+    'arden': dict(PLAYER, head_fn=head_knight, weapon_fn=wpn_sword, shoot='bow',
                   helm=C('b8c0cc'), plume=C('3a5bbf'), body=C('9aa4b4'), tabard=C('2e4a9a'), belt=C('5a3a22'),
                   legs=C('5a6070'), boots=C('4a3424'), sleeve=C('8890a0'), hand=C('7a6a5a'),
                   cape=C('24346e'), blade=C('d8e0ec'), guard=C('c8a040')),
@@ -1322,7 +1331,9 @@ NEW_ENEMIES = ['shieldbearer', 'bat', 'specter', 'dread_knight']
 if __name__ == '__main__':
     out = sys.argv[1] if len(sys.argv) > 1 else 'assets/sprites'
     os.makedirs(out, exist_ok=True)
-    if len(sys.argv) > 2 and sys.argv[2] == 'grips':   # 무기 종류별 플레이어 시트만 다시 그린다
+    if len(sys.argv) > 2 and sys.argv[2] == 'grips':   # 플레이어 시트(기본 + 무기 종류별)만 다시 그린다
+        for k, s in CHARS.items():
+            make_player(s, os.path.join(out, 'player_%s.png' % k))
         print('ok', make_player_grips(out))
         sys.exit(0)
     if len(sys.argv) > 2 and sys.argv[2] == 'new':   # 새로 추가한 적만 다시 그린다

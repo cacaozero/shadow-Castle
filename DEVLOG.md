@@ -214,3 +214,4 @@ AI(Claude)와 대화하며 만든 과정을 단계별로 정리했습니다. 각
 - 도트 시트 9장 `player_<캐릭터>_<무기종류>.png`(tools/make_sprites.py `GRIPS`, `python3 tools/make_sprites.py assets/sprites grips`): 서기·달리기·점프 때 잡는 자세(대검 어깨에 메기, 단검 거꾸로 쥐기, 지팡이 두 손 등)와 공격 4프레임이 무기마다 다름
 - pixelfx 이펙트 2종: cleave(melee/heavy-cleave, 대검), staff_sweep(melee/spear-sweep 보라, 지팡이 돌진 기술). 둔기는 smash, 단검은 thrust 시트를 작게
 - 인벤토리 무기 설명에 종류 성질 한 줄
+- 아르덴 원거리(K) 자세: 검을 내미는 대신 활을 들고 당겼다 놓는 2프레임(make_sprites.py `shoot_row`, 스펙 `shoot='bow'`). player_arden*.png 3장 다시 생성

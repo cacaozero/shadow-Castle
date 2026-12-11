@@ -2398,7 +2398,7 @@ func _update_sprite(delta: float) -> void:
 			col = 3
 	elif _shoot_pose > 0.0:
 		row = 6
-		col = 0 if _shoot_pose > 0.12 else 1
+		col = 0 if _shoot_pose > 0.17 else 1   # 0: 당긴 자세(짧게) 1: 놓은 자세
 	elif not is_on_floor():
 		row = 2
 		col = 0 if velocity.y < 0.0 else 1
