@@ -28,6 +28,8 @@ const PALETTES := [
 # 파일이 없으면 예전처럼 PALETTES 색 도형으로 그린다. 9구역 이상(새 구역)은 1~8구역 그림을 돌려 쓴다
 const TILE_ART_DIR := "res://assets/tiles/"
 const BG_ART_DIR := "res://assets/bg/"
+const STATUE_DIR := "res://assets/sprites/"   # 휴식처 석상 도트 (tools/make_statues.py). 없으면 옛 도형
+const STATUE_PIXEL := 2.0   # 석상 그림 1픽셀 = 화면 2픽셀
 const ART_ZONES := 8
 const WALL_PICK := [0, 1, 2, 3, 4, 0, 1, 2, 3, 4, 0, 1, 5, 6, 7, 2]   # 벽 무늬 고르기 (5~7 특별 무늬는 가끔)
 const WALL_DEEP_MOD := Color(0.78, 0.78, 0.84)   # 사방이 벽인 깊은 칸은 조금 어둡게 (테두리 벽이 도드라지게)
@@ -168,6 +170,7 @@ func _ready() -> void:
 	_cover_secret_pockets()
 	_place_props()
 	_build_traps()   # 함정: 가시 ^, 떨어지는 천장 K, 움직이는 발판 m/k, 독 늪 ~
+	_place_hub_fx()   # 휴식처 석상의 빛 (세이브 구슬, 워프 포털, pixelfx)
 	set_ability_gates(abilities)
 	queue_redraw()
 
@@ -1727,10 +1730,76 @@ func _process(delta: float) -> void:
 		queue_redraw()
 
 
+# 휴식처 석상 그림 한 장을 발밑 가운데(foot) 기준으로 2배로 그린다. 그림이 없으면 false
+func _draw_statue(id: String, foot: Vector2, flip: bool = false) -> bool:
+	var tex: Texture2D = _art_tex(STATUE_DIR + id + ".png")
+	if tex == null:
+		return false
+	var w: float = float(tex.get_width()) * STATUE_PIXEL
+	var h: float = float(tex.get_height()) * STATUE_PIXEL
+	var dst := Rect2(foot.x - w * 0.5, foot.y - h, w, h)
+	if flip:
+		draw_set_transform(Vector2(foot.x * 2.0, 0.0), 0.0, Vector2(-1.0, 1.0))
+		draw_texture_rect(tex, dst, false)
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	else:
+		draw_texture_rect(tex, dst, false)
+	return true
+
+
+# 세이브 룸 기둥: 머리 16줄 / 몸통 16줄(되풀이) / 받침 16줄 (statue_pillar.png 32x48)
+func _draw_statue_pillar(cx: float, top_y: float, floor_y: float) -> bool:
+	var tex: Texture2D = _art_tex(STATUE_DIR + "statue_pillar.png")
+	if tex == null:
+		return false
+	var k: float = STATUE_PIXEL
+	var w: float = 32.0 * k
+	var x0: float = cx - w * 0.5
+	var seg: float = 16.0 * k
+	draw_texture_rect_region(tex, Rect2(x0, floor_y - seg, w, seg), Rect2(0, 32, 32, 16))
+	var y: float = floor_y - seg
+	while y - seg > top_y + seg:
+		draw_texture_rect_region(tex, Rect2(x0, y - seg, w, seg), Rect2(0, 16, 32, 16))
+		y -= seg
+	var rest: float = y - (top_y + seg)
+	if rest > 0.0:
+		draw_texture_rect_region(tex, Rect2(x0, top_y + seg, w, rest), Rect2(0, 16, 32, rest / k))
+	draw_texture_rect_region(tex, Rect2(x0, top_y, w, seg), Rect2(0, 0, 32, 16))
+	return true
+
+
+# 석상의 빛: 세이브 여신상이 받쳐 든 푸른 구슬, 워프 문 안의 포털 (pixelfx 시트, 계속 재생)
+const SAVE_ORB_UP := 104.0    # 바닥에서 구슬 이펙트 기준점까지 (구슬 한가운데는 그보다 52 위 = 여신상의 모은 손)
+const WARP_PORTAL_SIZE := 1.0
+func _place_hub_fx() -> void:
+	if kind != "hub":
+		return
+	if save_stands.size() > 0 and _art_tex(STATUE_DIR + "statue_save.png") != null:
+		var s: Vector2 = save_stands[0]
+		var orb: AnimatedSprite2D = fx_make("save_orb", false, 0.5)
+		if orb != null:
+			orb.position = Vector2(s.x, s.y + 28.0 - SAVE_ORB_UP)
+			add_child(orb)
+			orb.play()
+	if warp_stands.size() > 0 and _art_tex(STATUE_DIR + "statue_warp.png") != null:
+		var w: Vector2 = warp_stands[0]
+		var portal: AnimatedSprite2D = fx_make("warp_portal", false, WARP_PORTAL_SIZE)
+		if portal != null:
+			portal.position = Vector2(w.x, w.y + 28.0 - 6.0)
+			add_child(portal)
+			portal.play()
+
+
 # 세이브 룸: 날개 달린 여신상과 떠오르는 푸른 빛 알갱이
 func _draw_save_decor() -> void:
 	var s: Vector2 = save_stands[0] if save_stands.size() > 0 else Vector2(width_px * 0.5, height_px - 130.0)
 	var floor_y := s.y + 28.0
+	# 도트 그림이 있으면 그것으로 (기둥 둘 + 여신상, 빛은 pixelfx 구슬)
+	if _draw_statue("statue_save", Vector2(s.x, floor_y)):
+		for dx in [-250.0, 250.0]:
+			_draw_statue_pillar(s.x + dx, 120.0, floor_y)
+		draw_string(ThemeDB.fallback_font, Vector2(s.x - 60.0, floor_y - 282.0), "SAVE", HORIZONTAL_ALIGNMENT_CENTER, 120.0, 20, Color(0.6, 0.85, 1.0, 0.9))
+		return
 	var stone := Color(0.16, 0.18, 0.28)
 	var light := Color(0.28, 0.32, 0.46)
 	# 양쪽 기둥
@@ -1768,6 +1837,12 @@ func _draw_save_decor() -> void:
 func _draw_warp_decor() -> void:
 	var s: Vector2 = warp_stands[0] if warp_stands.size() > 0 else Vector2(width_px * 0.5, height_px - 130.0)
 	var floor_y := s.y + 28.0
+	# 도트 그림이 있으면 그것으로: 작아진 아치 문(128x184) + 그리핀 둘, 문 안의 빛은 pixelfx 포털
+	if _draw_statue("statue_warp", Vector2(s.x, floor_y)):
+		_draw_statue("statue_griffin", Vector2(s.x - 112.0, floor_y))
+		_draw_statue("statue_griffin", Vector2(s.x + 112.0, floor_y), true)
+		draw_string(ThemeDB.fallback_font, Vector2(s.x - 60.0, floor_y - 196.0), "WARP", HORIZONTAL_ALIGNMENT_CENTER, 120.0, 20, Color(0.8, 0.7, 1.0, 0.9))
+		return
 	var stone := Color(0.20, 0.17, 0.12)
 	var light := Color(0.38, 0.32, 0.22)
 	# 아치 문틀
@@ -2001,6 +2076,8 @@ const FX_SHEETS := {
 	"bg_arcane": [56, 76, 10, 60, 15, true, 28, 64],  # fire/candle 보라 불꽃 (도서관 배경 촛대)
 	"bg_wisp": [80, 124, 9, 45, 15, true, 40, 94],  # fire/spirit-flame 초록 도깨비불 (묘지 배경 벽 촛대)
 	"bg_brazier": [112, 148, 8, 45, 15, true, 56, 136],  # fire/brazier (성벽 배경 화로)
+	"save_orb": [136, 112, 8, 72, 30, true, 68, 104],  # arcane/arcane-orb 푸른 색 (세이브 여신상의 구슬)
+	"warp_portal": [152, 116, 8, 72, 30, true, 76, 106],  # arcane/portal (워프 아치 문 안의 빛)
 	"shield_block": [148, 104, 5, 34, 30, false, 40, 88],  # impacts/shield-block (쇳빛, 방패병이 막을 때)
 	"dread_slam": [288, 208, 9, 97, 30, false, 144, 164],  # impacts/ground-slam (그림자 색, 흑기사 내려찍기)
 	"dread_flame": [104, 112, 9, 72, 30, true, 52, 102],  # shadow/shadow-flames (흑기사 충격파 불길)

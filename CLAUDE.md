@@ -80,6 +80,11 @@
 - 패드: A 점프, X 공격, Y 특수, RT 서브웨폰, LT 물약, L3 물약 고르기, B 회피, RB 상호작용, LB 전환, R3 인벤토리, Start 지도
 - M 지도, Tab 상태창, F9 두 번 새 게임(세이브 삭제). 인벤토리: Q/E 캐릭터, Enter/J/A 착용, X/Del 버리기(두 번), T/Y 정렬
 
+## 도전 요소 (보스 재도전·타임어택·수집률)
+- 보스 재도전: 워프 석상 메뉴 맨 아래 "★ 보스 재도전"(id "@rematch", 보스를 하나라도 잡으면 보임) → `_rematch_menu`(WarpMenu 재사용, `set_title`). 한 보스 또는 "보스 연속 도전"(쓰러뜨린 보스 전부, 사이에 회복 없음). main.gd `_rematch` 사전, `_load_room`의 `cleared_now`(재도전 방이면 보스가 다시 나옴), `_rematch_defeated`(경험치 REMATCH_XP 0.5 + 골드, 아이템·능력·엔딩 없음, 출발한 방으로 돌아온 뒤 자동 저장). 전멸하면 `_party_wipe`가 재도전을 끝냄(잃는 것 없음). 다른 방에서 열려면 `_open_rematch_menu()`
+- 타임어택: `_boss_clock`(보스가 깨어날 때부터, INTRO_TIME 뺌, 멈춘 동안 안 셈) → `_record_boss_time`, 보스별 최고 기록 `_boss_times`, 연속 도전 최고 `_rush_best`. 세이브 키 "boss_times", "rush_best". 표시는 처치 메시지, 재도전 메뉴, 상태창(Tab)
+- 수집률: `MapPainter.progress`가 방/상자·조각/숨은 상자/보스를 같은 무게로 세어 "percent". 지도(M) 오른쪽 위, 상태창, 엔딩 크레딧에 표시
+
 ## 미완료 / 다음 후보
 - 하트/서브웨폰/부술 수 있는 장식: 구현됨 (아래 "하트·골드·장식" 참고). 원거리 K는 MP, 서브웨폰은 하트
 - 상점: 휴식처 두 석상 사이 상인(main.gd `_place_merchant`, `ShopMenu`, `Merchant`). 판매 목록 `_shop_stock`(구역별 점수 상한), 값 `ShopMenu.price_of`, 되팔기 1/4. 골드 `gold`/`add_gold`
@@ -88,6 +93,7 @@
 - 엔딩: 왕 처치 → 엔딩 대화 → `EndScreen` 크레딧(main.gd `CREDITS` 상수, 보스 목록, 기록) → THE END + 불꽃놀이(`end_firework`) → 타이틀로
 - 벽·배경 도트: `tools/make_tiles.py`(PIL)로 `assets/tiles/zone<N>.png`(32px 칸 8열x2행: 벽 무늬 8 + 윗/아랫/왼/오른 테두리), `assets/bg/zone<N>_far.png`(하늘·달, 스크롤 0.1), `zone<N>_mid.png`(성 안쪽 벽, 창 투명, 스크롤 0.5) 생성. room.gd `draw_wall_tile`(진짜 벽·가짜 벽 덮개·부서지는 벽 공용, 새 벽 문자도 이걸로), `BgLayer` 내부 클래스(패럴랙스), 배경 촛대 불꽃 `BG_FLAMES`(make_tiles.py 출력과 맞출 것)·pixelfx `bg_wisp`/`bg_arcane`/`bg_brazier`/`candle`. 9구역 이상은 1~8구역 그림 재사용, 파일 없으면 옛 색 도형
 - 도트 스프라이트: `tools/make_sprites.py`(PIL)로 `assets/sprites/player_<id>.png`(6열x7행), `enemy_<variant>.png`(4열x4행, 48x48), `boss_<id>.png`(4열x4행 서기/걷기/예고/공격, 96x96, 2배x보스 scale) 생성. 오른쪽 보기+flip_h. player.gd/enemy.gd/boss.gd `_update_sprite`, 시트 없으면 옛 `_draw` 도형. 플레이어 4, 적 21, 보스 8 모두 있음
+- 휴식처 석상 도트: `tools/make_statues.py`(PIL)로 `assets/sprites/statue_save.png`(여신상 96x136), `statue_pillar.png`(기둥 32x48, 가운데 16줄 되풀이), `statue_warp.png`(아치 문 64x92), `statue_griffin.png`(40x56). room.gd `_draw_statue`/`_draw_statue_pillar`(2배), 빛은 `_place_hub_fx`의 pixelfx `save_orb`(arcane-orb 푸른 색)·`warp_portal`(arcane/portal). 그림이 없으면 옛 도형
 - 온라인 코옵 미구현
 - 효과음: `assets/sfx/*.wav` 24종(합성, `tools/make_sfx.py`), 재생은 `RoomFx.sfx("이름", 음높이, dB)` (room.gd 맨 아래, 전체 볼륨 `SFX_VOLUME_DB`)
 - 배경 음악(zone1·zone2·zone3·zone7·zone8·boss·ruins2·fortress는 악마성·이스 풍 록/오케스트라로 새로 작곡, `Tune` 클래스에 음 이름으로 멜로디 작성, 배치는 make_bgm.py `TRACKS`, 방 데이터 "bgm" 키로 방별 곡 지정 가능): `assets/bgm/*.ogg` 11곡(zone1~8, hub, boss, boss_final, 합성, `tools/make_bgm.py`, numpy+scipy+ffmpeg), 재생은 `RoomScript.bgm("이름")` 크로스페이드(room.gd 맨 아래, `BGM_VOLUME_DB`). main.gd `_load_room` 끝에서 방에 맞는 곡, 보스전 시작/처치 때 전환
