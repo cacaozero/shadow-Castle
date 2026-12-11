@@ -643,6 +643,8 @@ func _spawn_boss(pos: Vector2) -> void:
 
 
 func _on_boss_fight_started() -> void:
+	_boss_clock = 0.0   # 타임어택: 보스가 깨어날 때부터 잰다 (등장 연출 시간은 뺀다)
+	_boss_clock_on = true
 	var bname: String = BossScript.BOSSES[room.boss_id]["name"]
 	room.set_gate("left", true)  # 전투 중에는 들어온 문이 닫힌다
 	_boss_bar["label"].text = bname
@@ -650,8 +652,6 @@ func _on_boss_fight_started() -> void:
 	_boss_bar["fill"].color = Color(0.7, 0.2, 0.25)
 	_place_boss_ticks(BossScript.BOSSES[room.boss_id]["phases"])
 	_prompt_label.visible = false
-	_boss_clock = 0.0   # 타임어택: 보스가 깨어날 때부터 잰다 (등장 연출 시간은 뺀다)
-	_boss_clock_on = true
 	RoomScript.bgm("boss_final" if room.boss_id == "king" else "boss", 0.4)
 	_shake_camera(6.0, 0.6)   # 포효
 	_play_boss_cutin(bname, String(BOSS_TITLES.get(room.boss_id, "")))
