@@ -4,6 +4,7 @@
 #   <ITEMS 번호>.png        장비 (무기·방패·방어구·반지·귀걸이)
 #   use_<소모품>.png        물약 등 (player.gd CONSUMABLES)
 #   sub_<서브웨폰>.png      단검·도끼·성수·십자가 (player.gd SUBWEAPONS)
+#   heart.png               HUD 하트 (크리스탈)
 # 게임에서는 정수 배(인벤토리 2~3배, 상점 1배, 바닥 2배)로 키워 그린다 (room.gd item_icon / draw_item_icon)
 # 화풍은 tools/make_sprites.py 와 같다: 어두운 외곽선, 왼쪽 위에서 오는 빛
 import os, sys
@@ -725,6 +726,58 @@ def sub_cross():
 SUBS = {'dagger': sub_dagger, 'axe': sub_axe, 'holy_water': sub_holy_water, 'cross': sub_cross}
 
 
+# ------------------------------------------------------------------ 하트 (HUD용, 크리스탈)
+# 바닥에 떨어진 하트(assets/fx/heart, pixelfx pickups/crystal-heart)와 같은 깎은 루비 무늬
+HEART_MASK = [
+    "...#####..#####...",
+    "..##############..",
+    ".################.",
+    ".################.",
+    "##################",
+    "##################",
+    ".################.",
+    ".################.",
+    ".################.",
+    "..##############..",
+    "..##############..",
+    "...############...",
+    "....##########....",
+    ".....########.....",
+    ".......####.......",
+    "........##........",
+]
+HEART_PAL = [C('4a0a1e'), C('86102e'), C('c81e44'), C('f04a68'), C('ff8aa0'), C('ffd0da'), C('ffffff')]
+
+
+def crystal_heart():
+    import math
+    pen = Pen()
+    ox, oy = 1, 2
+    tx, ty = 7.0, 5.5   # 윗면(테이블) 가운데: 왼쪽 위로 치우침
+    nf = 7
+    shade = [0.86, 0.6, 0.4, 0.55, 0.32, 0.5, 0.74]   # 위에서 시계 방향, 밝고 어두운 면이 번갈아
+    rows = HEART_MASK
+    for y, row in enumerate(rows):
+        for x, ch in enumerate(row):
+            if ch != '#':
+                continue
+            edge = any(not (0 <= y + dy < len(rows) and 0 <= x + dx < len(row) and rows[y + dy][x + dx] == '#')
+                       for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)))
+            lx, ly = x + 0.5 - tx, y + 0.5 - ty
+            if abs(lx) + abs(ly) * 1.2 < 3.2:
+                lv = 0.78
+            elif edge:
+                lv = 0.18
+            else:
+                a = math.atan2(ly, lx) + math.pi / 2
+                lv = shade[int(((a / (2 * math.pi)) % 1.0) * nf) % nf]
+            c = HEART_PAL[0 if lv <= 0.15 else 1 if lv <= 0.3 else 2 if lv <= 0.48 else 3 if lv <= 0.66 else 4 if lv <= 0.82 else 5]
+            pen.p(ox + x, oy + y, c)
+    pen.p(ox + 4, oy + 3, HEART_PAL[6])   # 어깨의 반짝임
+    pen.p(ox + 5, oy + 2, HEART_PAL[5])
+    return pen.done()
+
+
 # ------------------------------------------------------------------ 모두 만들기
 def all_icons():
     out = {}
@@ -746,6 +799,7 @@ def all_icons():
         out['use_' + k] = flask(m)
     for k, fn in SUBS.items():
         out['sub_' + k] = fn()
+    out['heart'] = crystal_heart()
     return out
 
 

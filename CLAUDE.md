@@ -58,7 +58,7 @@
 - 골드: main.gd `gold`, `add_gold(n)` (상점은 음수로 깎음), 세이브 키 gold/hearts/subs
 - 부술 수 있는 장식(torch/candle/barrel/crate): room.gd `_place_props`가 지도 수정 없이 방 이름 시드로 자동 배치(보스방 제외), `Prop` 내부 클래스, 그룹 "props", 어떤 공격으로도 부서짐, `prop_broken` 신호 → main `_on_prop_broken`이 드롭. 방에 다시 들어오면 되살아남
 - 서브웨폰 고정 위치 `room.gd SUB_ROOMS` (tut2 단검, hall1 도끼, cata1 성수, clock1 십자가): 첫 장식이 금빛 횃불, 한 번 주우면 "방:sub" 키로 기억. 그 밖에 장식에서 4% 확률
-- 드롭: main `_spawn_drop`(튀어 올라 바닥에 내려앉음, 12초 뒤 사라짐), 적 처치/장식/상자/보스. 이펙트 시트(pixelfx): torch, candle, heart, coin, obj_break, holy_flame
+- 드롭: main `_spawn_drop`(튀어 올라 바닥에 내려앉음, 12초 뒤 사라짐), 적 처치/장식/상자/보스. 이펙트 시트(pixelfx): torch, candle, heart(크리스탈 하트 `pickups/crystal-heart`, pixelfx 저장소에 없는 새 효과), coin, obj_break, holy_flame
 
 ## 소모품·최대치 증가
 - 소모품 `player.gd CONSUMABLES`(potion/hi_potion/ether/antidote/elixir), 파티 공용 주머니 `PlayerScript.POUCH`(종류별 최대 9, 영약 3, 시작 회복 물약 2), 고른 것 `pouch_sel`(플레이어별). `use_selected_item`/`apply_consumable`, 안내는 `notice` 신호 → main `_show_message`
@@ -88,7 +88,7 @@
 - 엔딩: 왕 처치 → 엔딩 대화 → `EndScreen` 크레딧(main.gd `CREDITS` 상수, 보스 목록, 기록) → THE END + 불꽃놀이(`end_firework`) → 타이틀로
 - 벽·배경 도트: `tools/make_tiles.py`(PIL)로 `assets/tiles/zone<N>.png`(32px 칸 8열x2행: 벽 무늬 8 + 윗/아랫/왼/오른 테두리), `assets/bg/zone<N>_far.png`(하늘·달, 스크롤 0.1), `zone<N>_mid.png`(성 안쪽 벽, 창 투명, 스크롤 0.5) 생성. room.gd `draw_wall_tile`(진짜 벽·가짜 벽 덮개·부서지는 벽 공용, 새 벽 문자도 이걸로), `BgLayer` 내부 클래스(패럴랙스), 배경 촛대 불꽃 `BG_FLAMES`(make_tiles.py 출력과 맞출 것)·pixelfx `bg_wisp`/`bg_arcane`/`bg_brazier`/`candle`. 9구역 이상은 1~8구역 그림 재사용, 파일 없으면 옛 색 도형
 - 도트 스프라이트: `tools/make_sprites.py`(PIL)로 `assets/sprites/player_<id>.png`(6열x7행), `enemy_<variant>.png`(4열x4행, 48x48), `boss_<id>.png`(4열x4행 서기/걷기/예고/공격, 96x96, 2배x보스 scale) 생성. 오른쪽 보기+flip_h. player.gd/enemy.gd/boss.gd `_update_sprite`, 시트 없으면 옛 `_draw` 도형. 플레이어 4, 적 21, 보스 8 모두 있음
-- 아이템 아이콘 도트: `tools/make_items.py`(PIL, make_sprites.py 붓 재사용)로 `assets/items/<ITEMS 번호>.png`, `use_<소모품>.png`, `sub_<서브웨폰>.png`(20x20, 122장) 생성. room.gd `item_icon(id)`/`draw_item_icon(ci, id, 가운데, 정수 배, 색)`(없으면 false → 옛 도형). 인벤토리 2~3배, 상점 1배(설명 3배), 바닥 드롭·서브웨폰 2배. 새 아이템을 ITEMS에 넣으면 make_items.py에도 그림을 추가할 것
+- 아이템 아이콘 도트: `tools/make_items.py`(PIL, make_sprites.py 붓 재사용)로 `assets/items/<ITEMS 번호>.png`, `use_<소모품>.png`, `sub_<서브웨폰>.png`, HUD 하트 `heart.png`(20x20, 123장) 생성. room.gd `item_icon(id)`/`draw_item_icon(ci, id, 가운데, 정수 배, 색)`(없으면 false → 옛 도형). 인벤토리 2~3배, 상점 1배(설명 3배), 바닥 드롭·서브웨폰 2배. 새 아이템을 ITEMS에 넣으면 make_items.py에도 그림을 추가할 것
 - 온라인 코옵 미구현
 - 효과음: `assets/sfx/*.wav` 24종(합성, `tools/make_sfx.py`), 재생은 `RoomFx.sfx("이름", 음높이, dB)` (room.gd 맨 아래, 전체 볼륨 `SFX_VOLUME_DB`)
 - 배경 음악(zone1·zone2·zone3·zone7·zone8·boss·ruins2·fortress는 악마성·이스 풍 록/오케스트라로 새로 작곡, `Tune` 클래스에 음 이름으로 멜로디 작성, 배치는 make_bgm.py `TRACKS`, 방 데이터 "bgm" 키로 방별 곡 지정 가능): `assets/bgm/*.ogg` 11곡(zone1~8, hub, boss, boss_final, 합성, `tools/make_bgm.py`, numpy+scipy+ffmpeg), 재생은 `RoomScript.bgm("이름")` 크로스페이드(room.gd 맨 아래, `BGM_VOLUME_DB`). main.gd `_load_room` 끝에서 방에 맞는 곡, 보스전 시작/처치 때 전환

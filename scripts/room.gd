@@ -1985,7 +1985,7 @@ const FX_SHEETS := {
 	"proj_orb": [144, 60, 4, 24, 30, true, 108, 30],  # projectiles/plasma-shot
 	"torch": [72, 120, 10, 60, 30, true, 36, 94],  # fire/torch (부술 수 있는 벽 횃불)
 	"candle": [56, 76, 13, 120, 30, true, 28, 64],  # fire/candle (부술 수 있는 촛대)
-	"heart": [56, 60, 7, 36, 30, true, 28, 52],  # pickups/heart-pickup (하트)
+	"heart": [56, 60, 7, 36, 30, true, 28, 52],  # pickups/crystal-heart (크리스탈 하트 하나, pixelfx 새 효과)
 	"coin": [56, 56, 7, 48, 30, true, 28, 48],  # pickups/coin-spin (골드)
 	"obj_break": [128, 88, 5, 28, 30, false, 64, 72],  # impacts/blunt-hit (흙먼지 색, 장식이 부서질 때)
 	"holy_flame": [80, 124, 12, 90, 30, true, 40, 94],  # fire/spirit-flame (푸른 색, 성수 불길)

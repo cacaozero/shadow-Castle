@@ -1,7 +1,7 @@
 {
  "frames": [
   {
-   "filename": "heart-pickup 0",
+   "filename": "crystal-heart 0",
    "frame": {
     "x": 0,
     "y": 0,
@@ -23,7 +23,7 @@
    "duration": 33
   },
   {
-   "filename": "heart-pickup 1",
+   "filename": "crystal-heart 1",
    "frame": {
     "x": 56,
     "y": 0,
@@ -45,7 +45,7 @@
    "duration": 33
   },
   {
-   "filename": "heart-pickup 2",
+   "filename": "crystal-heart 2",
    "frame": {
     "x": 112,
     "y": 0,
@@ -67,7 +67,7 @@
    "duration": 33
   },
   {
-   "filename": "heart-pickup 3",
+   "filename": "crystal-heart 3",
    "frame": {
     "x": 168,
     "y": 0,
@@ -89,7 +89,7 @@
    "duration": 33
   },
   {
-   "filename": "heart-pickup 4",
+   "filename": "crystal-heart 4",
    "frame": {
     "x": 224,
     "y": 0,
@@ -111,7 +111,7 @@
    "duration": 33
   },
   {
-   "filename": "heart-pickup 5",
+   "filename": "crystal-heart 5",
    "frame": {
     "x": 280,
     "y": 0,
@@ -133,7 +133,7 @@
    "duration": 33
   },
   {
-   "filename": "heart-pickup 6",
+   "filename": "crystal-heart 6",
    "frame": {
     "x": 336,
     "y": 0,
@@ -155,7 +155,7 @@
    "duration": 33
   },
   {
-   "filename": "heart-pickup 7",
+   "filename": "crystal-heart 7",
    "frame": {
     "x": 0,
     "y": 60,
@@ -177,7 +177,7 @@
    "duration": 33
   },
   {
-   "filename": "heart-pickup 8",
+   "filename": "crystal-heart 8",
    "frame": {
     "x": 56,
     "y": 60,
@@ -199,7 +199,7 @@
    "duration": 33
   },
   {
-   "filename": "heart-pickup 9",
+   "filename": "crystal-heart 9",
    "frame": {
     "x": 112,
     "y": 60,
@@ -221,7 +221,7 @@
    "duration": 33
   },
   {
-   "filename": "heart-pickup 10",
+   "filename": "crystal-heart 10",
    "frame": {
     "x": 168,
     "y": 60,
@@ -243,7 +243,7 @@
    "duration": 33
   },
   {
-   "filename": "heart-pickup 11",
+   "filename": "crystal-heart 11",
    "frame": {
     "x": 224,
     "y": 60,
@@ -265,7 +265,7 @@
    "duration": 33
   },
   {
-   "filename": "heart-pickup 12",
+   "filename": "crystal-heart 12",
    "frame": {
     "x": 280,
     "y": 60,
@@ -287,7 +287,7 @@
    "duration": 33
   },
   {
-   "filename": "heart-pickup 13",
+   "filename": "crystal-heart 13",
    "frame": {
     "x": 336,
     "y": 60,
@@ -309,7 +309,7 @@
    "duration": 33
   },
   {
-   "filename": "heart-pickup 14",
+   "filename": "crystal-heart 14",
    "frame": {
     "x": 0,
     "y": 120,
@@ -331,7 +331,7 @@
    "duration": 33
   },
   {
-   "filename": "heart-pickup 15",
+   "filename": "crystal-heart 15",
    "frame": {
     "x": 56,
     "y": 120,
@@ -353,7 +353,7 @@
    "duration": 33
   },
   {
-   "filename": "heart-pickup 16",
+   "filename": "crystal-heart 16",
    "frame": {
     "x": 112,
     "y": 120,
@@ -375,7 +375,7 @@
    "duration": 33
   },
   {
-   "filename": "heart-pickup 17",
+   "filename": "crystal-heart 17",
    "frame": {
     "x": 168,
     "y": 120,
@@ -397,7 +397,7 @@
    "duration": 33
   },
   {
-   "filename": "heart-pickup 18",
+   "filename": "crystal-heart 18",
    "frame": {
     "x": 224,
     "y": 120,
@@ -419,7 +419,7 @@
    "duration": 33
   },
   {
-   "filename": "heart-pickup 19",
+   "filename": "crystal-heart 19",
    "frame": {
     "x": 280,
     "y": 120,
@@ -441,7 +441,7 @@
    "duration": 33
   },
   {
-   "filename": "heart-pickup 20",
+   "filename": "crystal-heart 20",
    "frame": {
     "x": 336,
     "y": 120,
@@ -463,7 +463,7 @@
    "duration": 33
   },
   {
-   "filename": "heart-pickup 21",
+   "filename": "crystal-heart 21",
    "frame": {
     "x": 0,
     "y": 180,
@@ -485,7 +485,7 @@
    "duration": 33
   },
   {
-   "filename": "heart-pickup 22",
+   "filename": "crystal-heart 22",
    "frame": {
     "x": 56,
     "y": 180,
@@ -507,7 +507,7 @@
    "duration": 33
   },
   {
-   "filename": "heart-pickup 23",
+   "filename": "crystal-heart 23",
    "frame": {
     "x": 112,
     "y": 180,
@@ -529,7 +529,7 @@
    "duration": 33
   },
   {
-   "filename": "heart-pickup 24",
+   "filename": "crystal-heart 24",
    "frame": {
     "x": 168,
     "y": 180,
@@ -551,7 +551,7 @@
    "duration": 33
   },
   {
-   "filename": "heart-pickup 25",
+   "filename": "crystal-heart 25",
    "frame": {
     "x": 224,
     "y": 180,
@@ -573,7 +573,7 @@
    "duration": 33
   },
   {
-   "filename": "heart-pickup 26",
+   "filename": "crystal-heart 26",
    "frame": {
     "x": 280,
     "y": 180,
@@ -595,7 +595,7 @@
    "duration": 33
   },
   {
-   "filename": "heart-pickup 27",
+   "filename": "crystal-heart 27",
    "frame": {
     "x": 336,
     "y": 180,
@@ -617,7 +617,7 @@
    "duration": 33
   },
   {
-   "filename": "heart-pickup 28",
+   "filename": "crystal-heart 28",
    "frame": {
     "x": 0,
     "y": 240,
@@ -639,7 +639,7 @@
    "duration": 33
   },
   {
-   "filename": "heart-pickup 29",
+   "filename": "crystal-heart 29",
    "frame": {
     "x": 56,
     "y": 240,
@@ -661,7 +661,7 @@
    "duration": 33
   },
   {
-   "filename": "heart-pickup 30",
+   "filename": "crystal-heart 30",
    "frame": {
     "x": 112,
     "y": 240,
@@ -683,7 +683,7 @@
    "duration": 33
   },
   {
-   "filename": "heart-pickup 31",
+   "filename": "crystal-heart 31",
    "frame": {
     "x": 168,
     "y": 240,
@@ -705,7 +705,7 @@
    "duration": 33
   },
   {
-   "filename": "heart-pickup 32",
+   "filename": "crystal-heart 32",
    "frame": {
     "x": 224,
     "y": 240,
@@ -727,7 +727,7 @@
    "duration": 33
   },
   {
-   "filename": "heart-pickup 33",
+   "filename": "crystal-heart 33",
    "frame": {
     "x": 280,
     "y": 240,
@@ -749,7 +749,7 @@
    "duration": 33
   },
   {
-   "filename": "heart-pickup 34",
+   "filename": "crystal-heart 34",
    "frame": {
     "x": 336,
     "y": 240,
@@ -771,7 +771,7 @@
    "duration": 33
   },
   {
-   "filename": "heart-pickup 35",
+   "filename": "crystal-heart 35",
    "frame": {
     "x": 0,
     "y": 300,
@@ -796,7 +796,7 @@
  "meta": {
   "app": "https://github.com/patch-gg/pixelfx",
   "version": "1",
-  "image": "heart.png",
+  "image": "crystal-heart.png",
   "format": "RGBA8888",
   "size": {
    "w": 392,
@@ -805,15 +805,15 @@
   "scale": "1",
   "frameTags": [
    {
-    "name": "heart-pickup",
+    "name": "crystal-heart",
     "from": 0,
     "to": 35,
     "direction": "forward"
    }
   ],
   "pixelfx": {
-   "id": "pickups/heart-pickup",
-   "name": "Heart pickup",
+   "id": "pickups/crystal-heart",
+   "name": "Crystal heart",
    "fps": 30,
    "loop": true,
    "frames": 36,
