@@ -2426,7 +2426,7 @@ class Wave extends Node2D:
 			return
 		match shape:
 			"arrow":
-				_fx = RoomFx.fx_attach(self, "proj_arrow")
+				_fx = RoomFx.fx_attach(self, "proj_arrow", 0.5)   # 아르덴 화살: 화면에서 약 60px (1.0이면 120px로 너무 큼)
 			"fire":
 				_fx = RoomFx.fx_attach(self, "proj_fire", clampf(radius / 8.0, 1.0, 1.6))
 			"ice":
