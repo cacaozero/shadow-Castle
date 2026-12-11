@@ -3764,8 +3764,7 @@ class Pickup extends Node2D:
 			"heart":
 				fx_id = "heart"
 			"big_heart":
-				fx_id = "heart"
-				size_mul = 1.0
+				fx_id = "heart"   # 작은 하트와 같은 크리스탈 하트 (같은 크기, 하트 5개)
 			"gold":
 				fx_id = "coin"
 			"potion":
