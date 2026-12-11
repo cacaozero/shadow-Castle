@@ -152,6 +152,7 @@ func _ready() -> void:
 	add_child(_shop_menu)
 	_shop_menu.build(_font)
 	_shop_menu.closed.connect(_on_shop_closed)
+	_make_npc_menu()   # 생존자와 이야기할 때 고르는 창
 	_build_room_info()
 
 	# 장비 보관함은 static 이라 장면을 다시 불러와도 남는다. 새로 시작할 때 비운다
@@ -483,6 +484,13 @@ func _physics_process(_delta: float) -> void:
 			if p.wants_interact() and Time.get_ticks_msec() >= _warp_block_until:
 				_open_shop(p)
 				break
+		elif _npc_near(p) != null:
+			near_any = true
+			var npc = _npc_near(p)
+			_prompt_label.text = "Press E (Enter / RB) to talk" if not npc.cower else "Press E (Enter / RB) to help"
+			if p.wants_interact() and Time.get_ticks_msec() >= _warp_block_until:
+				_talk_npc(p, npc)
+				break
 		else:
 			var dg := _door_near(p)
 			if dg != "":
@@ -580,6 +588,7 @@ func _load_room(id: String, entry: String) -> void:
 		_warps.append(id)
 		_show_message("Warp Room registered")
 	_place_merchant()
+	_place_npcs()   # 생존자 (처음 만나는 곳 / 은신처)
 
 
 # 살아 있는 플레이어들을 입구 근처에 나란히 세운다
@@ -623,6 +632,9 @@ func _spawn_boss(pos: Vector2) -> void:
 func _on_boss_fight_started() -> void:
 	var bname: String = BossScript.BOSSES[room.boss_id]["name"]
 	room.set_gate("left", true)  # 전투 중에는 들어온 문이 닫힌다
+	await _boss_taunt()   # 보스 등장 대사 (처음 한 번)
+	if room == null:
+		return
 	_boss_bar["label"].text = bname
 	_boss_bar["phase"].text = ""
 	_boss_bar["fill"].color = Color(0.7, 0.2, 0.25)
@@ -847,6 +859,7 @@ func _on_boss_summon(positions: Array) -> void:
 
 
 func _on_enemy_killed(pos: Vector2, xp: int) -> void:
+	_quest_on_kill()   # 처치 의뢰
 	var best_luck := 0
 	for p in _actives():
 		p.gain_xp(xp)  # 경험치는 모두에게 똑같이 들어간다
@@ -961,6 +974,15 @@ func _on_pickup_collected(pk, who) -> void:
 		return
 	if pkind == "potion":
 		_collect_potion(String(pk.id), who, pk.global_position)
+		return
+	if pkind == "quest":
+		# 의뢰 물건 (예: 핀의 목걸이). 주우면 기억하고, 은신처에서 보고한다
+		RoomScript.fx_spawn_centered(room, "pickup", pk.global_position)
+		RoomScript.sfx("chest")
+		_collected[String(pk.key)] = true
+		for qk in QUESTS.keys():
+			if String(QUESTS[qk].get("item", "")) == String(pk.id):
+				_show_message(_tag(who.player_id) + "%s 을(를) 찾았다!  은신처의 %s에게 가져가자" % [String(QUESTS[qk]["item_name"]), String(NPCS[String(QUESTS[qk]["giver"])]["name"])])
 		return
 	RoomScript.fx_spawn_centered(room, "pickup", pk.global_position)   # 주울 때 반짝임 (pixelfx)
 	RoomScript.sfx("chest" if pkind == "chest" else ("level_up" if pkind == "ability" or pkind == "maxup" else "pickup"))   # 효과음
@@ -1237,6 +1259,8 @@ func _on_warp_chosen(id: String) -> void:
 # 휴식처(세이브 석상과 워프 석상이 있는 방)에는 두 석상 사이에 상인이 선다. 지도 문자를 따로 쓰지 않는다
 func _place_merchant() -> void:
 	_shop_stand = Vector2.INF
+	if _is_haven(current_room_id):
+		return   # 은신처에서는 생존자들이 거래한다
 	if room == null or room.kind != "hub" or room.save_stands.is_empty() or room.warp_stands.is_empty():
 		return
 	var s: Vector2 = room.save_stands[0]
@@ -1304,7 +1328,7 @@ func _shop_sort_less(a, b) -> bool:
 	return PlayerScript.item_score(String(a)) < PlayerScript.item_score(String(b))
 
 
-func _open_shop(p) -> void:
+func _open_shop(p, stock: Array = []) -> void:
 	if _transitioning or room == null or get_tree().paused:
 		return
 	var roster: Array = []
@@ -1321,7 +1345,7 @@ func _open_shop(p) -> void:
 			levels[id] = top_lv
 	_prompt_label.visible = false
 	RoomScript.sfx("ui_ok")   # 효과음
-	_shop_menu.open(self, _shop_stock(), roster, String(p.char_id), levels, _actives(), _bag, BAG_MAX)
+	_shop_menu.open(self, stock if not stock.is_empty() else _shop_stock(), roster, String(p.char_id), levels, _actives(), _bag, BAG_MAX)
 
 
 func _on_shop_closed() -> void:
@@ -1373,6 +1397,7 @@ func _write_save_file() -> bool:
 		"broken": _broken.duplicate(),
 		"cleared": _cleared.duplicate(),
 		"seen": _seen.duplicate(),
+		"npc": _npc_save_data(),   # 생존자 / 의뢰
 		"gold": gold,
 		"hearts": PlayerScript.HEARTS,
 		"subs": PlayerScript.SUBS.duplicate(),
@@ -1455,6 +1480,9 @@ func _read_save_file() -> bool:
 	_broken = _true_set(d.get("broken", {}))
 	_cleared = _true_set(d.get("cleared", {}))
 	_seen = _true_set(d.get("seen", {}))
+	var npc_d = d.get("npc", {})
+	if npc_d is Dictionary:
+		_npc_load_data(npc_d)   # 생존자 / 의뢰 (옛 세이브에는 없다)
 	PlayerScript.HEARTS = clampi(int(d.get("hearts", PlayerScript.HEART_START)), 0, PlayerScript.HEART_MAX)
 	PlayerScript.SUBS.clear()
 	var sd = d.get("subs", {})
@@ -2008,8 +2036,12 @@ func _refresh_status() -> void:
 	lines.append("Abilities:  " + "   ".join(ab.slice(0, 4)))
 	lines.append("            " + "   ".join(ab.slice(4)))
 	lines.append("Shadow Shards:  %d / %d" % [_shards, SHARD_TOTAL])
+	var ql: PackedStringArray = _quest_status_lines()
+	if ql.size() > 0:
+		lines.append("Quests  (생존자 %d / %d):" % [_rescued_count(), SURVIVOR_COUNT])
+		lines.append_array(ql)
 	_status_label.text = "\n".join(lines)
-	_status_panel.size = Vector2(832, 156 + 62 * maxi(count, 1))
+	_status_panel.size = Vector2(832, 156 + 62 * maxi(count, 1) + (24 * (ql.size() + 1) if ql.size() > 0 else 0))
 
 
 # ---------------------------------------------------------------- 대화창
@@ -2023,6 +2055,7 @@ class DialogueBox extends CanvasLayer:
 	var _hint: Label
 	var _active: bool = false
 	var _opened_at: int = 0
+	var speaker_colors: Dictionary = {}   # 이름 -> 색 (생존자)
 
 	func _init() -> void:
 		layer = 30
@@ -2085,6 +2118,8 @@ class DialogueBox extends CanvasLayer:
 				return Color(0.85, 0.7, 1.0)
 			"이안":
 				return Color(0.7, 1.0, 0.75)
+		if speaker_colors.has(s):   # 생존자는 저마다 색 (main.gd NPCS)
+			return speaker_colors[s]
 		return Color(1.0, 0.55, 0.55)
 
 	func _input(event: InputEvent) -> void:
@@ -4346,3 +4381,725 @@ class Merchant extends Node2D:
 		var f: Font = ThemeDB.fallback_font
 		draw_string(f, Vector2(-44, -132), "SHOP", HORIZONTAL_ALIGNMENT_CENTER, 120.0, 18, Color(1.0, 0.82, 0.45, 0.95))
 		draw_string(f, Vector2(-44, -150), "E : Shop", HORIZONTAL_ALIGNMENT_CENTER, 120.0, 13, Color(1, 1, 1, 0.55))
+
+
+# ================================================================ 생존자 · 은신처 · 의뢰 · 보스 등장 대사
+# 성 곳곳에 숨어 있는 생존자에게 말을 걸면(E) 생존자의 은신처(rooms_data "haven", 성 입구 휴식처 오른쪽 문)로 모인다.
+# 은신처에서는 생존자마다 이야기 / 거래(상점 창 재사용) / 의뢰를 고를 수 있다.
+# 세이브 키: "rescued"(구한 생존자), "quests"(의뢰 상태 active/done), "quest_prog"(처치 수)
+const HAVEN_ROOM := "haven"
+const SURVIVOR_COUNT := 5   # 마르타를 뺀, 성 곳곳에서 구할 수 있는 생존자 수
+
+# room / cell: 처음 만나는 곳 (칸 좌표, 발밑이 바닥인 칸). haven: 은신처에서 서는 칸. 마르타는 처음부터 은신처에 있다
+# shop: 거래 목록 종류 (_npc_stock). quest: QUESTS 번호
+const NPCS := {
+	"marta": {"name": "수녀 마르타", "room": "haven", "cell": [13, 18], "haven": [13, 18], "shop": "marta", "quest": "q_rescue",
+		"color": Color(0.85, 0.85, 0.95),
+		"greet": "빛이 당신을 지켜 주기를. 무엇이 필요하세요?",
+		"talks": [
+			[["수녀 마르타", "그림자 왕이 왕관을 쓴 밤, 성의 종이 거꾸로 울렸어요. 그때부터 죽은 자들이 잠들지 못하게 되었죠."]],
+			[["수녀 마르타", "물약은 제가 예배당 우물물로 달인 거예요. 값은… 초를 살 돈만 받을게요."]],
+			[["수녀 마르타", "그림자 조각을 다섯 모두 모으면 왕의 진짜 모습이 드러난다는 이야기가 있어요. 옛 기록이 틀리지 않았다면요."]],
+		]},
+	"godwin": {"name": "대장장이 고드윈", "room": "hall1", "cell": [22, 18], "haven": [18, 18], "shop": "godwin", "quest": "q_forge",
+		"color": Color(1.0, 0.7, 0.45),
+		"rescue": [
+			["대장장이 고드윈", "으윽… 사람이냐? 해골이 아니고? 하하… 연회장 식탁 밑에서 사흘을 버텼다."],
+			["아르덴", "성 입구 휴식처 아래에 생존자들이 모이는 은신처가 있습니다. 그리로 가세요."],
+			["대장장이 고드윈", "은신처라… 좋다. 망치만 있으면 거기서도 칼은 두드릴 수 있지. 나중에 들르게!"],
+		],
+		"greet": "어서 와라. 쇠는 거짓말을 안 하지. 뭐가 필요해?",
+		"talks": [
+			[["대장장이 고드윈", "성문 기사단의 검은 내가 벼린 거다. 그 녀석들이 그림자에 먹혀 날 쫓아올 줄은 몰랐지만."]],
+			[["대장장이 고드윈", "도끼는 무겁게, 단검은 가볍게. 대검은… 휘두르는 놈 팔이 버텨 주면 그만이다."]],
+		]},
+	"finn": {"name": "소년 핀", "room": "cata1", "cell": [20, 18], "haven": [23, 18], "shop": "", "quest": "q_locket",
+		"color": Color(0.75, 1.0, 0.6),
+		"rescue": [
+			["소년 핀", "오, 오지 마! …아, 사람이구나. 엄마를 찾으러 들어왔다가 길을 잃었어요."],
+			["아르덴", "여기는 위험해. 성 입구 휴식처 아래 은신처로 가 있으렴. 마르타 수녀님이 계셔."],
+			["소년 핀", "…알았어요. 그런데 엄마가 준 목걸이를 묘지 어딘가에 떨어뜨렸어요."],
+		],
+		"greet": "형, 누나! 또 왔네요!",
+		"talks": [
+			[["소년 핀", "마르타 수녀님이 그러는데, 울면 그림자가 더 좋아한대요. 그래서 안 울어요."]],
+			[["소년 핀", "고드윈 아저씨가 나무칼을 깎아 줬어요. 나도 크면 기사가 될 거예요."]],
+		]},
+	"nina": {"name": "견습 마법사 니나", "room": "lib1", "cell": [24, 5], "haven": [28, 18], "shop": "nina", "quest": "q_tome",
+		"color": Color(0.6, 0.75, 1.0),
+		"rescue": [
+			["견습 마법사 니나", "책장 위라면 안전할 줄 알았는데… 책들이 날아다니며 물어뜯을 줄은 몰랐어요."],
+			["리젤", "마탑 견습생이구나. 성 입구 휴식처 아래에 은신처가 있어. 거기서 기다려."],
+			["견습 마법사 니나", "고마워요! 들고 나온 반지와 지팡이가 좀 있어요. 은신처에서 바꿔 드릴게요."],
+		],
+		"greet": "마법 도구가 필요하세요? 아니면 마력 이야기?",
+		"talks": [
+			[["견습 마법사 니나", "대서고의 사서는 원래 친절한 학자였어요. 금서를 너무 오래 읽은 게 탈이었죠."]],
+			[["견습 마법사 니나", "마나의 결정은 마력이 굳은 덩어리예요. 깨뜨려 마시면 몸 안의 그릇이 커져요."]],
+		]},
+	"leo": {"name": "사냥꾼 레오", "room": "pris1", "cell": [8, 18], "haven": [33, 18], "shop": "leo", "quest": "q_warden",
+		"color": Color(0.85, 0.8, 0.6),
+		"rescue": [
+			["사냥꾼 레오", "쉿. 간수 놈들이 순찰 도는 시간이야. …너희, 그림자 쪽 사람은 아니군."],
+			["이안", "감옥에서 빠져나온 거야? 성 입구 휴식처 아래 은신처로 가. 거기라면 안전해."],
+			["사냥꾼 레오", "빚을 졌군. 은신처에서 보자. 쓸 만한 단검과 가죽옷 몇 벌은 챙겨 두지."],
+		],
+		"greet": "사냥꾼은 빚을 잊지 않아. 뭘 줄까?",
+		"talks": [
+			[["사냥꾼 레오", "나는 왕의 사슴을 쏜 죄로 갇혔지. 그 사슴이 그림자였다는 건 아무도 믿지 않았어."]],
+			[["사냥꾼 레오", "독 묻은 단검은 오래 싸울수록 빛이 난다. 한 번 긋고, 물러서고, 또 긋고."]],
+		]},
+	"haro": {"name": "병사 하로", "room": "bar1", "cell": [36, 18], "haven": [38, 18], "shop": "haro", "quest": "q_commander",
+		"color": Color(0.8, 0.85, 0.95),
+		"rescue": [
+			["병사 하로", "흑기사단이 병영을 접수했을 때, 나만 무기고에 숨어 있었다… 부끄러운 일이지."],
+			["아르덴", "살아남은 게 부끄러운 일은 아닙니다. 성 입구 휴식처 아래 은신처로 가세요."],
+			["병사 하로", "…그렇게 하지. 무기고에서 챙긴 갑옷이 있다. 은신처에서 나눠 주겠네."],
+		],
+		"greet": "병사의 예를 표하지. 갑옷이 필요한가?",
+		"talks": [
+			[["병사 하로", "단장님은 누구보다 충직한 기사였다. 그림자는 가장 곧은 칼부터 휘게 만들지."]],
+			[["병사 하로", "방패병은 정면에서 치지 마라. 뒤로 돌아가거나, 방패가 튕겨 나갈 때까지 두드려."]],
+		]},
+}
+
+# type: rescue(생존자 need 명), kill(구역 zone 의 적 need 마리, zone 0 = 어디서든), fetch(room 의 cell 에 나타나는 물건 item), boss(방 room 의 보스)
+# reward: gold, item(가방), use(물약 주머니), maxup(생명/마나의 결정), hearts
+const QUESTS := {
+	"q_rescue": {"giver": "marta", "title": "흩어진 생존자들", "type": "rescue", "need": 5,
+		"offer": [["수녀 마르타", "성 곳곳에 아직 다섯 명쯤 숨어 있을 거예요. 모두 이곳으로 데려와 주시겠어요?"]],
+		"remind": "아직 돌아오지 못한 사람들이 있어요.",
+		"thanks": [["수녀 마르타", "모두 무사히 모였어요… 정말 고마워요. 예배당에 숨겨 둔 성물을 드릴게요."]],
+		"after": "당신들 덕분에 이 지하가 다시 사람 사는 곳이 되었어요.",
+		"reward": {"gold": 500, "use": ["elixir"], "maxup": "hp_up"}},
+	"q_forge": {"giver": "godwin", "title": "대장간의 불씨", "type": "kill", "zone": 0, "need": 25,
+		"offer": [["대장장이 고드윈", "칼을 두드리려면 숯과 쇳물이 필요해. 성의 괴물들은 묘하게 쇳조각을 품고 다니지."],
+			["대장장이 고드윈", "아무 데서나 괴물 스물다섯 마리를 쓰러뜨리고 오게. 그만큼이면 좋은 검 한 자루가 나온다."]],
+		"remind": "아직 쇳조각이 모자라. 더 사냥해 와.",
+		"thanks": [["대장장이 고드윈", "됐다! 이 쇳조각들로 벼린 은빛 검이다. 그림자도 이건 무서워할걸."]],
+		"after": "검이 무뎌지면 언제든 와라. …아, 갈아 주는 건 공짜 아니다.",
+		"reward": {"gold": 200, "item": "silver_sword"}},
+	"q_locket": {"giver": "finn", "title": "어머니의 목걸이", "type": "fetch", "item": "locket", "item_name": "어머니의 목걸이",
+		"room": "cata2", "cell": [39, 15],
+		"offer": [["소년 핀", "엄마 목걸이… 지하 묘지 깊은 곳, 늪이 있는 방에서 떨어뜨린 것 같아요. 찾아 주세요!"]],
+		"remind": "목걸이는 늪이 있는 묘지 방에 있을 거예요…",
+		"thanks": [["소년 핀", "이거예요! 엄마 목걸이…! 고마워요. 이건 묘지에서 주운 반짝이는 돌인데, 가지세요."]],
+		"after": "목걸이를 차고 있으면 엄마가 옆에 있는 것 같아요.",
+		"reward": {"gold": 100, "maxup": "hp_up"}},
+	"q_tome": {"giver": "nina", "title": "날뛰는 책들", "type": "kill", "zone": 5, "need": 15,
+		"offer": [["견습 마법사 니나", "대서고의 마물들이 금서의 마력을 먹고 점점 세지고 있어요."],
+			["견습 마법사 니나", "대서고(5구역)에서 마물을 열다섯 마리만 쓰러뜨려 주세요. 흩어진 마력을 모아 결정을 만들어 드릴게요."]],
+		"remind": "대서고의 마력이 아직 진해요.",
+		"thanks": [["견습 마법사 니나", "마력이 잔잔해졌어요! 약속한 마나의 결정과, 제가 아끼던 룬 완드예요."]],
+		"after": "언젠가 저도 리젤 언니처럼 마탑의 대마법사가 될 거예요.",
+		"reward": {"maxup": "mp_up", "item": "rune_wand"}},
+	"q_warden": {"giver": "leo", "title": "간수장의 열쇠", "type": "boss", "room": "boss6",
+		"offer": [["사냥꾼 레오", "감옥 깊은 곳의 간수장… 그놈이 살아 있는 한 감옥의 사람들은 영영 못 나와."],
+			["사냥꾼 레오", "놈을 쓰러뜨려 줘. 내 최고의 단검을 걸지."]],
+		"remind": "간수장은 감옥 끝 방에 있다. 쇠사슬을 조심해.",
+		"thanks": [["사냥꾼 레오", "해냈군! 약속대로 그림자 단검이다. 독이 마르지 않는 날이지."]],
+		"after": "언젠가 숲으로 돌아가 다시 사슴을 쫓고 싶군. 진짜 사슴을.",
+		"reward": {"gold": 400, "item": "shadow_dagger"}},
+	"q_commander": {"giver": "haro", "title": "기사단의 명예", "type": "boss", "room": "barboss",
+		"offer": [["병사 하로", "버려진 병영 맨 끝에 흑기사단 단장님이 계신다. 그림자에 먹힌 채로."],
+			["병사 하로", "그분을 쉬게 해 드리게. 내 손으로는… 못 하겠네."]],
+		"remind": "단장님은 병영 가장 안쪽 방에 계신다.",
+		"thanks": [["병사 하로", "…그분도 이제 쉬시겠군. 고맙네. 기사단 무기고에서 가장 튼튼한 방패를 주지."]],
+		"after": "언젠가 기사단을 다시 세울 걸세. 자네들 이름은 맨 앞에 적어 두지.",
+		"reward": {"gold": 500, "item": "tower_shield"}},
+}
+
+# 보스가 깨어날 때 하는 말 (세이브마다 한 번). 지하 수로·병영 보스는 방 intro 대화가 대신한다
+const BOSS_TAUNTS := {
+	"knight": [["성문 수호 기사", "멈춰라. 이 문 너머는 왕의 땅… 산 자는 지나갈 수 없다."],
+		["아르덴", "그 왕이 성을 그림자에 팔아넘겼다. 비켜라."]],
+	"captain": [["진홍의 그림자 대장", "흐흐… 성문 녀석을 넘어왔다고? 그럼 이번엔 그림자가 얼마나 빠른지 보여 주지."]],
+	"gravekeeper": [["망자의 묘지기", "쉿… 무덤들이 잠들어 있다. 너희도 곧 이 흙 아래 눕게 될 테니 조용히 해라."]],
+	"clockwarden": [["시계탑 파수꾼", "째깍. 째깍. 침입자 확인. 남은 시간… 영(零)."]],
+	"librarian": [["대서고의 사서", "책을 함부로 펼치는 자에게는 벌이 따르지. 너희 이야기의 마지막 장은 내가 쓰겠다."]],
+	"warden": [["감옥의 간수장", "새 죄수들이군. 쇠사슬이 마침 남아돈다. 평생 묶여 지내라!"]],
+	"wyrm": [["그림자 비룡", "…작은 것들이 성벽 끝까지 기어 올라왔구나. 왕께 바칠 마지막 제물로 삼아 주마."]],
+	"king": [["그림자 왕", "잘 왔다, 기사여. 내 성, 내 백성, 내 그림자… 모두 네 발자국을 지켜보았다."],
+		["그림자 왕", "이 왕좌에 앉아 본 자만이 안다. 빛보다 어둠이 얼마나 정직한지."],
+		["아르덴", "그 왕관을 벗겨 드리지. 성을 돌려받으러 왔다."]],
+}
+
+var _rescued: Dictionary = {}      # 구한 생존자 (번호: true)
+var _quests: Dictionary = {}       # 의뢰 번호 -> "active" / "done"
+var _quest_prog: Dictionary = {}   # 처치 의뢰 진행 수
+var _npc_nodes: Array = []         # 지금 방의 생존자 그림
+var _npc_menu = null
+var _npc_busy: bool = false        # 대화/메뉴 중이면 다시 말 걸지 않는다
+var _npc_talk_idx: Dictionary = {} # 이야기를 고를 때마다 다음 이야기로
+
+
+func _make_npc_menu() -> void:
+	_npc_menu = NpcMenu.new()
+	add_child(_npc_menu)
+	_npc_menu.build(_font)
+	for k in NPCS.keys():
+		_dialogue.speaker_colors[String(NPCS[k]["name"])] = NPCS[k]["color"]
+
+
+# 은신처의 상인 노점은 두지 않는다 (생존자들이 거래를 맡는다)
+func _is_haven(id: String) -> bool:
+	return RoomsData.ROOMS.has(id) and bool(RoomsData.ROOMS[id].get("haven", false))
+
+
+# 방에 들어올 때: 아직 못 구한 생존자는 처음 만난 곳에 웅크리고 있고, 구한 생존자는 은신처에 선다
+func _place_npcs() -> void:
+	_npc_nodes.clear()
+	if room == null:
+		return
+	for k in NPCS.keys():
+		var nid: String = String(k)
+		var d: Dictionary = NPCS[nid]
+		var cell: Array = []
+		var rescued: bool = nid == "marta" or _rescued.has(nid)
+		if current_room_id == HAVEN_ROOM and rescued:
+			cell = d["haven"]
+		elif current_room_id == String(d["room"]) and not rescued:
+			cell = d["cell"]
+		if cell.is_empty():
+			continue
+		var n := Npc.new()
+		n.npc_id = nid
+		n.display = String(d["name"])
+		n.name_color = d["color"]
+		n.font = _font
+		n.cower = not rescued
+		n.position = Vector2(float(cell[0]) * RoomScript.TILE + RoomScript.TILE / 2.0, float(int(cell[1]) + 1) * RoomScript.TILE)
+		n.face_left = n.position.x > room.width_px * 0.5
+		room.add_child(n)
+		_npc_nodes.append(n)
+	_refresh_npc_marks()
+	# 의뢰 물건 (받은 의뢰의 물건이 이 방에 있으면)
+	for qk in QUESTS.keys():
+		var q: Dictionary = QUESTS[qk]
+		if String(q["type"]) != "fetch" or String(_quests.get(qk, "")) != "active" or String(q["room"]) != current_room_id:
+			continue
+		var key: String = "quest:" + String(q["item"])
+		if _collected.has(key):
+			continue
+		var pk := Pickup.new()
+		pk.kind = "quest"
+		pk.id = String(q["item"])
+		pk.key = key
+		pk.color = Color(1.0, 0.82, 0.3)
+		var c: Array = q["cell"]
+		pk.position = Vector2(float(c[0]) * RoomScript.TILE + RoomScript.TILE / 2.0, float(c[1]) * RoomScript.TILE + RoomScript.TILE / 2.0)
+		pk.collected.connect(_on_pickup_collected)
+		room.add_child(pk)
+
+
+# 머리 위 표시: ! 새 의뢰, ? 보고할 의뢰
+func _refresh_npc_marks() -> void:
+	for n in _npc_nodes:
+		if not is_instance_valid(n):
+			continue
+		var mark := ""
+		if not n.cower:
+			var qid: String = String(NPCS[n.npc_id].get("quest", ""))
+			if qid != "":
+				var st: String = _quest_state(qid)
+				mark = "!" if st == "new" else ("?" if st == "ready" else "")
+		n.mark = mark
+
+
+func _npc_near(p) -> Node:
+	if _npc_busy:
+		return null
+	for n in _npc_nodes:
+		if not is_instance_valid(n) or n.leaving:
+			continue
+		if absf(p.global_position.x - n.position.x) < 40.0 and absf(p.global_position.y - (n.position.y - 28.0)) < 60.0:
+			return n
+	return null
+
+
+func _talk_npc(p, n) -> void:
+	if _npc_busy or _transitioning:
+		return
+	_npc_busy = true
+	_prompt_label.visible = false
+	var nid: String = String(n.npc_id)
+	var d: Dictionary = NPCS[nid]
+	n.talking = true
+	if n.cower:
+		# 처음 만남: 구출 대화 뒤 빛에 싸여 은신처로 간다
+		await _say(d.get("rescue", []))
+		_rescued[nid] = true
+		RoomScript.sfx("level_up", 1.2, -4.0)
+		RoomScript.fx_spawn_centered(room, "revive", n.position + Vector2(0, -30))   # 빛 기둥 (pixelfx holy/resurrection)
+		n.leave()
+		_show_message("%s 구출!  생존자의 은신처로 갔습니다  (%d / %d)" % [String(d["name"]), _rescued_count(), SURVIVOR_COUNT])
+	else:
+		while true:
+			var opts: Array = [["talk", "이야기"]]
+			if String(d.get("shop", "")) != "":
+				opts.append(["trade", "거래"])
+			var qid: String = String(d.get("quest", ""))
+			if qid != "":
+				var st: String = _quest_state(qid)
+				var qlabel: String = "의뢰: " + String(QUESTS[qid]["title"])
+				match st:
+					"new":
+						qlabel += "  (새 의뢰!)"
+					"active":
+						qlabel += "  (" + _quest_progress_text(qid) + ")"
+					"ready":
+						qlabel += "  (보고하기!)"
+					"done":
+						qlabel += "  (완료)"
+				opts.append(["quest", qlabel])
+			opts.append(["leave", "떠나기"])
+			_npc_menu.open(String(d["name"]), String(d.get("greet", "")), opts, d["color"])
+			var key: String = await _npc_menu.chosen
+			if key == "talk":
+				var talks: Array = d.get("talks", [])
+				if not talks.is_empty():
+					var i: int = int(_npc_talk_idx.get(nid, 0)) % talks.size()
+					_npc_talk_idx[nid] = i + 1
+					await _say(talks[i])
+			elif key == "trade":
+				_open_shop(p, _npc_stock(nid))
+				await _shop_menu.closed
+			elif key == "quest":
+				await _quest_talk(qid)
+			else:
+				break
+	if is_instance_valid(n):
+		n.talking = false
+	_refresh_npc_marks()
+	_refresh_status()
+	_warp_block_until = Time.get_ticks_msec() + 600
+	_npc_busy = false
+
+
+func _rescued_count() -> int:
+	var c := 0
+	for k in NPCS.keys():
+		if String(k) != "marta" and _rescued.has(String(k)):
+			c += 1
+	return c
+
+
+# new(아직 안 받음) / active(진행 중) / ready(조건을 채움, 보고하면 보상) / done(보상 받음)
+func _quest_state(qid: String) -> String:
+	var st: String = String(_quests.get(qid, ""))
+	if st == "done":
+		return "done"
+	if st != "active":
+		return "new"
+	return "ready" if _quest_met(qid) else "active"
+
+
+func _quest_met(qid: String) -> bool:
+	var q: Dictionary = QUESTS[qid]
+	match String(q["type"]):
+		"rescue":
+			return _rescued_count() >= int(q["need"])
+		"kill":
+			return int(_quest_prog.get(qid, 0)) >= int(q["need"])
+		"fetch":
+			return _collected.has("quest:" + String(q["item"]))
+		"boss":
+			return _cleared.has(String(q["room"]))
+	return false
+
+
+func _quest_progress_text(qid: String) -> String:
+	var q: Dictionary = QUESTS[qid]
+	match String(q["type"]):
+		"rescue":
+			return "%d / %d" % [mini(_rescued_count(), int(q["need"])), int(q["need"])]
+		"kill":
+			return "%d / %d" % [mini(int(_quest_prog.get(qid, 0)), int(q["need"])), int(q["need"])]
+		"fetch":
+			return "찾음" if _quest_met(qid) else "찾는 중"
+		"boss":
+			return "처치" if _quest_met(qid) else "아직"
+	return ""
+
+
+func _quest_talk(qid: String) -> void:
+	var q: Dictionary = QUESTS[qid]
+	var giver: String = String(NPCS[String(q["giver"])]["name"])
+	match _quest_state(qid):
+		"new":
+			await _say(q["offer"])
+			_quests[qid] = "active"
+			if String(q["type"]) == "kill":
+				_quest_prog[qid] = 0
+			RoomScript.sfx("ui_ok")
+			if _quest_met(qid):
+				_show_message("의뢰를 받았다: %s  (이미 조건을 채웠다! 다시 말을 걸어 보고하자)" % String(q["title"]))
+			else:
+				_show_message("의뢰를 받았다: %s   (Tab 으로 진행 확인)" % String(q["title"]))
+		"active":
+			await _say([[giver, String(q["remind"]) + "  (" + _quest_progress_text(qid) + ")"]])
+		"ready":
+			await _say(q["thanks"])
+			_quests[qid] = "done"
+			RoomScript.sfx("level_up")
+			var got: String = _give_reward(q["reward"])
+			_show_message("의뢰 완료: %s   %s" % [String(q["title"]), got])
+		_:
+			await _say([[giver, String(q["after"])]])
+
+
+# 보상을 주고 받은 것을 글로 돌려준다
+func _give_reward(r: Dictionary) -> String:
+	var parts := PackedStringArray()
+	if r.has("gold"):
+		add_gold(int(r["gold"]))
+		parts.append("%d G" % int(r["gold"]))
+	if r.has("item"):
+		var iid: String = String(r["item"])
+		if PlayerScript.ITEMS.has(iid):
+			if _bag.size() < BAG_MAX:
+				_bag.append(iid)
+				parts.append(String(PlayerScript.ITEMS[iid]["name"]) + " (가방)")
+			else:
+				add_gold(ShopMenu.price_of(iid))   # 가방이 가득이면 그 값만큼 골드로
+				parts.append("%s 대신 %d G (가방 가득)" % [String(PlayerScript.ITEMS[iid]["name"]), ShopMenu.price_of(iid)])
+	if r.has("use"):
+		for cid in r["use"]:
+			var c: String = String(cid)
+			if PlayerScript.CONSUMABLES.has(c):
+				if PlayerScript.pouch_add(c):
+					parts.append(String(PlayerScript.CONSUMABLES[c]["name"]))
+				else:
+					add_gold(int(PlayerScript.CONSUMABLES[c]["price"]))
+					parts.append("%d G" % int(PlayerScript.CONSUMABLES[c]["price"]))
+	if r.has("maxup"):
+		var mu: Dictionary = PlayerScript.MAX_UP.get(String(r["maxup"]), {})
+		if not mu.is_empty():
+			var stat: String = String(mu["stat"])
+			PlayerScript.MAX_UPS[stat] = int(PlayerScript.MAX_UPS.get(stat, 0)) + 1
+			for ap in _actives():
+				ap.on_max_up(stat, int(mu["amount"]))
+			parts.append(String(mu["name"]))
+			if room != null and players[0] != null:
+				RoomScript.fx_spawn_centered(room, "pickup", players[0].global_position)
+	if r.has("hearts"):
+		PlayerScript.add_hearts(int(r["hearts"]))
+		parts.append("하트 %d" % int(r["hearts"]))
+	_update_res_hud()
+	return "+ " + ", ".join(parts)
+
+
+# 적을 쓰러뜨리면 처치 의뢰가 올라간다
+func _quest_on_kill() -> void:
+	var zone: int = int(RoomsData.ROOMS.get(current_room_id, {}).get("zone", 0))
+	for qk in QUESTS.keys():
+		var qid: String = String(qk)
+		var q: Dictionary = QUESTS[qid]
+		if String(q["type"]) != "kill" or String(_quests.get(qid, "")) != "active":
+			continue
+		if int(q["zone"]) != 0 and int(q["zone"]) != zone:
+			continue
+		var before: int = int(_quest_prog.get(qid, 0))
+		if before >= int(q["need"]):
+			continue
+		_quest_prog[qid] = before + 1
+		if before + 1 >= int(q["need"]):
+			_show_message("의뢰 조건 달성: %s  - 은신처의 %s에게 보고하자" % [String(q["title"]), String(NPCS[String(q["giver"])]["name"])])
+
+
+# 생존자마다 파는 것이 다르다. 파티가 쓸 수 있는 장비 중 쓰러뜨린 보스 수에 맞는 등급까지, 무리마다 좋은 것 2개
+func _npc_stock(nid: String) -> Array:
+	var kind: String = String(NPCS[nid].get("shop", ""))
+	var uses: Array = []
+	match kind:
+		"marta":
+			uses = PlayerScript.POUCH_ORDER.duplicate()
+		"nina":
+			uses = ["ether"]
+		"leo":
+			uses = ["potion", "antidote"]
+	var out: Array = []
+	for cid in uses:
+		out.append("use:" + String(cid))
+	if kind == "marta":
+		return out
+	var bosses := 0
+	for k in _cleared.keys():
+		if RoomsData.ROOMS.has(String(k)) and String(RoomsData.ROOMS[String(k)].get("boss", "")) != "":
+			bosses += 1
+	var cap: float = ShopMenu.SCORE_CAP_BASE + ShopMenu.SCORE_CAP_PER_ZONE * float(bosses) + 4.0
+	var party: Array = []
+	for id in ROSTER:
+		if _unlocked.has(id):
+			party.append(id)
+	var groups := {}
+	for k in PlayerScript.ITEMS.keys():
+		var id: String = String(k)
+		var it: Dictionary = PlayerScript.ITEMS[id]
+		if int(it.get("drop", 0)) <= 0 or PlayerScript.item_score(id) > cap or not PlayerScript.usable_by_any(party, id):
+			continue
+		var slot: String = String(it["slot"])
+		var wt: String = String(it.get("wtype", ""))
+		var at: String = String(it.get("atype", ""))
+		var ok := false
+		match kind:
+			"godwin":
+				ok = slot == "shield" or wt in ["sword", "greatsword", "axe", "mace"]
+			"nina":
+				ok = wt in ["staff", "wand"] or slot == "ring" or slot == "earring" or at == "cloth"
+			"leo":
+				ok = wt == "dagger" or at == "leather" or slot == "boots"
+			"haro":
+				ok = slot == "shield" or at == "mail" or at == "plate"
+		if not ok:
+			continue
+		var g: String = slot + ":" + wt + at
+		if not groups.has(g):
+			groups[g] = []
+		groups[g].append(id)
+	var items: Array = []
+	for g in groups.keys():
+		var arr: Array = groups[g]
+		arr.sort_custom(func(a, b): return PlayerScript.item_score(String(a)) > PlayerScript.item_score(String(b)))
+		for i in range(mini(2, arr.size())):
+			items.append(String(arr[i]))
+	items.sort_custom(_shop_sort_less)
+	return out + items
+
+
+# 보스가 깨어날 때 한마디 (세이브마다 한 번만)
+func _boss_taunt() -> void:
+	if room == null:
+		return
+	var bid: String = String(room.boss_id)
+	var key: String = "taunt:" + bid
+	if not BOSS_TAUNTS.has(bid) or _seen.has(key):
+		return
+	_seen[key] = true
+	await _say(BOSS_TAUNTS[bid])
+
+
+# 상태창(Tab)에 붙는 의뢰 목록
+func _quest_status_lines() -> PackedStringArray:
+	var lines := PackedStringArray()
+	for qk in QUESTS.keys():
+		var qid: String = String(qk)
+		var st: String = _quest_state(qid)
+		if st == "new":
+			continue
+		var giver: String = String(NPCS[String(QUESTS[qid]["giver"])]["name"])
+		var tail: String = "완료" if st == "done" else ("보고하기!" if st == "ready" else _quest_progress_text(qid))
+		lines.append("  - %s  (%s)   %s" % [String(QUESTS[qid]["title"]), giver, tail])
+	return lines
+
+
+func _npc_save_data() -> Dictionary:
+	return {"rescued": _rescued.duplicate(), "quests": _quests.duplicate(), "quest_prog": _quest_prog.duplicate()}
+
+
+func _npc_load_data(d: Dictionary) -> void:
+	_rescued.clear()
+	var rd = d.get("rescued", {})
+	if rd is Dictionary:
+		for k in rd.keys():
+			if NPCS.has(String(k)) and bool(rd[k]):
+				_rescued[String(k)] = true
+	_quests.clear()
+	var qd = d.get("quests", {})
+	if qd is Dictionary:
+		for k in qd.keys():
+			var v: String = String(qd[k])
+			if QUESTS.has(String(k)) and (v == "active" or v == "done"):
+				_quests[String(k)] = v
+	_quest_prog.clear()
+	var pd = d.get("quest_prog", {})
+	if pd is Dictionary:
+		for k in pd.keys():
+			if QUESTS.has(String(k)):
+				_quest_prog[String(k)] = maxi(int(pd[k]), 0)
+
+
+# ---------------------------------------------------------------- 생존자 그림 (assets/sprites/npc_<번호>.png, tools/make_sprites.py ... npc)
+# 시트: 48x48 프레임, 4열 x 3행 (서기 4, 말하기 4, 웅크림 2). 2배로 키워 그린다. 시트가 없으면 도형으로
+class Npc extends Node2D:
+	var npc_id: String = ""
+	var display: String = ""
+	var name_color: Color = Color(1, 1, 1)
+	var font: Font = null
+	var cower: bool = false     # 아직 구하지 못해 웅크리고 있다
+	var talking: bool = false
+	var leaving: bool = false
+	var face_left: bool = false
+	var mark: String = ""
+	var _t: float = 0.0
+	var _spr: Sprite2D = null
+
+	func _ready() -> void:
+		z_index = 1
+		var path := "res://assets/sprites/npc_%s.png" % npc_id
+		if ResourceLoader.exists(path):
+			_spr = Sprite2D.new()
+			_spr.texture = load(path)
+			_spr.hframes = 4
+			_spr.vframes = 3
+			_spr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+			_spr.scale = Vector2(2.0, 2.0)
+			_spr.position = Vector2(0.0, -28.0)   # 시트의 발 위치는 가운데에서 14픽셀 아래
+			_spr.flip_h = face_left
+			add_child(_spr)
+
+	func _process(delta: float) -> void:
+		_t += delta
+		if _spr != null:
+			if cower:
+				_spr.frame = 8 + int(_t * 2.0) % 2
+			elif talking:
+				_spr.frame = 4 + int(_t * 6.0) % 4
+			else:
+				_spr.frame = int(_t * 3.0) % 4
+		queue_redraw()
+
+	# 구출되면 빛에 싸여 사라진다 (은신처로 간다)
+	func leave() -> void:
+		leaving = true
+		var tw := create_tween()
+		tw.tween_property(self, "modulate", Color(1.6, 1.5, 1.0, 0.0), 0.9)
+		tw.tween_callback(queue_free)
+
+	func _draw() -> void:
+		if _spr == null:
+			var col: Color = name_color.darkened(0.4)
+			var h: float = 30.0 if cower else 46.0
+			draw_rect(Rect2(-9, -h, 18, h), col)
+			draw_circle(Vector2(0, -h - 8.0), 8.0, name_color)
+		if font == null or leaving:
+			return
+		var top: float = -62.0
+		if cower:
+			# 도움을 청하는 말풍선
+			var a: float = 0.6 + 0.4 * sin(_t * 4.0)
+			draw_string(font, Vector2(-60, top - 4.0), "도와주세요…", HORIZONTAL_ALIGNMENT_CENTER, 120.0, 15, Color(1, 1, 1, a))
+			return
+		draw_string(font, Vector2(-70, top - 4.0), display, HORIZONTAL_ALIGNMENT_CENTER, 140.0, 14, Color(name_color.r, name_color.g, name_color.b, 0.9))
+		if mark != "":
+			var bob: float = sin(_t * 5.0) * 3.0
+			var mc: Color = Color(1.0, 0.85, 0.3) if mark == "!" else Color(0.5, 1.0, 0.6)
+			draw_string(font, Vector2(-20, top - 22.0 + bob), mark, HORIZONTAL_ALIGNMENT_CENTER, 40.0, 26, mc)
+
+
+# ---------------------------------------------------------------- 생존자와 이야기할 때 고르는 창
+# ↑↓ (W/S, 패드 십자키) 고르기, Space/Enter/J/E/A 고르기, Esc/B 떠나기
+class NpcMenu extends CanvasLayer:
+	const RS := preload("res://scripts/room.gd")
+	signal chosen(key)
+	var _font: Font
+	var _panel: ColorRect
+	var _name: Label
+	var _greet: Label
+	var _rows: Array = []
+	var _opts: Array = []
+	var _index: int = 0
+	var _active: bool = false
+	var _opened_at: int = 0
+
+	func _init() -> void:
+		layer = 31
+		process_mode = Node.PROCESS_MODE_ALWAYS
+		visible = false
+
+	func build(font: Font) -> void:
+		_font = font
+		_panel = ColorRect.new()
+		_panel.color = Color(0.03, 0.02, 0.07, 0.94)
+		_panel.position = Vector2(110, 386)
+		_panel.size = Vector2(932, 240)
+		add_child(_panel)
+		_name = Label.new()
+		_name.position = Vector2(26, 12)
+		_name.add_theme_font_override("font", font)
+		_name.add_theme_font_size_override("font_size", 24)
+		_panel.add_child(_name)
+		_greet = Label.new()
+		_greet.position = Vector2(26, 50)
+		_greet.size = Vector2(880, 30)
+		_greet.add_theme_font_override("font", font)
+		_greet.add_theme_font_size_override("font_size", 20)
+		_greet.modulate = Color(0.9, 0.9, 0.95)
+		_panel.add_child(_greet)
+		for i in range(5):
+			var l := Label.new()
+			l.position = Vector2(46, 92 + i * 28)
+			l.add_theme_font_override("font", font)
+			l.add_theme_font_size_override("font_size", 20)
+			_panel.add_child(l)
+			_rows.append(l)
+		var hint := Label.new()
+		hint.position = Vector2(640, 212)
+		hint.text = "W/S  Up/Down   E / Space : choose   Esc : leave"
+		hint.add_theme_font_size_override("font_size", 13)
+		hint.modulate = Color(1, 1, 1, 0.5)
+		_panel.add_child(hint)
+
+	func open(who: String, greet: String, opts: Array, col: Color) -> void:
+		_opts = opts
+		_index = 0
+		_name.text = who
+		_name.modulate = col
+		_greet.text = greet
+		_active = true
+		_opened_at = Time.get_ticks_msec()
+		visible = true
+		get_tree().paused = true
+		_refresh()
+
+	func _refresh() -> void:
+		for i in range(_rows.size()):
+			var l: Label = _rows[i]
+			if i < _opts.size():
+				l.visible = true
+				var sel: bool = i == _index
+				l.text = ("▶ " if sel else "   ") + String(_opts[i][1])
+				l.modulate = Color(1.0, 0.9, 0.5) if sel else Color(0.75, 0.75, 0.8)
+			else:
+				l.visible = false
+
+	func _input(event: InputEvent) -> void:
+		if not _active:
+			return
+		if Time.get_ticks_msec() - _opened_at < 250:
+			return   # 열자마자 누르고 있던 키로 고르지 않게
+		var move := 0
+		var pick := false
+		var back := false
+		if event is InputEventKey and event.pressed and not event.echo:
+			if event.keycode in [KEY_W, KEY_UP]:
+				move = -1
+			elif event.keycode in [KEY_S, KEY_DOWN]:
+				move = 1
+			elif event.keycode in [KEY_SPACE, KEY_ENTER, KEY_KP_ENTER, KEY_J, KEY_E]:
+				pick = true
+			elif event.keycode == KEY_ESCAPE:
+				back = true
+		elif event is InputEventJoypadButton and event.pressed:
+			if event.button_index == JOY_BUTTON_DPAD_UP:
+				move = -1
+			elif event.button_index == JOY_BUTTON_DPAD_DOWN:
+				move = 1
+			elif event.button_index in [JOY_BUTTON_A, JOY_BUTTON_X, JOY_BUTTON_RIGHT_SHOULDER]:
+				pick = true
+			elif event.button_index == JOY_BUTTON_B:
+				back = true
+		if move == 0 and not pick and not back:
+			return
+		get_viewport().set_input_as_handled()
+		if move != 0:
+			_index = wrapi(_index + move, 0, _opts.size())
+			RS.sfx("ui_move")
+			_refresh()
+			return
+		var key: String = "leave" if back else String(_opts[_index][0])
+		RS.sfx("ui_ok" if not back else "ui_move")
+		_active = false
+		visible = false
+		get_tree().paused = false
+		chosen.emit(key)
