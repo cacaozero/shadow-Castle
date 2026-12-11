@@ -2594,6 +2594,10 @@ class InvMenu extends CanvasLayer:
 			_icon(c, Vector2(dbox.end.x - 40.0, dbox.position.y + 40.0), String(it["slot"]), PS.slot_color(String(it["slot"])),
 				PS.is_two_handed(sel), 44.0, _wt(sel))
 			c.draw_string(font, Vector2(tx, ty + 22.0), kind, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(1, 1, 1, 0.6))
+			var wsy: float = 0.0   # 무기면 종류의 성질 한 줄만큼 아래로
+			if it.has("wtype"):   # 무기 종류의 성질 (리치·속도·모션)
+				wsy = 16.0
+				c.draw_string(font, Vector2(tx, ty + 40.0), PS.weapon_style_text(String(it["wtype"])), HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(0.85, 0.75, 0.5, 0.85))
 			var n := 0
 			for k in ITEM_STATS:
 				var ks: String = String(k)
@@ -2602,14 +2606,14 @@ class InvMenu extends CanvasLayer:
 					continue
 				var col: int = n % 2
 				var rw: int = int(floor(float(n) / 2.0))
-				c.draw_string(font, Vector2(tx + float(col) * 190.0, ty + 48.0 + float(rw) * 21.0),
+				c.draw_string(font, Vector2(tx + float(col) * 190.0, ty + 48.0 + wsy + float(rw) * 21.0),
 					"%s  +%d" % [String(STAT_NAMES[ks]), v], HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(0.95, 0.95, 1.0))
 				n += 1
 			if it.has("ranged"):
-				c.draw_string(font, Vector2(tx, ty + 48.0 + 3.0 * 21.0 + 6.0), "착용 시 K 원거리 → " + String(PS.RANGED[it["ranged"]]["label"]),
+				c.draw_string(font, Vector2(tx, ty + 48.0 + wsy + 3.0 * 21.0 + 6.0), "착용 시 K 원거리 → " + String(PS.RANGED[it["ranged"]]["label"]),
 					HORIZONTAL_ALIGNMENT_LEFT, 372.0, 15, Color(1.0, 0.95, 0.5))
 			elif it.has("status"):
-				c.draw_string(font, Vector2(tx, ty + 48.0 + 3.0 * 21.0 + 6.0), "공격 시 가끔 %s" % String(PS.STATUS_LABELS.get(String(it["status"]), "")),
+				c.draw_string(font, Vector2(tx, ty + 48.0 + wsy + 3.0 * 21.0 + 6.0), "공격 시 가끔 %s" % String(PS.STATUS_LABELS.get(String(it["status"]), "")),
 					HORIZONTAL_ALIGNMENT_LEFT, 372.0, 15, Color(0.6, 1.0, 0.6))
 			var by: float = dbox.end.y - 14.0
 			if usable != "":

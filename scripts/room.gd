@@ -2019,6 +2019,8 @@ const FX_SHEETS := {
 	"claw": [128, 96, 8, 28, 36, false, 36, 84],  # melee/claw-swipe (구울·가고일 같은 짐승의 할퀴기)
 	"smash": [208, 112, 8, 57, 30, false, 80, 92],  # melee/hammer-smash 내려치는 순간부터 (내려찍기 착지)
 	"smash_dark": [208, 112, 8, 57, 30, false, 80, 92],  # melee/hammer-smash 어둠 보라 (보스 내려찍기/도약 착지)
+	"cleave": [208, 116, 8, 28, 40, false, 68, 96],  # melee/heavy-cleave 8~35프레임 (대검: 머리 위에서 바닥까지 내려찍는 불씨 궤적)
+	"staff_sweep": [216, 84, 8, 24, 40, false, 104, 70],  # melee/spear-sweep 1~24프레임 보라 (지팡이: 낮고 넓게 쓸어내기)
 }
 # 효과 중심이 기준점보다 얼마나 위에 있는지 (시트 픽셀). 맞은 자리 한가운데에 띄울 때 쓴다
 const FX_CENTER_UP := {"boss_rage": 30.0, "hit_spark": 20.0, "blink": 30.0, "pickup": 30.0, "enemy_death": 17.0, "parry": 30.0}

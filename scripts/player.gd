@@ -156,6 +156,32 @@ const SLOT_KEYS := {"weapon": ["weapon"], "shield": ["shield"], "helmet": ["helm
 const SLOT_LABELS := {"weapon": "무기", "shield": "방패", "helmet": "헬멧", "armor": "상의", "pants": "하의",
 	"gloves": "장갑", "boots": "신발", "ring": "반지", "earring": "귀걸이"}
 const WTYPE_LABELS := {"sword": "검", "greatsword": "대검", "axe": "도끼", "mace": "둔기", "dagger": "단검", "staff": "지팡이", "wand": "완드"}
+# 무기 종류별 공격 성질. 캐릭터의 공격 데이터(CHARS 의 basic/skills)는 그 캐릭터가 처음 든 무기 종류(start weapon) 기준이고,
+# 다른 종류를 들면 아래 값의 비율만큼 바뀐다 (_styled_attack).
+# reach: 리치(px, 판정 가로 길이 비율), speed: 공격 속도 (높을수록 빠름, 공격 시간 전체에 나눔),
+# dmg: 기본 피해 비율, knock: 밀어내기 비율, up: 판정 높이를 위로 더 늘리는 양(px, 내려치는 무기는 크게, 단검은 줄어듦),
+# fx: 기본 베기 이펙트 (pixelfx 시트), armor: 공격 중 경직 없음, breaker: 부서지는 벽을 부숨, crit: 치명타 확률 더하기,
+# proj_*: 탄을 쏘는 기본 공격(리젤)의 탄 크기·사거리·속도 비율. 스프라이트는 player_<캐릭터>_<무기종류>.png (잡는 자세와 공격 모션)
+const WEAPON_STYLES := {
+	"sword": {"reach": 54.0, "speed": 1.0, "dmg": 1.0, "knock": 1.0, "up": 0.0, "fx": "slash",
+		"desc": "균형 잡힌 베기"},
+	"greatsword": {"reach": 76.0, "speed": 0.78, "dmg": 1.3, "knock": 1.35, "up": 22.0, "fx": "cleave", "armor": true,
+		"desc": "긴 리치 · 느림 · 두 손으로 내려찍기 · 공격 중 경직 없음"},
+	"axe": {"reach": 60.0, "speed": 0.9, "dmg": 1.12, "knock": 1.15, "up": 6.0, "fx": "slash_ember",
+		"desc": "옆으로 크게 후려치기 · 조금 느림"},
+	"mace": {"reach": 50.0, "speed": 0.85, "dmg": 1.1, "knock": 1.5, "up": 14.0, "fx": "smash", "breaker": true,
+		"desc": "머리 위에서 내리치기 · 강한 밀어내기 · 벽을 부숨"},
+	"dagger": {"reach": 42.0, "speed": 1.25, "dmg": 0.85, "knock": 0.7, "up": -10.0, "fx": "stab", "crit": 0.08,
+		"desc": "짧은 리치 · 빠른 찌르기 · 치명타 +8%"},
+	"staff": {"reach": 72.0, "speed": 0.9, "dmg": 1.15, "knock": 1.2, "up": 8.0, "fx": "staff_sweep",
+		"proj_size": 1.3, "proj_life": 1.25, "proj_speed": 0.95,
+		"desc": "긴 리치 · 큰 마탄 · 조금 느림"},
+	"wand": {"reach": 44.0, "speed": 1.15, "dmg": 0.95, "knock": 0.9, "up": 0.0, "fx": "slash",
+		"proj_size": 1.0, "proj_life": 1.0, "proj_speed": 1.15,
+		"desc": "빠른 시전 · 빠른 마탄"},
+}
+const STYLE_REACH_MIN := 0.7    # 리치 비율 한계 (캐릭터 기본 무기 대비)
+const STYLE_REACH_MAX := 1.45
 const ATYPE_LABELS := {"cloth": "천", "leather": "가죽", "mail": "사슬", "plate": "판금"}
 # 원거리 공격 (K 키). 캐릭터마다 기본이 다르고, "ranged" 항목이 있는 장비를 착용하면 그 공격으로 바뀐다.
 # magic: true 이면 마법력(MAG), false 이면 공격력(ATK)으로 피해가 늘어난다. shape: 탄의 모양.
@@ -315,6 +341,20 @@ static func item_score(id: String) -> float:
 
 static func is_two_handed(id: String) -> bool:
 	return id != "" and int(ITEMS[id].get("hands", 1)) == 2
+
+
+# 무기 종류 성질 (WEAPON_STYLES). 무기가 없으면 캐릭터가 처음 든 무기 종류
+static func weapon_style_of(wtype: String) -> Dictionary:
+	if WEAPON_STYLES.has(wtype):
+		return WEAPON_STYLES[wtype]
+	return WEAPON_STYLES["sword"]
+
+
+# 인벤토리 설명에 붙는 한 줄 (무기 종류의 리치·속도 성질)
+static func weapon_style_text(wtype: String) -> String:
+	if not WEAPON_STYLES.has(wtype):
+		return ""
+	return String(WEAPON_STYLES[wtype].get("desc", ""))
 
 
 # 이 캐릭터가 이 아이템을 쓸 수 있는가. 쓸 수 있으면 "", 아니면 이유.
@@ -572,7 +612,7 @@ const CHARS := {
 				"damage": 16, "knockback": 20.0, "launch": -400.0, "reach": 60.0, "extra_up": 70.0,
 				"lunge": 0.0, "lunge_time": 0.0, "hop": 0.0, "cost": 0},
 			"thrust": {"duration": 0.50, "active_start": 0.08, "active_end": 0.26, "cancel_from": 0.32,
-				"damage": 20, "knockback": 200.0, "launch": -80.0, "reach": 170.0, "extra_up": 0.0,
+				"damage": 20, "knockback": 200.0, "launch": -80.0, "reach": 170.0, "extra_up": 0.0, "spell": true,
 				"lunge": 0.0, "lunge_time": 0.0, "hop": 0.0, "cost": 25},
 			"plunge": {"type": "plunge", "duration": 1.2, "active_start": 0.0, "active_end": 0.0, "cancel_from": 9.0,
 				"damage": 18, "knockback": 200.0, "launch": -240.0, "reach": 0.0, "lunge": 0.0, "lunge_time": 0.0,
@@ -1347,10 +1387,14 @@ func _play_swing_sfx() -> void:
 	RoomFx.sfx("swing", pitch)
 
 
-# 근접 공격 이펙트 (pixelfx 시트, room.gd FX_SHEETS). 기본 베기 / 콤보 마무리 / 올려베기 / 돌진 찌르기.
+# 근접 공격 이펙트 (pixelfx 시트, room.gd FX_SHEETS). 기본 공격은 무기 종류마다 다르다 (WEAPON_STYLES "fx"):
+# 검 slash, 대검 cleave(머리 위에서 바닥까지 내려찍는 불씨 궤적), 도끼 slash_ember, 둔기 smash(앞에서 내려치는 충격),
+# 단검 stab(짧은 찌르기, thrust 시트를 작게), 지팡이 돌진 기술 staff_sweep(낮고 넓게 휘두르기). 올려베기 / 돌진 찌르기는 공통.
 # 플레이어에게 붙여서 앞으로 내딛는 동안 같이 움직인다. 시트가 없으면 아무것도 하지 않고 _draw 의 궤적만 보인다
 func _spawn_melee_fx(data: Dictionary) -> void:
 	var reach: float = float(data.get("reach", 52.0))
+	var wt: String = _weapon_wtype()
+	var style_fx: String = String(weapon_style_of(wt).get("fx", "slash"))
 	var id: String = "slash"
 	var mul: float = clampf((reach + 10.0) / 112.0, 0.5, 0.85)
 	var pos: Vector2 = Vector2(0.0, 28.0)   # 발밑 (몸 높이 56)
@@ -1362,13 +1406,32 @@ func _spawn_melee_fx(data: Dictionary) -> void:
 			id = "thrust"
 			mul = clampf((reach + 30.0) / 300.0, 0.4, 0.6)
 			pos = Vector2(-facing * 10.0, 28.0)
+			if wt == "staff" and RoomFx.fx_frames("staff_sweep") != null:
+				id = "staff_sweep"   # 지팡이: 낮고 넓게 휘둘러 쓸어낸다
+				mul = clampf(reach / 140.0, 0.6, 1.2)
 		_:
 			var last: bool = atk_index >= (_kit["basic"] as Array).size()
-			if char_id == "borg":
-				id = "slash_ember"
+			match style_fx:
+				"cleave":
+					id = "cleave"
+					mul = clampf((reach + 10.0) / 112.0 * 1.1, 0.55, 0.95)
+				"smash":
+					id = "smash"
+					mul = clampf((reach + 10.0) / 112.0 * 0.9, 0.45, 0.8)
+				"stab":
+					id = "thrust"
+					mul = clampf(reach / 160.0, 0.24, 0.34)
+					pos = Vector2(-facing * 4.0, -2.0 + 42.0 * mul)   # 가슴 높이로 짧게 찌른다
+				"slash_ember":
+					id = "slash_ember"
+				_:
+					id = "slash"
 			if last:
-				id = "slash_gold" if char_id != "borg" else "slash_ember"
+				if id == "slash":
+					id = "slash_gold"
 				mul *= 1.15
+			if RoomFx.fx_frames(id) == null and id != "slash":
+				id = "slash"   # 새 시트가 아직 없으면 기본 베기
 	var spr: AnimatedSprite2D = RoomFx.fx_make(id, facing < 0, mul)
 	if spr == null:
 		return
@@ -1377,6 +1440,54 @@ func _spawn_melee_fx(data: Dictionary) -> void:
 	add_child(spr)
 	spr.play()
 	_melee_fx_on = true
+
+
+func _weapon_wtype() -> String:
+	var w: String = String(equipment.get("weapon", ""))
+	if w != "" and ITEMS.has(w) and ITEMS[w].has("wtype"):
+		return String(ITEMS[w]["wtype"])
+	return _home_wtype()
+
+
+# 캐릭터 공격 데이터가 기준으로 삼는 무기 종류 (CHARS 의 start weapon)
+func _home_wtype() -> String:
+	var start: Dictionary = _kit.get("start", {})
+	var w: String = String(start.get("weapon", ""))
+	if w != "" and ITEMS.has(w) and ITEMS[w].has("wtype"):
+		return String(ITEMS[w]["wtype"])
+	return "sword"
+
+
+# 공격 데이터를 지금 무기 종류에 맞게 바꾼 사본: 리치, 공격 시간, 피해, 밀어내기, 판정 높이, 탄
+func _styled_attack(raw: Dictionary, kind: String) -> Dictionary:
+	var d: Dictionary = raw.duplicate(true)
+	var st: Dictionary = weapon_style_of(_weapon_wtype())
+	var home: Dictionary = weapon_style_of(_home_wtype())
+	d["damage"] = int(round(float(d["damage"]) * float(st["dmg"]) / float(home["dmg"])))
+	d["knockback"] = float(d["knockback"]) * float(st["knock"]) / float(home["knock"])
+	if bool(st.get("breaker", false)):
+		d["breaker"] = true
+	if bool(st.get("armor", false)) and kind != "plunge":
+		d["armor"] = true
+	d["crit_add"] = float(st.get("crit", 0.0))
+	if kind == "plunge":
+		return d   # 내려찍기는 낙하 동작이라 시간과 범위는 그대로
+	var spd: float = float(st["speed"]) / float(home["speed"])
+	for k in ["duration", "active_start", "active_end", "cancel_from"]:
+		d[k] = float(d[k]) / spd
+	if d.has("lunge_time"):   # 내딛는 거리는 그대로 (시간이 길어진 만큼 천천히)
+		d["lunge_time"] = float(d["lunge_time"]) / spd
+		d["lunge"] = float(d.get("lunge", 0.0)) * spd
+	if float(d.get("reach", 0.0)) > 0.0 and not bool(d.get("spell", false)):
+		var rr: float = clampf(float(st["reach"]) / float(home["reach"]), STYLE_REACH_MIN, STYLE_REACH_MAX)
+		d["reach"] = float(d["reach"]) * rr
+		d["extra_up"] = maxf(float(d.get("extra_up", 0.0)) + float(st["up"]) - float(home["up"]), -16.0)
+	if d.has("proj"):
+		var pj: Dictionary = d["proj"]
+		pj["size"] = float(pj["size"]) * float(st.get("proj_size", 1.0)) / float(home.get("proj_size", 1.0))
+		pj["life"] = float(pj["life"]) * float(st.get("proj_life", 1.0)) / float(home.get("proj_life", 1.0))
+		pj["speed"] = float(pj["speed"]) * float(st.get("proj_speed", 1.0)) / float(home.get("proj_speed", 1.0))
+	return d
 
 
 func _start_attack(kind: String, index: int) -> void:
@@ -1393,10 +1504,10 @@ func _start_attack(kind: String, index: int) -> void:
 	atk_index = index
 	if kind == "basic":
 		var basic: Array = _kit["basic"]
-		atk_data = basic[index - 1]
+		atk_data = _styled_attack(basic[index - 1], kind)
 	else:
 		var skills: Dictionary = _kit["skills"]
-		atk_data = skills[kind]
+		atk_data = _styled_attack(skills[kind], kind)
 	var iframes: float = float(atk_data.get("iframes", 0.0))
 	if iframes > 0.0:
 		invincible = maxf(invincible, iframes)
@@ -1496,7 +1607,7 @@ func _hit_in_box(box: Rect2, base_dmg: int, knock: Vector2, breaker: bool, radia
 	# 콤보가 쌓일수록 피해가 최대 50%까지 늘어난다
 	var bonus := 1.0 + 0.05 * minf(float(combo_count), 10.0)
 	var dmg := int(round(float(base_dmg) * bonus))
-	var is_crit: bool = randf() < crit
+	var is_crit: bool = randf() < crit + float(atk_data.get("crit_add", 0.0))   # 단검은 치명타가 더 잘 터진다
 	if is_crit:
 		dmg = int(round(float(dmg) * 1.5))   # 치명타 (행운이 높을수록 잘 터진다)
 	for e in get_tree().get_nodes_in_group("enemies"):
@@ -2233,9 +2344,12 @@ const SPRITE_ROWS := 7
 func _update_sprite(delta: float) -> void:
 	_anim_t += delta
 	_shoot_pose = maxf(_shoot_pose - delta, 0.0)
-	if _spr_char != char_id:
-		_spr_char = char_id
-		var path := "res://assets/sprites/player_%s.png" % char_id
+	var spr_key: String = char_id + "_" + _weapon_wtype()   # 무기 종류마다 잡는 자세·공격 모션이 다른 시트
+	if _spr_char != spr_key:
+		_spr_char = spr_key
+		var path := "res://assets/sprites/player_%s.png" % spr_key
+		if not ResourceLoader.exists(path):
+			path = "res://assets/sprites/player_%s.png" % char_id
 		if ResourceLoader.exists(path):
 			if _spr == null:
 				_spr = Sprite2D.new()
@@ -2284,7 +2398,7 @@ func _update_sprite(delta: float) -> void:
 			col = 3
 	elif _shoot_pose > 0.0:
 		row = 6
-		col = 0 if _shoot_pose > 0.12 else 1
+		col = 0 if _shoot_pose > 0.17 else 1   # 0: 당긴 자세(짧게) 1: 놓은 자세
 	elif not is_on_floor():
 		row = 2
 		col = 0 if velocity.y < 0.0 else 1
