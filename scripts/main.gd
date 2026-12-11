@@ -60,7 +60,7 @@ var current_room_id: String = ""
 var _font: SystemFont
 var _dialogue = null
 var _body_colors: Array = [Color(0.85, 0.85, 0.9), Color(1.0, 0.6, 0.6), Color(0.6, 1.0, 0.65), Color(0.6, 0.8, 1.0)]
-var _huds: Dictionary = {}       # 번호별 체력/기력/MP 바
+var _huds: Dictionary = {}       # 번호별 체력/MP 바와 서브웨폰 액자
 var _xp_bar: Dictionary = {}
 var _name_label1: Label
 var _shard_label: Label
@@ -339,7 +339,6 @@ func _spawn_player(slot: int) -> Node:
 	p.level = _party_level()
 	p.abilities = _party_abilities.duplicate()
 	p.hp_changed.connect(_on_hp_changed.bind(slot))
-	p.energy_changed.connect(_on_energy_changed.bind(slot))
 	p.mp_changed.connect(_on_mp_changed.bind(slot))
 	p.combo_changed.connect(_on_combo_changed.bind(slot))
 	p.xp_changed.connect(_on_xp_changed.bind(slot))
@@ -1707,16 +1706,24 @@ func _make_hud() -> void:
 	layer.layer = 10
 	add_child(layer)
 
+	# 체력·MP 두 줄 (예전 기력 바는 없앴다. 기술은 MP를 쓴다) + 경험치
 	var hp_bar := _make_bar(layer, Vector2(16, 14), Color(0.85, 0.25, 0.3))
-	var en_bar := _make_bar(layer, Vector2(16, 34), Color(0.95, 0.8, 0.3))
-	var mp_bar := _make_bar(layer, Vector2(16, 54), Color(0.3, 0.55, 0.95))
-	_xp_bar = _make_bar(layer, Vector2(16, 74), Color(0.45, 0.8, 0.45))
-	_huds[1] = {"hp": hp_bar, "en": en_bar, "mp": mp_bar}
+	var mp_bar := _make_bar(layer, Vector2(16, 34), Color(0.3, 0.55, 0.95))
+	_xp_bar = _make_bar(layer, Vector2(16, 54), Color(0.45, 0.8, 0.45))
+	_huds[1] = {"hp": hp_bar, "mp": mp_bar}
 
 	_name_label1 = Label.new()
 	_name_label1.position = Vector2(350, 10)
 	_name_label1.add_theme_font_size_override("font_size", 20)
 	layer.add_child(_name_label1)
+
+	# 이름 아래 사각 액자: 지금 서브웨폰 아이콘, 액자 밑에 하트 개수
+	var frame1 := SubFrame.new()
+	frame1.game = self
+	frame1.slot = 1
+	frame1.position = Vector2(352, 38)
+	layer.add_child(frame1)
+	_huds[1]["sub"] = frame1
 
 	# 2~4번 플레이어용 작은 바 (합류하면 나타난다)
 	_huds[2] = _make_compact_hud(layer, "P2", Vector2(940, 14), _body_colors[1])
@@ -1724,21 +1731,21 @@ func _make_hud() -> void:
 	_huds[4] = _make_compact_hud(layer, "P4", Vector2(940, 536), _body_colors[3])
 
 	var hint := Label.new()
-	hint.position = Vector2(16, 98)
+	hint.position = Vector2(16, 112)
 	hint.text = "P1: A/D Move  Space Jump  Shift Dodge  J Attack  W+J Uplift  Tap dir+J Thrust  Air S+J Plunge  K/W+K/S+K Ranged(MP)  L Subweapon(Hearts)  Q Switch  E Save  Tab Status"
 	hint.add_theme_font_size_override("font_size", 14)
 	hint.modulate = Color(1, 1, 1, 0.6)
 	layer.add_child(hint)
 
 	var hint2 := Label.new()
-	hint2.position = Vector2(16, 118)
+	hint2.position = Vector2(16, 132)
 	hint2.text = "P2: Enter to join (Arrows, Ctrl Jump, . Attack, / Dodge, , Special, ; Sub, ] Switch)   Gamepad: any button joins (A Jump, X Attack, B Dodge, Y Special, RT Sub, LB Switch, RB Save)"
 	hint2.add_theme_font_size_override("font_size", 13)
 	hint2.modulate = Color(1, 1, 1, 0.45)
 	layer.add_child(hint2)
 
 	_room_label = Label.new()
-	_room_label.position = Vector2(16, 142)
+	_room_label.position = Vector2(16, 156)
 	_room_label.modulate = Color(0.8, 0.8, 1.0, 0.8)
 	layer.add_child(_room_label)
 
@@ -1748,14 +1755,14 @@ func _make_hud() -> void:
 	layer.add_child(_minimap)
 
 	_shard_label = Label.new()
-	_shard_label.position = Vector2(16, 166)
+	_shard_label.position = Vector2(16, 180)
 	_shard_label.text = "Shadow Shards  0 / %d" % SHARD_TOTAL
 	_shard_label.add_theme_font_size_override("font_size", 14)
 	_shard_label.modulate = Color(0.8, 0.6, 1.0, 0.8)
 	layer.add_child(_shard_label)
 
 	_res_label = Label.new()
-	_res_label.position = Vector2(16, 186)
+	_res_label.position = Vector2(16, 200)
 	_res_label.add_theme_font_size_override("font_size", 15)
 	_res_label.modulate = Color(1.0, 0.85, 0.8, 0.9)
 	layer.add_child(_res_label)
@@ -1865,10 +1872,16 @@ func _make_compact_hud(layer: CanvasLayer, title: String, pos: Vector2, color: C
 
 	var hp := _make_bar(root, Vector2(0, 26), Color(0.85, 0.25, 0.3), 150.0)
 	var mp := _make_bar(root, Vector2(0, 42), Color(0.3, 0.55, 0.95), 150.0)
-	var en := _make_bar(root, Vector2(0, 58), Color(0.95, 0.8, 0.3), 150.0)
-	for b in [hp, mp, en]:
+	for b in [hp, mp]:
 		b["label"].visible = false
-	return {"root": root, "name": name_label, "hp": hp, "mp": mp, "en": en}
+	# 작은 서브웨폰 액자 (바 오른쪽, 밑에 하트 개수)
+	var frame := SubFrame.new()
+	frame.game = self
+	frame.slot = title.substr(1).to_int()
+	frame.small = true
+	frame.position = Vector2(158, 4)
+	root.add_child(frame)
+	return {"root": root, "name": name_label, "hp": hp, "mp": mp, "sub": frame}
 
 
 func _make_bar(parent: Node, pos: Vector2, color: Color, width: float = 200.0) -> Dictionary:
@@ -1895,12 +1908,11 @@ func _set_bar(bar: Dictionary, current: int, maximum: int, caption: String) -> v
 	bar["label"].text = "%s %d / %d" % [caption, current, maximum]
 
 
-# 하트 / 골드 / 플레이어별 서브웨폰 한 줄 (바뀔 때만 글자를 고친다)
+# 골드 / 물약 / 상태 이상 한 줄 (바뀔 때만 글자를 고친다). 서브웨폰과 하트는 이름 아래 액자(SubFrame)가 그린다
 func _update_res_hud() -> void:
 	if _res_label == null:
 		return
 	var parts := PackedStringArray()
-	parts.append("Hearts %d" % PlayerScript.HEARTS)
 	parts.append("Gold %d" % gold)
 	# 물약: 플레이어별로 고른 것과 개수, 부활의 영약 개수
 	for pp in _actives():
@@ -1918,12 +1930,6 @@ func _update_res_hud() -> void:
 	if PlayerScript.pouch_count("elixir") > 0:
 		parts.append("영약 x%d" % PlayerScript.pouch_count("elixir"))
 	for p in _actives():
-		var sid: String = PlayerScript.sub_of(String(p.char_id))
-		var sname := "-"
-		if sid != "":
-			var sw: Dictionary = PlayerScript.SUBWEAPONS[sid]
-			sname = "%s (%d)" % [String(sw["label"]), int(sw["hearts"])]
-		parts.append("P%d Sub: %s" % [p.player_id, sname])
 		if not p.statuses.is_empty():
 			parts.append("P%d [%s]" % [p.player_id, RoomScript.status_text(p.statuses)])   # 상태 이상과 남은 초
 	var t: String = "    ".join(parts)
@@ -1944,10 +1950,6 @@ func _show_message(text: String) -> void:
 
 func _on_hp_changed(current: int, maximum: int, slot: int) -> void:
 	_set_bar(_huds[slot]["hp"], current, maximum, "HP")
-
-
-func _on_energy_changed(current: int, maximum: int, slot: int) -> void:
-	_set_bar(_huds[slot]["en"], current, maximum, "EN")
 
 
 func _on_mp_changed(current: int, maximum: int, slot: int) -> void:
@@ -3085,6 +3087,136 @@ class MiniMap extends Control:
 		draw_rect(box.grow(3.0), Color(0.55, 0.5, 0.8, 0.8), false, 1.5)
 		var font: Font = st["font"]
 		draw_string(font, Vector2(box.position.x, box.end.y + 17.0), "M  지도", HORIZONTAL_ALIGNMENT_RIGHT, W, 12, Color(1, 1, 1, 0.5))
+
+
+# ---------------------------------------------------------------- 서브웨폰 액자 (HUD, 캐릭터 이름 아래)
+# 고딕풍 사각 액자 안에 지금 캐릭터의 서브웨폰 도트 아이콘(assets/items/sub_<번호>.png), 액자 밑에 하트 개수.
+# 하트 아이콘은 assets/items/heart.png (없으면 코드로 그린 크리스탈 하트). 바뀔 때만 다시 그린다
+class SubFrame extends Control:
+	const PS := preload("res://scripts/player.gd")
+	const BIG := 48.0          # 1번 플레이어 액자 한 변
+	const SMALL := 30.0        # 2~4번 플레이어 액자 한 변
+	const IRON := Color(0.30, 0.27, 0.34)
+	const IRON_DARK := Color(0.12, 0.10, 0.15)
+	const GOLD := Color(0.80, 0.63, 0.32)
+	const GOLD_LIGHT := Color(1.0, 0.86, 0.5)
+	const INSIDE := Color(0.06, 0.04, 0.09, 0.92)
+	var game = null
+	var slot: int = 1
+	var small: bool = false
+	var _key: String = ""
+	static var _tex_cache: Dictionary = {}
+
+	func _ready() -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST   # 도트가 번지지 않게
+		var s: float = SMALL if small else BIG
+		size = Vector2(s, s + (14.0 if small else 20.0))
+
+	func _process(_delta: float) -> void:
+		var k: String = "%s|%d" % [_sub_id(), PS.HEARTS]
+		if k != _key:
+			_key = k
+			queue_redraw()
+
+	func _sub_id() -> String:
+		if game == null or slot < 1 or slot > game.players.size():
+			return ""
+		var p = game.players[slot - 1]
+		if p == null:
+			return ""
+		return PS.sub_of(String(p.char_id))
+
+	static func _tex(path: String) -> Texture2D:
+		if _tex_cache.has(path):
+			return _tex_cache[path]
+		var t: Texture2D = null
+		if ResourceLoader.exists(path):
+			t = load(path) as Texture2D
+		_tex_cache[path] = t
+		return t
+
+	func _draw() -> void:
+		var s: float = SMALL if small else BIG
+		var box := Rect2(Vector2.ZERO, Vector2(s, s))
+		# 액자: 그림자 / 쇠 테두리 / 금 안쪽 테 / 네 귀퉁이 장식 / 위쪽 뾰족 장식
+		draw_rect(box.grow(2.0), Color(0, 0, 0, 0.55))
+		draw_rect(box, IRON)
+		draw_rect(box.grow(-2.0), IRON_DARK)
+		draw_rect(box.grow(-3.0), GOLD, false, 1.0)
+		draw_rect(box.grow(-4.0), INSIDE)
+		var st: float = 4.0 if small else 6.0
+		for c in [Vector2(0, 0), Vector2(s - st, 0), Vector2(0, s - st), Vector2(s - st, s - st)]:
+			draw_rect(Rect2(c, Vector2(st, st)), GOLD)
+			draw_rect(Rect2(c + Vector2(1, 1), Vector2(st - 2.0, st - 2.0)), IRON_DARK)
+			draw_rect(Rect2(c + Vector2(st * 0.5 - 1.0, st * 0.5 - 1.0), Vector2(2, 2)), GOLD_LIGHT)
+		var mid: float = s * 0.5
+		var sp: float = 3.0 if small else 5.0
+		draw_colored_polygon(PackedVector2Array([Vector2(mid - sp, 1), Vector2(mid, -sp - 1.0), Vector2(mid + sp, 1)]), GOLD)
+		draw_colored_polygon(PackedVector2Array([Vector2(mid - sp, s - 1.0), Vector2(mid, s + sp + 1.0), Vector2(mid + sp, s - 1.0)]), GOLD)
+
+		# 서브웨폰 아이콘 (하트가 모자라면 어둡게)
+		var sid: String = _sub_id()
+		var ctr := Vector2(mid, mid)
+		if sid == "":
+			draw_rect(Rect2(ctr - Vector2(4, 1), Vector2(8, 2)), Color(1, 1, 1, 0.25))
+		else:
+			var cost: int = int(PS.SUBWEAPONS.get(sid, {}).get("hearts", 1))
+			var tint: Color = Color(1, 1, 1) if PS.HEARTS >= cost else Color(0.45, 0.42, 0.5)
+			var icon: Texture2D = _tex("res://assets/items/sub_%s.png" % sid)
+			if icon != null:
+				var isz: float = 20.0 if small else 40.0
+				draw_texture_rect(icon, Rect2(ctr - Vector2(isz, isz) * 0.5, Vector2(isz, isz)), false, tint)
+			else:
+				_fallback_icon(sid, ctr, 0.75 if small else 1.4, tint)
+
+		# 액자 밑 하트 개수
+		var hy: float = s + (3.0 if small else 4.0)
+		var hs: float = 10.0 if small else 14.0
+		var font: Font = ThemeDB.fallback_font
+		var fsz: int = 11 if small else 15
+		var txt: String = "%d" % PS.HEARTS
+		var tw: float = font.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fsz).x
+		var x0: float = mid - (hs + 3.0 + tw) * 0.5
+		var heart: Texture2D = _tex("res://assets/items/heart.png")
+		if heart != null:
+			draw_texture_rect(heart, Rect2(Vector2(x0, hy), Vector2(hs, hs)), false)
+		else:
+			_crystal_heart(Vector2(x0 + hs * 0.5, hy + hs * 0.5), hs)
+		var base := Vector2(x0 + hs + 3.0, hy + hs * 0.5 + float(fsz) * 0.36)
+		draw_string_outline(font, base, txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fsz, 4, Color(0, 0, 0, 0.9))
+		draw_string(font, base, txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fsz, Color(1.0, 0.85, 0.85))
+
+	# 그림 파일이 없을 때의 크리스탈 하트 (각진 면 + 빛)
+	func _crystal_heart(c: Vector2, sz: float) -> void:
+		var h: float = sz * 0.5
+		var pts := PackedVector2Array([
+			c + Vector2(0, -h * 0.45), c + Vector2(h * 0.45, -h), c + Vector2(h, -h * 0.55), c + Vector2(h, -h * 0.1),
+			c + Vector2(0, h), c + Vector2(-h, -h * 0.1), c + Vector2(-h, -h * 0.55), c + Vector2(-h * 0.45, -h)])
+		draw_colored_polygon(pts, Color(0.85, 0.12, 0.28))
+		draw_colored_polygon(PackedVector2Array([c + Vector2(0, -h * 0.45), c + Vector2(h, -h * 0.1), c + Vector2(0, h)]), Color(0.6, 0.06, 0.2))
+		draw_colored_polygon(PackedVector2Array([c + Vector2(-h * 0.45, -h), c + Vector2(-h, -h * 0.55), c + Vector2(-h * 0.5, -h * 0.2)]), Color(1.0, 0.6, 0.7))
+		draw_rect(Rect2(c + Vector2(-h * 0.55, -h * 0.65), Vector2(maxf(1.0, h * 0.25), maxf(1.0, h * 0.25))), Color(1, 1, 1, 0.9))
+
+	# 그림 파일이 없을 때의 서브웨폰 도형 (바닥에 떨어진 서브웨폰과 같은 모양)
+	func _fallback_icon(sid: String, c: Vector2, k: float, tint: Color) -> void:
+		match sid:
+			"dagger":
+				draw_colored_polygon(PackedVector2Array([c + Vector2(-4, -3) * k, c + Vector2(14, 0) * k, c + Vector2(-4, 3) * k]), Color(0.9, 0.92, 0.95) * tint)
+				draw_line(c + Vector2(-5, -7) * k, c + Vector2(-5, 7) * k, Color(0.85, 0.7, 0.4) * tint, 3.0 * k)
+				draw_line(c + Vector2(-5, 0) * k, c + Vector2(-13, 0) * k, Color(0.5, 0.35, 0.25) * tint, 3.0 * k)
+			"axe":
+				draw_line(c + Vector2(-2, 12) * k, c + Vector2(-2, -12) * k, Color(0.6, 0.45, 0.28) * tint, 4.0 * k)
+				draw_colored_polygon(PackedVector2Array([c + Vector2(-1, -12) * k, c + Vector2(12, -15) * k, c + Vector2(13, 2) * k, c + Vector2(-1, -2) * k]), Color(0.8, 0.82, 0.88) * tint)
+			"holy_water":
+				draw_circle(c + Vector2(0, 3) * k, 8.0 * k, Color(0.75, 0.85, 1.0, 0.9) * tint)
+				draw_circle(c + Vector2(0, 4) * k, 5.5 * k, Color(0.45, 0.65, 1.0) * tint)
+				draw_rect(Rect2(c + Vector2(-2.5, -10) * k, Vector2(5, 6) * k), Color(0.8, 0.88, 1.0) * tint)
+				draw_rect(Rect2(c + Vector2(-3, -13) * k, Vector2(6, 3) * k), Color(0.55, 0.38, 0.22) * tint)
+			"cross":
+				draw_rect(Rect2(c + Vector2(-3, -12) * k, Vector2(6, 24) * k), Color(1.0, 0.85, 0.4) * tint)
+				draw_rect(Rect2(c + Vector2(-12, -3) * k, Vector2(24, 6) * k), Color(1.0, 0.85, 0.4) * tint)
+				draw_rect(Rect2(c + Vector2(-1, -10) * k, Vector2(2, 20) * k), Color(1, 1, 0.85) * tint)
 
 
 # ---------------------------------------------------------------- 워프 메뉴

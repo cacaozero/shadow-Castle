@@ -5,7 +5,6 @@ extends CharacterBody2D
 ## 최대 4인 코옵을 고려해 player_id별로 입력을 따로 만든다.
 
 signal hp_changed(current: int, maximum: int)
-signal energy_changed(current: int, maximum: int)
 signal mp_changed(current: int, maximum: int)
 signal combo_changed(count: int)
 signal died
@@ -463,7 +462,6 @@ static func rarity_color(id: String) -> Color:
 @export var jump_buffer_time: float = 0.12
 @export var base_hp: int = 100   # 1레벨 기본 체력
 @export var base_mp: int = 50    # 1레벨 기본 마나
-@export var max_energy: int = 100
 @export var body_color: Color = Color(0.85, 0.85, 0.9)
 
 # 플레이어별 키 설정 (3, 4번은 게임패드 전용)
@@ -479,7 +477,7 @@ const KEYS := {
 # A 점프, X 공격, B 회피, Y 특수기(K), RB 저장/상호작용, LB 캐릭터 교체, 십자키/왼쪽 스틱 이동 (위/아래 = W/S)
 
 # ---------------------------------------------------------------- 캐릭터 정의
-# basic: 기본 콤보, skills: uplift(위+공격) / thrust(방향+공격, 기력) / plunge(공중 아래+공격, 기력)
+# basic: 기본 콤보, skills: uplift(위+공격) / thrust(방향+공격, MP) / plunge(공중 아래+공격, MP)
 # sp: k / upk / downk 특수기 (MP 소모, cd: 재사용 대기)
 # 공격 데이터: active_start~active_end 사이에만 판정이 켜지고, cancel_from 이후에는 다음 공격으로 이어갈 수 있다.
 # armor: 공격 중에 맞아도 경직되지 않음, breaker: 부술 수 있는 벽을 부순다, proj: 기본 공격이 탄을 쏜다
@@ -627,6 +625,9 @@ const DASH_SPEED := 760.0           # 대시 능력을 얻으면 회피가 대�
 const DASH_DURATION := 0.30
 const DOUBLE_JUMP_POWER := 0.95     # 이단 점프의 힘 (첫 점프 대비)
 const MP_REGEN := 3.0               # 초당 MP 회복
+const SKILL_MP_RATE := 0.5          # 기술(돌진 찌르기·내려찍기) MP 소모 = 기술 표 "cost" x 이 값 (기력 바를 없애며 MP로 옮김)
+const HIT_MP := 1                   # 근접 공격이 맞을 때마다 차는 MP (콤보가 높으면 +1, +2)
+const PARRY_MP := 5                 # 받아치기에 성공하면 차는 MP
 const DODGE_DURATION := 0.28        # 회피(구르기) 지속 시간
 const DODGE_SPEED := 520.0          # 회피 속도 (약 145px 이동)
 const DODGE_COOLDOWN := 0.55        # 다시 회피할 수 있을 때까지 시간
@@ -656,7 +657,6 @@ var stats: Dictionary = {}   # 힘/체질/지능/정신력/행운 등 최종 능
 var level: int = 1
 var level_gains: String = ""   # 마지막 레벨업에서 오른 능력치 (main 이 안내문에 붙인다)
 var xp: int = 0
-var energy: int = 0
 var mp: int = 50
 var combo_count: int = 0
 var _drop_time: float = 0.0   # 발판 아래로 내려가는 중 남은 시간
@@ -769,7 +769,6 @@ func _ready() -> void:
 	recalc_stats()
 	hp = max_hp
 	mp = max_mp
-	energy = 0
 	spawn_point = global_position
 
 	var shape := CollisionShape2D.new()
@@ -781,7 +780,6 @@ func _ready() -> void:
 	_body_rect = rect
 
 	hp_changed.emit(hp, max_hp)
-	energy_changed.emit(energy, max_energy)
 	mp_changed.emit(mp, max_mp)
 	combo_changed.emit(0)
 	_emit_xp()
@@ -1314,15 +1312,16 @@ func _try_chain() -> bool:
 	return _start_by_kind(_buffered_kind, from_index)
 
 
-# kind: "basic" 또는 기술 이름. 기력이 모자라거나 조건이 안 맞으면 기본 공격으로 바꾼다.
+# kind: "basic" 또는 기술 이름. MP가 모자라거나 조건이 안 맞으면 기본 공격으로 바꾼다.
+# (예전 기력 바는 없앴다. 기술 값 "cost"에 SKILL_MP_RATE를 곱한 만큼 MP를 쓴다)
 func _start_by_kind(kind: String, from_index: int) -> bool:
 	var skills: Dictionary = _kit["skills"]
 	if skills.has(kind):
-		var cost: int = int(skills[kind].get("cost", 0))
+		var cost: int = int(ceil(float(skills[kind].get("cost", 0)) * SKILL_MP_RATE))
 		var air_ok: bool = kind != "plunge" or not is_on_floor()
-		if energy >= cost and air_ok:
+		if mp >= cost and air_ok:
 			if cost > 0:
-				_add_energy(-cost)
+				_add_mp(-cost)
 			_start_attack(kind, 0)
 			return true
 	var basic: Array = _kit["basic"]
@@ -1547,8 +1546,8 @@ func _weapon_status(e, dmg: int) -> void:
 func _on_hit_landed() -> void:
 	_set_combo(combo_count + 1)
 	_combo_timer = COMBO_TIMEOUT
-	# 콤보가 높을수록 기력이 더 많이 찬다 (6 ~ 16)
-	_add_energy(6 + mini(combo_count - 1, 5) * 2)
+	# 때리면 MP가 조금 찬다. 콤보가 높을수록 더 (1 ~ 3)
+	_add_mp(HIT_MP + int(float(mini(combo_count - 1, 4)) * 0.5))
 
 
 func _set_combo(n: int) -> void:
@@ -1556,9 +1555,9 @@ func _set_combo(n: int) -> void:
 	combo_changed.emit(n)
 
 
-func _add_energy(n: int) -> void:
-	energy = clampi(energy + n, 0, max_energy)
-	energy_changed.emit(energy, max_energy)
+func _add_mp(n: int) -> void:
+	mp = clampi(mp + n, 0, max_mp)
+	mp_changed.emit(mp, max_mp)
 
 
 # ---------------------------------------------------------------- 특수기 (K / W+K / S+K)
@@ -2136,7 +2135,7 @@ func _do_parry() -> void:
 	var box := Rect2(global_position + Vector2(-70.0 if facing < 0 else -10.0, -40.0), Vector2(80.0, 80.0))
 	_hit_list.clear()
 	_hit_in_box(box, _parry_damage + _power({}), Vector2(facing * 300.0, -250.0), false, 0.0)
-	_add_energy(10)
+	_add_mp(PARRY_MP)
 	queue_redraw()
 
 
