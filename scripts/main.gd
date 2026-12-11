@@ -628,7 +628,10 @@ func _on_boss_fight_started() -> void:
 	_boss_bar["fill"].color = Color(0.7, 0.2, 0.25)
 	_place_boss_ticks(BossScript.BOSSES[room.boss_id]["phases"])
 	_prompt_label.visible = false
-	RoomScript.bgm("boss_final" if room.boss_id == "king" else "boss", 0.4)
+	var boss_song: String = "boss_" + String(room.boss_id)   # 보스마다 전용 곡 (assets/bgm/boss_<id>.ogg)
+	if not ResourceLoader.exists(RoomScript.BGM_DIR + boss_song + ".ogg"):
+		boss_song = "boss"   # 전용 곡이 없으면 공용 보스 곡 (문지기 기사)
+	RoomScript.bgm(boss_song, 0.4)
 	_shake_camera(6.0, 0.6)   # 포효
 	_play_boss_cutin(bname, String(BOSS_TITLES.get(room.boss_id, "")))
 
