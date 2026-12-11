@@ -28,6 +28,7 @@
   - 맵 확장 몬스터: shieldbearer(ai shield, 정면 공격 1/6 피해, 4번 막으면 방패가 튕겨 나감, 느리게 돌아섬), bat(ai bat, 천장에 매달렸다 내리꽂음, 시트 예고 행 = 매달림), specter(ai specter, 벽 통과·`_fade`로 흐려지면 무적), dread_knight(ai dread, 정예용, 내려찍기 + 땅 타는 충격파 `Bolt.ground`, 돌진). `sprite_scale` 키로 그림 크기. 이펙트 shield_block/dread_slam/dread_flame (pixelfx)
 - `scripts/boss.gd`: 보스 AI와 8가지 스타일. 상단 튜닝 상수 HP_MULT 1.9, COOLDOWN_MULT 0.7, RECOVER_MULT, PHASE_TEMPO, CHAIN_CHANCE. 첫 보스(`EASY_BOSSES` knight)를 뺀 보스는 강화 배율 HARD_HP 1.3·HARD_DMG 1.25·HARD_TEMPO 1.1·HARD_COOLDOWN 0.85·HARD_RECOVER 0.8·HARD_CHAIN +0.1 (`hard` 변수). 연출: 등장 컷인 `INTRO_TIME`, 2페이즈 포효 `RAGE_TIME`(state "rage", `phase_changed` 신호), 2페이즈 공용 탄 고리 `nova`. 보스 체력 바는 main.gd `_make_boss_bar`(화면 아래), 컷인 `_play_boss_cutin`, 흔들림 `_shake_camera`
 - `scripts/main.gd`: 게임 흐름, HUD, 지도(M), 상태창(Tab), 워프 메뉴, 인벤토리 UI(InvMenu/InvCanvas 내부 클래스)
+  - HUD: 체력·MP 바 두 줄 + 경험치(기력 바 없음). 이름 아래 고딕 사각 액자 `SubFrame` 내부 클래스(서브웨폰 아이콘 `assets/items/sub_<id>.png`, 밑에 하트 개수와 `assets/items/heart.png`, 파일 없으면 도형). 2~4번은 작은 액자. `_res_label`은 골드·물약·상태 이상만
   - 지도: MapPainter(큰 지도와 미니맵 공통 그리기), MiniMap(HUD 오른쪽 위), `_build_room_info`(방별 상자/숨은 상자/벽/능력 게이트 키), `DJ_GATE_ROOMS`(이단 점프 게이트 방 목록, 새 게이트 방을 만들면 추가), `ABILITY_GATE_ROOMS`(벽 타기/슬라이드 게이트 방 목록)
 
 ## 시스템 요약
@@ -41,6 +42,7 @@
 - 원거리(K): 아르덴 활, 보르크 투척 도끼, 리젤 마탄, 이안 단검. 오브 반지(lightning/flame/frost_orb) 착용 시 교체
 - 능력 게이트: 보스 보상 dash(boss2)→double_jump(boss3)→air_dash→seal_break→key→glide. rest2의 아래 문은 그림자 장막(Z) 안(대시 필요), rest3의 아래 문은 5칸 기둥 위(이단 점프 필요). tut2/tut3(이단 점프), hall1/loop0a(대시)에 재방문 숨은 상자. 높이 게이트는 5칸(160px): 일반 점프 최대 약 144px, 이단 점프 약 206px 이상
 - 탐색 능력(오브): 벽 타기 `wall_climb`(clock2 U, 모두 이안처럼 벽에 붙고 벽 점프), 슬라이드 `slide`(lib2 V, 땅에서 S+회피, 몸 높이 24px로 낮아져 1칸 높이 통로 통과, 일어설 자리가 없으면 기어감 `_crouched`/`_can_stand`). 게이트: tut1·rest1 천장 굴뚝(벽 타기), hall2·cata1 바닥 아래 통로(슬라이드), 모두 숨은 상자. 먼지 이펙트 `dust_kick`(pixelfx impacts/dust-kick, 벽 차기는 90도 돌려 씀). 새 숨은 상자 T는 기존 T보다 지도 뒤쪽(행 우선 순서)에 둬야 세이브 키가 안 밀림
+- 기력(energy)은 없앴음: 돌진 찌르기·내려찍기는 MP를 씀(기술 "cost" x `SKILL_MP_RATE` 0.5), 근접 타격마다 MP `HIT_MP`(+콤보 보너스), 받아치기 `PARRY_MP`
 - 공중 올려베기 점프는 체공 한 번에 한 번, 절반 힘(AIR_HOP_MULT). 올려베기 연타로 높이를 올리지 못하게
 - 콤보 중 방향 전환: 타격 구간 이후 방향키 + 공격 입력 시 회전 (`_buffered_face`, `can_turn`)
 - 근접 공격 이펙트(pixelfx 시트): 플레이어 player.gd `_spawn_melee_fx`(slash/slash_gold/slash_ember/slash_up/thrust, 착지 smash), 적 enemy.gd `_melee_fx_id`/`_melee_hit_fx`(claw/slash_blood), 보스 boss.gd `_melee_fx`(slash_shadow/thrust_blood/smash_dark). 기준점은 공격하는 쪽 발밑, 오른쪽 보기
