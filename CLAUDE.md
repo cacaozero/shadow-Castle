@@ -80,6 +80,11 @@
 - 패드: A 점프, X 공격, Y 특수, RT 서브웨폰, LT 물약, L3 물약 고르기, B 회피, RB 상호작용, LB 전환, R3 인벤토리, Start 지도
 - M 지도, Tab 상태창, F9 두 번 새 게임(세이브 삭제). 인벤토리: Q/E 캐릭터, Enter/J/A 착용, X/Del 버리기(두 번), T/Y 정렬
 
+## 도전 요소 (보스 재도전·타임어택·수집률)
+- 보스 재도전: 워프 석상 메뉴 맨 아래 "★ 보스 재도전"(id "@rematch", 보스를 하나라도 잡으면 보임) → `_rematch_menu`(WarpMenu 재사용, `set_title`). 한 보스 또는 "보스 연속 도전"(쓰러뜨린 보스 전부, 사이에 회복 없음). main.gd `_rematch` 사전, `_load_room`의 `cleared_now`(재도전 방이면 보스가 다시 나옴), `_rematch_defeated`(경험치 REMATCH_XP 0.5 + 골드, 아이템·능력·엔딩 없음, 출발한 방으로 돌아온 뒤 자동 저장). 전멸하면 `_party_wipe`가 재도전을 끝냄(잃는 것 없음). 다른 방에서 열려면 `_open_rematch_menu()`
+- 타임어택: `_boss_clock`(보스가 깨어날 때부터, INTRO_TIME 뺌, 멈춘 동안 안 셈) → `_record_boss_time`, 보스별 최고 기록 `_boss_times`, 연속 도전 최고 `_rush_best`. 세이브 키 "boss_times", "rush_best". 표시는 처치 메시지, 재도전 메뉴, 상태창(Tab)
+- 수집률: `MapPainter.progress`가 방/상자·조각/숨은 상자/보스를 같은 무게로 세어 "percent". 지도(M) 오른쪽 위, 상태창, 엔딩 크레딧에 표시
+
 ## 미완료 / 다음 후보
 - 하트/서브웨폰/부술 수 있는 장식: 구현됨 (아래 "하트·골드·장식" 참고). 원거리 K는 MP, 서브웨폰은 하트
 - 상점: 휴식처 두 석상 사이 상인(main.gd `_place_merchant`, `ShopMenu`, `Merchant`). 판매 목록 `_shop_stock`(구역별 점수 상한), 값 `ShopMenu.price_of`, 되팔기 1/4. 골드 `gold`/`add_gold`

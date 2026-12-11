@@ -117,6 +117,15 @@ var _opt_sfx: int = 10    # 효과음 크기 0~10
 var _opt_full: bool = false
 var _play_time: float = 0.0   # 플레이 시간(초). 세이브에 함께 저장, 엔딩 크레딧에 표시
 var _title = null
+
+# ---- 도전 요소: 보스 재도전 / 보스전 타임어택 기록 / 수집률
+const REMATCH_XP := 0.5         # 재도전에서 받는 경험치 (처음 처치의 절반)
+var _boss_times: Dictionary = {}   # 보스 번호 -> 가장 빠른 처치 시간(초). 처음 싸움과 재도전 모두 잰다
+var _rush_best: float = 0.0        # 보스 연속 도전 최고 기록(초). 0 = 아직 없음
+var _boss_clock: float = 0.0       # 지금 보스전 시간 (메뉴로 멈춘 동안은 세지 않는다)
+var _boss_clock_on: bool = false
+var _rematch: Dictionary = {}      # 재도전 중: {"room": 싸울 방, "queue": 남은 방, "return": 돌아갈 방, "rush": 연속 도전인지, "total": 누적 시간}
+var _rematch_menu = null
 static var _skip_title: bool = false   # F9 새 게임처럼 바로 시작할 때는 타이틀을 건너뛴다
 
 
@@ -142,6 +151,11 @@ func _ready() -> void:
 	add_child(_warp_menu)
 	_warp_menu.build(_font)
 	_warp_menu.chosen.connect(_on_warp_chosen)
+	_rematch_menu = WarpMenu.new()   # 보스 재도전 메뉴 (워프 메뉴와 같은 모양)
+	add_child(_rematch_menu)
+	_rematch_menu.build(_font)
+	_rematch_menu.set_title("기억의 회랑  -  다시 싸울 보스를 고르세요", 640.0)
+	_rematch_menu.chosen.connect(_on_rematch_chosen)
 	_inv_menu = InvMenu.new()
 	add_child(_inv_menu)
 	_inv_menu.build(_font)
@@ -429,6 +443,8 @@ func _unhandled_input(event: InputEvent) -> void:
 func _physics_process(_delta: float) -> void:
 	if room != null:
 		_play_time += _delta   # 메뉴/대화로 멈춰 있는 동안은 세지 않는다
+		if _boss_clock_on:
+			_boss_clock += _delta   # 보스전 시간 (타임어택 기록)
 	if _transitioning or room == null:
 		return
 	var alive: Array = _alive()
@@ -531,8 +547,14 @@ func _load_room(id: String, entry: String) -> void:
 		room.queue_free()
 
 	current_room_id = id
+	_boss_clock_on = false
+	# 보스 재도전: 재도전 방이면 쓰러뜨린 보스도 다시 나온다. 다른 방으로 걸어 나가면 재도전은 끝
+	var rematch_here: bool = not _rematch.is_empty() and String(_rematch.get("room", "")) == id
+	if not _rematch.is_empty() and not rematch_here:
+		_rematch.clear()
+	var cleared_now: bool = bool(_cleared.get(id, false)) and not rematch_here
 	room = RoomScript.new()
-	room.setup(id, RoomsData.ROOMS[id], _cleared.get(id, false))
+	room.setup(id, RoomsData.ROOMS[id], cleared_now)
 	room.broken_keys = _broken            # 같은 사전을 공유해서 부순 벽이 기억된다
 	room.abilities = _party_abilities     # 능력이 있으면 마법 봉인/잠긴 문이 열린다
 	room.prop_broken.connect(_on_prop_broken)   # 횃불/촛대/통/나무 상자 -> 하트·골드
@@ -546,10 +568,10 @@ func _load_room(id: String, entry: String) -> void:
 	if _boss_cutin != null and is_instance_valid(_boss_cutin):
 		_boss_cutin.queue_free()   # 컷인 도중 방을 떠나면 (쓰러짐 등) 지운다
 	_boss_cutin = null
-	if room.boss_id != "" and not _cleared.get(id, false):
+	if room.boss_id != "" and not cleared_now:
 		_spawn_boss(room.boss_spawn)
 	# 쓰러뜨린 보스의 보상을 아직 못 먹었다면 다시 놓아 둔다
-	if room.boss_id != "" and _cleared.get(id, false) and not _collected.has(id + ":boss_drop"):
+	if room.boss_id != "" and cleared_now and not _collected.has(id + ":boss_drop"):
 		var drop: String = BossScript.BOSSES[room.boss_id]["drop"]
 		if drop != "":
 			_spawn_pickup("item", drop, room.boss_spawn + Vector2(0, -10), id + ":boss_drop")
@@ -572,7 +594,7 @@ func _load_room(id: String, entry: String) -> void:
 	_room_label.text = room.display_name
 	_visited[id] = true
 	# 배경 음악: 아직 안 쓰러뜨린 보스 방은 조용히(긴장감), 그 밖에는 구역/휴식처 곡
-	if room.boss_id != "" and not _cleared.get(id, false):
+	if room.boss_id != "" and not cleared_now:
 		RoomScript.bgm("", 2.0)
 	else:
 		RoomScript.bgm(RoomScript.bgm_for_room(RoomsData.ROOMS[id]))
@@ -628,6 +650,8 @@ func _on_boss_fight_started() -> void:
 	_boss_bar["fill"].color = Color(0.7, 0.2, 0.25)
 	_place_boss_ticks(BossScript.BOSSES[room.boss_id]["phases"])
 	_prompt_label.visible = false
+	_boss_clock = 0.0   # 타임어택: 보스가 깨어날 때부터 잰다 (등장 연출 시간은 뺀다)
+	_boss_clock_on = true
 	RoomScript.bgm("boss_final" if room.boss_id == "king" else "boss", 0.4)
 	_shake_camera(6.0, 0.6)   # 포효
 	_play_boss_cutin(bname, String(BOSS_TITLES.get(room.boss_id, "")))
@@ -770,6 +794,12 @@ func _shake_step(amount: float) -> void:
 
 
 func _on_boss_defeated(pos: Vector2) -> void:
+	_boss_clock_on = false
+	var fight_time: float = maxf(_boss_clock - BossScript.INTRO_TIME, 0.0)
+	var record_msg: String = _record_boss_time(room.boss_id, fight_time)
+	if not _rematch.is_empty():
+		_rematch_defeated(pos, fight_time, record_msg)
+		return
 	_cleared[current_room_id] = true
 	var boss_id: String = room.boss_id
 	var cfg: Dictionary = BossScript.BOSSES[boss_id]
@@ -792,7 +822,7 @@ func _on_boss_defeated(pos: Vector2) -> void:
 	_spawn_drop("big_heart", pos + Vector2(0, -20))
 	for i in range(6):
 		_spawn_drop("gold", pos + Vector2(0, -20), _gold_amount(15, 30))
-	_show_message("%s Defeated!" % cfg["name"])
+	_show_message("%s Defeated!   처치 시간 %s%s" % [cfg["name"], _fmt_clock(fight_time), record_msg])
 
 	await get_tree().create_timer(1.6).timeout
 	var outro: Array = RoomsData.ROOMS[current_room_id].get("outro", [])
@@ -1221,16 +1251,142 @@ func _open_warp_menu() -> void:
 		var d: Dictionary = RoomsData.ROOMS[id]
 		var zi: int = clampi(int(d.get("zone", 1)) - 1, 0, ZONE_NAMES.size() - 1)
 		entries.append({"id": id, "label": "구역 %d   %s" % [int(d.get("zone", 1)), ZONE_NAMES[zi]]})
+	if _cleared_boss_rooms().size() > 0:
+		entries.append({"id": "@rematch", "label": "★ 보스 재도전  (기억의 회랑)"})
 	_prompt_label.visible = false
 	_warp_menu.open(entries, current_room_id)
 
 
 func _on_warp_chosen(id: String) -> void:
 	_warp_block_until = Time.get_ticks_msec() + 500
+	if id == "@rematch":
+		_open_rematch_menu()
+		return
 	if id == "" or id == current_room_id or _transitioning:
 		return
 	RoomScript.sfx("warp")   # 효과음
 	_go(id, "P")
+
+
+# ---------------------------------------------------------------- 보스 재도전 / 타임어택
+# 워프 석상 메뉴 맨 아래 "보스 재도전"에서 연다. 쓰러뜨린 보스와 다시 싸우거나(한 명), 쓰러뜨린 보스 모두와 차례로 싸운다(연속 도전).
+# 재도전은 보상 아이템/능력/엔딩 없이 경험치 절반과 골드만 준다. 이기면 출발한 방으로 돌아오고, 전멸해도 잃는 것이 없다
+func _cleared_boss_rooms() -> Array:
+	var out: Array = []
+	for rid in RoomsData.ROOMS.keys():
+		var id: String = String(rid)
+		if String(RoomsData.ROOMS[id].get("boss", "")) != "" and bool(_cleared.get(id, false)):
+			out.append(id)
+	return out
+
+
+func _open_rematch_menu() -> void:
+	var rooms: Array = _cleared_boss_rooms()
+	if rooms.is_empty() or _transitioning:
+		return
+	var entries: Array = []
+	if rooms.size() >= 2:
+		var rush_txt: String = _fmt_clock(_rush_best) if _rush_best > 0.0 else "-"
+		entries.append({"id": "@rush", "label": "보스 연속 도전  (%d명)     최고 %s" % [rooms.size(), rush_txt]})
+	for id in rooms:
+		var bid: String = String(RoomsData.ROOMS[id]["boss"])
+		var best: float = float(_boss_times.get(bid, 0.0))
+		entries.append({"id": id, "label": "%s     최고 %s" % [String(BossScript.BOSSES[bid]["name"]), _fmt_clock(best) if best > 0.0 else "-"]})
+	_prompt_label.visible = false
+	_rematch_menu.open(entries, "")
+
+
+func _on_rematch_chosen(id: String) -> void:
+	_warp_block_until = Time.get_ticks_msec() + 500
+	if id == "" or _transitioning:
+		return
+	var queue: Array = []
+	var rush := id == "@rush"
+	if rush:
+		queue = _cleared_boss_rooms()
+	else:
+		queue = [id]
+	if queue.is_empty():
+		return
+	var first: String = String(queue.pop_front())
+	_rematch = {"room": first, "queue": queue, "return": current_room_id, "rush": rush, "total": 0.0}
+	RoomScript.sfx("warp")   # 효과음
+	_go(first, _rematch_entry(first))
+	_show_message("보스 연속 도전 시작!" if rush else "보스 재도전")
+
+
+# 보스방에 들어오던 쪽 입구 (보통 왼쪽, 막다른 보스방은 오른쪽)
+func _rematch_entry(id: String) -> String:
+	var ex: Dictionary = RoomsData.ROOMS[id].get("exits", {})
+	return "l" if ex.has("left") else "r"
+
+
+# 재도전에서 보스를 쓰러뜨렸다: 보상은 경험치 절반과 골드. 연속 도전이면 다음 보스로, 아니면 출발한 방으로
+func _rematch_defeated(pos: Vector2, fight_time: float, record_msg: String) -> void:
+	var cfg: Dictionary = BossScript.BOSSES[room.boss_id]
+	var rush: bool = bool(_rematch.get("rush", false))
+	room.set_gate("left", false)
+	room.set_gate("right", false)
+	_boss_root.visible = false
+	_transitioning = true
+	RoomScript.bgm("", 1.2)
+	for p in _actives():
+		p.gain_xp(int(float(cfg["xp"]) * REMATCH_XP))
+		if p.is_down:
+			p.revive_at(pos, 1.0)
+		elif not rush:
+			p.restore_full()   # 연속 도전은 보스 사이에 회복하지 않는다
+	add_gold(_gold_amount(20, 40))
+	_rematch["total"] = float(_rematch.get("total", 0.0)) + fight_time
+	_show_message("재도전 승리: %s   %s%s" % [String(cfg["name"]), _fmt_clock(fight_time), record_msg])
+	await get_tree().create_timer(2.6).timeout
+	if _rematch.is_empty():
+		_transitioning = false
+		return
+	var queue: Array = _rematch.get("queue", [])
+	if rush and queue.size() > 0:
+		var nxt: String = String(queue.pop_front())
+		_rematch["room"] = nxt
+		_go(nxt, _rematch_entry(nxt))
+		return
+	var back: String = String(_rematch.get("return", _save_room_id))
+	var done_msg := ""
+	if rush:
+		var total: float = float(_rematch.get("total", 0.0))
+		if _rush_best <= 0.0 or total < _rush_best:
+			done_msg = "보스 연속 도전 완료!  %s   신기록!" % _fmt_clock(total)
+			_rush_best = total
+		else:
+			done_msg = "보스 연속 도전 완료!  %s   (최고 %s)" % [_fmt_clock(total), _fmt_clock(_rush_best)]
+	if not RoomsData.ROOMS.has(back):
+		back = _save_room_id
+	await _go(back, "P")
+	_write_save_file()   # 기록을 바로 남긴다 (세이브 지점은 그대로)
+	if done_msg != "":
+		_show_message(done_msg)
+
+
+# 보스전 기록을 남기고, 처치 메시지 뒤에 붙일 말을 돌려준다
+func _record_boss_time(bid: String, t: float) -> String:
+	if bid == "" or t <= 0.0:
+		return ""
+	var old: float = float(_boss_times.get(bid, 0.0))
+	if old <= 0.0 or t < old:
+		_boss_times[bid] = t
+		return "   신기록!" if old > 0.0 else ""
+	return "   (최고 %s)" % _fmt_clock(old)
+
+
+# 초 -> "1:23.4" (보스전 기록용)
+func _fmt_clock(sec: float) -> String:
+	var m: int = int(sec / 60.0)
+	var r: float = sec - float(m) * 60.0
+	return "%d:%04.1f" % [m, r]
+
+
+# 수집률: 들어가 본 방, 상자와 조각, 숨은 상자, 쓰러뜨린 보스를 모두 같은 무게로 센다
+func _collection_progress() -> Dictionary:
+	return MapPainter.progress(_map_state())
 
 
 # ---------------------------------------------------------------- 상점 (휴식처의 떠돌이 상인)
@@ -1379,6 +1535,8 @@ func _write_save_file() -> bool:
 		"pouch": PlayerScript.POUCH.duplicate(),
 		"max_ups": PlayerScript.MAX_UPS.duplicate(),
 		"play_time": _play_time,
+		"boss_times": _boss_times.duplicate(),
+		"rush_best": _rush_best,
 	}
 	var f := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
 	if f == null:
@@ -1464,6 +1622,13 @@ func _read_save_file() -> bool:
 			if PlayerScript.CHARS.has(String(cid)) and PlayerScript.SUBWEAPONS.has(sid):
 				PlayerScript.SUBS[String(cid)] = sid
 	_play_time = maxf(float(d.get("play_time", 0.0)), 0.0)
+	_boss_times.clear()
+	var btd = d.get("boss_times", {})
+	if btd is Dictionary:
+		for k in btd.keys():
+			if BossScript.BOSSES.has(String(k)) and float(btd[k]) > 0.0:
+				_boss_times[String(k)] = float(btd[k])
+	_rush_best = maxf(float(d.get("rush_best", 0.0)), 0.0)
 	# 물약 주머니와 생명/마나의 결정 (옛 세이브에는 없다: 시작 물약 그대로)
 	var pd = d.get("pouch", null)
 	if pd is Dictionary:
@@ -1559,6 +1724,10 @@ func _party_wipe() -> void:
 	if _transitioning:
 		return
 	_transitioning = true
+	_boss_clock_on = false
+	if not _rematch.is_empty():
+		_rematch.clear()   # 재도전 중 전멸: 잃는 것 없이 세이브 지점으로
+		_show_message("재도전 실패...  다시 도전해 보세요")
 	_prompt_label.visible = false
 	for p in _actives():
 		p.set_physics_process(false)
@@ -1629,6 +1798,7 @@ func _credit_lines(true_end: bool) -> Array:
 	c.append(["n", "파티 레벨   %d" % _party_level()])
 	c.append(["n", "탐험한 방   %d / %d" % [_visited.size(), RoomsData.ROOMS.size()]])
 	c.append(["n", "그림자 조각   %d / %d" % [_shards, SHARD_TOTAL]])
+	c.append(["n", "수집률   %d%%" % int(_collection_progress()["percent"])])
 	c.append(["n", "엔딩   %s" % ("진 엔딩" if true_end else "노멀 엔딩")])
 	c.append(["gap", ""])
 	c.append(["gap", ""])
@@ -2008,8 +2178,26 @@ func _refresh_status() -> void:
 	lines.append("Abilities:  " + "   ".join(ab.slice(0, 4)))
 	lines.append("            " + "   ".join(ab.slice(4)))
 	lines.append("Shadow Shards:  %d / %d" % [_shards, SHARD_TOTAL])
+	# 수집률과 보스전 최고 기록 (타임어택)
+	var pr: Dictionary = _collection_progress()
+	lines.append("수집률 %d%%   방 %d/%d   상자·조각 %d/%d   숨은 상자 %d/%d   보스 %d/%d" % [
+		int(pr["percent"]), int(pr["rooms"]), int(pr["rooms_total"]), int(pr["items"]), int(pr["items_total"]),
+		int(pr["hidden"]), int(pr["hidden_total"]), int(pr["bosses"]), int(pr["bosses_total"])])
+	var recs := PackedStringArray()
+	for bid in BossScript.BOSSES.keys():
+		if _boss_times.has(bid):
+			recs.append("%s %s" % [String(BossScript.BOSSES[bid]["name"]), _fmt_clock(float(_boss_times[bid]))])
+	if _rush_best > 0.0:
+		recs.append("연속 도전 %s" % _fmt_clock(_rush_best))
+	var rec_lines := 0
+	if recs.size() > 0:
+		lines.append("최고 기록:  " + "   ".join(recs.slice(0, 5)))
+		rec_lines = 1
+		if recs.size() > 5:
+			lines.append("            " + "   ".join(recs.slice(5)))
+			rec_lines = 2
 	_status_label.text = "\n".join(lines)
-	_status_panel.size = Vector2(832, 156 + 62 * maxi(count, 1))
+	_status_panel.size = Vector2(832, 178 + 62 * maxi(count, 1) + 22 * rec_lines)
 
 
 # ---------------------------------------------------------------- 대화창
@@ -2840,9 +3028,12 @@ class MapCanvas extends Control:
 
 		# 탐색 현황
 		var pr: Dictionary = MapPainter.progress(st)
-		var line := "탐색한 방  %d / %d      상자와 조각  %d / %d      숨은 상자  %d / %d" % [
-			int(pr["rooms"]), int(pr["rooms_total"]), int(pr["items"]), int(pr["items_total"]), int(pr["hidden"]), int(pr["hidden_total"])]
+		var line := "탐색한 방  %d / %d      상자와 조각  %d / %d      숨은 상자  %d / %d      보스  %d / %d" % [
+			int(pr["rooms"]), int(pr["rooms_total"]), int(pr["items"]), int(pr["items_total"]), int(pr["hidden"]), int(pr["hidden_total"]),
+			int(pr["bosses"]), int(pr["bosses_total"])]
 		draw_string(font, Vector2(0, vs.y - 92.0), line, HORIZONTAL_ALIGNMENT_CENTER, vs.x, 16, Color(0.85, 0.85, 1.0, 0.85))
+		# 수집률 (오른쪽 위)
+		draw_string(font, Vector2(0, 40), "수집률  %d%%" % int(pr["percent"]), HORIZONTAL_ALIGNMENT_RIGHT, vs.x - 40.0, 22, Color(1.0, 0.85, 0.45))
 
 		# 범례 (두 줄)
 		var white := Color(1, 1, 1, 0.85)
@@ -2940,11 +3131,16 @@ class MapPainter:
 		var rooms: Dictionary = st["rooms"]
 		var visited: Dictionary = st["visited"]
 		var collected: Dictionary = st["collected"]
-		var out := {"rooms": 0, "rooms_total": rooms.size(), "items": 0, "items_total": 0, "hidden": 0, "hidden_total": 0}
+		var cleared: Dictionary = st.get("cleared", {})
+		var out := {"rooms": 0, "rooms_total": rooms.size(), "items": 0, "items_total": 0, "hidden": 0, "hidden_total": 0, "bosses": 0, "bosses_total": 0, "percent": 0}
 		for rid in rooms.keys():
 			var id: String = String(rid)
 			if visited.has(id):
 				out["rooms"] += 1
+			if String(rooms[id].get("boss", "")) != "":
+				out["bosses_total"] += 1
+				if cleared.has(id):
+					out["bosses"] += 1
 			var info: Dictionary = info_of(st, id)
 			for k in info.get("items", []):
 				out["items_total"] += 1
@@ -2954,6 +3150,10 @@ class MapPainter:
 				out["hidden_total"] += 1
 				if collected.has(String(k)):
 					out["hidden"] += 1
+		# 수집률(%): 방, 상자와 조각, 숨은 상자, 보스를 하나씩 같은 무게로
+		var got: int = int(out["rooms"]) + int(out["items"]) + int(out["hidden"]) + int(out["bosses"])
+		var total_n: int = int(out["rooms_total"]) + int(out["items_total"]) + int(out["hidden_total"]) + int(out["bosses_total"])
+		out["percent"] = int(floor(100.0 * float(got) / float(maxi(total_n, 1))))
 		return out
 
 	static func diamond(ci: CanvasItem, c: Vector2, r: float, col: Color) -> void:
@@ -3110,8 +3310,8 @@ class WarpMenu extends CanvasLayer:
 		_font = font
 		_panel = ColorRect.new()
 		_panel.color = Color(0.03, 0.02, 0.08, 0.94)
-		_panel.position = Vector2(340, 120)
-		_panel.size = Vector2(470, 400)
+		_panel.position = Vector2(340, 90)
+		_panel.size = Vector2(470, 480)
 		add_child(_panel)
 
 		_title = Label.new()
@@ -3122,9 +3322,9 @@ class WarpMenu extends CanvasLayer:
 		_title.modulate = Color(0.8, 0.7, 1.0)
 		_panel.add_child(_title)
 
-		for i in range(8):
+		for i in range(12):   # 워프 룸 8곳 + 보스 재도전, 재도전 메뉴는 연속 도전 + 보스 10명
 			var l := Label.new()
-			l.position = Vector2(36, 64 + i * 36)
+			l.position = Vector2(36, 60 + i * 32)
 			l.add_theme_font_override("font", font)
 			l.add_theme_font_size_override("font_size", 20)
 			_panel.add_child(l)
@@ -3132,11 +3332,17 @@ class WarpMenu extends CanvasLayer:
 
 		_hint = Label.new()
 		_hint.text = "↑↓ 선택     Enter / Space / A 이동     Esc / B 취소"
-		_hint.position = Vector2(24, 366)
+		_hint.position = Vector2(24, 448)
 		_hint.add_theme_font_override("font", font)
 		_hint.add_theme_font_size_override("font_size", 14)
 		_hint.modulate = Color(1, 1, 1, 0.55)
 		_panel.add_child(_hint)
+
+	# 다른 용도(보스 재도전)로 쓸 때 제목과 너비를 바꾼다
+	func set_title(text: String, width: float) -> void:
+		_title.text = text
+		_panel.size.x = width
+		_panel.position.x = (1152.0 - width) * 0.5
 
 	func open(new_entries: Array, current_id: String) -> void:
 		entries = new_entries
