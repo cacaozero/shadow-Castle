@@ -115,6 +115,10 @@ const SETTINGS_PATH := "user://settings.cfg"   # 설정 (음악/효과음 크기
 var _opt_bgm: int = 10    # 배경 음악 크기 0~10 (10 = 기본 크기, 0 = 끔)
 var _opt_sfx: int = 10    # 효과음 크기 0~10
 var _opt_full: bool = false
+var _opt_win: int = 0     # 창 크기 (WINDOW_SIZES 번호). 전체 화면이 아닐 때 쓴다
+const WINDOW_SIZES := [Vector2i(1152, 648), Vector2i(1280, 720), Vector2i(1600, 900), Vector2i(1920, 1080)]
+static var _applied_win: int = -1   # 마지막으로 맞춘 창 크기 (장면을 다시 불러도 창을 또 옮기지 않게)
+var _options = null       # 설정 / 일시정지 메뉴 (OptionsMenu)
 var _play_time: float = 0.0   # 플레이 시간(초). 세이브에 함께 저장, 엔딩 크레딧에 표시
 var _title = null
 static var _skip_title: bool = false   # F9 새 게임처럼 바로 시작할 때는 타이틀을 건너뛴다
@@ -152,6 +156,13 @@ func _ready() -> void:
 	add_child(_shop_menu)
 	_shop_menu.build(_font)
 	_shop_menu.closed.connect(_on_shop_closed)
+	_options = OptionsMenu.new()
+	add_child(_options)
+	_options.build(_font)
+	_options.option_changed.connect(_on_title_option)
+	_options.keys_changed.connect(_save_settings)
+	_options.pause_action.connect(_on_pause_action)
+	_options.closed.connect(_on_options_closed)
 	_build_room_info()
 
 	# 장비 보관함은 static 이라 장면을 다시 불러와도 남는다. 새로 시작할 때 비운다
@@ -170,6 +181,7 @@ func _show_title() -> void:
 	_title = TitleScreen.new()
 	add_child(_title)
 	_title.option_changed.connect(_on_title_option)
+	_title.settings_requested.connect(_open_options_from_title)
 	_title.build(_font, FileAccess.file_exists(SAVE_PATH), _save_summary(), _opt_bgm, _opt_sfx, _opt_full)
 	var action: String = await _title.chosen
 	if action == "quit":
@@ -194,8 +206,42 @@ func _on_title_option(key: String, value: int) -> void:
 			_opt_sfx = clampi(value, 0, 10)
 		"full":
 			_opt_full = value != 0
+		"win":
+			_opt_win = clampi(value, 0, WINDOW_SIZES.size() - 1)
 	_apply_settings()
 	_save_settings()
+
+
+# ---------------------------------------------------------------- 설정 / 일시정지 메뉴
+func _open_options_from_title() -> void:
+	_options.open(false, _opt_bgm, _opt_sfx, _opt_full, _opt_win)
+
+
+# 게임 중 Esc (패드 1번은 Back): 계속하기 / 설정 / 타이틀로 / 게임 종료
+func _open_pause() -> void:
+	if _transitioning or room == null or _title != null or get_tree().paused:
+		return
+	_options.open(true, _opt_bgm, _opt_sfx, _opt_full, _opt_win)
+
+
+func _on_options_closed() -> void:
+	if _title != null:
+		_title.resume()
+
+
+func _on_pause_action(action: String) -> void:
+	match action:
+		"quit":
+			get_tree().quit()
+		"title":
+			# 저장하지 않은 진행은 버리고 타이틀로 (장면을 다시 불러온다. 이어하기는 세이브 파일에서)
+			PlayerScript.GEAR.clear()
+			PlayerScript.SUBS.clear()
+			PlayerScript.HEARTS = PlayerScript.HEART_START
+			PlayerScript.reset_pouch()
+			_skip_title = false
+			get_tree().paused = false
+			get_tree().reload_current_scene()
 
 
 # 실제 게임 시작. want_continue 면 세이브 파일을 읽고, 아니면(또는 읽지 못하면) 처음부터
@@ -403,6 +449,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		elif event.keycode == KEY_F9:
 			_request_new_game()
 			get_viewport().set_input_as_handled()
+		elif event.keycode == KEY_ESCAPE:
+			_open_pause()
+			get_viewport().set_input_as_handled()
 		elif event.keycode == KEY_TAB:
 			_status_panel.visible = not _status_panel.visible
 			if _status_panel.visible:
@@ -414,7 +463,9 @@ func _unhandled_input(event: InputEvent) -> void:
 			_leave(2)
 	elif event is InputEventJoypadButton and event.pressed:
 		var slot: int = event.device + 1  # 패드 1번 = 2번 플레이어 ...
-		if event.button_index == JOY_BUTTON_START and players[slot - 1] != null:
+		if event.button_index == JOY_BUTTON_BACK and slot == 1:
+			_open_pause()   # 1번 패드의 Back = 일시정지 메뉴 (2번 이후 패드의 Back 은 나가기)
+		elif event.button_index == JOY_BUTTON_START and players[slot - 1] != null:
 			_open_map()
 		elif event.button_index == JOY_BUTTON_RIGHT_STICK and players[slot - 1] != null:
 			_open_inventory(slot)
@@ -1651,6 +1702,15 @@ func _load_settings() -> void:
 		_opt_bgm = clampi(int(cf.get_value("audio", "bgm", 10)), 0, 10)
 		_opt_sfx = clampi(int(cf.get_value("audio", "sfx", 10)), 0, 10)
 		_opt_full = bool(cf.get_value("video", "fullscreen", false))
+		_opt_win = clampi(int(cf.get_value("video", "window_size", 0)), 0, WINDOW_SIZES.size() - 1)
+		# 바꾼 키 (예: p1_jump = 물리 키코드)
+		for pid in [1, 2]:
+			for act in PlayerScript.KEY_ACTIONS:
+				var k: String = "p%d_%s" % [pid, act]
+				if cf.has_section_key("keys", k):
+					var code: int = int(cf.get_value("keys", k, 0))
+					if code > 0:
+						PlayerScript.set_key(pid, String(act), code)
 	_apply_settings()
 
 
@@ -1659,6 +1719,11 @@ func _save_settings() -> void:
 	cf.set_value("audio", "bgm", _opt_bgm)
 	cf.set_value("audio", "sfx", _opt_sfx)
 	cf.set_value("video", "fullscreen", _opt_full)
+	cf.set_value("video", "window_size", _opt_win)
+	for pid in PlayerScript.KEY_BINDS.keys():
+		var binds: Dictionary = PlayerScript.KEY_BINDS[pid]
+		for act in binds.keys():
+			cf.set_value("keys", "p%d_%s" % [int(pid), String(act)], int(binds[act]))
 	cf.save(SETTINGS_PATH)
 
 
@@ -1670,8 +1735,28 @@ func _apply_settings() -> void:
 	var is_full: bool = mode == DisplayServer.WINDOW_MODE_FULLSCREEN or mode == DisplayServer.WINDOW_MODE_EXCLUSIVE_FULLSCREEN
 	if _opt_full and not is_full:
 		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN)
-	elif not _opt_full and is_full:
-		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED)
+	elif not _opt_full:
+		if is_full:
+			DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED)
+			_applied_win = -1
+		if _applied_win == -1 and _opt_win == 0:
+			_applied_win = 0   # 기본 크기면 처음 켤 때 창을 건드리지 않는다 (에디터 안에서 실행할 때도 안전)
+		elif _applied_win != _opt_win:
+			_apply_window_size()
+
+
+# 창 크기를 바꾸고 화면 가운데로 옮긴다 (모니터보다 크면 모니터에 맞춘다)
+func _apply_window_size() -> void:
+	_applied_win = _opt_win
+	if DisplayServer.get_name() == "headless":
+		return
+	var want: Vector2i = WINDOW_SIZES[_opt_win]
+	var scr: Rect2i = DisplayServer.screen_get_usable_rect(DisplayServer.window_get_current_screen())
+	if scr.size.x > 0 and scr.size.y > 0:
+		want = Vector2i(mini(want.x, scr.size.x), mini(want.y, scr.size.y))
+	DisplayServer.window_set_size(want)
+	if scr.size.x > 0 and scr.size.y > 0:
+		DisplayServer.window_set_position(scr.position + (scr.size - want) / 2)
 
 
 # 0~10 단계를 dB 로 (10 = 0dB 기본 크기, 0 = 끔)
@@ -3234,6 +3319,7 @@ class TitleScreen extends CanvasLayer:
 	const RS := preload("res://scripts/room.gd")   # 이펙트 시트, 효과음
 	signal chosen(action: String)                   # "continue", "new", "quit"
 	signal option_changed(key: String, value: int)  # "bgm" / "sfx" (0~10), "full" (0/1)
+	signal settings_requested                       # 설정은 공용 설정 메뉴(OptionsMenu)에서 연다
 	const MENU_Y := 318.0
 	const ROW_H := 52.0
 	const SEL_COLOR := Color(1.0, 0.84, 0.45)
@@ -3538,7 +3624,8 @@ class TitleScreen extends CanvasLayer:
 							_finish("new")
 					"settings":
 						RS.sfx("ui_ok")
-						_set_mode("settings", 0)
+						_active = false   # 설정 메뉴가 닫히면 resume() 으로 다시 받는다
+						settings_requested.emit()
 					"quit":
 						_finish("quit")
 			"settings":
@@ -3564,6 +3651,12 @@ class TitleScreen extends CanvasLayer:
 				_sel = i
 		_refresh()
 
+	# 설정 메뉴를 닫고 타이틀로 돌아왔을 때
+	func resume() -> void:
+		_active = true
+		_opened_at = Time.get_ticks_msec() - 250   # 닫은 키가 바로 메뉴를 고르지 않게 잠깐만 쉰다
+		_refresh()
+
 	# 화면을 어둡게 닫고 고른 것을 알린다
 	func _finish(action: String) -> void:
 		_active = false
@@ -3577,6 +3670,434 @@ class TitleScreen extends CanvasLayer:
 		await tw.finished
 		get_tree().paused = false
 		chosen.emit(action)
+
+
+# ---------------------------------------------------------------- 설정 / 일시정지 메뉴
+# 타이틀의 "설정"과 게임 중 Esc(패드 1번 Back)에서 함께 쓰는 메뉴
+#   일시정지: 계속하기 / 설정 / 타이틀로 / 게임 종료
+#   설정: 배경 음악, 효과음, 전체 화면, 창 크기, 1P·2P 키 설정 (user://settings.cfg 에 저장)
+#   키 설정: 동작을 고르고 Enter 를 누른 뒤 새 키를 누른다. 같은 플레이어의 다른 동작과 겹치면 서로 바꾼다
+class OptionsMenu extends CanvasLayer:
+	const RS := preload("res://scripts/room.gd")
+	const PS := preload("res://scripts/player.gd")
+	signal option_changed(key: String, value: int)   # "bgm"/"sfx" 0~10, "full" 0/1, "win" 창 크기 번호
+	signal keys_changed                              # 키를 바꿨다 (저장)
+	signal pause_action(action: String)              # "title", "quit"
+	signal closed
+	const PANEL_W := 640.0
+	const PANEL_H := 560.0
+	const SEL_COLOR := Color(1.0, 0.84, 0.45)
+	const ROW_COLOR := Color(0.82, 0.8, 0.9)
+	const WIN_NAMES := ["1152 x 648", "1280 x 720", "1600 x 900", "1920 x 1080"]
+	const ACT_NAMES := {
+		"left": "왼쪽", "right": "오른쪽", "up": "위", "down": "아래",
+		"jump": "점프", "attack": "공격", "skill": "원거리 (MP)", "sub": "서브웨폰",
+		"dodge": "회피", "item": "물약 마시기", "item_next": "물약 고르기",
+		"interact": "상호작용 / 저장", "switch": "캐릭터 전환",
+	}
+	# 메뉴·시스템에 쓰는 키는 동작 키로 고를 수 없다
+	const RESERVED := [KEY_ESCAPE, KEY_M, KEY_TAB, KEY_I, KEY_BRACKETLEFT, KEY_F9, KEY_F4, KEY_BACKSPACE]
+	var _font: Font
+	var _root: Control
+	var _panel: ColorRect
+	var _title: Label
+	var _msg: Label
+	var _hint: Label
+	var _rows: Array = []      # [할 일, 이름]
+	var _names: Array = []
+	var _vals: Array = []
+	var _page: String = "settings"   # pause, settings, keys, confirm
+	var _sel: int = 0
+	var _in_game: bool = false
+	var _key_pid: int = 1
+	var _waiting: bool = false   # 새 키를 기다리는 중
+	var _confirm_what: String = ""
+	var _opt: Dictionary = {"bgm": 10, "sfx": 10, "full": 0, "win": 0}
+	var _paused_by_me: bool = false
+	var _opened_at: int = 0
+	var _stick_latch: Dictionary = {}
+	var _msg_until: int = 0
+
+	func _init() -> void:
+		layer = 60   # 타이틀(45)·다른 메뉴보다 위
+		process_mode = Node.PROCESS_MODE_ALWAYS
+		visible = false
+
+	func build(font: Font) -> void:
+		_font = font
+		_root = Control.new()
+		_root.set_anchors_preset(Control.PRESET_FULL_RECT)
+		_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		add_child(_root)
+		var dim := ColorRect.new()
+		dim.color = Color(0, 0, 0, 0.6)
+		dim.set_anchors_preset(Control.PRESET_FULL_RECT)
+		dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_root.add_child(dim)
+		_panel = ColorRect.new()
+		_panel.color = Color(0.06, 0.05, 0.1, 0.96)
+		_panel.size = Vector2(PANEL_W, PANEL_H)
+		_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_root.add_child(_panel)
+		var edge := ReferenceRect.new()
+		edge.border_color = Color(0.6, 0.5, 0.85, 0.8)
+		edge.border_width = 2.0
+		edge.editor_only = false
+		edge.set_anchors_preset(Control.PRESET_FULL_RECT)
+		edge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_panel.add_child(edge)
+		_title = _label(_panel, Vector2(0, 18), Vector2(PANEL_W, 40), 28, HORIZONTAL_ALIGNMENT_CENTER)
+		_title.modulate = Color(0.86, 0.8, 1.0)
+		_msg = _label(_panel, Vector2(0, PANEL_H - 70), Vector2(PANEL_W, 24), 16, HORIZONTAL_ALIGNMENT_CENTER)
+		_msg.modulate = Color(1.0, 0.65, 0.55)
+		_hint = _label(_panel, Vector2(0, PANEL_H - 38), Vector2(PANEL_W, 22), 14, HORIZONTAL_ALIGNMENT_CENTER)
+		_hint.modulate = Color(1, 1, 1, 0.5)
+
+	func _label(parent: Control, pos: Vector2, sz: Vector2, font_size: int, align: int) -> Label:
+		var l := Label.new()
+		l.position = pos
+		l.size = sz
+		l.horizontal_alignment = align as HorizontalAlignment
+		l.add_theme_font_override("font", _font)
+		l.add_theme_font_size_override("font_size", font_size)
+		l.add_theme_color_override("font_outline_color", Color(0.02, 0.01, 0.05))
+		l.add_theme_constant_override("outline_size", 6)
+		l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		parent.add_child(l)
+		return l
+
+	# in_game = 게임 중 일시정지로 열기 (아니면 타이틀에서 설정으로 바로)
+	func open(in_game: bool, bgm: int, sfx: int, full: bool, win: int) -> void:
+		_in_game = in_game
+		_opt = {"bgm": bgm, "sfx": sfx, "full": 1 if full else 0, "win": win}
+		_waiting = false
+		_paused_by_me = not get_tree().paused
+		get_tree().paused = true
+		var vs: Vector2 = get_viewport().get_visible_rect().size
+		_panel.position = ((vs - Vector2(PANEL_W, PANEL_H)) * 0.5).floor()
+		visible = true
+		_opened_at = Time.get_ticks_msec()
+		RS.sfx("ui_ok")
+		_set_page("pause" if in_game else "settings", 0)
+
+	func _close() -> void:
+		visible = false
+		_waiting = false
+		if _paused_by_me:
+			get_tree().paused = false
+		RS.sfx("ui_move")
+		closed.emit()
+
+	func _set_page(page: String, sel: int) -> void:
+		_page = page
+		_rows.clear()
+		match page:
+			"pause":
+				_title.text = "일시정지"
+				_rows.append(["resume", "계속하기"])
+				_rows.append(["settings", "설정"])
+				_rows.append(["title", "타이틀로"])
+				_rows.append(["quit", "게임 종료"])
+			"settings":
+				_title.text = "설정"
+				_rows.append(["bgm", "배경 음악"])
+				_rows.append(["sfx", "효과음"])
+				_rows.append(["full", "전체 화면"])
+				_rows.append(["win", "창 크기"])
+				_rows.append(["keys1", "1P 키 설정"])
+				_rows.append(["keys2", "2P 키 설정"])
+				_rows.append(["back", "돌아가기"])
+			"keys":
+				_title.text = "%dP 키 설정" % _key_pid
+				for act in PS.KEY_ACTIONS:
+					_rows.append(["k:" + String(act), String(ACT_NAMES.get(act, act))])
+				_rows.append(["reset", "기본 키로 되돌리기"])
+				_rows.append(["back", "돌아가기"])
+			"confirm":
+				_title.text = "타이틀로 갈까요?" if _confirm_what == "title" else "게임을 끝낼까요?"
+				_rows.append(["no", "아니오"])
+				_rows.append(["yes", "예"])
+		_sel = clampi(sel, 0, _rows.size() - 1)
+		for l in _names:
+			l.queue_free()
+		for l in _vals:
+			l.queue_free()
+		_names.clear()
+		_vals.clear()
+		var row_h: float = 29.0 if page == "keys" else 44.0
+		var font_size: int = 18 if page == "keys" else 24
+		var top: float = 76.0
+		for i in range(_rows.size()):
+			var y: float = top + float(i) * row_h
+			var nl := _label(_panel, Vector2(70, y), Vector2(PANEL_W - 140, row_h), font_size, HORIZONTAL_ALIGNMENT_LEFT)
+			var vl := _label(_panel, Vector2(70, y), Vector2(PANEL_W - 140, row_h), font_size, HORIZONTAL_ALIGNMENT_RIGHT)
+			_names.append(nl)
+			_vals.append(vl)
+		match page:
+			"keys":
+				_hint.text = "W/S · ↑/↓ 고르기    Enter · J · A 키 바꾸기    Esc · B 뒤로"
+			"settings":
+				_hint.text = "W/S · ↑/↓ 고르기    A/D · ←/→ 바꾸기    Enter 결정    Esc · B 뒤로"
+			_:
+				_hint.text = "W/S · ↑/↓ 고르기    Enter · J · A 결정    Esc · B 뒤로"
+		if page == "confirm":
+			_show_msg("저장하지 않은 진행은 사라집니다. 마지막 저장 지점부터 이어집니다.", 60000)
+		else:
+			_msg.text = ""
+		_refresh()
+
+	func _value(i: int) -> String:
+		var key: String = String(_rows[i][0])
+		match key:
+			"bgm", "sfx":
+				var v: int = int(_opt[key])
+				return "< %s%s >  %2d" % ["■".repeat(v), "□".repeat(10 - v), v]
+			"full":
+				return "< 켬 >" if int(_opt["full"]) == 1 else "< 끔 >"
+			"win":
+				var w: String = "< %s >" % WIN_NAMES[clampi(int(_opt["win"]), 0, WIN_NAMES.size() - 1)]
+				return w + ("  (전체 화면 중)" if int(_opt["full"]) == 1 else "")
+		if key.begins_with("k:"):
+			if _waiting and _rows[_sel][0] == key:
+				return "[ 새 키를 누르세요 ]"
+			return key_name(PS.key_for(_key_pid, key.substr(2)))
+		return ""
+
+	static func key_name(code: int) -> String:
+		if code <= 0:
+			return "-"
+		var logical: int = DisplayServer.keyboard_get_keycode_from_physical(code as Key)
+		var s: String = OS.get_keycode_string((logical if logical != 0 else code) as Key)
+		return s if s != "" else "?"
+
+	func _refresh() -> void:
+		for i in range(_rows.size()):
+			var nl: Label = _names[i]
+			var vl: Label = _vals[i]
+			var sel: bool = i == _sel
+			nl.text = ("▶ " if sel else "   ") + String(_rows[i][1])
+			vl.text = _value(i)
+			var c: Color = SEL_COLOR if sel else ROW_COLOR
+			nl.modulate = c
+			vl.modulate = c
+
+	func _show_msg(text: String, ms: int = 2500) -> void:
+		_msg.text = text
+		_msg_until = Time.get_ticks_msec() + ms
+
+	func _process(_delta: float) -> void:
+		if visible and _msg.text != "" and Time.get_ticks_msec() > _msg_until:
+			_msg.text = ""
+
+	func _input(event: InputEvent) -> void:
+		if not visible:
+			return
+		if _waiting:
+			if event is InputEventKey and event.pressed and not event.echo:
+				get_viewport().set_input_as_handled()
+				_capture_key(event as InputEventKey)
+			elif event is InputEventJoypadButton and event.pressed and event.button_index == JOY_BUTTON_B:
+				get_viewport().set_input_as_handled()
+				_waiting = false
+				_refresh()
+			return
+		if Time.get_ticks_msec() - _opened_at < 150:
+			if event is InputEventKey or event is InputEventJoypadButton:
+				get_viewport().set_input_as_handled()
+			return
+		var cmd: String = _command(event)
+		if cmd == "":
+			if event is InputEventKey or event is InputEventJoypadButton:
+				get_viewport().set_input_as_handled()   # 메뉴가 열린 동안 다른 키는 게임으로 가지 않게
+			return
+		get_viewport().set_input_as_handled()
+		match cmd:
+			"up":
+				_move(-1)
+			"down":
+				_move(1)
+			"left":
+				_adjust(-1)
+			"right":
+				_adjust(1)
+			"ok":
+				_confirm()
+			"back":
+				_back()
+
+	func _command(event: InputEvent) -> String:
+		if event is InputEventKey:
+			if not event.pressed:
+				return ""
+			match event.keycode:
+				KEY_W, KEY_UP:
+					return "up"
+				KEY_S, KEY_DOWN:
+					return "down"
+				KEY_A, KEY_LEFT:
+					return "left"
+				KEY_D, KEY_RIGHT:
+					return "right"
+				KEY_ENTER, KEY_KP_ENTER, KEY_SPACE, KEY_J:
+					return "" if event.echo else "ok"
+				KEY_ESCAPE, KEY_BACKSPACE, KEY_K:
+					return "" if event.echo else "back"
+		elif event is InputEventJoypadButton:
+			if not event.pressed:
+				return ""
+			match event.button_index:
+				JOY_BUTTON_DPAD_UP:
+					return "up"
+				JOY_BUTTON_DPAD_DOWN:
+					return "down"
+				JOY_BUTTON_DPAD_LEFT:
+					return "left"
+				JOY_BUTTON_DPAD_RIGHT:
+					return "right"
+				JOY_BUTTON_A:
+					return "ok"
+				JOY_BUTTON_B, JOY_BUTTON_BACK, JOY_BUTTON_START:
+					return "back"
+		elif event is InputEventJoypadMotion:
+			if event.axis != JOY_AXIS_LEFT_X and event.axis != JOY_AXIS_LEFT_Y:
+				return ""
+			var key: String = "%d:%d" % [event.device, event.axis]
+			var v: float = event.axis_value
+			if absf(v) < 0.35:
+				_stick_latch.erase(key)
+				return ""
+			if absf(v) < 0.6 or _stick_latch.has(key):
+				return ""
+			_stick_latch[key] = true
+			if event.axis == JOY_AXIS_LEFT_Y:
+				return "down" if v > 0.0 else "up"
+			return "right" if v > 0.0 else "left"
+		return ""
+
+	func _move(d: int) -> void:
+		_sel = wrapi(_sel + d, 0, _rows.size())
+		RS.sfx("ui_move")
+		_refresh()
+
+	func _adjust(d: int) -> void:
+		if _page != "settings":
+			return
+		var key: String = String(_rows[_sel][0])
+		match key:
+			"bgm", "sfx":
+				var v: int = clampi(int(_opt[key]) + d, 0, 10)
+				if v == int(_opt[key]):
+					return
+				_opt[key] = v
+				option_changed.emit(key, v)
+			"full":
+				_opt["full"] = 1 - int(_opt["full"])
+				option_changed.emit("full", int(_opt["full"]))
+			"win":
+				_opt["win"] = wrapi(int(_opt["win"]) + d, 0, WIN_NAMES.size())
+				option_changed.emit("win", int(_opt["win"]))
+			_:
+				return
+		RS.sfx("ui_move")   # 효과음 크기를 바꾸면 바뀐 크기로 들린다
+		_refresh()
+
+	func _confirm() -> void:
+		var key: String = String(_rows[_sel][0])
+		match _page:
+			"pause":
+				match key:
+					"resume":
+						_close()
+					"settings":
+						RS.sfx("ui_ok")
+						_set_page("settings", 0)
+					"title", "quit":
+						RS.sfx("ui_ok")
+						_confirm_what = key
+						_set_page("confirm", 0)
+			"settings":
+				match key:
+					"full", "win":
+						_adjust(1)
+					"keys1", "keys2":
+						RS.sfx("ui_ok")
+						_key_pid = 1 if key == "keys1" else 2
+						_set_page("keys", 0)
+					"back":
+						_back()
+			"keys":
+				if key == "back":
+					_back()
+				elif key == "reset":
+					for act in PS.KEY_ACTIONS:
+						PS.set_key(_key_pid, String(act), int(PS.KEYS[_key_pid][act]))
+					if PS.KEY_BINDS.has(_key_pid):
+						PS.KEY_BINDS.erase(_key_pid)
+					keys_changed.emit()
+					RS.sfx("ui_ok")
+					_show_msg("%dP 키를 기본값으로 되돌렸습니다." % _key_pid)
+					_refresh()
+				elif key.begins_with("k:"):
+					RS.sfx("ui_ok")
+					_waiting = true
+					_show_msg("바꿀 키를 누르세요. (Esc 취소)", 60000)
+					_refresh()
+			"confirm":
+				if key == "yes":
+					visible = false
+					RS.sfx("ui_ok")
+					pause_action.emit(_confirm_what)
+				else:
+					_back()
+
+	func _back() -> void:
+		RS.sfx("ui_move")
+		match _page:
+			"keys":
+				_set_page("settings", 4 if _key_pid == 1 else 5)
+			"settings":
+				if _in_game:
+					_set_page("pause", 1)
+				else:
+					_close()
+			"confirm":
+				_set_page("pause", 2 if _confirm_what == "title" else 3)
+			_:
+				_close()
+
+	# 키 설정: 새 키를 받는다
+	func _capture_key(ev: InputEventKey) -> void:
+		var code: int = int(ev.physical_keycode)
+		if code == 0:
+			code = int(ev.keycode)
+		var act: String = String(_rows[_sel][0]).substr(2)
+		if code == KEY_ESCAPE:
+			_waiting = false
+			_show_msg("취소했습니다.")
+			_refresh()
+			return
+		if code in RESERVED:
+			_show_msg("%s 키는 메뉴용이라 쓸 수 없습니다. 다른 키를 누르세요." % key_name(code), 60000)
+			return
+		var other: int = 2 if _key_pid == 1 else 1
+		for a in PS.KEY_ACTIONS:
+			if PS.key_for(other, String(a)) == code:
+				_show_msg("%dP의 '%s' 키입니다. 다른 키를 누르세요." % [other, String(ACT_NAMES.get(a, a))], 60000)
+				return
+		var old: int = PS.key_for(_key_pid, act)
+		# 같은 플레이어의 다른 동작이 쓰던 키면 서로 바꾼다
+		for a in PS.KEY_ACTIONS:
+			if String(a) != act and PS.key_for(_key_pid, String(a)) == code:
+				PS.set_key(_key_pid, String(a), old)
+				_show_msg("'%s'와 키를 서로 바꿨습니다." % String(ACT_NAMES.get(a, a)))
+				break
+		PS.set_key(_key_pid, act, code)
+		_waiting = false
+		if _msg.text.begins_with("바꿀 키") or _msg.text.ends_with("누르세요."):
+			_show_msg("%s → %s" % [String(ACT_NAMES.get(act, act)), key_name(code)])
+		RS.sfx("ui_ok")
+		keys_changed.emit()
+		_refresh()
 
 
 # ---------------------------------------------------------------- 엔딩 화면 (크레딧)

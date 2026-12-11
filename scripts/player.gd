@@ -475,6 +475,42 @@ const KEYS := {
 		"interact": KEY_ENTER, "up": KEY_UP, "down": KEY_DOWN, "dodge": KEY_SLASH, "skill": KEY_COMMA,
 		"switch": KEY_BRACKETRIGHT, "sub": KEY_SEMICOLON, "item": KEY_APOSTROPHE, "item_next": KEY_BACKSLASH},
 }
+# 설정 메뉴에서 바꾼 키 (플레이어 번호 -> {동작: 물리 키코드}). 없는 동작은 KEYS 기본값을 쓴다
+static var KEY_BINDS: Dictionary = {}
+const KEY_ACTIONS := ["left", "right", "up", "down", "jump", "attack", "skill", "sub", "dodge", "item", "item_next", "interact", "switch"]
+
+
+static func key_for(pid: int, act: String) -> int:
+	if KEY_BINDS.has(pid) and KEY_BINDS[pid].has(act):
+		return int(KEY_BINDS[pid][act])
+	if KEYS.has(pid):
+		return int(KEYS[pid].get(act, 0))
+	return 0
+
+
+# 키 하나를 바꾼다. 이미 등록된 동작이면 InputMap 의 키보드 입력만 바로 갈아 끼운다 (패드·마우스는 그대로)
+static func set_key(pid: int, act: String, keycode: int) -> void:
+	if not KEY_BINDS.has(pid):
+		KEY_BINDS[pid] = {}
+	KEY_BINDS[pid][act] = keycode
+	var action := StringName("p%d_%s" % [pid, act])
+	if not InputMap.has_action(action):
+		return   # 아직 등록 전: 등록할 때 key_for 로 이 값을 쓴다
+	for ev in InputMap.action_get_events(action):
+		if ev is InputEventKey:
+			InputMap.action_erase_event(action, ev)
+	var nev := InputEventKey.new()
+	nev.physical_keycode = keycode as Key
+	InputMap.action_add_event(action, nev)
+
+
+static func reset_keys() -> void:
+	for pid in KEYS.keys():
+		for act in KEY_ACTIONS:
+			set_key(int(pid), String(act), int(KEYS[pid][act]))
+	KEY_BINDS.clear()
+
+
 # 게임패드: 1번 = 패드 0, 2번 = 패드 1, 3번 = 패드 2, 4번 = 패드 3
 # A 점프, X 공격, B 회피, Y 특수기(K), RB 저장/상호작용, LB 캐릭터 교체, 십자키/왼쪽 스틱 이동 (위/아래 = W/S)
 
@@ -810,7 +846,9 @@ func _register_actions() -> void:
 	_reg_done[player_id] = true
 
 	if KEYS.has(player_id):
-		var keys: Dictionary = KEYS[player_id]
+		var keys: Dictionary = {}
+		for act in KEY_ACTIONS:
+			keys[act] = key_for(player_id, String(act))   # 설정에서 바꾼 키가 있으면 그것
 		_add_key_action(_act_left, keys["left"])
 		_add_key_action(_act_right, keys["right"])
 		_add_key_action(_act_jump, keys["jump"])
