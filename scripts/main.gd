@@ -152,8 +152,8 @@ func _ready() -> void:
 	add_child(_shop_menu)
 	_shop_menu.build(_font)
 	_shop_menu.closed.connect(_on_shop_closed)
-	_make_npc_menu()   # 생존자와 이야기할 때 고르는 창
 	_build_room_info()
+	_make_npc_menu()   # 생존자와 이야기할 때 고르는 창
 
 	# 장비 보관함은 static 이라 장면을 다시 불러와도 남는다. 새로 시작할 때 비운다
 	PlayerScript.GEAR.clear()
@@ -2035,13 +2035,16 @@ func _refresh_status() -> void:
 	# 능력이 8개라 한 줄에 4개씩 두 줄로
 	lines.append("Abilities:  " + "   ".join(ab.slice(0, 4)))
 	lines.append("            " + "   ".join(ab.slice(4)))
-	lines.append("Shadow Shards:  %d / %d" % [_shards, SHARD_TOTAL])
-	var ql: PackedStringArray = _quest_status_lines()
+	# 생존자 의뢰
+	var ql: PackedStringArray = _quest_status_lines()   # 생존자 의뢰 (창 높이는 아래에서 정한 뒤 늘린다)
 	if ql.size() > 0:
 		lines.append("Quests  (생존자 %d / %d):" % [_rescued_count(), SURVIVOR_COUNT])
 		lines.append_array(ql)
+		call_deferred("_grow_status_panel", 24.0 * float(ql.size() + 1))
+
+	lines.append("Shadow Shards:  %d / %d" % [_shards, SHARD_TOTAL])
 	_status_label.text = "\n".join(lines)
-	_status_panel.size = Vector2(832, 156 + 62 * maxi(count, 1) + (24 * (ql.size() + 1) if ql.size() > 0 else 0))
+	_status_panel.size = Vector2(832, 156 + 62 * maxi(count, 1))
 
 
 # ---------------------------------------------------------------- 대화창
@@ -4877,6 +4880,11 @@ func _boss_taunt() -> void:
 		return
 	_seen[key] = true
 	await _say(BOSS_TAUNTS[bid])
+
+
+func _grow_status_panel(extra: float) -> void:
+	if _status_panel != null:
+		_status_panel.size.y += extra
 
 
 # 상태창(Tab)에 붙는 의뢰 목록
