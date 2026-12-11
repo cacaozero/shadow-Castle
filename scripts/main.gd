@@ -2496,10 +2496,12 @@ class InvMenu extends CanvasLayer:
 			c.draw_rect(r, edge, false, 2.0)
 		var wid: String = String(gear.get("weapon", ""))
 		if wid != "":
-			_icon(c, Vector2(cx + 70.0, top + 150.0), "weapon", PS.rarity_color(wid), PS.is_two_handed(wid), 30.0, _wt(wid))
+			if not RS.draw_item_icon(c, wid, Vector2(cx + 70.0, top + 150.0), 2):
+				_icon(c, Vector2(cx + 70.0, top + 150.0), "weapon", PS.rarity_color(wid), PS.is_two_handed(wid), 30.0, _wt(wid))
 		var sid: String = String(gear.get("shield", ""))
 		if sid != "":
-			_icon(c, Vector2(cx - 70.0, top + 140.0), "shield", PS.rarity_color(sid), false, 26.0)
+			if not RS.draw_item_icon(c, sid, Vector2(cx - 70.0, top + 140.0), 2):
+				_icon(c, Vector2(cx - 70.0, top + 140.0), "shield", PS.rarity_color(sid), false, 26.0)
 
 		# 장비 칸
 		for i in range(PS.EQUIP_KEYS.size()):
@@ -2567,7 +2569,9 @@ class InvMenu extends CanvasLayer:
 				if not ok_use:
 					icol = Color(0.5, 0.35, 0.35)
 				c.draw_rect(r3, PS.rarity_color(bid) if ok_use else Color(0.45, 0.3, 0.3), false, 2.0)
-				_icon(c, r3.get_center(), String(PS.ITEMS[bid]["slot"]), icol, PS.is_two_handed(bid), 16.0, _wt(bid))
+				# 도트 아이콘 (못 쓰는 장비는 붉게 어둡게). 그림 파일이 없으면 옛 도형
+				if not RS.draw_item_icon(c, bid, r3.get_center(), 2, Color(1, 1, 1) if ok_use else Color(0.6, 0.42, 0.42)):
+					_icon(c, r3.get_center(), String(PS.ITEMS[bid]["slot"]), icol, PS.is_two_handed(bid), 16.0, _wt(bid))
 			else:
 				c.draw_rect(r3, Color(0.2, 0.18, 0.3), false, 1.0)
 			if _zone == "bag" and _bi == i:
@@ -2591,8 +2595,9 @@ class InvMenu extends CanvasLayer:
 				kind += " · " + String(PS.WTYPE_LABELS[it["wtype"]]) + (" · 양손" if PS.is_two_handed(sel) else " · 한손")
 			elif it.has("atype"):
 				kind += " · " + String(PS.ATYPE_LABELS[it["atype"]])
-			_icon(c, Vector2(dbox.end.x - 40.0, dbox.position.y + 40.0), String(it["slot"]), PS.slot_color(String(it["slot"])),
-				PS.is_two_handed(sel), 44.0, _wt(sel))
+			if not RS.draw_item_icon(c, sel, Vector2(dbox.end.x - 40.0, dbox.position.y + 40.0), 3):
+				_icon(c, Vector2(dbox.end.x - 40.0, dbox.position.y + 40.0), String(it["slot"]), PS.slot_color(String(it["slot"])),
+					PS.is_two_handed(sel), 44.0, _wt(sel))
 			c.draw_string(font, Vector2(tx, ty + 22.0), kind, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(1, 1, 1, 0.6))
 			var n := 0
 			for k in ITEM_STATS:
@@ -2648,7 +2653,8 @@ class InvMenu extends CanvasLayer:
 		c.draw_rect(r, Color(0.09, 0.08, 0.16))
 		if id != "":
 			c.draw_rect(r, PS.rarity_color(id), false, 3.0)
-			_icon(c, r.get_center(), slot, PS.slot_color(slot), PS.is_two_handed(id), 24.0, _wt(id))
+			if not RS.draw_item_icon(c, id, r.get_center(), 2):
+				_icon(c, r.get_center(), slot, PS.slot_color(slot), PS.is_two_handed(id), 24.0, _wt(id))
 		else:
 			c.draw_rect(r, Color(0.35, 0.3, 0.55), false, 2.0)
 			_icon(c, r.get_center(), slot, Color(1, 1, 1, 0.13), false, 22.0)
@@ -2761,6 +2767,7 @@ class InvCanvas extends Control:
 
 	func _init() -> void:
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST   # 도트 아이콘이 번지지 않게
 
 	func _ready() -> void:
 		set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -3832,7 +3839,8 @@ class Pickup extends Node2D:
 				draw_circle(Vector2(0, bob), 4.5, Color(1.0, 0.88, 0.4))
 			"sub":
 				draw_circle(Vector2(0, bob), 20.0, Color(1.0, 0.85, 0.4, 0.2 + 0.08 * sin(_t * 5.0)))
-				_sub_icon(Vector2(0, bob))
+				if not RoomScript.draw_item_icon(self, "sub_" + id, Vector2(0, bob), 2):
+					_sub_icon(Vector2(0, bob))
 			"ability":
 				draw_circle(Vector2(0, bob), 24.0, Color(1.0, 0.85, 0.3, 0.18))
 				draw_colored_polygon(PackedVector2Array([
@@ -3862,6 +3870,12 @@ class Pickup extends Node2D:
 				draw_rect(Rect2(-14, -12, 28, 7), Color(0.38, 0.24, 0.13))
 				draw_rect(Rect2(-3, -8, 6, 8), Color(0.95, 0.8, 0.3))
 			_:
+				if kind == "item" and RoomScript.item_icon(id) != null:
+					# 떨어진 장비: 등급 색 빛무리 위에 도트 아이콘
+					var rc: Color = PlayerScript.rarity_color(id)
+					draw_circle(Vector2(0, bob), 20.0, Color(rc.r, rc.g, rc.b, 0.16 + 0.06 * sin(_t * 5.0)))
+					RoomScript.draw_item_icon(self, id, Vector2(0, bob), 2)
+					return
 				draw_colored_polygon(PackedVector2Array([
 					Vector2(0, bob - 9), Vector2(8, bob), Vector2(0, bob + 9), Vector2(-8, bob)]), color)
 				draw_circle(Vector2(0, bob), 2.5, Color(1, 1, 1))
@@ -4201,11 +4215,13 @@ class ShopMenu extends CanvasLayer:
 			var is_use: bool = id.begins_with("use:")
 			if is_use:
 				var cu: String = id.substr(4)
-				c.draw_circle(r.position + Vector2(14, 15), 6.0, _use_color(cu))   # 물약 색 동그라미
+				if not RS.draw_item_icon(c, "use_" + cu, r.position + Vector2(14, 15), 1):
+					c.draw_circle(r.position + Vector2(14, 15), 6.0, _use_color(cu))   # 물약 색 동그라미 (그림이 없을 때)
 				var have: String = "  (%d/%d)" % [PS.pouch_count(cu), int(PS.CONSUMABLES[cu]["max"])]
 				c.draw_string(font, r.position + Vector2(28, 21), String(PS.CONSUMABLES[cu]["name"]) + have, HORIZONTAL_ALIGNMENT_LEFT, 300.0, 16, Color(0.95, 0.92, 0.85))
 			else:
-				c.draw_rect(Rect2(r.position + Vector2(8, 9), Vector2(12, 12)), PS.rarity_color(id))
+				if not RS.draw_item_icon(c, id, r.position + Vector2(14, 15), 1):
+					c.draw_rect(Rect2(r.position + Vector2(8, 9), Vector2(12, 12)), PS.rarity_color(id))
 				var usable: bool = PS.can_use(_char(), id) == ""
 				var name_col: Color = Color(0.95, 0.92, 0.85) if usable else Color(0.55, 0.52, 0.5)
 				c.draw_string(font, r.position + Vector2(28, 21), String(PS.ITEMS[id]["name"]), HORIZONTAL_ALIGNMENT_LEFT, 300.0, 16, name_col)
@@ -4233,6 +4249,7 @@ class ShopMenu extends CanvasLayer:
 			# 소모품 설명
 			var cu2: String = String(list[_index]).substr(4)
 			var cd: Dictionary = PS.CONSUMABLES[cu2]
+			RS.draw_item_icon(c, "use_" + cu2, Vector2(dx + 316, dy + 66), 3)
 			c.draw_string(font, Vector2(dx + 14, dy + 54), String(cd["name"]), HORIZONTAL_ALIGNMENT_LEFT, 330.0, 20, _use_color(cu2))
 			c.draw_string(font, Vector2(dx + 14, dy + 76), "소모품 (파티 공용 주머니)", HORIZONTAL_ALIGNMENT_LEFT, 330.0, 14, Color(0.75, 0.72, 0.68))
 			c.draw_string(font, Vector2(dx + 14, dy + 108), String(cd["desc"]), HORIZONTAL_ALIGNMENT_LEFT, 330.0, 15, Color(0.9, 0.9, 0.95))
@@ -4242,6 +4259,7 @@ class ShopMenu extends CanvasLayer:
 		elif _index < list.size():
 			var id2: String = String(list[_index])
 			var it: Dictionary = PS.ITEMS[id2]
+			RS.draw_item_icon(c, id2, Vector2(dx + 316, dy + 66), 3)
 			c.draw_string(font, Vector2(dx + 14, dy + 54), String(it["name"]), HORIZONTAL_ALIGNMENT_LEFT, 330.0, 20, PS.rarity_color(id2))
 			c.draw_string(font, Vector2(dx + 14, dy + 76), _item_kind(id2), HORIZONTAL_ALIGNMENT_LEFT, 330.0, 14, Color(0.75, 0.72, 0.68))
 			var why: String = PS.can_use(ch, id2)
