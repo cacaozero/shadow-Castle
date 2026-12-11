@@ -464,6 +464,21 @@ func _physics_process(_delta: float) -> void:
 	# 세이브 지점 근처에서 상호작용 키
 	var near_any := false
 	for p in alive:
+		var spk = _sub_pickup_near(p)
+		if spk != null:
+			# 바닥의 서브웨폰: 닿기만 해서는 안 바뀌고, 상호작용 키로 골라 줍는다 (들던 것은 그 자리에 떨어진다)
+			near_any = true
+			var cur_sid: String = PlayerScript.sub_of(String(p.char_id))
+			if cur_sid == String(spk.id):
+				_prompt_label.text = "%s (already equipped)" % _sub_label(String(spk.id))
+			elif cur_sid == "":
+				_prompt_label.text = "Press E (Enter / RB) to take %s" % _sub_label(String(spk.id))
+			else:
+				_prompt_label.text = "Press E (Enter / RB) to swap %s -> %s" % [_sub_label(cur_sid), _sub_label(String(spk.id))]
+			if p.wants_interact() and cur_sid != String(spk.id):
+				_take_sub(p, spk)
+				break
+			continue
 		var sp := _save_stand_near(p)
 		if sp != Vector2.INF:
 			near_any = true
@@ -969,11 +984,6 @@ func _on_pickup_collected(pk, who) -> void:
 		for i in range(3):
 			_spawn_drop("gold", pk.global_position, _gold_amount(4, 9))   # 상자에서 골드도 쏟아진다
 	match pkind:
-		"sub":
-			PlayerScript.SUBS[String(who.char_id)] = String(pk.id)
-			var sw: Dictionary = PlayerScript.SUBWEAPONS.get(String(pk.id), {})
-			msg = "Subweapon: %s  (%d heart%s, L / ; / RT)" % [String(sw.get("label", pk.id)), int(sw.get("hearts", 1)), "" if int(sw.get("hearts", 1)) == 1 else "s"]
-			_update_res_hud()
 		"ability":
 			_grant_ability(pk.id)
 			msg = ""
@@ -1004,6 +1014,48 @@ func _on_pickup_collected(pk, who) -> void:
 			msg = "Secret found!  " + msg   # 숨겨진 상자 (가짜 벽 / 부서지는 벽 / 계단 아래)
 	if msg != "":
 		_show_message(_tag(who.player_id) + msg)
+
+
+# 플레이어 몸에 닿아 있는 바닥 서브웨폰 (여럿이면 가장 가까운 것). 없으면 null
+func _sub_pickup_near(p) -> Variant:
+	var best = null
+	var best_d: float = INF
+	for pk in get_tree().get_nodes_in_group("sub_pickups"):
+		if pk.is_queued_for_deletion() or not pk.touches(p):
+			continue
+		var d: float = pk.global_position.distance_to(p.global_position)
+		if d < best_d:
+			best_d = d
+			best = pk
+	return best
+
+
+func _sub_label(sid: String) -> String:
+	return String(PlayerScript.SUBWEAPONS.get(sid, {}).get("label", sid))
+
+
+# 서브웨폰을 골라 줍는다. 들고 있던 서브웨폰은 그 자리 바닥에 떨어져서 다시 바꿔 들 수 있다
+func _take_sub(who, pk) -> void:
+	var cid: String = String(who.char_id)
+	var new_sid: String = String(pk.id)
+	var old_sid: String = PlayerScript.sub_of(cid)
+	var at: Vector2 = pk.global_position
+	PlayerScript.SUBS[cid] = new_sid
+	if String(pk.key) != "":
+		_collected[pk.key] = true   # 방에 정해진 서브웨폰(금빛 횃불)은 한 번 주우면 다시 나오지 않는다
+	pk.remove_from_group("sub_pickups")
+	pk.queue_free()
+	if old_sid != "":
+		_spawn_drop("sub", at + Vector2(0, -6), 0, old_sid)
+	RoomScript.fx_spawn_centered(room, "pickup", at + Vector2(0, -14))   # 주울 때 반짝임 (pixelfx)
+	RoomScript.sfx("pickup")
+	var sw: Dictionary = PlayerScript.SUBWEAPONS.get(new_sid, {})
+	var cost: int = int(sw.get("hearts", 1))
+	var msg: String = "Subweapon: %s  (%d heart%s, L / ; / RT)" % [_sub_label(new_sid), cost, "" if cost == 1 else "s"]
+	if old_sid != "":
+		msg += "   - dropped %s" % _sub_label(old_sid)
+	_show_message(_tag(who.player_id) + msg)
+	_update_res_hud()
 
 
 # 물약을 주웠다: 주머니에 넣고, 가득 찼으면 그 자리에서 마신다 (마실 필요도 없으면 골드로)
@@ -3749,8 +3801,11 @@ class Pickup extends Node2D:
 	var vel: Vector2 = Vector2.ZERO
 	var _t: float = 0.0
 	var _fx = null              # pixelfx 하트/동전 시트
+	var _near: bool = false     # sub: 플레이어가 닿아 있음 (줍기 안내 화살표)
 
 	func _ready() -> void:
+		if kind == "sub":
+			add_to_group("sub_pickups")   # 서브웨폰은 닿아도 자동으로 줍지 않는다 (main 이 상호작용 키로 줍는다)
 		var fx_id := ""
 		var size_mul := 0.5
 		match kind:
@@ -3805,21 +3860,36 @@ class Pickup extends Node2D:
 					return
 		if _fx == null:
 			queue_redraw()
-		# 떨어진 물건은 위치가 바닥이라 판정을 조금 위로 올린다
-		var c: Vector2 = global_position + (Vector2(0, -14) if dropped else Vector2.ZERO)
-		var box := Rect2(c - Vector2(16, 16), Vector2(32, 32))
+		if kind == "sub":
+			_near = false
+			for p in get_tree().get_nodes_in_group("players"):
+				if touches(p):
+					_near = true
+					break
+			return
 		for p in get_tree().get_nodes_in_group("players"):
-			if p.is_down:
-				continue
-			if box.intersects(p.hurt_rect()):
+			if touches(p):
 				collected.emit(self, p)
 				queue_free()
 				return
+
+	# 플레이어 몸이 닿았나. 떨어진 물건은 위치가 바닥이라 판정을 조금 위로 올린다
+	func touches(p) -> bool:
+		if p.is_down:
+			return false
+		var c: Vector2 = global_position + (Vector2(0, -14) if dropped else Vector2.ZERO)
+		var box := Rect2(c - Vector2(16, 16), Vector2(32, 32))
+		return box.intersects(p.hurt_rect())
 
 	func _draw() -> void:
 		var bob := sin(_t * 4.0) * 3.0
 		if dropped:
 			bob = -16.0 + bob * 0.5   # 바닥 위에 떠 있게
+		if kind == "sub" and _near:
+			# 줍기 안내: 위에서 까딱이는 금색 화살표와 밝은 테두리
+			var ay: float = bob - 34.0 + sin(_t * 8.0) * 2.0
+			draw_colored_polygon(PackedVector2Array([Vector2(-6, ay - 5), Vector2(6, ay - 5), Vector2(0, ay + 3)]), Color(1.0, 0.88, 0.45))
+			draw_arc(Vector2(0, bob), 22.0, 0.0, TAU, 28, Color(1.0, 0.9, 0.55, 0.8), 2.0)
 		match kind:
 			"heart", "big_heart":
 				var k: float = 1.7 if kind == "big_heart" else 1.0
