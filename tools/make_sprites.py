@@ -88,8 +88,9 @@ def humanoid(spec, pose):
         _gv = vec(pose.get('wpn', 0) + 180, 2)
         bh = (_fsh[0] + _av[0] + _gv[0], _fsh[1] + _av[1] + _gv[1])
     lw = s.get('limb', 2)
-    line(d, bsh, bh, dark(s['sleeve'], 0.6), lw)
-    rect(d, bh[0] - 1, bh[1] - 1, lw, lw, dark(s['hand'], 0.7))
+    if not pose.get('archer'):
+        line(d, bsh, bh, dark(s['sleeve'], 0.6), lw)
+        rect(d, bh[0] - 1, bh[1] - 1, lw, lw, dark(s['hand'], 0.7))
     if 'back_fn' in s:
         s['back_fn'](d, s, (tx, sh_y, tw, hip_y, g, cx), pose)
 
@@ -151,6 +152,10 @@ def humanoid(spec, pose):
     hx = cx - s.get('hw', 7) // 2 + lean + 1 + s.get('head_dx', 0)
     hy = head_y + 1 + s.get('head_dy', 0)
     s['head_fn'](d, s, hx, hy, pose)
+
+    if pose.get('archer'):
+        archer_arms(d, s, pose, tx, tw, sh_y, hx, hy)
+        return outline(img)
 
     # 무기와 앞 팔
     fsh = (tx + tw - 2, sh_y + 2)
@@ -345,11 +350,51 @@ def player_frames(spec):
     return rows
 
 
+# 활 쏘는 자세 (옆모습): 활 팔은 어깨 높이로 곧게 앞으로 뻗고 키만 한 장궁을 세로로 세운다.
+# 당기는 팔은 팔꿈치를 어깨 높이로 뒤로 빼고 손은 턱 옆까지. pose archer: 'draw'(당김) / 'loose'(놓음)
+def archer_arms(d, s, pose, tx, tw, sh_y, hx, hy):
+    lw = s.get('limb', 2)
+    sh = (tx + tw - 2, sh_y + 2)                     # 어깨 (일직선)
+    grip = (sh[0] + s['arm'] + 2, sh[1] - 1)          # 활 손: 어깨 높이로 쭉
+    chin = (hx + 5, hy + 5)                            # 턱 옆 (시위를 당긴 손)
+    drawn = pose['archer'] == 'draw'
+    pull = chin if drawn else (hx - 1, hy + 5)         # 놓으면 손이 뒤로 살짝 빠진다
+    elbow = (tx - 4, sh_y + 1)
+    wood, dk = C('7a4a28'), C('4a2c18')
+    # 장궁 (세로로 키만 하게, 완만한 D자 곡선). 당기면 더 휜다
+    half = 16
+    bend = 4.0 if drawn else 3.0
+    pts = []
+    for yy in range(-half, half + 1):
+        t = abs(yy) / half
+        pts.append((grip[0] + bend * (1 - t * t), grip[1] + yy))
+    for i in range(len(pts) - 1):
+        line(d, pts[i], pts[i + 1], wood, 1)
+    rect(d, grip[0] + 1, grip[1] - 2, 2, 5, dk)        # 손잡이
+    top, bot = pts[0], pts[-1]
+    string = C('e0d8c0')
+    if drawn:
+        line(d, top, pull, string, 1)
+        line(d, pull, bot, string, 1)
+        line(d, pull, (grip[0] + 7, grip[1] - 1), C('c8b080'), 1)   # 화살
+        rect(d, grip[0] + 7, grip[1] - 2, 2, 3, C('b8c0cc'))          # 화살촉
+    else:
+        line(d, top, bot, string, 1)
+    # 활 팔 (곧게)
+    line(d, sh, grip, s['sleeve'], lw)
+    rect(d, grip[0] - 1, grip[1] - 1, lw + 1, lw + 1, s['hand'])
+    # 당기는 팔: 어깨 → 뒤로 뺀 팔꿈치 → 턱 옆 손
+    bsh = (tx + 1, sh_y + 2)
+    line(d, bsh, elbow, s['sleeve'], lw)
+    line(d, elbow, pull, s['sleeve'], lw)
+    rect(d, pull[0] - 1, pull[1] - 1, lw, lw, s['hand'])
+
+
 # 원거리 자세(시트 7번째 줄)를 따로 쓰는 캐릭터: 아르덴은 검 대신 활을 들고 당겼다(0) 놓는다(1)
 def shoot_row(spec):
     if spec.get('shoot') == 'bow':
-        return [dict(arm=90, wpn=90, barm=88, pull=5, lean=-1, legs=[(-5, 0), (4, 0)], weapon_override=wpn_bow, cape=1),
-                dict(arm=88, wpn=88, barm=-35, pull=0, lean=1, legs=[(-5, 0), (4, 0)], weapon_override=wpn_bow, cape=2)]
+        return [dict(archer='draw', lean=0, legs=[(-4, 0), (3, 0)], cape=0),
+                dict(archer='loose', lean=0, legs=[(-4, 0), (3, 0)], cape=1)]
     return None
 
 
