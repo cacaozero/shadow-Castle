@@ -74,6 +74,13 @@
 - `~` 독 늪: 바닥 줄(`#`)을 한 칸 파서 넣음. 발이 잠기면 player.gd `touch_swamp` → 느려짐(SWAMP_SLOW 0.5, 점프 0.8), 0.5초마다 2 피해(`hazard_dot`, 경직 없음). 거품 pixelfx `swamp_bubble`. 상태 이상(독)이 생기면 그쪽으로 바꿀 자리
 - 배치: tut3·loop1a·pris1·pris2·wall1·throne1 가시, clock1·wall1·throne1 떨어지는 천장, clock2 가로 발판(가시 구덩이 위), clock1 세로 발판(오른쪽 끝, 위 난간으로), cata2·loop5a·loop5b 독 늪
 
+## 생존자·은신처·의뢰 (main.gd 끝 "생존자 · 은신처" 구역)
+- 은신처 방 `haven`(rooms_data 맨 끝, `"kind": "hub"` + `"haven": true` = 상인 노점 없음), rest0 문 1 ↔ haven 문 1
+- `NPCS`(이름, 처음 만나는 방/칸, 은신처 칸, shop 종류, quest), `QUESTS`(type rescue/kill/fetch/boss, reward gold/item/use/maxup/hearts), `BOSS_TAUNTS`(보스 깨어날 때 대사, `_seen`의 "taunt:<id>"로 한 번)
+- 구출 `_talk_npc`(웅크린 NPC → 구출), 은신처 메뉴 `NpcMenu` 내부 클래스, 그림 `Npc` 내부 클래스(시트 4열x3행: 서기/말하기/웅크림), 거래는 `_open_shop(p, _npc_stock(id))`
+- fetch 의뢰 물건은 Pickup kind "quest"(키 "quest:<item>", `_collected`). 처치 의뢰는 `_on_enemy_killed` → `_quest_on_kill`(구역 zone, 0이면 어디서나)
+- 세이브 키 "npc": {rescued, quests, quest_prog}
+
 ## 조작
 - P1: A/D 이동, Space 점프, J 공격, K 원거리(MP), L 서브웨폰(하트), R 물약 마시기, F 물약 고르기, Shift 회피, E 상호작용, Q 전환, W/S, I 인벤토리
 - P2: 방향키, Ctrl, `.`, `,`, `;` 서브웨폰, `'` 물약, `\` 물약 고르기, `/`, Enter, `]`, `[` 인벤토리

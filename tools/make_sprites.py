@@ -430,6 +430,153 @@ ENEMIES = {
 }
 
 
+# ================================================================== 생존자 NPC (은신처)
+# 사용법: python3 tools/make_sprites.py assets/sprites npc   (NPC 시트만 다시 그린다)
+# NPC 시트: 48x48 프레임, 4열 x 3행 (서기 4, 말하기 4, 웅크림 2). 오른쪽을 보는 그림
+def head_nun(d, s, x, y, pose):
+    v = s['veil']
+    rect(d, x - 1, y, 8, 9, v)                                 # 뒤로 늘어진 베일
+    rect(d, x - 2, y + 3, 2, 7, dark(v, 0.8))
+    rect(d, x + 1, y + 2, 6, 5, s['skin'])
+    rect(d, x + 1, y + 1, 7, 1, s['band'])                     # 흰 머리띠
+    rect(d, x + 5, y + 4, 1, 1, (40, 30, 40, 255))
+    rect(d, x + 4, y + 6, 2, 1, dark(s['skin'], 0.7))
+
+
+def head_hair(d, s, x, y, pose):
+    k = s['skin']
+    rect(d, x, y + 1, 7, 6, k)
+    rect(d, x, y + 1, 1, 6, dark(k, 0.7))
+    rect(d, x + 5, y + 3, 1, 1, s.get('eye', (30, 20, 20, 255)))
+    h = s['hair']
+    style = s.get('style', 'short')
+    if style == 'bald':
+        rect(d, x + 1, y, 5, 1, k)
+        rect(d, x - 1, y + 2, 2, 3, h)                          # 옆머리만
+    elif style == 'messy':
+        rect(d, x - 1, y - 1, 8, 3, h)
+        rect(d, x - 1, y + 2, 2, 4, h)
+        rect(d, x + 1, y - 2, 1, 1, h)
+        rect(d, x + 4, y - 2, 1, 1, h)
+    else:
+        rect(d, x, y - 1, 7, 2, h)
+        rect(d, x - 1, y, 2, 5, h)
+    if 'beard' in s:
+        rect(d, x + 2, y + 5, 5, 3, s['beard'])
+        rect(d, x + 3, y + 8, 3, 1, dark(s['beard'], 0.8))
+    else:
+        rect(d, x + 4, y + 6, 2, 1, dark(k, 0.6))
+    if 'cap' in s:                                              # 병사 철모
+        c = s['cap']
+        rect(d, x - 1, y - 1, 9, 3, c)
+        rect(d, x - 1, y - 1, 9, 1, light(c, 0.4))
+        rect(d, x - 2, y + 1, 11, 1, dark(c, 0.75))
+    if 'hat' in s:                                              # 견습 마법사 뾰족 모자
+        hat = s['hat']
+        rect(d, x - 2, y, 11, 2, hat)
+        rect(d, x - 2, y + 1, 11, 1, s['trim'])
+        tip = pose.get('hat_tip', 0)
+        poly(d, [(x, y), (x + 6, y), (x - 2 - tip, y - 7)], hat)
+
+
+def wpn_empty(d, s, hand, ang, pose):
+    pass
+
+
+def wpn_hammer(d, s, hand, ang, pose):
+    v = vec(ang, 8)
+    tip = (hand[0] + v[0], hand[1] + v[1])
+    line(d, hand, tip, C('6b4a2c'), 2)
+    side = vec(ang + 90, 1)
+    head = s.get('blade', C('8a8e98'))
+    for k in range(-2, 3):
+        rect(d, tip[0] + side[0] * k - 1, tip[1] + side[1] * k - 1, 3, 3, head)
+
+
+def wpn_lantern(d, s, hand, ang, pose):
+    hy = hand[1] + 2
+    line(d, hand, (hand[0], hy), C('5a4632'), 1)
+    rect(d, hand[0] - 2, hy, 5, 5, C('ffc860'))
+    rect(d, hand[0] - 2, hy, 5, 1, C('4a3a2a'))
+    rect(d, hand[0] - 1, hy + 1, 3, 3, C('fff0b0'))
+
+
+def wpn_book(d, s, hand, ang, pose):
+    rect(d, hand[0] - 1, hand[1] - 3, 5, 6, s.get('book', C('7a2a2a')))
+    rect(d, hand[0] + 3, hand[1] - 3, 1, 6, C('e8dcc0'))
+
+
+def wpn_spear_npc(d, s, hand, ang, pose):
+    line(d, (hand[0], hand[1] + 8), (hand[0], hand[1] - 18), C('6b4a2c'), 1)
+    poly(d, [(hand[0] - 1, hand[1] - 18), (hand[0] + 1, hand[1] - 18), (hand[0], hand[1] - 23)], C('c4ccd6'))
+
+
+def torso_apron(d, s, box, pose):
+    tx, sh_y, tw, hip_y, g, cx = box
+    rect(d, tx + 2, sh_y + 2, tw - 3, hip_y - sh_y + 3, s['apron'])
+    rect(d, tx + 2, sh_y + 2, tw - 3, 1, dark(s['apron'], 0.7))
+
+
+def torso_cross(d, s, box, pose):
+    tx, sh_y, tw, hip_y, g, cx = box
+    mx = tx + tw // 2
+    rect(d, mx, sh_y + 2, 1, 5, s['band'])
+    rect(d, mx - 1, sh_y + 3, 3, 1, s['band'])
+
+
+NPC_BASE = dict(ground=38, leg=10, torso=9, head=8, tw=8, arm=7)
+NPC_KID = dict(ground=38, leg=7, torso=7, head=8, tw=7, arm=5)
+
+NPCS = {
+    # 수녀 마르타: 은신처를 지키는 사람
+    'marta': dict(NPC_BASE, head_fn=head_nun, weapon_fn=wpn_lantern, robe=True, torso_fn=torso_cross,
+                  veil=C('24202c'), band=C('e8e4dc'), skin=C('e4c4ac'), body=C('2e2a38'), trim=C('8a8270'),
+                  belt=C('4a3a2a'), legs=C('2e2a38'), boots=C('1e1a22'), sleeve=C('2e2a38'), hand=C('e4c4ac')),
+    # 대장장이 고드윈
+    'godwin': dict(NPC_BASE, tw=10, head_fn=head_hair, weapon_fn=wpn_hammer, torso_fn=torso_apron, style='bald',
+                   skin=C('c89474'), hair=C('5a4a40'), beard=C('8a5a30'), body=C('7a5a44'), apron=C('5a3a24'),
+                   belt=C('3a2414'), legs=C('4a3a30'), boots=C('2a2018'), sleeve=C('c89474'), hand=C('b07c5c'),
+                   blade=C('8a8e98')),
+    # 소년 핀
+    'finn': dict(NPC_KID, head_fn=head_hair, weapon_fn=wpn_empty, style='messy',
+                 skin=C('f0d0b4'), hair=C('c8843a'), body=C('6a7a4a'), belt=C('4a3420'), legs=C('5a4a3a'),
+                 boots=C('3a2a1e'), sleeve=C('6a7a4a'), hand=C('f0d0b4')),
+    # 견습 마법사 니나
+    'nina': dict(NPC_BASE, head_fn=head_hair, weapon_fn=wpn_book, robe=True, style='short',
+                 skin=C('f4dcc8'), hair=C('3a2a5a'), hat=C('2a4a8a'), trim=C('d4c060'), eye=C('3060c0'),
+                 body=C('3a5a9a'), belt=C('d4c060'), legs=C('3a5a9a'), boots=C('1e2a44'), sleeve=C('3a5a9a'),
+                 hand=C('f4dcc8'), book=C('8a2a4a')),
+    # 탈옥한 사냥꾼 레오
+    'leo': dict(NPC_BASE, tw=7, head_fn=head_hair, weapon_fn=wpn_empty, style='messy',
+                skin=C('d0a080'), hair=C('2a2420'), beard=C('3a3028'), body=C('6a6250'), belt=C('3a2a1a'),
+                legs=C('4a4438'), boots=C('2a2018'), sleeve=C('6a6250'), hand=C('c09070'), cape=C('4a3a2a')),
+    # 병사 하로
+    'haro': dict(NPC_BASE, head_fn=head_hair, weapon_fn=wpn_spear_npc, style='short',
+                 skin=C('dcb494'), hair=C('5a4030'), cap=C('7a7e88'), body=C('6a6e78'), tabard=C('8a6a2a'),
+                 belt=C('3a2414'), legs=C('4a4e58'), boots=C('2a2420'), sleeve=C('6a6e78'), hand=C('c8a080')),
+}
+
+
+def make_npc(spec, path):
+    idle = [dict(bob=b, arm=25 + a, barm=-10, phase=i, cape=i % 2, hem=0)
+            for i, (b, a) in enumerate([(0, 0), (0, -3), (1, -5), (1, -3)])]
+    talk = [dict(arm=70, barm=-15, lean=1, phase=0, hem=0), dict(arm=95, barm=-20, lean=1, bob=-1, phase=1, hem=1),
+            dict(arm=60, barm=-10, lean=0, phase=2, hem=0), dict(arm=100, barm=-25, lean=1, phase=3, hem=-1)]
+    cower = [dict(crouch=5, lean=-2, arm=150, barm=140, legs=[(-3, 0), (3, 0)], weapon=False, hem=1, bob=0),
+             dict(crouch=6, lean=-2, arm=145, barm=135, legs=[(-3, 0), (3, 0)], weapon=False, hem=1, bob=1)]
+    rows = [[humanoid(spec, p) for p in r] for r in (idle, talk, cower)]
+    build_sheet(rows, 4).save(path)
+
+
+if __name__ == '__main__' and len(sys.argv) > 2 and sys.argv[2] == 'npc':
+    _out = sys.argv[1]
+    os.makedirs(_out, exist_ok=True)
+    for _k, _s in NPCS.items():
+        make_npc(_s, os.path.join(_out, 'npc_%s.png' % _k))
+    print('ok', ['npc_%s.png' % k for k in NPCS])
+    sys.exit(0)
+
+
 # ================================================================== 2차: 나머지 적과 보스
 def wpn_none(d, s, hand, ang, pose):
     pass
