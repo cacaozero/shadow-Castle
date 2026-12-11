@@ -79,9 +79,14 @@ def humanoid(spec, pose):
     tw = s['tw']
     tx = cx - tw // 2 + lean
 
-    # 뒤쪽 팔 (어둡게)
+    # 뒤쪽 팔 (어둡게). two: 양손 무기 — 뒤쪽 손도 앞 손 바로 뒤를 잡는다
     bsh = (tx + 1, sh_y + 2)
     bh = (bsh[0] + vec(pose.get('barm', -15), s['arm'])[0], bsh[1] + vec(pose.get('barm', -15), s['arm'])[1])
+    if pose.get('two'):
+        _fsh = (tx + tw - 2, sh_y + 2)
+        _av = vec(pose.get('arm', 20), s['arm'])
+        _gv = vec(pose.get('wpn', 0) + 180, 2)
+        bh = (_fsh[0] + _av[0] + _gv[0], _fsh[1] + _av[1] + _gv[1])
     lw = s.get('limb', 2)
     line(d, bsh, bh, dark(s['sleeve'], 0.6), lw)
     rect(d, bh[0] - 1, bh[1] - 1, lw, lw, dark(s['hand'], 0.7))
@@ -302,6 +307,8 @@ RUN = [
 
 
 def player_frames(spec):
+    if 'grip' in spec:
+        return grip_frames(spec, spec['grip'])
     caster = spec.get('caster', False)
     rows = []
     idle_arm = 25 if not caster else 30
@@ -335,6 +342,122 @@ def player_frames(spec):
     rows.append([dict(arm=95, wpn=shoot_wpn if caster else 95, barm=-20, lean=1, glow=True, legs=[(-4, 0), (4, 0)], pull=0),
                  dict(arm=90, wpn=shoot_wpn if caster else 90, barm=-10, lean=2, glow=True, legs=[(-4, 0), (4, 0)])])
     return rows
+
+
+# ------------------------------------------------------------------ 무기 종류별 잡는 자세와 공격 동작
+# 각 캐릭터가 쓸 수 있는 무기 종류마다 player_<캐릭터>_<무기종류>.png 를 따로 만든다 (시트 배치는 같다).
+# idle: (팔, 무기) 각도, run_wpn: 달릴 때 무기 각도 (None 이면 팔+60), atk: 공격 4프레임, two: 양손으로 잡기
+# 각도: 0 아래, 90 앞, 180 위, 270 뒤
+GRIPS = {
+    # 한손검: 머리 위에서 앞 아래로 비스듬히 베기 (예전 그림과 같은 동작)
+    'sword': dict(fn='wpn_sword', idle=(25, 50), run_wpn=None, two=False,
+                  atk=[dict(arm=170, wpn=200, barm=-40, lean=-1, legs=[(-3, 0), (3, 0)]),
+                       dict(arm=110, wpn=95, barm=-60, lean=2, legs=[(-5, 0), (5, 0)], crouch=1),
+                       dict(arm=50, wpn=40, barm=-70, lean=3, legs=[(-5, 0), (5, 0)], crouch=2),
+                       dict(arm=30, wpn=60, barm=-30, lean=1, legs=[(-4, 0), (4, 0)], crouch=1)]),
+    # 대검: 어깨에 메고 다니다가 두 손으로 머리 뒤까지 들어 올려 바닥까지 내려찍는다
+    'greatsword': dict(fn='wpn_sword', over=dict(wlen=17, ww=3), idle=(70, 205), run_wpn=210, two=True,
+                       atk=[dict(arm=175, wpn=225, lean=-2, crouch=1, legs=[(-4, 0), (3, 0)]),
+                            dict(arm=145, wpn=150, lean=1, legs=[(-4, 0), (4, 0)]),
+                            dict(arm=85, wpn=65, lean=4, crouch=3, legs=[(-6, 0), (6, 0)]),
+                            dict(arm=60, wpn=25, lean=4, crouch=4, legs=[(-6, 0), (6, 0)])]),
+    # 도끼: 몸 뒤로 크게 젖혔다가 옆으로 후려친다
+    'axe': dict(fn='wpn_axe', idle=(20, 35), run_wpn=None, two=False,
+                atk=[dict(arm=-70, wpn=-100, barm=40, lean=-2, crouch=1, legs=[(-4, 0), (3, 0)]),
+                     dict(arm=30, wpn=60, barm=-20, lean=1, legs=[(-5, 0), (5, 0)]),
+                     dict(arm=95, wpn=100, barm=-50, lean=3, legs=[(-5, 0), (5, 0)], crouch=1),
+                     dict(arm=110, wpn=150, barm=-40, lean=2, legs=[(-4, 0), (4, 0)])]),
+    # 둔기: 머리 위로 곧게 들어 바닥까지 내리친다 (늘어뜨려 들고 다닌다)
+    'mace': dict(fn='wpn_mace', over=dict(wlen=10, mace_r=3), idle=(15, 10), run_wpn=None, two=False,
+                 atk=[dict(arm=180, wpn=180, barm=-30, lean=-2, legs=[(-3, 0), (3, 0)]),
+                      dict(arm=170, wpn=170, barm=-35, lean=-1, bob=1, crouch=1, legs=[(-4, 0), (3, 0)]),
+                      dict(arm=95, wpn=70, barm=-60, lean=3, crouch=2, legs=[(-5, 0), (5, 0)]),
+                      dict(arm=55, wpn=5, barm=-60, lean=4, crouch=4, legs=[(-6, 0), (6, 0)])]),
+    # 단검: 거꾸로 쥐고 낮게 들고 다니다가 앞으로 빠르게 찌른다
+    'dagger': dict(fn='wpn_dagger', idle=(35, 340), run_wpn=330, two=False,
+                   atk=[dict(arm=30, wpn=330, barm=40, lean=-1, crouch=2, legs=[(-4, 0), (3, 0)]),
+                        dict(arm=95, wpn=92, barm=-40, lean=3, crouch=1, legs=[(-5, 0), (5, 0)]),
+                        dict(arm=92, wpn=90, barm=-50, lean=4, crouch=1, legs=[(-6, 0), (6, 0)]),
+                        dict(arm=50, wpn=340, barm=-10, lean=1, legs=[(-4, 0), (4, 0)])]),
+    # 지팡이: 두 손으로 세워 들고, 앞으로 길게 내뻗어 마법을 쏜다
+    'staff': dict(fn='wpn_staff', over=dict(wlen=14, wback=8, gem_size=4), idle=(40, 178), run_wpn=165, two=True, caster=True,
+                  atk=[dict(arm=150, wpn=185, lean=-1, glow=True),
+                       dict(arm=105, wpn=100, lean=2, glow=True, legs=[(-4, 0), (4, 0)]),
+                       dict(arm=95, wpn=92, lean=3, legs=[(-5, 0), (5, 0)], crouch=1),
+                       dict(arm=70, wpn=130, lean=1)]),
+    # 완드: 한 손으로 가볍게 쥐고 손목으로 튕기듯 휘두른다
+    'wand': dict(fn='wpn_staff', over=dict(wlen=6, wback=1, gem_size=2, ww=1), idle=(25, 70), run_wpn=None, two=False, caster=True,
+                 atk=[dict(arm=160, wpn=175, barm=-30, lean=-1, glow=True),
+                      dict(arm=120, wpn=110, barm=-40, lean=1, glow=True, legs=[(-4, 0), (4, 0)]),
+                      dict(arm=95, wpn=85, barm=-50, lean=2, legs=[(-4, 0), (4, 0)]),
+                      dict(arm=75, wpn=80, barm=-20, lean=1)]),
+}
+
+# 캐릭터마다 쓸 수 있는 무기 종류 (player.gd CHARS 의 "weapons" 와 같게)
+CHAR_WEAPONS = {'arden': ['sword', 'greatsword'], 'borg': ['greatsword', 'axe', 'mace'],
+                'lisel': ['staff', 'wand'], 'ian': ['dagger', 'sword']}
+# 대검 날 색 (캐릭터 쪽에 없으면)
+WEAPON_BLADE = {'greatsword': C('c8d0dc'), 'mace': C('9aa0aa')}
+
+
+def grip_frames(spec, g):
+    two = g.get('two', False)
+    caster = g.get('caster', False)
+    ia, iw = g['idle']
+    rows = []
+    rows.append([dict(bob=b, arm=ia + a, wpn=iw + a // 2, phase=i, cape=1 if i % 2 else 0, hem=0, two=two)
+                 for i, (b, a) in enumerate([(0, 0), (0, -3), (1, -5), (1, -3)])])
+    run = []
+    for p in RUN:
+        q = dict(p)
+        q['lean'] = 1
+        if two:
+            q['arm'] = ia + q['arm'] // 5
+        q['wpn'] = (q['arm'] + 60) if g.get('run_wpn') is None else g['run_wpn'] + (q['arm'] - ia) // 3
+        q['two'] = two
+        run.append(q)
+    rows.append(run)
+    if two:
+        rows.append([dict(legs=[(-3, 4), (2, 5)], arm=150, wpn=200, cape=5, hem=-1, hat_tip=-2, phase=2, two=True),
+                     dict(legs=[(-4, 0), (4, 2)], arm=100, wpn=150, cape=-3, hem=1, hat_tip=2, phase=4, two=True)])
+    else:
+        rows.append([dict(legs=[(-3, 4), (2, 5)], arm=150, barm=-150, wpn=170, cape=5, hem=-1, hat_tip=-2, phase=2),
+                     dict(legs=[(-4, 0), (4, 2)], arm=110, barm=-120, wpn=120, cape=-3, hem=1, hat_tip=2, phase=4)])
+    atk = []
+    for a in g['atk']:
+        a = dict(a)
+        a.setdefault('cape', 2)
+        a['two'] = two
+        atk.append(a)
+    rows.append(atk)
+    rows.append([dict(lean=-2, arm=-30, barm=-50, wpn=60, legs=[(-4, 0), (1, 1)], cape=-2, bob=1),
+                 dict(lean=-1, arm=-10, barm=-40, wpn=70, legs=[(-3, 0), (2, 0)], cape=-1)])
+    rows.append('dodge')
+    sw = 175 if caster else 95
+    rows.append([dict(arm=95, wpn=sw, barm=-20, lean=1, glow=True, legs=[(-4, 0), (4, 0)], pull=0),
+                 dict(arm=90, wpn=sw if caster else 90, barm=-10, lean=2, glow=True, legs=[(-4, 0), (4, 0)])])
+    return rows
+
+
+def make_player_grips(out):
+    made = []
+    for cid, wtypes in CHAR_WEAPONS.items():
+        for wt in wtypes:
+            g = GRIPS[wt]
+            spec = dict(CHARS[cid])
+            spec['weapon_fn'] = globals()[g['fn']]
+            for k in ('wlen', 'ww', 'wback', 'gem_size', 'mace_r'):
+                spec.pop(k, None)
+            spec.update(g.get('over', {}))
+            if wt in WEAPON_BLADE:
+                spec['blade'] = WEAPON_BLADE[wt]
+            if 'gem' not in spec:
+                spec['gem'] = C('50e0ff')
+            spec['grip'] = g
+            path = os.path.join(out, 'player_%s_%s.png' % (cid, wt))
+            make_player(spec, path)
+            made.append(os.path.basename(path))
+    return made
 
 
 def dodge_frames(spec):
@@ -1199,6 +1322,9 @@ NEW_ENEMIES = ['shieldbearer', 'bat', 'specter', 'dread_knight']
 if __name__ == '__main__':
     out = sys.argv[1] if len(sys.argv) > 1 else 'assets/sprites'
     os.makedirs(out, exist_ok=True)
+    if len(sys.argv) > 2 and sys.argv[2] == 'grips':   # 무기 종류별 플레이어 시트만 다시 그린다
+        print('ok', make_player_grips(out))
+        sys.exit(0)
     if len(sys.argv) > 2 and sys.argv[2] == 'new':   # 새로 추가한 적만 다시 그린다
         for k in NEW_ENEMIES:
             make_enemy(ENEMIES[k], os.path.join(out, 'enemy_%s.png' % k))
@@ -1208,6 +1334,7 @@ if __name__ == '__main__':
         sys.exit(0)
     for k, s in CHARS.items():
         make_player(s, os.path.join(out, 'player_%s.png' % k))
+    make_player_grips(out)
     for k, s in ENEMIES.items():
         make_enemy(s, os.path.join(out, 'enemy_%s.png' % k))
     for k, s in BOSSES.items():
