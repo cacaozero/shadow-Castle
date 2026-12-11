@@ -58,6 +58,7 @@
 - 골드: main.gd `gold`, `add_gold(n)` (상점은 음수로 깎음), 세이브 키 gold/hearts/subs
 - 부술 수 있는 장식(torch/candle/barrel/crate): room.gd `_place_props`가 지도 수정 없이 방 이름 시드로 자동 배치(보스방 제외), `Prop` 내부 클래스, 그룹 "props", 어떤 공격으로도 부서짐, `prop_broken` 신호 → main `_on_prop_broken`이 드롭. 방에 다시 들어오면 되살아남
 - 서브웨폰 고정 위치 `room.gd SUB_ROOMS` (tut2 단검, hall1 도끼, cata1 성수, clock1 십자가): 첫 장식이 금빛 횃불, 한 번 주우면 "방:sub" 키로 기억. 그 밖에 장식에서 4% 확률
+- 서브웨폰 줍기: 닿아도 자동으로 바뀌지 않음. 바닥 서브웨폰(Pickup 그룹 "sub_pickups", 사라지지 않음)에 닿으면 금색 화살표와 안내문, 상호작용 키(E/Enter/RB)로 바꿔 듦(main.gd `_sub_pickup_near`/`_take_sub`). 들던 것은 그 자리에 드롭으로 떨어져 다시 바꿀 수 있음(방을 나가면 사라짐)
 - 드롭: main `_spawn_drop`(튀어 올라 바닥에 내려앉음, 12초 뒤 사라짐), 적 처치/장식/상자/보스. 이펙트 시트(pixelfx): torch, candle, heart, coin, obj_break, holy_flame
 
 ## 소모품·최대치 증가
