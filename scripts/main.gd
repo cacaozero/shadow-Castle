@@ -609,6 +609,7 @@ func _spawn_enemy(data: Dictionary) -> void:
 func _spawn_boss(pos: Vector2) -> void:
 	var boss = BossScript.new()
 	boss.boss_id = room.boss_id
+	boss.zone = room.zone   # 구역이 깊을수록 기술 피해가 세진다
 	boss.position = pos
 	var extra := float(maxi(_actives().size() - 1, 0))
 	boss.hp_scale = 1.0 + BOSS_HP_PER_EXTRA * extra

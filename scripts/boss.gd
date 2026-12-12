@@ -137,6 +137,8 @@ var hp: int = 320
 var tempo: float = 1.4
 var walk_speed: float = 90.0
 var dmg_mult: float = 1.0
+var zone: int = 1                 # 보스방 구역 (main 이 정한다). 깊을수록 기술 피해가 세진다
+const ZONE_DMG := 0.2             # 기술 피해 x (1 + 0.2 x (구역 - 1)) (2026-12-12 밸런스)
 var hard: bool = false   # 강화 난이도 보스인지 (EASY_BOSSES가 아니면 true)
 var body_size: Vector2 = BASE_SIZE
 var phase: int = 1
@@ -180,7 +182,7 @@ func _ready() -> void:
 	hp = max_hp
 	tempo = float(cfg["tempo"]) * (HARD_TEMPO if hard else 1.0)
 	walk_speed = cfg["walk"]
-	dmg_mult = float(cfg["dmg"]) * (HARD_DMG if hard else 1.0)
+	dmg_mult = float(cfg["dmg"]) * (HARD_DMG if hard else 1.0) * (1.0 + ZONE_DMG * float(maxi(zone, 1) - 1))
 	skill_list = (cfg["skills"] as Array).duplicate()
 	skill_list.append(["nova", 2])   # 2페이즈 공용 패턴
 	body_size = BASE_SIZE * float(cfg["scale"])

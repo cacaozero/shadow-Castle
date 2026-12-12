@@ -655,7 +655,8 @@ const CHARS := {
 	},
 }
 
-const MAX_LEVEL := 20
+const MAX_LEVEL := 30
+const MIN_DAMAGE_RATE := 0.25   # 방어력이 아무리 높아도 받는 피해의 25%는 들어온다 (2026-12-12 밸런스)
 const STAT_LABEL_KO := {"str": "힘", "con": "체질", "int": "지능", "mnd": "정신력", "lck": "행운"}
 const DASH_SPEED := 760.0           # 대시 능력을 얻으면 회피가 대시로 바뀐다 (약 228px)
 const DASH_DURATION := 0.30
@@ -1907,8 +1908,10 @@ func _power(_data: Dictionary) -> int:
 	return atk
 
 
+# 다음 레벨까지 필요한 경험치. 한 번 훑으면 구역 1~8 들어갈 때 대략 Lv 1, 5, 8, 10, 15, 17, 21, 23
 func xp_needed() -> int:
-	return 40 + (level - 1) * 30
+	var n: int = level - 1
+	return 40 + n * 30 + int(1.5 * float(n * n))
 
 
 func gain_xp(amount: int) -> void:
@@ -2083,8 +2086,9 @@ func take_damage(amount: int, knock: Vector2, magic: bool = false, status: Strin
 	# 보호막: 받는 피해가 줄어든다
 	if guard_time > 0.0:
 		amount = int(ceil(float(amount) * guard_mult))
-	# 물리 피해는 방어력(체질), 마법 피해는 마법 방어(정신력)만큼 줄어든다 (최소 1)
-	var final_amount := maxi(amount - (mdef if magic else defense), 1)
+	# 물리 피해는 방어력(체질), 마법 피해는 마법 방어(정신력)만큼 줄어든다 (최소 원래 피해의 MIN_DAMAGE_RATE, 1 이상)
+	var floor_amount: int = maxi(int(ceil(float(amount) * MIN_DAMAGE_RATE)), 1)
+	var final_amount: int = maxi(amount - (mdef if magic else defense), floor_amount)
 	hp = maxi(hp - final_amount, 0)
 	RoomFx.sfx("hurt")   # 효과음
 	if status != "" and hp > 0:
