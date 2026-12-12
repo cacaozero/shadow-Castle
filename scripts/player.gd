@@ -1519,13 +1519,13 @@ func _hit_in_box(box: Rect2, base_dmg: int, knock: Vector2, breaker: bool, radia
 		if box.intersects(pr.rect()):
 			_hit_list.append(pr)
 			pr.hit()
-	if breaker:
-		for b in get_tree().get_nodes_in_group("breakables"):
-			if b in _hit_list:
-				continue
-			if box.intersects(b.rect()):
-				_hit_list.append(b)
-				b.hit()
+	# 숨은 벽: 벽마다 여는 캐릭터·공격이 다르다 (room.gd SECRET_WALLS). 맞는 공격일 때만 반응한다
+	for b in get_tree().get_nodes_in_group("breakables"):
+		if b in _hit_list:
+			continue
+		if box.intersects(b.rect()):
+			_hit_list.append(b)
+			if b.hit_by(self, breaker, false):
 				RoomFx.sfx("hit", 0.6, -3.0)   # 효과음 (벽을 치는 둔탁한 소리)
 
 
@@ -2468,6 +2468,13 @@ class Wave extends Node2D:
 		var ray_mask: int = (1 | PLATFORM_LAYER) if (flask and velocity.y > 0.0) else 1   # 성수는 떨어지면서 발판에도 깨진다
 		var q := PhysicsRayQueryParameters2D.create(global_position, next_pos, ray_mask)
 		var wall_hit: Dictionary = get_world_2d().direct_space_state.intersect_ray(q)
+		if not wall_hit.is_empty():
+			# 숨은 벽에 탄이 닿았다 (아르덴의 화살 과녁, 리젤의 봉인 룬, 누구나 부수는 벽)
+			var wcol = wall_hit.get("collider")
+			if wcol != null and is_instance_valid(wcol) and wcol.has_method("hit_by") and not (wcol in _hit):
+				_hit.append(wcol)
+				if wcol.hit_by(shooter, false, true):
+					RoomFx.sfx("hit", 0.8, -4.0)
 		if not wall_hit.is_empty() and (walls or flask):
 			if flask:
 				_burst(wall_hit["position"])
