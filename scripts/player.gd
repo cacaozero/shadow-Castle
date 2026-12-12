@@ -221,7 +221,44 @@ const ITEMS := {
 	"eclipse_aegis": {"name": "Eclipse Aegis", "slot": "shield", "def": 15, "hp": 30, "con": 5, "mnd": 2, "drop": 1, "zone_min": 8},
 	"eclipse_earring": {"name": "Eclipse Earring", "slot": "earring", "hp": 50, "con": 3, "lck": 5, "drop": 1, "zone_min": 8},
 	"starlight_earring": {"name": "Starlight Earring", "slot": "earring", "mp": 25, "int": 3, "mnd": 4, "lck": 3, "drop": 1, "zone_min": 8},
+	# 몬스터 고유 전리품: 그 몬스터(enemy.gd KINDS 이름 = "monster")를 쓰러뜨렸을 때만 가끔 떨어진다 (main _on_enemy_unique_drop)
+	# drop 0 이라 다른 적·상점에서는 나오지 않는다. 능력치는 그 몬스터가 나오는 구역의 상점 장비 정도
+	"gate_badge": {"name": "Gate Guard's Badge", "slot": "earring", "hp": 12, "con": 2, "drop": 0, "monster": "grunt"},
+	"fletcher_gloves": {"name": "Fletcher's Gloves", "slot": "gloves", "atype": "leather", "def": 1, "hp": 3, "str": 1, "lck": 3, "drop": 0, "monster": "archer"},
+	"raider_saber": {"name": "Raider's Saber", "slot": "weapon", "wtype": "sword", "atk": 8, "str": 1, "lck": 2, "drop": 0, "monster": "soldier"},
+	"thief_hood": {"name": "Thief's Hood", "slot": "helmet", "atype": "leather", "def": 2, "hp": 4, "lck": 5, "drop": 0, "monster": "thief"},
+	"bloody_stiletto": {"name": "Bloody Stiletto", "slot": "weapon", "wtype": "dagger", "atk": 9, "str": 1, "lck": 3, "drop": 0, "monster": "knifer", "status": "poison"},
+	"bone_buckler": {"name": "Bone Buckler", "slot": "shield", "def": 5, "hp": 8, "con": 2, "drop": 0, "monster": "skeleton"},
+	"ghoul_claws": {"name": "Ghoul Claws", "slot": "gloves", "atype": "leather", "def": 2, "hp": 4, "str": 3, "drop": 0, "monster": "ghoul"},
+	"femur_club": {"name": "Femur Club", "slot": "weapon", "wtype": "mace", "atk": 11, "str": 2, "con": 1, "drop": 0, "monster": "bonethrower"},
+	"cog_ring": {"name": "Cog Ring", "slot": "ring", "mp": 5, "str": 3, "con": 2, "drop": 0, "monster": "automaton"},
+	"sentinel_plate": {"name": "Sentinel Plate", "slot": "armor", "atype": "plate", "def": 7, "hp": 18, "str": 1, "con": 4, "drop": 0, "monster": "sentinel"},
+	"turret_lens": {"name": "Turret Lens", "slot": "earring", "mp": 10, "int": 2, "lck": 4, "drop": 0, "monster": "turret"},
+	"runed_saber": {"name": "Runed Saber", "slot": "weapon", "wtype": "sword", "atk": 13, "mag": 6, "mp": 10, "int": 2, "drop": 0, "monster": "spellblade"},
+	"acolyte_cowl": {"name": "Acolyte's Cowl", "slot": "helmet", "atype": "cloth", "def": 2, "mp": 14, "int": 3, "mnd": 4, "drop": 0, "monster": "acolyte"},
+	"grimoire_wand": {"name": "Grimoire Wand", "slot": "weapon", "wtype": "wand", "mag": 13, "mp": 12, "int": 4, "mnd": 1, "drop": 0, "monster": "mage", "status": "freeze"},
+	"warden_shield": {"name": "Warden's Shield", "slot": "shield", "def": 9, "hp": 18, "con": 4, "drop": 0, "monster": "guard"},
+	"broken_shackle": {"name": "Broken Shackle", "slot": "ring", "hp": 10, "str": 4, "lck": 3, "drop": 0, "monster": "prisoner"},
+	"marksman_boots": {"name": "Marksman Boots", "slot": "boots", "atype": "leather", "def": 3, "hp": 6, "str": 2, "lck": 3, "drop": 0, "monster": "crossbow"},
+	"gargoyle_hide": {"name": "Gargoyle Hide", "slot": "armor", "atype": "mail", "def": 10, "hp": 25, "str": 2, "con": 6, "drop": 0, "monster": "gargoyle"},
+	"imp_horn": {"name": "Imp Horn", "slot": "earring", "hp": 15, "str": 2, "int": 2, "lck": 4, "drop": 0, "monster": "imp"},
+	"drakefire_orb": {"name": "Drakefire Orb", "slot": "ring", "mp": 15, "str": 3, "int": 2, "ranged": "fireball", "drop": 0, "monster": "firedrake"},
+	"shade_shroud": {"name": "Shade Shroud", "slot": "armor", "atype": "cloth", "def": 4, "mp": 26, "int": 9, "mnd": 9, "drop": 0, "monster": "shade"},
+	"bulwark_shield": {"name": "Bulwark Shield", "slot": "shield", "def": 10, "hp": 20, "con": 4, "drop": 0, "monster": "shieldbearer"},
+	"batwing_boots": {"name": "Batwing Boots", "slot": "boots", "atype": "leather", "def": 2, "hp": 5, "str": 2, "lck": 4, "drop": 0, "monster": "bat"},
+	"spectral_veil": {"name": "Spectral Veil", "slot": "helmet", "atype": "cloth", "def": 2, "mp": 14, "int": 4, "mnd": 5, "drop": 0, "monster": "specter"},
+	"dread_greatsword": {"name": "Dread Greatsword", "slot": "weapon", "wtype": "greatsword", "atk": 28, "str": 6, "con": 2, "drop": 0, "hands": 2, "monster": "dread_knight", "status": "burn"},
 }
+
+# 몬스터 고유 전리품 설명에 쓰는 몬스터 이름 (enemy.gd KINDS 키)
+const MONSTER_NAMES := {"grunt": "성문 병사", "archer": "궁수", "soldier": "암행 병사", "thief": "도적", "knifer": "단검쟁이",
+	"skeleton": "해골 검사", "ghoul": "구울", "bonethrower": "뼈 투척자", "automaton": "톱니 자동인형", "sentinel": "큰 파수꾼",
+	"turret": "포탑", "spellblade": "마검사", "acolyte": "신도", "mage": "마법사", "guard": "간수", "prisoner": "죄수",
+	"crossbow": "석궁병", "gargoyle": "가고일", "imp": "임프", "firedrake": "화룡", "shade": "그림자 유령",
+	"shieldbearer": "방패병", "bat": "박쥐", "specter": "원령", "dread_knight": "흑기사"}
+# 고유 전리품 확률 (일반 / 정예). 행운이 높으면 조금 더
+const UNIQUE_DROP_CHANCE := 0.03
+const UNIQUE_DROP_ELITE := 0.25
 
 # 장비 칸 (착용 위치). 반지와 귀걸이는 두 칸씩.
 const EQUIP_KEYS := ["helmet", "armor", "pants", "gloves", "boots", "ear1", "ear2", "ring1", "ring2", "weapon", "shield"]

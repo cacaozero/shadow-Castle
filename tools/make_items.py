@@ -863,6 +863,36 @@ LATE_ITEMS = {
 }
 
 
+# ------------------------------------------------------------------ 몬스터 고유 전리품 (player.gd ITEMS 의 monster)
+MONSTER_ITEMS = {
+    'gate_badge': lambda: earring(dict(kind='drop', col=C('c03040'), metal=C('6a6a72'))),
+    'fletcher_gloves': lambda: _armor_icon('gloves', 'leather', dict(main=C('4a7a3a'), trim=C('8a6a3a'))),
+    'raider_saber': lambda: w_sword(dict(blade=C('c8ccd6'), guard=C('8a2a40'), grip=C('3a1a22'), pommel=C('c03050'), len=10)),
+    'thief_hood': lambda: _armor_icon('helmet', 'leather', dict(main=C('5a1e34'), trim=C('2a1a22'), gem=C('e8c050'))),
+    'bloody_stiletto': lambda: w_dagger(dict(blade=C('d0d4dc'), guard=C('6a1a22'), grip=C('3a1a1a'), drip=C('d02030'))),
+    'bone_buckler': lambda: shield(dict(face=BONE, rim=C('8a8270'), boss=True)),
+    'ghoul_claws': lambda: _armor_icon('gloves', 'leather', dict(main=C('5a7a4a'), trim=C('d8d0b0'), gem=C('a0ff60'))),
+    'femur_club': lambda: w_mace(dict(head=BONE, haft=C('c8bea0'))),
+    'cog_ring': lambda: ring(dict(band=C('a08040'), gear=True)),
+    'sentinel_plate': lambda: _armor_icon('armor', 'plate', dict(main=C('8a7a4a'), trim=C('5a5030'), gem=C('ff8030'))),
+    'turret_lens': lambda: earring(dict(kind='drop', col=C('ffb030'), metal=C('a08040'))),
+    'runed_saber': lambda: w_sword(dict(blade=C('7a8ae8'), guard=C('3a4aa0'), glow=C('b0c0ff'), pommel=C('6080ff'), fuller=C('4a5ac0'))),
+    'acolyte_cowl': lambda: _armor_icon('helmet', 'cloth', dict(main=C('5a2e7a'), trim=C('c8a0e0'))),
+    'grimoire_wand': lambda: w_wand(dict(gem=C('a0e0ff'), rod=C('3a2a5a'), cap=C('8a50d0'), rune=True)),
+    'warden_shield': lambda: shield(dict(face=C('3a5a7a'), rim=C('2a3440'), tower=True, emblem=C('c8a040'))),
+    'broken_shackle': lambda: ring(dict(band=C('6a6a72'), thick=3, stripe=C('8a5a30'))),
+    'marksman_boots': lambda: _armor_icon('boots', 'leather', dict(main=C('3a5a6a'), trim=C('8a6a3a'))),
+    'gargoyle_hide': lambda: _armor_icon('armor', 'mail', dict(main=C('6a7272'), trim=C('3a4040'), gem=C('ff4030'))),
+    'imp_horn': lambda: earring(dict(kind='feather', col=C('d04020'), metal=C('5a2a1a'))),
+    'drakefire_orb': lambda: ring(dict(band=C('7a2a1a'), orb=C('ff6020'), mark='flame')),
+    'shade_shroud': lambda: _armor_icon('armor', 'cloth', dict(main=C('2a2040'), trim=C('8ab0ff'), gem=C('c0e0ff'))),
+    'bulwark_shield': lambda: shield(dict(face=C('6a5440'), rim=C('3a3028'), tower=True, emblem=C('a0a6b2'))),
+    'batwing_boots': lambda: _armor_icon('boots', 'leather', dict(main=C('3a2a46'), trim=C('8a6aa0'))),
+    'spectral_veil': lambda: _armor_icon('helmet', 'cloth', dict(main=C('6ab0c0'), trim=C('d0f0ff'), gem=C('ffffff'))),
+    'dread_greatsword': lambda: w_greatsword(dict(blade=C('2a2236'), guard=C('6a1a2a'), grip=C('1a1020'), glow=C('ff5030'), fuller=C('8a2020'), pommel=C('ff5030'), len=12)),
+}
+
+
 # ------------------------------------------------------------------ 모두 만들기
 def all_icons():
     out = {}
@@ -888,6 +918,8 @@ def all_icons():
     for k, fn in SHOP_ITEMS.items():
         out[k] = fn()
     for k, fn in LATE_ITEMS.items():
+        out[k] = fn()
+    for k, fn in MONSTER_ITEMS.items():
         out[k] = fn()
     return out
 

@@ -603,6 +603,7 @@ func _spawn_enemy(data: Dictionary) -> void:
 	var extra := float(maxi(_actives().size() - 1, 0))
 	enemy.hp_scale = 1.0 + ENEMY_HP_PER_EXTRA * extra
 	enemy.killed.connect(_on_enemy_killed)
+	enemy.killed.connect(_on_enemy_unique_drop.bind(String(data["variant"]), bool(data["elite"])))   # 몬스터 고유 전리품
 	room.add_child(enemy)
 
 
@@ -874,6 +875,24 @@ func _on_enemy_killed(pos: Vector2, xp: int) -> void:
 
 
 # 떨어뜨릴 물약 종류: 회복 물약 > 마나 물약 > 해독제, 3구역부터 고급 회복 물약
+# 몬스터 고유 전리품: 이 몬스터 종류만 떨어뜨리는 장비 (player.gd ITEMS 의 "monster"). 정예는 훨씬 잘 나온다
+func _on_enemy_unique_drop(pos: Vector2, _xp: int, variant: String, is_elite: bool) -> void:
+	var uid := ""
+	for k in PlayerScript.ITEMS.keys():
+		if String(PlayerScript.ITEMS[k].get("monster", "")) == variant:
+			uid = String(k)
+			break
+	if uid == "":
+		return
+	var best_luck := 0
+	for p in _actives():
+		if not p.is_down:
+			best_luck = maxi(best_luck, p.luck)
+	var chance: float = (PlayerScript.UNIQUE_DROP_ELITE if is_elite else PlayerScript.UNIQUE_DROP_CHANCE) + float(best_luck) * 0.0005
+	if randf() < chance:
+		_spawn_pickup("item", uid, pos + Vector2(10, -8), "")
+
+
 func _roll_potion() -> String:
 	var z: int = room.zone if room != null else 1
 	var r := randf()
@@ -2628,6 +2647,10 @@ class InvMenu extends CanvasLayer:
 			elif it.has("status"):
 				c.draw_string(font, Vector2(tx, ty + 48.0 + 3.0 * 21.0 + 6.0), "공격 시 가끔 %s" % String(PS.STATUS_LABELS.get(String(it["status"]), "")),
 					HORIZONTAL_ALIGNMENT_LEFT, 372.0, 15, Color(0.6, 1.0, 0.6))
+			if it.has("monster"):
+				var my: float = ty + 48.0 + 3.0 * 21.0 + (24.0 if it.has("ranged") or it.has("status") else 6.0)
+				c.draw_string(font, Vector2(tx, my), "고유 전리품 · %s만 떨어뜨림" % String(PS.MONSTER_NAMES.get(String(it["monster"]), "몬스터")),
+					HORIZONTAL_ALIGNMENT_LEFT, 372.0, 14, Color(0.5, 0.95, 0.9))
 			if it.has("zone_min"):
 				var zm: int = int(it["zone_min"])
 				var zy: float = ty + 48.0 + 3.0 * 21.0 + (24.0 if it.has("ranged") or it.has("status") else 6.0)
