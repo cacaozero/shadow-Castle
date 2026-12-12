@@ -193,7 +193,7 @@ const ROOMS := {
 		"exits": {"left": "rest0", "right": "boss1"},
 		"doors": {},
 		"chests": [],
-		"secrets": ["leather1_gloves", "leather2_boots"],
+		"secrets": ["knight_shield", "vital_pendant"],
 		"hints": [[3, 12, "K  (Pad Y) : Ranged attack  (arrow / axe / bolt / dagger, uses MP)"], [3, 14, "W + K : Guard aura      S + K : Parry"], [16, 10, "In the air:  S + J = Plunge  (uses ENERGY)"], [28, 12, "The Gatekeeper Knight waits ahead"], [29, 15, "A hidden nook high above...", "double_jump", "Double jump up into the wall above!"]],
 		"intro": [
 			["내레이션", "훈련장 3 - K는 캐릭터별 원거리 공격(아르덴 화살, 보르크 투척 도끼, 리젤 마탄, 이안 단검 / MP 소모), W+K는 방어 결계, S+K는 반격. 공중에서 S+J는 내려찍기(기력 소모)."],
@@ -315,7 +315,7 @@ const ROOMS := {
 		"exits": {"left": "rest1", "right": "hall2"},
 		"doors": {"1": {"to": "loop0a", "at": "1", "dir": "down"}},
 		"chests": ["iron_sword"],
-		"secrets": ["hand_axe", "mail2_gloves"],
+		"secrets": ["hand_axe", "knight_greatsword"],
 		"hints": [[27, 2, "A shadow veil... (Dash)", "dash", "SHIFT : dash through the veil"]],
 		"intro": [
 			["보르크", "거기 멈춰라! …산 사람이로군. 이 성에서 산 사람을 본 건 오랜만이다."],
@@ -795,7 +795,7 @@ const ROOMS := {
 		"exits": {"left": "lib2"},
 		"doors": {"1": {"to": "rest4", "at": "1", "dir": "up"}, "2": {"to": "loop3b", "at": "1", "dir": "down"}},
 		"chests": ["scholar_ring"],
-		"secrets": ["rune_wand", "mp_up"],
+		"secrets": ["rune_wand", "starfall_staff"],
 		"intro": [
 			["리젤", "누구냐! …사람? 아, 반가워라. 난 리젤, 그림자를 연구하다 이곳에 갇힌 마법사야."],
 			["리젤", "왕은 그림자와 계약했어. 그 계약의 원본이 이 도서관 어딘가에 봉인되어 있어. 같이 찾자."],
@@ -838,7 +838,7 @@ const ROOMS := {
 		"exits": {"left": "boss5", "right": "lib1"},
 		"doors": {"1": {"to": "loop3a", "at": "1", "dir": "down"}},
 		"chests": ["vital_pendant"],
-		"secrets": ["mind_ring"],
+		"secrets": ["scholar_ring"],
 		"intro": [],
 		"outro": [],
 		"map": [
@@ -955,7 +955,7 @@ const ROOMS := {
 		"exits": {"right": "pris2"},
 		"doors": {"1": {"to": "rest5", "at": "1", "dir": "up"}, "2": {"to": "loop4a", "at": "1", "dir": "down"}},
 		"chests": ["phoenix_charm"],
-		"secrets": ["war_hammer"],
+		"secrets": ["nightfang"],
 		"intro": [
 			["이안", "어이, 거기! 열쇠 좀 줘 봐. …아니 아니, 도둑 아니야. 아직은."],
 			["이안", "이안이라고 해. 이 성의 보물을 노리고 들어왔다가 갇혔지. 같이 나가자고. 몫은 확실히 챙길 거지만."],
@@ -997,7 +997,7 @@ const ROOMS := {
 		"exits": {"left": "pris1", "right": "boss6"},
 		"doors": {"1": {"to": "loop4b", "at": "1", "dir": "down"}},
 		"chests": ["guardian_plate"],
-		"secrets": ["tower_shield"],
+		"secrets": ["plate4_helmet"],
 		"intro": [],
 		"outro": [],
 		"map": [
@@ -1114,7 +1114,7 @@ const ROOMS := {
 		"exits": {"left": "wall2"},
 		"doors": {"1": {"to": "rest6", "at": "1", "dir": "up"}, "2": {"to": "loop5b", "at": "1", "dir": "down"}},
 		"chests": ["royal_blade"],
-		"secrets": ["shadow_dagger"],
+		"secrets": ["abyssal_saber"],
 		"intro": [
 			["아르덴", "종탑 위… 폭풍이 몰아치고 있어."],
 			["리젤", "저 위에 뭔가 있어. 그림자의 기운이 점점 짙어져."],
@@ -1155,7 +1155,7 @@ const ROOMS := {
 		"exits": {"left": "boss7", "right": "wall1"},
 		"doors": {"1": {"to": "loop5a", "at": "1", "dir": "down"}},
 		"chests": ["lucky_charm"],
-		"secrets": ["ruby_ring", "hp_up"],
+		"secrets": ["blood_moon_ring", "hp_up"],
 		"intro": [],
 		"outro": [],
 		"map": [
@@ -1272,7 +1272,7 @@ const ROOMS := {
 		"exits": {"right": "boss8"},
 		"doors": {"1": {"to": "rest7", "at": "1", "dir": "up"}},
 		"chests": ["dragon_fang"],
-		"secrets": ["arcane_staff", "phoenix_charm"],
+		"secrets": ["judgement_hammer", "titan_cleaver"],
 		"intro": [
 			["리젤", "이 문 너머가 왕좌의 방이야. 계약의 근원이 저 안에 있어."],
 			["보르크", "각오는 됐겠지, 아르덴."],
@@ -1432,7 +1432,7 @@ const ROOMS := {
 		"exits": {"right": "loop1b"},
 		"doors": {"1": {"to": "cata2", "at": "1", "dir": "up"}},
 		"chests": ["vital_pendant"],
-		"secrets": ["leather2_gloves"],
+		"secrets": ["battle_axe"],
 		"intro": [],
 		"outro": [],
 		"map": [
@@ -1508,7 +1508,7 @@ const ROOMS := {
 		"exits": {"right": "loop2b"},
 		"doors": {"1": {"to": "clock1", "at": "2", "dir": "up"}},
 		"chests": ["power_band"],
-		"secrets": ["steel_dagger"],
+		"secrets": ["royal_blade"],
 		"intro": [],
 		"outro": [],
 		"map": [
@@ -1622,7 +1622,7 @@ const ROOMS := {
 		"exits": {"left": "loop3a"},
 		"doors": {"1": {"to": "lib1", "at": "2", "dir": "up"}},
 		"chests": ["arcane_blade"],
-		"secrets": ["silver_wand"],
+		"secrets": ["cloth3_pants"],
 		"intro": [],
 		"outro": [],
 		"map": [
@@ -1660,7 +1660,7 @@ const ROOMS := {
 		"exits": {"right": "loop4b"},
 		"doors": {"1": {"to": "pris1", "at": "2", "dir": "up"}},
 		"chests": ["phoenix_charm"],
-		"secrets": ["plate2_helmet"],
+		"secrets": ["leather4_armor"],
 		"intro": [],
 		"outro": [],
 		"map": [
@@ -1698,7 +1698,7 @@ const ROOMS := {
 		"exits": {"left": "loop4a"},
 		"doors": {"1": {"to": "pris2", "at": "1", "dir": "up"}},
 		"chests": ["knight_armor"],
-		"secrets": ["leather3_boots"],
+		"secrets": ["cloth4_boots"],
 		"intro": [],
 		"outro": [],
 		"map": [
@@ -1736,7 +1736,7 @@ const ROOMS := {
 		"exits": {"right": "loop5b"},
 		"doors": {"1": {"to": "wall2", "at": "1", "dir": "up"}},
 		"chests": ["grave_charm"],
-		"secrets": ["cloth3_helmet"],
+		"secrets": ["abyssal_shield"],
 		"intro": [],
 		"outro": [],
 		"map": [
@@ -1774,7 +1774,7 @@ const ROOMS := {
 		"exits": {"left": "loop5a"},
 		"doors": {"1": {"to": "wall1", "at": "2", "dir": "up"}},
 		"chests": ["royal_blade"],
-		"secrets": ["silver_wand"],
+		"secrets": ["lich_wand"],
 		"intro": [],
 		"outro": [],
 		"map": [
@@ -1936,7 +1936,7 @@ const ROOMS := {
 		"exits": {"left": "aqboss", "right": "aq3"},
 		"doors": {},
 		"chests": ["silver_wand"],
-		"secrets": ["plate1_boots"],
+		"secrets": ["plate2_boots"],
 		"intro": [],
 		"outro": [],
 		"map": [
@@ -1975,7 +1975,7 @@ const ROOMS := {
 		"exits": {"left": "bar2"},
 		"doors": {"1": {"to": "rest5", "at": "2", "dir": "up"}},
 		"chests": ["knight_greatsword"],
-		"secrets": ["hp_up"],
+		"secrets": ["eclipse_earring"],
 		"hints": [[34, 16, "Shieldbearers block attacks from the front. Hit them from above or behind!"]],
 		"intro": [
 			["아르덴", "버려진 병영… 아직도 누군가 이곳을 지키고 있다."],
@@ -2017,7 +2017,7 @@ const ROOMS := {
 		"exits": {"left": "bar3", "right": "bar1"},
 		"doors": {},
 		"chests": ["plate2_helmet"],
-		"secrets": ["shadow_dagger"],
+		"secrets": ["leather4_pants"],
 		"intro": [],
 		"outro": [],
 		"map": [
@@ -2056,7 +2056,7 @@ const ROOMS := {
 		"exits": {"left": "bar4", "right": "bar2"},
 		"doors": {},
 		"chests": ["leather3_armor"],
-		"secrets": ["arcane_staff"],
+		"secrets": ["cloth4_armor"],
 		"intro": [],
 		"outro": [],
 		"map": [
