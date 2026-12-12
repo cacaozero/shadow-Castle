@@ -778,6 +778,47 @@ def crystal_heart():
     return pen.done()
 
 
+# ------------------------------------------------------------------ 구역 한정 상품 (player.gd ITEMS 의 shop_zone)
+def _armor_icon(slot, mat, pal):
+    return ARMOR_FN[slot](mat, pal)
+
+
+SHOP_ITEMS = {
+    # 1 성 입구
+    'gatekeeper_sword': lambda: w_sword(dict(blade=C('b8bcc4'), guard=C('6a2a8a'), grip=C('3a2a4a'), pommel=C('a060d0'), fuller=C('8a8e98'))),
+    'watchman_helm': lambda: _armor_icon('helmet', 'mail', dict(main=C('9aa0aa'), trim=C('6a2a8a'))),
+    'lantern_charm': lambda: earring(dict(kind='drop', col=C('ffb040'), metal=C('8a6a3a'))),
+    # 2 대연회장
+    'feast_knife': lambda: w_dagger(dict(blade=SILVER, guard=GOLD, grip=C('8a1e2a'), pommel=C('e03040'))),
+    'ballroom_robe': lambda: _armor_icon('armor', 'cloth', dict(main=C('8a1e3a'), trim=GOLD, gem=C('ffd0e0'))),
+    'waltz_ring': lambda: ring(dict(band=C('e0c0d0'), gem=C('ff70b0'))),
+    # 3 지하 묘지
+    'grave_shovel': lambda: w_mace(dict(head=C('6a7a6a'), kind='hammer', haft=C('4a3a2a'))),
+    'bone_mail': lambda: _armor_icon('armor', 'mail', dict(main=BONE, trim=C('5a6a4a'), gem=C('60ff90'))),
+    'ghostlight_wand': lambda: w_wand(dict(gem=C('70ffc0'), rod=C('d8d0b8'), cap=C('5a6a5a'), rune=True)),
+    # 4 시계탑
+    'clockwork_axe': lambda: w_axe(dict(blade=C('d0a050'), band=C('8a5a2a'), haft=C('5a4a3a'))),
+    'pendulum_shield': lambda: shield(dict(face=C('b08840'), rim=C('6a4a2a'), boss=True)),
+    'chrono_earring': lambda: earring(dict(kind='drop', col=C('70e0ff'), metal=C('c89040'))),
+    # 5 대도서관
+    'sage_staff': lambda: w_staff(dict(gem=C('60a0ff'), top='arcane', haft=C('5a3a6a'))),
+    'scholar_cowl': lambda: _armor_icon('helmet', 'cloth', dict(main=C('2a3a6a'), trim=C('d8c890'), gem=C('80c0ff'))),
+    'ink_dagger': lambda: w_dagger(dict(blade=C('2a2a3a'), guard=C('6a5a8a'), grip=C('1a1420'), drip=C('4060ff'), pommel=C('4060ff'))),
+    # 6 감옥
+    'jailer_flail': lambda: w_mace(dict(head=C('6a6a72'), kind='star', haft=C('3a3a40'))),
+    'shackle_gauntlets': lambda: _armor_icon('gloves', 'plate', dict(main=C('6a6e78'), trim=C('a06030'))),
+    'iron_maiden_ring': lambda: ring(dict(band=C('5a5e68'), thick=3, stripe=C('a02020'))),
+    # 7 성벽
+    'rampart_greatsword': lambda: w_greatsword(dict(blade=C('d8e4f0'), guard=C('4a6aa0'), grip=C('2a3a5a'), glow=C('a0d0ff'), fuller=C('8aa0c0'), pommel=C('a0d0ff'))),
+    'stormguard_boots': lambda: _armor_icon('boots', 'mail', dict(main=C('8aa0c0'), trim=C('3a5a9a'), gem=C('e0f060'))),
+    'storm_orb': lambda: ring(dict(band=C('4a5a7a'), orb=C('7a90ff'), mark='bolt')),
+    # 8 옥좌로 가는 길
+    'crown_scepter': lambda: w_wand(dict(gem=C('ffd040'), rod=GOLD_D, cap=C('8a1e2a'), rune=True)),
+    'usurper_plate': lambda: _armor_icon('armor', 'plate', dict(main=C('2a2030'), trim=GOLD, gem=C('d02040'))),
+    'kings_signet': lambda: ring(dict(band=GOLD, gem=C('8a20c0'), thick=3)),
+}
+
+
 # ------------------------------------------------------------------ 모두 만들기
 def all_icons():
     out = {}
@@ -800,6 +841,8 @@ def all_icons():
     for k, fn in SUBS.items():
         out['sub_' + k] = fn()
     out['heart'] = crystal_heart()
+    for k, fn in SHOP_ITEMS.items():
+        out[k] = fn()
     return out
 
 

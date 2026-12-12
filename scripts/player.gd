@@ -145,6 +145,40 @@ const ITEMS := {
 	"ruby_earring": {"name": "Ruby Earring", "slot": "earring", "hp": 10, "str": 1, "drop": 3},
 	"grave_charm": {"name": "Grave Charm", "slot": "earring", "hp": 30, "mnd": 2, "lck": 2, "drop": 0},
 	"phoenix_charm": {"name": "Phoenix Charm", "slot": "earring", "hp": 40, "con": 2, "lck": 4, "drop": 0},
+
+	# 구역 한정 상품: 그 구역 휴식처 상인만 판다 (shop_zone = 구역 번호). drop 0 이라 적에게서는 나오지 않는다
+	# 1 성 입구
+	"gatekeeper_sword": {"name": "Gatekeeper's Sword", "slot": "weapon", "wtype": "sword", "atk": 6, "con": 2, "drop": 0, "shop_zone": 1},
+	"watchman_helm": {"name": "Watchman's Helm", "slot": "helmet", "atype": "mail", "def": 2, "hp": 8, "con": 1, "drop": 0, "shop_zone": 1},
+	"lantern_charm": {"name": "Lantern Charm", "slot": "earring", "hp": 10, "mnd": 1, "lck": 3, "drop": 0, "shop_zone": 1},
+	# 2 대연회장
+	"feast_knife": {"name": "Feast Knife", "slot": "weapon", "wtype": "dagger", "atk": 7, "str": 1, "lck": 3, "drop": 0, "shop_zone": 2},
+	"ballroom_robe": {"name": "Ballroom Robe", "slot": "armor", "atype": "cloth", "def": 1, "mp": 12, "int": 3, "mnd": 2, "drop": 0, "shop_zone": 2},
+	"waltz_ring": {"name": "Waltz Ring", "slot": "ring", "mp": 5, "str": 1, "lck": 4, "drop": 0, "shop_zone": 2},
+	# 3 지하 묘지
+	"grave_shovel": {"name": "Grave Shovel", "slot": "weapon", "wtype": "mace", "atk": 10, "str": 1, "con": 2, "drop": 0, "shop_zone": 3, "status": "poison"},
+	"bone_mail": {"name": "Bone Mail", "slot": "armor", "atype": "mail", "def": 5, "hp": 15, "con": 2, "mnd": 1, "drop": 0, "shop_zone": 3},
+	"ghostlight_wand": {"name": "Ghostlight Wand", "slot": "weapon", "wtype": "wand", "mag": 9, "mp": 10, "int": 3, "drop": 0, "shop_zone": 3, "status": "freeze"},
+	# 4 시계탑 (지하 수로도 4구역)
+	"clockwork_axe": {"name": "Clockwork Axe", "slot": "weapon", "wtype": "axe", "atk": 12, "str": 2, "con": 1, "drop": 0, "shop_zone": 4},
+	"pendulum_shield": {"name": "Pendulum Shield", "slot": "shield", "def": 7, "hp": 10, "con": 2, "drop": 0, "shop_zone": 4},
+	"chrono_earring": {"name": "Chrono Earring", "slot": "earring", "mp": 10, "int": 2, "lck": 4, "drop": 0, "shop_zone": 4},
+	# 5 대도서관
+	"sage_staff": {"name": "Sage's Staff", "slot": "weapon", "wtype": "staff", "mag": 15, "mp": 25, "int": 5, "mnd": 2, "drop": 0, "hands": 2, "shop_zone": 5},
+	"scholar_cowl": {"name": "Scholar's Cowl", "slot": "helmet", "atype": "cloth", "def": 2, "mp": 15, "int": 3, "mnd": 3, "drop": 0, "shop_zone": 5},
+	"ink_dagger": {"name": "Ink Dagger", "slot": "weapon", "wtype": "dagger", "atk": 11, "str": 2, "lck": 4, "drop": 0, "shop_zone": 5, "status": "poison"},
+	# 6 감옥 (버려진 병영도 6구역)
+	"jailer_flail": {"name": "Jailer's Flail", "slot": "weapon", "wtype": "mace", "atk": 16, "str": 3, "con": 2, "drop": 0, "shop_zone": 6},
+	"shackle_gauntlets": {"name": "Shackle Gauntlets", "slot": "gloves", "atype": "plate", "def": 5, "hp": 12, "str": 2, "con": 3, "drop": 0, "shop_zone": 6},
+	"iron_maiden_ring": {"name": "Iron Maiden Ring", "slot": "ring", "def": 3, "hp": 15, "con": 4, "drop": 0, "shop_zone": 6},
+	# 7 성벽
+	"rampart_greatsword": {"name": "Rampart Greatsword", "slot": "weapon", "wtype": "greatsword", "atk": 24, "str": 4, "con": 2, "drop": 0, "hands": 2, "shop_zone": 7},
+	"stormguard_boots": {"name": "Stormguard Boots", "slot": "boots", "atype": "mail", "def": 5, "hp": 12, "con": 2, "lck": 3, "drop": 0, "shop_zone": 7},
+	"storm_orb": {"name": "Storm Orb", "slot": "ring", "int": 3, "mnd": 2, "mp": 15, "ranged": "lightning_ball", "drop": 0, "shop_zone": 7},
+	# 8 옥좌로 가는 길
+	"crown_scepter": {"name": "Crown Scepter", "slot": "weapon", "wtype": "wand", "mag": 18, "mp": 15, "int": 5, "mnd": 3, "drop": 0, "shop_zone": 8},
+	"usurper_plate": {"name": "Usurper's Plate", "slot": "armor", "atype": "plate", "def": 11, "hp": 45, "str": 2, "con": 5, "drop": 0, "shop_zone": 8},
+	"kings_signet": {"name": "King's Signet", "slot": "ring", "hp": 15, "mp": 10, "str": 3, "int": 3, "lck": 3, "drop": 0, "shop_zone": 8},
 }
 
 # 장비 칸 (착용 위치). 반지와 귀걸이는 두 칸씩.

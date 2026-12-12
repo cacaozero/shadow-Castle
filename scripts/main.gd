@@ -1260,6 +1260,7 @@ func _shop_near(p) -> bool:
 
 
 # 휴식처 구역이 깊을수록 더 좋은 장비를 판다. 파티가 쓸 수 없는 장비는 늘어놓지 않는다
+# 목록: 소모품(어디서나) -> 이 구역 한정 상품(ITEMS 의 shop_zone, ★) -> 공통 장비
 func _shop_stock() -> Array:
 	var zone: int = int(RoomsData.ROOMS[current_room_id].get("zone", 1))
 	var cap: float = ShopMenu.SCORE_CAP_BASE + ShopMenu.SCORE_CAP_PER_ZONE * float(zone - 1)
@@ -1289,6 +1290,14 @@ func _shop_stock() -> Array:
 		for i in range(mini(take, arr.size())):
 			out.append(String(arr[i]))
 	out.sort_custom(_shop_sort_less)
+	# 이 구역 한정 상품 (다른 휴식처에서는 팔지 않는다)
+	var local: Array = []
+	for k in PlayerScript.ITEMS.keys():
+		var lid: String = String(k)
+		if int(PlayerScript.ITEMS[lid].get("shop_zone", 0)) == zone and PlayerScript.usable_by_any(party, lid):
+			local.append(lid)
+	local.sort_custom(_shop_sort_less)
+	out = local + out
 	# 맨 위에 소모품 ("use:" 로 시작하는 번호. 사면 가방이 아니라 물약 주머니로 들어간다)
 	var uses: Array = []
 	for cid in PlayerScript.POUCH_ORDER:
@@ -3956,6 +3965,10 @@ class ShopMenu extends CanvasLayer:
 		var p: float = 20.0 + s * 8.0 + s * s * 0.5
 		return maxi(int(round(p / 10.0)) * 10, 10)
 
+	# 구역 한정 상품인가 (ITEMS 의 shop_zone)
+	static func is_local(id: String) -> bool:
+		return not id.begins_with("use:") and int(PS.ITEMS[id].get("shop_zone", 0)) > 0
+
 	static func sell_price_of(id: String) -> int:
 		return maxi(int(round(float(price_of(id)) * SELL_RATE / 5.0)) * 5, 5)
 
@@ -4223,7 +4236,10 @@ class ShopMenu extends CanvasLayer:
 					c.draw_rect(Rect2(r.position + Vector2(8, 9), Vector2(12, 12)), PS.rarity_color(id))
 				var usable: bool = PS.can_use(_char(), id) == ""
 				var name_col: Color = Color(0.95, 0.92, 0.85) if usable else Color(0.55, 0.52, 0.5)
-				c.draw_string(font, r.position + Vector2(28, 21), String(PS.ITEMS[id]["name"]), HORIZONTAL_ALIGNMENT_LEFT, 300.0, 16, name_col)
+				var nm: String = String(PS.ITEMS[id]["name"])
+				if is_local(id):
+					nm = "★ " + nm   # 이 구역 한정
+				c.draw_string(font, r.position + Vector2(28, 21), nm, HORIZONTAL_ALIGNMENT_LEFT, 300.0, 16, name_col)
 			var val: int = price_of(id) if _tab == "buy" else sell_price_of(id)
 			var val_col: Color = Color(1.0, 0.85, 0.35)
 			if _tab == "buy" and val > _gold():
@@ -4261,10 +4277,12 @@ class ShopMenu extends CanvasLayer:
 			RS.draw_item_icon(c, id2, Vector2(dx + 316, dy + 66), 3)
 			c.draw_string(font, Vector2(dx + 14, dy + 54), String(it["name"]), HORIZONTAL_ALIGNMENT_LEFT, 330.0, 20, PS.rarity_color(id2))
 			c.draw_string(font, Vector2(dx + 14, dy + 76), _item_kind(id2), HORIZONTAL_ALIGNMENT_LEFT, 330.0, 14, Color(0.75, 0.72, 0.68))
+			if is_local(id2):
+				c.draw_string(font, Vector2(dx + 14, dy + 96), "★ %d구역 휴식처에서만 파는 한정 상품" % int(PS.ITEMS[id2]["shop_zone"]), HORIZONTAL_ALIGNMENT_LEFT, 300.0, 13, Color(1.0, 0.82, 0.4))
 			var why: String = PS.can_use(ch, id2)
 			var gear: Dictionary = PS.gear_of(ch)
 			var key: String = PS.target_key_in(gear, id2)
-			var y: float = dy + 104.0
+			var y: float = dy + (122.0 if is_local(id2) else 104.0)
 			if why != "":
 				c.draw_string(font, Vector2(dx + 14, y), why, HORIZONTAL_ALIGNMENT_LEFT, 330.0, 14, Color(1.0, 0.5, 0.45))
 				y += 24.0
