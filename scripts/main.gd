@@ -1170,8 +1170,8 @@ func _build_room_info() -> void:
 						items.append("%s:U" % id)
 					"V":
 						items.append("%s:V" % id)
-					"b":
-						breaks.append("%s:b%d_%d" % [id, c, r])
+					"b", "x", "O", "R", "Y":
+						breaks.append("%s:b%d_%d" % [id, c, r])   # 숨은 벽 (room.gd SECRET_WALLS)
 					"Z":
 						if not gates.has("dash"):
 							gates.append("dash")
