@@ -609,6 +609,7 @@ func _spawn_enemy(data: Dictionary) -> void:
 func _spawn_boss(pos: Vector2) -> void:
 	var boss = BossScript.new()
 	boss.boss_id = room.boss_id
+	boss.zone = room.zone   # 구역이 깊을수록 기술 피해가 세진다
 	boss.position = pos
 	var extra := float(maxi(_actives().size() - 1, 0))
 	boss.hp_scale = 1.0 + BOSS_HP_PER_EXTRA * extra
@@ -858,7 +859,7 @@ func _on_enemy_killed(pos: Vector2, xp: int) -> void:
 		var party_chars: Array = []
 		for pp in _actives():
 			party_chars.append(pp.char_id)
-		_spawn_pickup("item", PlayerScript.roll_drop(party_chars), pos + Vector2(0, -8), "")
+		_spawn_pickup("item", PlayerScript.roll_drop(party_chars, room.zone if room != null else 1), pos + Vector2(0, -8), "")
 	# 하트와 골드 (경험치가 많은 적일수록 골드가 많다)
 	var r := randf()
 	if r < 0.06:
@@ -1260,6 +1261,7 @@ func _shop_near(p) -> bool:
 
 
 # 휴식처 구역이 깊을수록 더 좋은 장비를 판다. 파티가 쓸 수 없는 장비는 늘어놓지 않는다
+# 목록: 소모품(어디서나) -> 이 구역 한정 상품(ITEMS 의 shop_zone, ★) -> 공통 장비
 func _shop_stock() -> Array:
 	var zone: int = int(RoomsData.ROOMS[current_room_id].get("zone", 1))
 	var cap: float = ShopMenu.SCORE_CAP_BASE + ShopMenu.SCORE_CAP_PER_ZONE * float(zone - 1)
@@ -1272,6 +1274,8 @@ func _shop_stock() -> Array:
 		var id: String = String(k)
 		var it: Dictionary = PlayerScript.ITEMS[id]
 		if int(it.get("drop", 0)) <= 0 or PlayerScript.item_score(id) > cap:
+			continue
+		if it.has("zone_min"):   # 후반 전리품은 적에게서만 얻는다
 			continue
 		if not PlayerScript.usable_by_any(party, id):
 			continue
@@ -1289,6 +1293,14 @@ func _shop_stock() -> Array:
 		for i in range(mini(take, arr.size())):
 			out.append(String(arr[i]))
 	out.sort_custom(_shop_sort_less)
+	# 이 구역 한정 상품 (다른 휴식처에서는 팔지 않는다)
+	var local: Array = []
+	for k in PlayerScript.ITEMS.keys():
+		var lid: String = String(k)
+		if int(PlayerScript.ITEMS[lid].get("shop_zone", 0)) == zone and PlayerScript.usable_by_any(party, lid):
+			local.append(lid)
+	local.sort_custom(_shop_sort_less)
+	out = local + out
 	# 맨 위에 소모품 ("use:" 로 시작하는 번호. 사면 가방이 아니라 물약 주머니로 들어간다)
 	var uses: Array = []
 	for cid in PlayerScript.POUCH_ORDER:
@@ -2496,10 +2508,12 @@ class InvMenu extends CanvasLayer:
 			c.draw_rect(r, edge, false, 2.0)
 		var wid: String = String(gear.get("weapon", ""))
 		if wid != "":
-			_icon(c, Vector2(cx + 70.0, top + 150.0), "weapon", PS.rarity_color(wid), PS.is_two_handed(wid), 30.0, _wt(wid))
+			if not RS.draw_item_icon(c, wid, Vector2(cx + 70.0, top + 150.0), 2):
+				_icon(c, Vector2(cx + 70.0, top + 150.0), "weapon", PS.rarity_color(wid), PS.is_two_handed(wid), 30.0, _wt(wid))
 		var sid: String = String(gear.get("shield", ""))
 		if sid != "":
-			_icon(c, Vector2(cx - 70.0, top + 140.0), "shield", PS.rarity_color(sid), false, 26.0)
+			if not RS.draw_item_icon(c, sid, Vector2(cx - 70.0, top + 140.0), 2):
+				_icon(c, Vector2(cx - 70.0, top + 140.0), "shield", PS.rarity_color(sid), false, 26.0)
 
 		# 장비 칸
 		for i in range(PS.EQUIP_KEYS.size()):
@@ -2567,7 +2581,9 @@ class InvMenu extends CanvasLayer:
 				if not ok_use:
 					icol = Color(0.5, 0.35, 0.35)
 				c.draw_rect(r3, PS.rarity_color(bid) if ok_use else Color(0.45, 0.3, 0.3), false, 2.0)
-				_icon(c, r3.get_center(), String(PS.ITEMS[bid]["slot"]), icol, PS.is_two_handed(bid), 16.0, _wt(bid))
+				# 도트 아이콘 (못 쓰는 장비는 붉게 어둡게). 그림 파일이 없으면 옛 도형
+				if not RS.draw_item_icon(c, bid, r3.get_center(), 2, Color(1, 1, 1) if ok_use else Color(0.6, 0.42, 0.42)):
+					_icon(c, r3.get_center(), String(PS.ITEMS[bid]["slot"]), icol, PS.is_two_handed(bid), 16.0, _wt(bid))
 			else:
 				c.draw_rect(r3, Color(0.2, 0.18, 0.3), false, 1.0)
 			if _zone == "bag" and _bi == i:
@@ -2591,8 +2607,9 @@ class InvMenu extends CanvasLayer:
 				kind += " · " + String(PS.WTYPE_LABELS[it["wtype"]]) + (" · 양손" if PS.is_two_handed(sel) else " · 한손")
 			elif it.has("atype"):
 				kind += " · " + String(PS.ATYPE_LABELS[it["atype"]])
-			_icon(c, Vector2(dbox.end.x - 40.0, dbox.position.y + 40.0), String(it["slot"]), PS.slot_color(String(it["slot"])),
-				PS.is_two_handed(sel), 44.0, _wt(sel))
+			if not RS.draw_item_icon(c, sel, Vector2(dbox.end.x - 40.0, dbox.position.y + 40.0), 3):
+				_icon(c, Vector2(dbox.end.x - 40.0, dbox.position.y + 40.0), String(it["slot"]), PS.slot_color(String(it["slot"])),
+					PS.is_two_handed(sel), 44.0, _wt(sel))
 			c.draw_string(font, Vector2(tx, ty + 22.0), kind, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(1, 1, 1, 0.6))
 			var n := 0
 			for k in ITEM_STATS:
@@ -2611,6 +2628,11 @@ class InvMenu extends CanvasLayer:
 			elif it.has("status"):
 				c.draw_string(font, Vector2(tx, ty + 48.0 + 3.0 * 21.0 + 6.0), "공격 시 가끔 %s" % String(PS.STATUS_LABELS.get(String(it["status"]), "")),
 					HORIZONTAL_ALIGNMENT_LEFT, 372.0, 15, Color(0.6, 1.0, 0.6))
+			if it.has("zone_min"):
+				var zm: int = int(it["zone_min"])
+				var zy: float = ty + 48.0 + 3.0 * 21.0 + (24.0 if it.has("ranged") or it.has("status") else 6.0)
+				c.draw_string(font, Vector2(tx, zy), ("전설 · " if zm >= 8 else "") + "%d구역부터 나오는 후반 전리품" % zm,
+					HORIZONTAL_ALIGNMENT_LEFT, 372.0, 14, PS.rarity_color(sel))
 			var by: float = dbox.end.y - 14.0
 			if usable != "":
 				c.draw_string(font, Vector2(tx, by), usable, HORIZONTAL_ALIGNMENT_LEFT, 372.0, 14, Color(1, 0.5, 0.5))
@@ -2648,7 +2670,8 @@ class InvMenu extends CanvasLayer:
 		c.draw_rect(r, Color(0.09, 0.08, 0.16))
 		if id != "":
 			c.draw_rect(r, PS.rarity_color(id), false, 3.0)
-			_icon(c, r.get_center(), slot, PS.slot_color(slot), PS.is_two_handed(id), 24.0, _wt(id))
+			if not RS.draw_item_icon(c, id, r.get_center(), 2):
+				_icon(c, r.get_center(), slot, PS.slot_color(slot), PS.is_two_handed(id), 24.0, _wt(id))
 		else:
 			c.draw_rect(r, Color(0.35, 0.3, 0.55), false, 2.0)
 			_icon(c, r.get_center(), slot, Color(1, 1, 1, 0.13), false, 22.0)
@@ -2761,6 +2784,7 @@ class InvCanvas extends Control:
 
 	func _init() -> void:
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST   # 도트 아이콘이 번지지 않게
 
 	func _ready() -> void:
 		set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -3757,8 +3781,7 @@ class Pickup extends Node2D:
 			"heart":
 				fx_id = "heart"
 			"big_heart":
-				fx_id = "heart"
-				size_mul = 1.0
+				fx_id = "heart"   # 작은 하트와 같은 크리스탈 하트 (같은 크기, 하트 5개)
 			"gold":
 				fx_id = "coin"
 			"potion":
@@ -3832,7 +3855,8 @@ class Pickup extends Node2D:
 				draw_circle(Vector2(0, bob), 4.5, Color(1.0, 0.88, 0.4))
 			"sub":
 				draw_circle(Vector2(0, bob), 20.0, Color(1.0, 0.85, 0.4, 0.2 + 0.08 * sin(_t * 5.0)))
-				_sub_icon(Vector2(0, bob))
+				if not RoomScript.draw_item_icon(self, "sub_" + id, Vector2(0, bob), 2):
+					_sub_icon(Vector2(0, bob))
 			"ability":
 				draw_circle(Vector2(0, bob), 24.0, Color(1.0, 0.85, 0.3, 0.18))
 				draw_colored_polygon(PackedVector2Array([
@@ -3862,6 +3886,12 @@ class Pickup extends Node2D:
 				draw_rect(Rect2(-14, -12, 28, 7), Color(0.38, 0.24, 0.13))
 				draw_rect(Rect2(-3, -8, 6, 8), Color(0.95, 0.8, 0.3))
 			_:
+				if kind == "item" and RoomScript.item_icon(id) != null:
+					# 떨어진 장비: 등급 색 빛무리 위에 도트 아이콘
+					var rc: Color = PlayerScript.rarity_color(id)
+					draw_circle(Vector2(0, bob), 20.0, Color(rc.r, rc.g, rc.b, 0.16 + 0.06 * sin(_t * 5.0)))
+					RoomScript.draw_item_icon(self, id, Vector2(0, bob), 2)
+					return
 				draw_colored_polygon(PackedVector2Array([
 					Vector2(0, bob - 9), Vector2(8, bob), Vector2(0, bob + 9), Vector2(-8, bob)]), color)
 				draw_circle(Vector2(0, bob), 2.5, Color(1, 1, 1))
@@ -3942,6 +3972,10 @@ class ShopMenu extends CanvasLayer:
 		var s: float = PS.item_score(id)
 		var p: float = 20.0 + s * 8.0 + s * s * 0.5
 		return maxi(int(round(p / 10.0)) * 10, 10)
+
+	# 구역 한정 상품인가 (ITEMS 의 shop_zone)
+	static func is_local(id: String) -> bool:
+		return not id.begins_with("use:") and int(PS.ITEMS[id].get("shop_zone", 0)) > 0
 
 	static func sell_price_of(id: String) -> int:
 		return maxi(int(round(float(price_of(id)) * SELL_RATE / 5.0)) * 5, 5)
@@ -4201,14 +4235,19 @@ class ShopMenu extends CanvasLayer:
 			var is_use: bool = id.begins_with("use:")
 			if is_use:
 				var cu: String = id.substr(4)
-				c.draw_circle(r.position + Vector2(14, 15), 6.0, _use_color(cu))   # 물약 색 동그라미
+				if not RS.draw_item_icon(c, "use_" + cu, r.position + Vector2(14, 15), 1):
+					c.draw_circle(r.position + Vector2(14, 15), 6.0, _use_color(cu))   # 물약 색 동그라미 (그림이 없을 때)
 				var have: String = "  (%d/%d)" % [PS.pouch_count(cu), int(PS.CONSUMABLES[cu]["max"])]
 				c.draw_string(font, r.position + Vector2(28, 21), String(PS.CONSUMABLES[cu]["name"]) + have, HORIZONTAL_ALIGNMENT_LEFT, 300.0, 16, Color(0.95, 0.92, 0.85))
 			else:
-				c.draw_rect(Rect2(r.position + Vector2(8, 9), Vector2(12, 12)), PS.rarity_color(id))
+				if not RS.draw_item_icon(c, id, r.position + Vector2(14, 15), 1):
+					c.draw_rect(Rect2(r.position + Vector2(8, 9), Vector2(12, 12)), PS.rarity_color(id))
 				var usable: bool = PS.can_use(_char(), id) == ""
 				var name_col: Color = Color(0.95, 0.92, 0.85) if usable else Color(0.55, 0.52, 0.5)
-				c.draw_string(font, r.position + Vector2(28, 21), String(PS.ITEMS[id]["name"]), HORIZONTAL_ALIGNMENT_LEFT, 300.0, 16, name_col)
+				var nm: String = String(PS.ITEMS[id]["name"])
+				if is_local(id):
+					nm = "★ " + nm   # 이 구역 한정
+				c.draw_string(font, r.position + Vector2(28, 21), nm, HORIZONTAL_ALIGNMENT_LEFT, 300.0, 16, name_col)
 			var val: int = price_of(id) if _tab == "buy" else sell_price_of(id)
 			var val_col: Color = Color(1.0, 0.85, 0.35)
 			if _tab == "buy" and val > _gold():
@@ -4233,6 +4272,7 @@ class ShopMenu extends CanvasLayer:
 			# 소모품 설명
 			var cu2: String = String(list[_index]).substr(4)
 			var cd: Dictionary = PS.CONSUMABLES[cu2]
+			RS.draw_item_icon(c, "use_" + cu2, Vector2(dx + 316, dy + 66), 3)
 			c.draw_string(font, Vector2(dx + 14, dy + 54), String(cd["name"]), HORIZONTAL_ALIGNMENT_LEFT, 330.0, 20, _use_color(cu2))
 			c.draw_string(font, Vector2(dx + 14, dy + 76), "소모품 (파티 공용 주머니)", HORIZONTAL_ALIGNMENT_LEFT, 330.0, 14, Color(0.75, 0.72, 0.68))
 			c.draw_string(font, Vector2(dx + 14, dy + 108), String(cd["desc"]), HORIZONTAL_ALIGNMENT_LEFT, 330.0, 15, Color(0.9, 0.9, 0.95))
@@ -4242,12 +4282,15 @@ class ShopMenu extends CanvasLayer:
 		elif _index < list.size():
 			var id2: String = String(list[_index])
 			var it: Dictionary = PS.ITEMS[id2]
+			RS.draw_item_icon(c, id2, Vector2(dx + 316, dy + 66), 3)
 			c.draw_string(font, Vector2(dx + 14, dy + 54), String(it["name"]), HORIZONTAL_ALIGNMENT_LEFT, 330.0, 20, PS.rarity_color(id2))
 			c.draw_string(font, Vector2(dx + 14, dy + 76), _item_kind(id2), HORIZONTAL_ALIGNMENT_LEFT, 330.0, 14, Color(0.75, 0.72, 0.68))
+			if is_local(id2):
+				c.draw_string(font, Vector2(dx + 14, dy + 96), "★ %d구역 휴식처에서만 파는 한정 상품" % int(PS.ITEMS[id2]["shop_zone"]), HORIZONTAL_ALIGNMENT_LEFT, 300.0, 13, Color(1.0, 0.82, 0.4))
 			var why: String = PS.can_use(ch, id2)
 			var gear: Dictionary = PS.gear_of(ch)
 			var key: String = PS.target_key_in(gear, id2)
-			var y: float = dy + 104.0
+			var y: float = dy + (122.0 if is_local(id2) else 104.0)
 			if why != "":
 				c.draw_string(font, Vector2(dx + 14, y), why, HORIZONTAL_ALIGNMENT_LEFT, 330.0, 14, Color(1.0, 0.5, 0.45))
 				y += 24.0

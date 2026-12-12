@@ -1985,7 +1985,7 @@ const FX_SHEETS := {
 	"proj_orb": [144, 60, 4, 24, 30, true, 108, 30],  # projectiles/plasma-shot
 	"torch": [72, 120, 10, 60, 30, true, 36, 94],  # fire/torch (부술 수 있는 벽 횃불)
 	"candle": [56, 76, 13, 120, 30, true, 28, 64],  # fire/candle (부술 수 있는 촛대)
-	"heart": [56, 60, 7, 36, 30, true, 28, 52],  # pickups/heart-pickup (하트)
+	"heart": [56, 60, 7, 36, 30, true, 28, 52],  # pickups/crystal-heart (크리스탈 하트 하나, pixelfx 새 효과)
 	"coin": [56, 56, 7, 48, 30, true, 28, 48],  # pickups/coin-spin (골드)
 	"obj_break": [128, 88, 5, 28, 30, false, 64, 72],  # impacts/blunt-hit (흙먼지 색, 장식이 부서질 때)
 	"holy_flame": [80, 124, 12, 90, 30, true, 40, 94],  # fire/spirit-flame (푸른 색, 성수 불길)
@@ -2361,3 +2361,34 @@ static func status_text(st: Dictionary) -> String:
 	for kind in st.keys():
 		parts.append("%s %d" % [String(STATUS_INFO[kind]["label"]), int(ceil(float(st[kind]["time"])))])
 	return "  ".join(parts)
+
+
+# ---------------------------------------------------------------- 아이템 아이콘 (도트)
+# assets/items/<번호>.png (20x20, tools/make_items.py 로 생성). 장비는 ITEMS 번호 그대로,
+# 소모품은 "use_<번호>", 서브웨폰은 "sub_<번호>". 파일이 없으면 null (그리는 쪽이 옛 도형으로 그린다)
+const ITEM_ICON_SIZE := 20.0
+static var _item_icon_cache: Dictionary = {}
+
+
+static func item_icon(id: String) -> Texture2D:
+	if id == "":
+		return null
+	if _item_icon_cache.has(id):
+		return _item_icon_cache[id]
+	var path := "res://assets/items/%s.png" % id
+	var tex: Texture2D = null
+	if ResourceLoader.exists(path):
+		tex = load(path) as Texture2D
+	_item_icon_cache[id] = tex
+	return tex
+
+
+# 아이콘을 ctr 가운데에 정수 배(mul)로 그린다. 그렸으면 true. 그리는 쪽 CanvasItem 은 texture_filter NEAREST 로
+static func draw_item_icon(ci: CanvasItem, id: String, ctr: Vector2, mul: int, tint: Color = Color(1, 1, 1)) -> bool:
+	var tex: Texture2D = item_icon(id)
+	if tex == null:
+		return false
+	var sz: float = ITEM_ICON_SIZE * float(maxi(mul, 1))
+	var pos := Vector2(round(ctr.x - sz * 0.5), round(ctr.y - sz * 0.5))
+	ci.draw_texture_rect(tex, Rect2(pos, Vector2(sz, sz)), false, tint)
+	return true
