@@ -1787,7 +1787,16 @@ func _cast_blink(sp: Dictionary) -> void:
 			q.shape = shape
 			q.collision_mask = 1
 			q.transform = Transform2D(0.0, target)
-			free = space.intersect_shape(q, 1).is_empty()
+			var hits: Array = space.intersect_shape(q, 4)
+			free = hits.is_empty()
+			# 숨은 벽(이안 손잡이·아르덴 과녁·룬·부서지는 벽)은 순간이동으로 넘지 못한다. 그 앞에서 멈춘다
+			var secret: bool = false
+			for h in hits:
+				var col = h.get("collider")
+				if col != null and is_instance_valid(col) and col.has_method("hit_by"):
+					secret = true
+			if secret:
+				break
 		if not free:
 			seen_block = true
 		elif seen_block:
