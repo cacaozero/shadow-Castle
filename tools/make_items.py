@@ -333,6 +333,11 @@ MAT = {
     'mail': [dict(main=C('8a909a'), trim=C('5a4a3a')), dict(main=C('a8b0bc'), trim=C('a07040')), dict(main=C('c4cee0'), trim=GOLD, gem=C('4070e0'))],
     'plate': [dict(main=C('9aa2ae'), trim=C('5a5e68')), dict(main=C('b8c0cc'), trim=C('c8a040')), dict(main=C('9a2a2a'), trim=GOLD, gem=C('ffb020'))],
 }
+# 4단계 (후반 전리품, 6구역부터): 심연 색 - 짙은 바탕에 보랏빛 테두리, 빛나는 보석
+MAT['cloth'].append(dict(main=C('1e1438'), trim=C('9a5aff'), gem=C('e0b0ff')))
+MAT['leather'].append(dict(main=C('3a2a3e'), trim=C('6a2a8a'), gem=C('ff60c0')))
+MAT['mail'].append(dict(main=C('5a6478'), trim=C('2a1a4a'), gem=C('a070ff')))
+MAT['plate'].append(dict(main=C('443c58'), trim=C('8a50d0'), gem=C('c070ff')))
 
 
 def chain(pen, x, y, w, h, base):
@@ -819,6 +824,45 @@ SHOP_ITEMS = {
 }
 
 
+# ------------------------------------------------------------------ 후반 전리품 (player.gd ITEMS 의 zone_min)
+def sparkle(img, col, pts):
+    # 전설 장비: 그림 둘레에 반짝이는 점 몇 개 (빈칸에만)
+    px = img.load()
+    for x, y in pts:
+        if 0 <= x < S and 0 <= y < S and px[x, y][3] == 0:
+            px[x, y] = col
+    return img
+
+
+VOID = C('9a5aff')
+SUN = C('ffd060')
+LATE_ITEMS = {
+    # 7구역부터: 4단계 무기와 방패, 반지
+    'abyssal_saber': lambda: w_sword(dict(blade=C('6a5a8a'), guard=C('2a1a40'), grip=C('1a1020'), glow=VOID, fuller=C('3a2a5a'), pommel=VOID, len=11)),
+    'nightfall_greatsword': lambda: w_greatsword(dict(blade=C('3a3a5a'), guard=C('8a50d0'), grip=C('1a1020'), glow=C('7080ff'), fuller=C('1e1e3a'), pommel=C('7080ff'), len=12)),
+    'executioner_axe': lambda: w_axe(dict(blade=C('5a5260'), double=True, band=C('a02030'), haft=C('2a1a1e'))),
+    'abyssal_flail': lambda: w_mace(dict(head=C('4a3a6a'), kind='star', haft=C('2a2030'))),
+    'nightfang': lambda: w_dagger(dict(blade=C('3a2a4a'), guard=C('8a50d0'), grip=C('1a1020'), drip=C('c060ff'), pommel=VOID)),
+    'void_staff': lambda: w_staff(dict(gem=C('a060ff'), top='crystal', haft=C('2a1e3a'))),
+    'lich_wand': lambda: w_wand(dict(gem=C('80ffe0'), rod=BONE, cap=C('3a4a3a'), rune=True)),
+    'abyssal_shield': lambda: shield(dict(face=C('2a2436'), rim=C('8a50d0'), cross=C('c070ff'))),
+    'blood_moon_ring': lambda: ring(dict(band=C('4a1a22'), gem=C('ff3040'), thick=3)),
+    'abyss_ring': lambda: ring(dict(band=C('2a1e3a'), orb=C('a060ff'))),
+    # 8구역부터: 전설 장비 (금빛 반짝임)
+    'sunbreaker': lambda: sparkle(w_sword(dict(blade=C('fff0c0'), guard=GOLD, grip=C('8a1e1e'), glow=C('ff9030'), fuller=SUN, pommel=C('ff6020'), gem=C('ff6020'), len=11, gw=3)),
+                                  SUN, [(17, 1), (19, 4), (2, 8), (13, 15)]),
+    'titan_cleaver': lambda: sparkle(w_greatsword(dict(blade=C('c8ccd6'), guard=C('a02a20'), grip=C('3a1a1a'), glow=C('ff7030'), fuller=C('ff9030'), pommel=SUN, len=12)),
+                                     SUN, [(18, 1), (1, 7), (14, 16)]),
+    'judgement_hammer': lambda: sparkle(w_mace(dict(head=C('f0e0a8'), kind='hammer', haft=C('6a4a2a'))), SUN, [(19, 1), (6, 3), (18, 11)]),
+    'eclipse_fang': lambda: sparkle(w_dagger(dict(blade=C('1e1a28'), guard=GOLD, grip=C('3a1020'), drip=C('ff9030'), pommel=C('ff6020'))),
+                                    SUN, [(17, 2), (11, 3), (16, 10)]),
+    'starfall_staff': lambda: sparkle(w_staff(dict(gem=C('fff0a0'), top='arcane', haft=C('2a3a6a'))), SUN, [(11, 0), (19, 9), (9, 5)]),
+    'eclipse_aegis': lambda: sparkle(shield(dict(face=C('1e1a28'), rim=GOLD, boss=True, cross=C('ff9030'))), SUN, [(1, 1), (18, 1), (18, 13)]),
+    'eclipse_earring': lambda: sparkle(earring(dict(kind='drop', col=C('ff9030'), metal=GOLD)), SUN, [(4, 4), (16, 6), (15, 16)]),
+    'starlight_earring': lambda: sparkle(earring(dict(kind='drop', col=C('a0e0ff'), metal=C('fff0c0'))), C('ffffff'), [(4, 4), (16, 6), (15, 16)]),
+}
+
+
 # ------------------------------------------------------------------ 모두 만들기
 def all_icons():
     out = {}
@@ -842,6 +886,8 @@ def all_icons():
         out['sub_' + k] = fn()
     out['heart'] = crystal_heart()
     for k, fn in SHOP_ITEMS.items():
+        out[k] = fn()
+    for k, fn in LATE_ITEMS.items():
         out[k] = fn()
     return out
 

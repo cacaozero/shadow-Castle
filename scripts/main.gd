@@ -859,7 +859,7 @@ func _on_enemy_killed(pos: Vector2, xp: int) -> void:
 		var party_chars: Array = []
 		for pp in _actives():
 			party_chars.append(pp.char_id)
-		_spawn_pickup("item", PlayerScript.roll_drop(party_chars), pos + Vector2(0, -8), "")
+		_spawn_pickup("item", PlayerScript.roll_drop(party_chars, room.zone if room != null else 1), pos + Vector2(0, -8), "")
 	# 하트와 골드 (경험치가 많은 적일수록 골드가 많다)
 	var r := randf()
 	if r < 0.06:
@@ -1274,6 +1274,8 @@ func _shop_stock() -> Array:
 		var id: String = String(k)
 		var it: Dictionary = PlayerScript.ITEMS[id]
 		if int(it.get("drop", 0)) <= 0 or PlayerScript.item_score(id) > cap:
+			continue
+		if it.has("zone_min"):   # 후반 전리품은 적에게서만 얻는다
 			continue
 		if not PlayerScript.usable_by_any(party, id):
 			continue
@@ -2626,6 +2628,11 @@ class InvMenu extends CanvasLayer:
 			elif it.has("status"):
 				c.draw_string(font, Vector2(tx, ty + 48.0 + 3.0 * 21.0 + 6.0), "공격 시 가끔 %s" % String(PS.STATUS_LABELS.get(String(it["status"]), "")),
 					HORIZONTAL_ALIGNMENT_LEFT, 372.0, 15, Color(0.6, 1.0, 0.6))
+			if it.has("zone_min"):
+				var zm: int = int(it["zone_min"])
+				var zy: float = ty + 48.0 + 3.0 * 21.0 + (24.0 if it.has("ranged") or it.has("status") else 6.0)
+				c.draw_string(font, Vector2(tx, zy), ("전설 · " if zm >= 8 else "") + "%d구역부터 나오는 후반 전리품" % zm,
+					HORIZONTAL_ALIGNMENT_LEFT, 372.0, 14, PS.rarity_color(sel))
 			var by: float = dbox.end.y - 14.0
 			if usable != "":
 				c.draw_string(font, Vector2(tx, by), usable, HORIZONTAL_ALIGNMENT_LEFT, 372.0, 14, Color(1, 0.5, 0.5))

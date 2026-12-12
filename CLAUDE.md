@@ -37,6 +37,7 @@
 - 능력치: STR/CON/INT/MND/LCK. ATK=STR/2+무기, MAG=INT/2+무기, DEF=CON/2+직업+방어구, MDEF=MND/2, 치명타=min(0.3, LCK*0.004) 피해 x1.5, 드롭 확률=0.15+운*0.005
 - 장비 11칸: helmet, armor, pants, gloves, boots, ear1, ear2, ring1, ring2, weapon, shield. 양손 무기(hands=2)는 방패 칸 차단
 - 아이템 108종+ (`ITEMS`), 방어구는 재질 4 x 부위 5 x 3단계 자동 생성 (`cloth1_helmet`, `plate3_armor` ...)
+- 후반 전리품 (ITEMS 키 `zone_min`): 그 구역부터만 적에게서 떨어지고(`roll_drop(chars, zone)`) 상점에서는 팔지 않음. 6구역 4단계 방어구(`cloth4_*` 등 20), 7구역 4단계 무기 7·방패·반지 2, 8구역 전설 8(주황 등급 `rarity_color`). 아이콘은 make_items.py `MAT` 4단계와 `LATE_ITEMS`
 - 마법 피해(마법탄, 보스 비접지 투사체)는 MDEF 적용
 - 상태 이상(독 poison/화상 burn/빙결 freeze): 규칙 room.gd `STATUS_INFO`와 `status_*` 정적 함수. player/enemy/boss 모두 `apply_status(kind, 시간, 한 번 피해)`, `clear_status(kind)`, `has_status(kind)`, 변수 `statuses`. 적 KINDS·보스 BOSSES·탄의 "status"/"status_time", 무기 ITEMS "status", RANGED "status"/"stun_hit". 플레이어 take_damage 5·6번째 인자로 상태 이상 전달. 이펙트 status_burn/poison/frost (pixelfx overlay)
 - 원거리(K): 아르덴 활, 보르크 투척 도끼, 리젤 마탄, 이안 단검. 오브 반지(lightning/flame/frost_orb) 착용 시 교체
