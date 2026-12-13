@@ -33,7 +33,7 @@ const ITEMS := {
 	"dragon_fang": {"name": "Dragon Fang", "slot": "weapon", "wtype": "sword", "atk": 20, "str": 3, "drop": 0, "status": "burn"},
 	"greatsword": {"name": "Greatsword", "slot": "weapon", "wtype": "greatsword", "atk": 10, "str": 2, "drop": 4, "hands": 2},
 	"knight_greatsword": {"name": "Knight's Greatsword", "slot": "weapon", "wtype": "greatsword", "atk": 15, "str": 3, "drop": 1, "hands": 2},
-	"doom_greatsword": {"name": "Doom Greatsword", "slot": "weapon", "wtype": "greatsword", "atk": 25, "str": 5, "drop": 1, "hands": 2},
+	"doom_greatsword": {"name": "Doom Greatsword", "slot": "weapon", "wtype": "greatsword", "atk": 25, "str": 5, "drop": 1, "hands": 2, "zone_min": 6},
 	"rusty_axe": {"name": "Rusty Axe", "slot": "weapon", "wtype": "axe", "atk": 3, "drop": 0},
 	"hand_axe": {"name": "Hand Axe", "slot": "weapon", "wtype": "axe", "atk": 6, "str": 1, "drop": 5},
 	"battle_axe": {"name": "Battle Axe", "slot": "weapon", "wtype": "axe", "atk": 16, "str": 3, "drop": 2, "hands": 2},
@@ -247,7 +247,7 @@ const ITEMS := {
 	"bulwark_shield": {"name": "Bulwark Shield", "slot": "shield", "def": 10, "hp": 20, "con": 4, "drop": 0, "monster": "shieldbearer"},
 	"batwing_boots": {"name": "Batwing Boots", "slot": "boots", "atype": "leather", "def": 2, "hp": 5, "str": 2, "lck": 4, "drop": 0, "monster": "bat"},
 	"spectral_veil": {"name": "Spectral Veil", "slot": "helmet", "atype": "cloth", "def": 2, "mp": 14, "int": 4, "mnd": 5, "drop": 0, "monster": "specter"},
-	"dread_greatsword": {"name": "Dread Greatsword", "slot": "weapon", "wtype": "greatsword", "atk": 28, "str": 6, "con": 2, "drop": 0, "hands": 2, "monster": "dread_knight", "status": "burn"},
+	"dread_greatsword": {"name": "Dread Greatsword", "slot": "weapon", "wtype": "greatsword", "atk": 24, "str": 5, "con": 2, "drop": 0, "hands": 2, "monster": "dread_knight", "status": "burn"},
 }
 
 # 몬스터 고유 전리품 설명에 쓰는 몬스터 이름 (enemy.gd KINDS 키)
@@ -489,7 +489,7 @@ static func equip_in(gear: Dictionary, id: String, key: String) -> Array:
 
 # 레벨 + 장비로 모든 능력치를 계산한다 (화면 비교에도 쓴다)
 ## 공격력 ATK = 힘/2 + 무기 공격력 / 마법력 MAG = 지능/2 + 무기 마법력
-## 방어력 DEF = 체질/2 + 방어구 방어력 / 마법 방어 MDEF = 정신력/2
+## 방어력 DEF = 체질/2 + 방어구 방어력 / 마법 방어 MDEF = 정신력/2 + 장비 방어력 x ARMOR_MDEF_RATE
 static func stats_for(char_id: String, level: int, gear: Dictionary) -> Dictionary:
 	var kit: Dictionary = CHARS[char_id]
 	var base: Dictionary = kit["stats"]
@@ -511,7 +511,7 @@ static func stats_for(char_id: String, level: int, gear: Dictionary) -> Dictiona
 	out["atk"] = int(floor(float(s["str"]) * 0.5)) + int(tot["atk"])
 	out["mag"] = int(floor(float(s["int"]) * 0.5)) + int(tot["mag"])
 	out["def"] = int(floor(float(s["con"]) * 0.5)) + int(kit.get("def", 0)) + int(tot["def"])
-	out["mdef"] = int(floor(float(s["mnd"]) * 0.5))
+	out["mdef"] = int(floor(float(s["mnd"]) * 0.5)) + int(floor(float(tot["def"]) * ARMOR_MDEF_RATE))
 	out["max_hp"] = int(round(float(BASE_HP + (level - 1) * 12) * float(kit.get("hp", 1.0)))) + int(tot["hp"])
 	out["max_mp"] = int(round(float(BASE_MP + (level - 1) * 4) * float(kit.get("mp", 1.0)))) + int(tot["mp"]) \
 		+ int(floor(float(s["int"]) * 0.5))
@@ -522,6 +522,21 @@ static func stats_for(char_id: String, level: int, gear: Dictionary) -> Dictiona
 	return out
 
 
+# 이 아이템이 적에게서 떨어지기 시작하는 구역 (2026-12-13 밸런스).
+# ITEMS 의 zone_min 이 있으면 그 값, 없으면 드롭 가중치로 단계를 짐작한다: 2(2단계) -> 2구역, 1(3단계) -> 4구역.
+# zone_min 을 적지 않은 아이템은 상점에서 계속 판다 (상점은 ITEMS 의 zone_min 만 본다)
+static func drop_zone_min(id: String) -> int:
+	var it: Dictionary = ITEMS[id]
+	if it.has("zone_min"):
+		return int(it["zone_min"])
+	var w: int = int(it.get("drop", 0))
+	if w == 1:
+		return DROP_TIER3_ZONE
+	if w == 2:
+		return DROP_TIER2_ZONE
+	return 1
+
+
 # 일반 적의 드롭 목록에서 가중치에 따라 하나를 뽑는다.
 # chars: 지금 파티가 쓰는 캐릭터들 - 쓸 수 없는 장비는 덜 나온다.
 # zone: 지금 구역. 후반 전리품(ITEMS 의 zone_min)은 그 구역부터만 나온다
@@ -530,7 +545,7 @@ static func roll_drop(chars: Array = [], zone: int = 1) -> String:
 	var weights := {}
 	for id in ITEMS.keys():
 		var w: float = float(ITEMS[id].get("drop", 0))
-		if zone < int(ITEMS[id].get("zone_min", 0)):
+		if zone < drop_zone_min(String(id)):
 			w = 0.0
 		if w > 0.0 and not chars.is_empty() and not usable_by_any(chars, String(id)):
 			w *= 0.2
@@ -672,7 +687,7 @@ const CHARS := {
 		},
 	},
 	"lisel": {
-		"name": "Lisel", "color": Color(0.72, 0.58, 0.95), "hp": 0.75, "mp": 1.6, "speed": 1.0, "jump": 1.0, "def": 0,
+		"name": "Lisel", "color": Color(0.72, 0.58, 0.95), "hp": 0.85, "mp": 1.6, "speed": 1.0, "jump": 1.0, "def": 0,
 		"ranged": "magic_bolt",
 		"job": "메이지", "weapons": ["staff", "wand"], "armors": ["cloth"], "shield": false, "caster": true,
 		"stats": {"str": 2, "con": 4, "int": 10, "mnd": 8, "lck": 5},
@@ -745,6 +760,10 @@ const CHARS := {
 
 const MAX_LEVEL := 30
 const MIN_DAMAGE_RATE := 0.25   # 방어력이 아무리 높아도 받는 피해의 25%는 들어온다 (2026-12-12 밸런스)
+const DEF_SCALE := 80.0         # 받는 피해 = 피해 x 80 / (80 + 방어력). 방어력 80이면 절반 (2026-12-13 밸런스, 빼기 방식에서 비율 방식으로)
+const ARMOR_MDEF_RATE := 0.34   # 장비 방어력의 약 1/3이 마법 방어에도 더해진다
+const DROP_TIER2_ZONE := 2      # 2단계 장비(드롭 가중치 2)가 적에게서 떨어지기 시작하는 구역
+const DROP_TIER3_ZONE := 4      # 3단계 장비(드롭 가중치 1)가 적에게서 떨어지기 시작하는 구역
 const STAT_LABEL_KO := {"str": "힘", "con": "체질", "int": "지능", "mnd": "정신력", "lck": "행운"}
 const DASH_SPEED := 760.0           # 대시 능력을 얻으면 회피가 대시로 바뀐다 (약 228px)
 const DASH_DURATION := 0.30
@@ -2183,9 +2202,10 @@ func take_damage(amount: int, knock: Vector2, magic: bool = false, status: Strin
 	# 보호막: 받는 피해가 줄어든다
 	if guard_time > 0.0:
 		amount = int(ceil(float(amount) * guard_mult))
-	# 물리 피해는 방어력(체질), 마법 피해는 마법 방어(정신력)만큼 줄어든다 (최소 원래 피해의 MIN_DAMAGE_RATE, 1 이상)
+	# 물리 피해는 방어력, 마법 피해는 마법 방어로 비율만큼 줄어든다: 피해 x DEF_SCALE / (DEF_SCALE + 방어) (최소 원래 피해의 MIN_DAMAGE_RATE, 1 이상)
 	var floor_amount: int = maxi(int(ceil(float(amount) * MIN_DAMAGE_RATE)), 1)
-	var final_amount: int = maxi(amount - (mdef if magic else defense), floor_amount)
+	var armor_val: float = float(maxi(mdef if magic else defense, 0))
+	var final_amount: int = maxi(int(round(float(amount) * DEF_SCALE / (DEF_SCALE + armor_val))), floor_amount)
 	hp = maxi(hp - final_amount, 0)
 	RoomFx.sfx("hurt")   # 효과음
 	if status != "" and hp > 0:

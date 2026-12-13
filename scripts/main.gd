@@ -906,9 +906,13 @@ func _roll_potion() -> String:
 
 
 # 구역이 깊을수록 골드가 많다 (1구역 x1 ... 8구역 약 x5)
+# 골드 양이 구역마다 늘어나는 비율 (2026-12-13 밸런스: 0.6 -> 1.0, 상점 값을 따라가도록)
+const GOLD_PER_ZONE := 1.0
+
+
 func _gold_amount(lo: int, hi: int) -> int:
 	var z: int = room.zone if room != null else 1
-	return int(round(float(randi_range(lo, hi)) * (1.0 + 0.6 * float(z - 1))))
+	return int(round(float(randi_range(lo, hi)) * (1.0 + GOLD_PER_ZONE * float(z - 1))))
 
 
 # 하트 / 큰 하트 / 골드 / 서브웨폰을 튀어 오르게 떨어뜨린다 (바닥에 내려앉고, 서브웨폰 말고는 12초 뒤 사라짐)
@@ -3947,6 +3951,7 @@ class ShopMenu extends CanvasLayer:
 	const SCORE_CAP_BASE := 16.0      # 1구역 휴식처에서 파는 장비의 최고 점수
 	const SCORE_CAP_PER_ZONE := 8.0   # 구역이 하나 깊어질 때마다 늘어나는 점수
 	const SELL_RATE := 0.25           # 되팔 때 받는 값 (사는 값의 비율)
+	const PRICE_CURVE := 0.25         # 값 = 20 + 점수x8 + 점수²x이 값 (2026-12-13 밸런스: 0.5 -> 0.25, 후반 장비가 너무 비쌌음)
 	const ORIGIN := Vector2(126, 54)
 	const PANEL_SIZE := Vector2(900, 540)
 	const ROWS := 11
@@ -3993,7 +3998,7 @@ class ShopMenu extends CanvasLayer:
 		if id.begins_with("use:"):
 			return int(PS.CONSUMABLES[id.substr(4)]["price"])
 		var s: float = PS.item_score(id)
-		var p: float = 20.0 + s * 8.0 + s * s * 0.5
+		var p: float = 20.0 + s * 8.0 + s * s * PRICE_CURVE
 		return maxi(int(round(p / 10.0)) * 10, 10)
 
 	# 구역 한정 상품인가 (ITEMS 의 shop_zone)
