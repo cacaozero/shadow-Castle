@@ -613,6 +613,7 @@ func _spawn_enemy(data: Dictionary) -> void:
 	enemy.hp_scale = 1.0 + ENEMY_HP_PER_EXTRA * extra
 	enemy.killed.connect(_on_enemy_killed)
 	enemy.killed.connect(_on_enemy_unique_drop.bind(String(data["variant"]), bool(data["elite"])))   # 몬스터 고유 전리품
+	enemy.killed.connect(_on_enemy_mat_drop.bind(String(data["variant"]), bool(data["elite"])))   # 대장간 재료
 	room.add_child(enemy)
 
 
@@ -806,6 +807,7 @@ func _on_boss_defeated(pos: Vector2) -> void:
 	_spawn_drop("big_heart", pos + Vector2(0, -20))
 	for i in range(6):
 		_spawn_drop("gold", pos + Vector2(0, -20), _gold_amount(15, 30))
+	_drop_boss_mats(pos)   # 대장간 재료 (그 구역 재료 여러 개)
 	_show_message("%s Defeated!" % cfg["name"])
 
 	await get_tree().create_timer(1.6).timeout
@@ -998,6 +1000,9 @@ func _on_pickup_collected(pk, who) -> void:
 		return
 	if pkind == "potion":
 		_collect_potion(String(pk.id), who, pk.global_position)
+		return
+	if pkind == "mat":
+		_collect_mat(String(pk.id), maxi(int(pk.value), 1), who, pk.global_position)
 		return
 	if pkind == "quest":
 		# 의뢰 물건 (예: 핀의 목걸이). 주우면 기억하고, 은신처에서 보고한다
@@ -1438,6 +1443,7 @@ func _write_save_file() -> bool:
 		"subs": PlayerScript.SUBS.duplicate(),
 		"pouch": PlayerScript.POUCH.duplicate(),
 		"max_ups": PlayerScript.MAX_UPS.duplicate(),
+		"mats": PlayerScript.MATS.duplicate(),   # 대장간 재료
 		"play_time": _play_time,
 	}
 	var f := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
@@ -1484,14 +1490,14 @@ func _read_save_file() -> bool:
 				if not src.has(k):
 					continue
 				var item: String = String(src[k])
-				if item == "" or PlayerScript.ITEMS.has(item):
+				if item == "" or PlayerScript.ensure_item(item):   # 강화품(번호+N)은 여기서 ITEMS 에 넣는다
 					slots[k] = item
 
 	_bag.clear()
 	var bd = d.get("bag", [])
 	if bd is Array:
 		for item in bd:
-			if PlayerScript.ITEMS.has(String(item)) and _bag.size() < BAG_MAX:
+			if PlayerScript.ensure_item(String(item)) and _bag.size() < BAG_MAX:
 				_bag.append(String(item))
 
 	var ud = d.get("unlocked", [])
@@ -1538,6 +1544,12 @@ func _read_save_file() -> bool:
 	var md = d.get("max_ups", {})
 	if md is Dictionary:
 		PlayerScript.MAX_UPS = {"hp": maxi(int(md.get("hp", 0)), 0), "mp": maxi(int(md.get("mp", 0)), 0)}
+	var matd = d.get("mats", {})
+	if matd is Dictionary:
+		PlayerScript.MATS = {}
+		for k in matd.keys():
+			if PlayerScript.MATERIALS.has(String(k)):
+				PlayerScript.MATS[String(k)] = clampi(int(matd[k]), 0, PlayerScript.MAT_MAX)
 
 	_warps.clear()
 	var wd = d.get("warps", [])
@@ -2078,6 +2090,10 @@ func _refresh_status() -> void:
 		call_deferred("_grow_status_panel", 24.0 * float(ql.size() + 1))
 
 	lines.append("Shadow Shards:  %d / %d" % [_shards, SHARD_TOTAL])
+	var ml: String = _mats_status_line()   # 대장간 재료
+	if ml != "":
+		lines.append(ml)
+		call_deferred("_grow_status_panel", 24.0)
 	_status_label.text = "\n".join(lines)
 	_status_panel.size = Vector2(832, 156 + 62 * maxi(count, 1))
 
@@ -3827,7 +3843,7 @@ class EndScreen extends CanvasLayer:
 # ---------------------------------------------------------------- 줍는 물건 (아이템, 능력 오브, 상자, 그림자 조각)
 class Pickup extends Node2D:
 	signal collected(pickup, who)
-	var kind: String = "item"   # item, ability, chest, shard, heart, big_heart, gold, sub, potion, maxup
+	var kind: String = "item"   # item, ability, chest, shard, heart, big_heart, gold, sub, potion, maxup, mat
 	var id: String = ""
 	var key: String = ""
 	var color: Color = Color(1, 1, 1)
@@ -3946,6 +3962,12 @@ class Pickup extends Node2D:
 					draw_colored_polygon(PackedVector2Array([
 						Vector2(0, bob - 12), Vector2(10, bob - 3), Vector2(0, bob + 12), Vector2(-10, bob - 3)]), mc)
 					draw_circle(Vector2(-3, bob - 4), 2.5, Color(1, 1, 1))
+			"mat":
+				# 대장간 재료: 재료 색 빛무리 위에 도트 아이콘 (assets/items/mat_<번호>.png)
+				var mc2: Color = PlayerScript.MATERIALS.get(id, {}).get("color", Color(1, 1, 1))
+				draw_circle(Vector2(0, bob), 16.0, Color(mc2.r, mc2.g, mc2.b, 0.16 + 0.06 * sin(_t * 5.0)))
+				if not RoomScript.draw_item_icon(self, "mat_" + id, Vector2(0, bob), 2):
+					draw_colored_polygon(PackedVector2Array([Vector2(-7, bob + 5), Vector2(0, bob - 7), Vector2(7, bob + 5)]), mc2)
 			"chest":
 				draw_rect(Rect2(-14, -6, 28, 16), Color(0.5, 0.32, 0.18))
 				draw_rect(Rect2(-14, -12, 28, 7), Color(0.38, 0.24, 0.13))
@@ -4475,7 +4497,7 @@ const NPCS := {
 			[["수녀 마르타", "물약은 제가 예배당 우물물로 달인 거예요. 값은… 초를 살 돈만 받을게요."]],
 			[["수녀 마르타", "그림자 조각을 다섯 모두 모으면 왕의 진짜 모습이 드러난다는 이야기가 있어요. 옛 기록이 틀리지 않았다면요."]],
 		]},
-	"godwin": {"name": "대장장이 고드윈", "room": "hall1", "cell": [22, 18], "haven": [18, 18], "shop": "godwin", "quest": "q_forge",
+	"godwin": {"name": "대장장이 고드윈", "room": "hall1", "cell": [22, 18], "haven": [18, 18], "shop": "godwin", "quest": "q_forge", "forge": true,
 		"color": Color(1.0, 0.7, 0.45),
 		"rescue": [
 			["대장장이 고드윈", "으윽… 사람이냐? 해골이 아니고? 하하… 연회장 식탁 밑에서 사흘을 버텼다."],
@@ -4486,6 +4508,8 @@ const NPCS := {
 		"talks": [
 			[["대장장이 고드윈", "성문 기사단의 검은 내가 벼린 거다. 그 녀석들이 그림자에 먹혀 날 쫓아올 줄은 몰랐지만."]],
 			[["대장장이 고드윈", "도끼는 무겁게, 단검은 가볍게. 대검은… 휘두르는 놈 팔이 버텨 주면 그만이다."]],
+			[["대장장이 고드윈", "괴물한테서 쇳조각이며 뼛조각, 용비늘 같은 걸 모아 와. 골드랑 같이 주면 칼을 +5까지 벼려 주지."],
+				["대장장이 고드윈", "롱소드에 강철을 먹이면 더 좋은 검이 되는 법. 바탕 장비와 재료만 있으면 뭐든 두드려 주마."]],
 		]},
 	"finn": {"name": "소년 핀", "room": "cata1", "cell": [20, 18], "haven": [23, 18], "shop": "", "quest": "q_locket",
 		"color": Color(0.75, 1.0, 0.6),
@@ -4611,6 +4635,9 @@ func _make_npc_menu() -> void:
 	_npc_menu = NpcMenu.new()
 	add_child(_npc_menu)
 	_npc_menu.build(_font)
+	_forge_menu = ForgeMenu.new()   # 대장장이 고드윈의 강화·제작 창
+	add_child(_forge_menu)
+	_forge_menu.build(_font)
 	for k in NPCS.keys():
 		_dialogue.speaker_colors[String(NPCS[k]["name"])] = NPCS[k]["color"]
 
@@ -4712,6 +4739,8 @@ func _talk_npc(p, n) -> void:
 			var opts: Array = [["talk", "이야기"]]
 			if String(d.get("shop", "")) != "":
 				opts.append(["trade", "거래"])
+			if bool(d.get("forge", false)):
+				opts.append(["forge", "대장간 (강화 · 제작)"])
 			var qid: String = String(d.get("quest", ""))
 			if qid != "":
 				var st: String = _quest_state(qid)
@@ -4738,6 +4767,9 @@ func _talk_npc(p, n) -> void:
 			elif key == "trade":
 				_open_shop(p, _npc_stock(nid))
 				await _shop_menu.closed
+			elif key == "forge":
+				if _open_forge(p):
+					await _forge_menu.closed
 			elif key == "quest":
 				await _quest_talk(qid)
 			else:
@@ -5182,3 +5214,600 @@ class NpcMenu extends CanvasLayer:
 		visible = false
 		get_tree().paused = false
 		chosen.emit(key)
+
+
+# ---------------------------------------------------------------- 대장간 (대장장이 고드윈: 장비 강화 +1~+5, 재료로 제작)
+# 재료 규칙과 레시피는 player.gd "대장간" 구역 (MATERIALS, MAT_FROM, PLUS_MATS, RECIPES)
+var _forge_menu = null
+
+
+# 적을 쓰러뜨리면 그 몬스터 무리의 재료가 가끔 떨어진다. 정예는 꼭 여러 개
+func _on_enemy_mat_drop(pos: Vector2, _xp: int, variant: String, is_elite: bool) -> void:
+	var mid: String = String(PlayerScript.MAT_FROM.get(variant, ""))
+	if mid == "":
+		return
+	if is_elite:
+		_spawn_drop("mat", pos + Vector2(-8, -8), PlayerScript.MAT_DROP_ELITE, mid)
+		return
+	var best_luck := 0
+	for p in _actives():
+		if not p.is_down:
+			best_luck = maxi(best_luck, p.luck)
+	if randf() < PlayerScript.MAT_DROP_CHANCE + float(best_luck) * 0.002:
+		_spawn_drop("mat", pos + Vector2(-8, -8), 1, mid)
+
+
+# 보스는 그 구역의 재료를 여러 개 남긴다
+func _drop_boss_mats(pos: Vector2) -> void:
+	var z: int = clampi(room.zone if room != null else 1, 1, 8)
+	var mid: String = String(PlayerScript.ZONE_MAT.get(z, "iron_scrap"))
+	for i in range(2):
+		_spawn_drop("mat", pos + Vector2(0, -20), int(PlayerScript.BOSS_MATS / 2.0), mid)
+
+
+func _collect_mat(mid: String, n: int, who, at: Vector2) -> void:
+	if not PlayerScript.MATERIALS.has(mid):
+		return
+	PlayerScript.mat_add(mid, n)
+	RoomScript.fx_spawn_centered(room, "pickup", at + Vector2(0, -14), false, 0.5)
+	RoomScript.sfx("pickup", 0.9, -3.0)
+	_show_message(_tag(who.player_id) + "%s x%d   (가진 개수 %d, 은신처 대장간에서 써요)" % [String(PlayerScript.MATERIALS[mid]["name"]), n, PlayerScript.mat_count(mid)])
+
+
+# 상태창(Tab) 한 줄: 가진 재료
+func _mats_status_line() -> String:
+	var parts := PackedStringArray()
+	for k in PlayerScript.MAT_ORDER:
+		var c: int = PlayerScript.mat_count(String(k))
+		if c > 0:
+			parts.append("%s %d" % [String(PlayerScript.MATERIALS[k]["name"]), c])
+	if parts.is_empty():
+		return ""
+	return "재료:  " + "   ".join(parts)
+
+
+func _open_forge(p) -> bool:
+	if _transitioning or room == null or _forge_menu == null:
+		return false
+	var roster: Array = []
+	for id in ROSTER:
+		if _unlocked.has(id):
+			roster.append(id)
+	RoomScript.sfx("ui_ok")
+	_forge_menu.open(self, roster, String(p.char_id), _bag, BAG_MAX)
+	return true
+
+
+# 장비를 바꾼 캐릭터의 능력치를 다시 계산한다 (ForgeMenu 가 부른다)
+func _forge_refresh(char_id: String) -> void:
+	for a in _actives():
+		if String(a.char_id) == char_id:
+			a.recalc_stats()
+	_refresh_status()
+
+
+# ---------------------------------------------------------------- 대장간 창
+# ◀▶ 강화/제작 탭, ↑↓ 고르기, Enter/A 하기, Q/E 또는 LB/RB 강화 목록의 캐릭터, Esc/B 닫기
+# 강화: 장착한 장비와 가방의 장비를 +1 씩 (최대 +5). 제작: 바탕 장비 1개 + 재료 + 골드 -> 새 장비 (강화 수치는 이어진다)
+class ForgeMenu extends CanvasLayer:
+	const PS := preload("res://scripts/player.gd")
+	const RS := preload("res://scripts/room.gd")
+	const ORIGIN := Vector2(126, 54)
+	const PANEL_SIZE := Vector2(900, 540)
+	const ROWS := 11
+	const ROW_H := 34.0
+	const ENHANCE_GOLD_RATE := [0.25, 0.4, 0.6, 0.85, 1.2]   # +1 ~ +5: 장비 값(상점 값) x 이 비율
+	const ENHANCE_GOLD_MIN := 30
+	const CRAFT_GOLD_RATE := 0.4    # 제작: 새 장비 값 x 이 비율
+	const STAT_NAMES := {"atk": "공격력", "mag": "마법력", "def": "방어력", "hp": "체력", "mp": "마나",
+		"str": "힘", "con": "체질", "int": "지능", "mnd": "정신력", "lck": "행운"}
+	signal closed
+
+	var font: Font
+	var _canvas: Control
+	var _active: bool = false
+	var _opened_at: int = 0
+	var _main = null
+	var _chars: Array = []
+	var _ci: int = 0
+	var _bag: Array = []
+	var _bag_max: int = 48
+	var _tab: String = "enhance"
+	var _index: int = 0
+	var _scroll: int = 0
+	var _rows: Array = []        # 지금 탭의 줄 (사전)
+	var _msg: String = ""
+	var _msg_color: Color = Color(1, 1, 1)
+	var _msg_until: int = 0
+	var _stick_next: int = 0
+
+	func _init() -> void:
+		layer = 30
+		process_mode = Node.PROCESS_MODE_ALWAYS
+		visible = false
+
+	func build(f: Font) -> void:
+		font = f
+		_canvas = InvCanvas.new()
+		_canvas.menu = self
+		add_child(_canvas)
+
+	static func _round10(v: float) -> int:
+		return maxi(int(round(v / 10.0)) * 10, 10)
+
+	# +n 으로 올릴 때 드는 골드
+	static func enhance_gold(id: String, n: int) -> int:
+		var base_price: int = ShopMenu.price_of(PS.base_id(id))
+		return maxi(_round10(float(base_price) * float(ENHANCE_GOLD_RATE[clampi(n, 1, 5) - 1])), ENHANCE_GOLD_MIN)
+
+	static func craft_gold(out_id: String) -> int:
+		return _round10(float(ShopMenu.price_of(out_id)) * CRAFT_GOLD_RATE)
+
+	func open(main, chars: Array, start_char: String, bag: Array, bag_max: int) -> void:
+		_main = main
+		_chars = chars
+		_ci = maxi(chars.find(start_char), 0)
+		_bag = bag
+		_bag_max = bag_max
+		_tab = "enhance"
+		_index = 0
+		_scroll = 0
+		_msg = ""
+		_rebuild()
+		_active = true
+		_opened_at = Time.get_ticks_msec()
+		visible = true
+		get_tree().paused = true
+
+	func _close() -> void:
+		_active = false
+		visible = false
+		get_tree().paused = false
+		closed.emit()
+
+	func _process(_delta: float) -> void:
+		if _active:
+			_canvas.queue_redraw()
+
+	func _char() -> String:
+		return String(_chars[_ci])
+
+	func _gold() -> int:
+		return int(_main.gold) if _main != null else 0
+
+	func _say(text: String, col: Color = Color(1.0, 0.95, 0.7)) -> void:
+		_msg = text
+		_msg_color = col
+		_msg_until = Time.get_ticks_msec() + 2800
+
+	# ---------- 목록 만들기
+	func _rebuild() -> void:
+		_rows = _enhance_rows() if _tab == "enhance" else _craft_rows()
+		_index = clampi(_index, 0, maxi(_rows.size() - 1, 0))
+		_fix_scroll()
+
+	# 강화: 고른 캐릭터가 장착한 장비 -> 가방의 장비
+	func _enhance_rows() -> Array:
+		var out: Array = []
+		var gear: Dictionary = PS.gear_of(_char())
+		for k in PS.EQUIP_KEYS:
+			var id: String = String(gear.get(k, ""))
+			if id != "" and PS.ITEMS.has(id):
+				out.append({"src": "gear", "char": _char(), "key": String(k), "id": id})
+		for i in range(_bag.size()):
+			var bid: String = String(_bag[i])
+			if PS.ITEMS.has(bid):
+				out.append({"src": "bag", "idx": i, "id": bid})
+		return out
+
+	# 제작: 바탕 장비를 가진 것 먼저, 그다음 아직 바탕이 없는 것
+	func _craft_rows() -> Array:
+		var have: Array = []
+		var miss: Array = []
+		for r in PS.recipes():
+			var src: Dictionary = _find_input(String(r["in"]))
+			var row := {"recipe": r, "id": String(r["out"]), "src": src}
+			if src.is_empty():
+				miss.append(row)
+			else:
+				have.append(row)
+		return have + miss
+
+	# 바탕 장비 찾기: 가방 먼저, 그다음 파티의 장착 장비. 강화 수치가 높은 것을 고른다
+	func _find_input(base: String) -> Dictionary:
+		var best := {}
+		var best_plus := -1
+		for i in range(_bag.size()):
+			var id: String = String(_bag[i])
+			if PS.base_id(id) == base and PS.plus_of(id) > best_plus:
+				best_plus = PS.plus_of(id)
+				best = {"src": "bag", "idx": i, "id": id}
+		for c in _chars:
+			var gear: Dictionary = PS.gear_of(String(c))
+			for k in PS.EQUIP_KEYS:
+				var gid: String = String(gear.get(k, ""))
+				if gid != "" and PS.base_id(gid) == base and PS.plus_of(gid) > best_plus:
+					best_plus = PS.plus_of(gid)
+					best = {"src": "gear", "char": String(c), "key": String(k), "id": gid}
+		return best
+
+	# ---------- 입력
+	func _input(event: InputEvent) -> void:
+		if not _active:
+			return
+		if Time.get_ticks_msec() - _opened_at < 250:
+			get_viewport().set_input_as_handled()
+			return
+		var dir := Vector2i.ZERO
+		var ok := false
+		var cancel := false
+		var step := 0
+		if event is InputEventKey and event.pressed:
+			if event.echo and event.keycode not in [KEY_UP, KEY_DOWN, KEY_W, KEY_S]:
+				get_viewport().set_input_as_handled()
+				return
+			match event.keycode:
+				KEY_UP, KEY_W:
+					dir = Vector2i(0, -1)
+				KEY_DOWN, KEY_S:
+					dir = Vector2i(0, 1)
+				KEY_LEFT, KEY_A:
+					dir = Vector2i(-1, 0)
+				KEY_RIGHT, KEY_D:
+					dir = Vector2i(1, 0)
+				KEY_ENTER, KEY_KP_ENTER, KEY_SPACE, KEY_J, KEY_Z:
+					ok = true
+				KEY_ESCAPE, KEY_BACKSPACE, KEY_X, KEY_TAB, KEY_I:
+					cancel = true
+				KEY_Q, KEY_PAGEUP:
+					step = -1
+				KEY_E, KEY_PAGEDOWN:
+					step = 1
+		elif event is InputEventJoypadButton and event.pressed:
+			match event.button_index:
+				JOY_BUTTON_DPAD_UP:
+					dir = Vector2i(0, -1)
+				JOY_BUTTON_DPAD_DOWN:
+					dir = Vector2i(0, 1)
+				JOY_BUTTON_DPAD_LEFT:
+					dir = Vector2i(-1, 0)
+				JOY_BUTTON_DPAD_RIGHT:
+					dir = Vector2i(1, 0)
+				JOY_BUTTON_A:
+					ok = true
+				JOY_BUTTON_B, JOY_BUTTON_BACK, JOY_BUTTON_START:
+					cancel = true
+				JOY_BUTTON_LEFT_SHOULDER:
+					step = -1
+				JOY_BUTTON_RIGHT_SHOULDER:
+					step = 1
+		elif event is InputEventJoypadMotion and absf(event.axis_value) > 0.7 \
+				and (event.axis == JOY_AXIS_LEFT_X or event.axis == JOY_AXIS_LEFT_Y):
+			if Time.get_ticks_msec() >= _stick_next:
+				_stick_next = Time.get_ticks_msec() + 180
+				if event.axis == JOY_AXIS_LEFT_X:
+					dir = Vector2i(1 if event.axis_value > 0.0 else -1, 0)
+				else:
+					dir = Vector2i(0, 1 if event.axis_value > 0.0 else -1)
+		else:
+			if event is InputEventKey or event is InputEventJoypadButton or event is InputEventJoypadMotion:
+				get_viewport().set_input_as_handled()
+			return
+		get_viewport().set_input_as_handled()
+		if cancel:
+			RS.sfx("ui_move")
+			_close()
+		elif step != 0:
+			if _chars.size() > 1 and _tab == "enhance":
+				RS.sfx("ui_move")
+				_ci = (_ci + step + _chars.size()) % _chars.size()
+				_index = 0
+				_scroll = 0
+				_rebuild()
+				_say("강화할 장비: %s  (%s)" % [String(PS.CHARS[_char()]["name"]), String(PS.CHARS[_char()]["job"])])
+		elif dir.x != 0:
+			RS.sfx("ui_move")
+			_tab = "craft" if _tab == "enhance" else "enhance"
+			_index = 0
+			_scroll = 0
+			_rebuild()
+		elif dir.y != 0:
+			var n: int = _rows.size()
+			if n > 0:
+				RS.sfx("ui_move")
+				_index = (_index + dir.y + n) % n
+				_fix_scroll()
+		elif ok and _index < _rows.size():
+			if _tab == "enhance":
+				_enhance(_rows[_index])
+			else:
+				_craft(_rows[_index])
+
+	func _fix_scroll() -> void:
+		if _index < _scroll:
+			_scroll = _index
+		elif _index >= _scroll + ROWS:
+			_scroll = _index - ROWS + 1
+		_scroll = clampi(_scroll, 0, maxi(_rows.size() - ROWS, 0))
+
+	func _deny(text: String) -> void:
+		RS.sfx("ui_move", 0.6)
+		_say(text, Color(1.0, 0.5, 0.45))
+
+	# 망치질: 소리 + 불꽃 (pixelfx impacts/anvil-strike). 메뉴가 게임을 멈춰도 이 창 안에서 재생된다
+	func _strike() -> void:
+		RS.sfx("parry", 0.8, 0.0)
+		RS.sfx("level_up", 1.3, -6.0)
+		var spr: AnimatedSprite2D = RS.fx_make("anvil_strike", false, 0.75)
+		if spr != null:
+			spr.position = Vector2(ORIGIN.x + 836.0, ORIGIN.y + 196.0)
+			_canvas.add_child(spr)
+			spr.play()
+
+	# 장비 하나를 다른 번호로 바꾼다 (가방 칸 또는 장착 칸)
+	func _replace(src: Dictionary, new_id: String) -> void:
+		if String(src["src"]) == "bag":
+			_bag[int(src["idx"])] = new_id
+		else:
+			var gear: Dictionary = PS.gear_of(String(src["char"]))
+			gear[String(src["key"])] = new_id
+			_main._forge_refresh(String(src["char"]))
+
+	func _enhance(row: Dictionary) -> void:
+		var id: String = String(row["id"])
+		var n: int = PS.plus_of(id) + 1
+		if n > PS.PLUS_MAX:
+			_deny("이미 최대(+%d)까지 강화했습니다" % PS.PLUS_MAX)
+			return
+		var cost: Dictionary = PS.PLUS_MATS[n - 1]
+		var g: int = enhance_gold(id, n)
+		if not PS.has_mats(cost):
+			_deny("재료가 모자랍니다:  " + PS.mats_text(cost))
+			return
+		if _gold() < g:
+			_deny("골드가 부족합니다  (%d G 필요)" % g)
+			return
+		var new_id: String = PS.plus_id(PS.base_id(id), n)
+		if not PS.ensure_item(new_id):
+			return
+		PS.take_mats(cost)
+		_main.add_gold(-g)
+		_replace(row, new_id)
+		_strike()
+		_say("강화 성공!  %s" % String(PS.ITEMS[new_id]["name"]), Color(1.0, 0.85, 0.4))
+		_rebuild()
+
+	func _craft(row: Dictionary) -> void:
+		var r: Dictionary = row["recipe"]
+		var src: Dictionary = _find_input(String(r["in"]))
+		if src.is_empty():
+			_deny("바탕 장비가 없습니다:  " + String(PS.ITEMS[String(r["in"])]["name"]))
+			return
+		var cost: Dictionary = r["mats"]
+		var g: int = craft_gold(String(r["out"]))
+		if not PS.has_mats(cost):
+			_deny("재료가 모자랍니다:  " + PS.mats_text(cost))
+			return
+		if _gold() < g:
+			_deny("골드가 부족합니다  (%d G 필요)" % g)
+			return
+		var new_id: String = PS.plus_id(String(r["out"]), PS.plus_of(String(src["id"])))   # 강화 수치는 이어진다
+		if not PS.ensure_item(new_id):
+			return
+		# 장착 중인 한손 무기가 양손 무기로 바뀌는데 방패를 들고 있으면 가방으로 보낸다
+		var to_bag: bool = String(src["src"]) == "gear" and String(src["key"]) == "weapon" and PS.is_two_handed(new_id) \
+			and String(PS.gear_of(String(src["char"])).get("shield", "")) != ""
+		if to_bag and _bag.size() >= _bag_max:
+			_deny("가방이 가득 찼습니다 (방패를 든 채로는 양손 무기를 쥘 수 없어 가방에 넣어야 해요)")
+			return
+		PS.take_mats(cost)
+		_main.add_gold(-g)
+		if to_bag:
+			_replace(src, "")
+			_bag.append(new_id)
+		else:
+			_replace(src, new_id)
+		_strike()
+		var where: String = "  (방패를 들고 있어 가방에 넣었습니다)" if to_bag else ""
+		_say("제작 완료!  %s%s" % [String(PS.ITEMS[new_id]["name"]), where], Color(1.0, 0.85, 0.4))
+		_rebuild()
+
+	# ---------- 그리기
+	func _stat_line(id: String) -> String:
+		var parts := PackedStringArray()
+		for k in STAT_NAMES.keys():
+			var v: int = int(PS.ITEMS[id].get(k, 0))
+			if v != 0:
+				parts.append("%s %d" % [String(STAT_NAMES[k]), v])
+		return "  ".join(parts)
+
+	func _where(src: Dictionary) -> String:
+		if src.is_empty():
+			return "없음"
+		if String(src["src"]) == "bag":
+			return "가방"
+		return "%s 장착" % String(PS.CHARS[String(src["char"])]["name"])
+
+	func paint(c: Control) -> void:
+		var vs: Vector2 = c.get_viewport_rect().size
+		c.draw_rect(Rect2(Vector2.ZERO, vs), Color(0, 0, 0, 0.62))
+		var panel := Rect2(ORIGIN, PANEL_SIZE)
+		c.draw_rect(panel, Color(0.07, 0.04, 0.03, 0.98))
+		c.draw_rect(panel, Color(0.85, 0.45, 0.2), false, 2.0)
+		c.draw_string(font, ORIGIN + Vector2(24, 38), "대장간  -  대장장이 고드윈", HORIZONTAL_ALIGNMENT_LEFT, -1, 24, Color(1.0, 0.7, 0.45))
+		c.draw_string(font, ORIGIN + Vector2(0, 38), "%d G" % _gold(), HORIZONTAL_ALIGNMENT_RIGHT, PANEL_SIZE.x - 28.0, 24, Color(1.0, 0.85, 0.3))
+
+		var tabs := [["enhance", "강화"], ["craft", "제작"]]
+		for i in range(2):
+			var r := Rect2(ORIGIN + Vector2(24 + i * 130, 56), Vector2(120, 34))
+			var on: bool = _tab == String(tabs[i][0])
+			c.draw_rect(r, Color(0.4, 0.18, 0.08) if on else Color(0.14, 0.09, 0.07))
+			c.draw_rect(r, Color(1.0, 0.65, 0.35) if on else Color(0.4, 0.3, 0.22), false, 2.0)
+			c.draw_string(font, r.position + Vector2(0, 24), String(tabs[i][1]), HORIZONTAL_ALIGNMENT_CENTER, r.size.x, 18,
+				Color(1, 0.95, 0.8) if on else Color(0.7, 0.65, 0.6))
+		var sub: String = "◀ ▶ 탭 바꾸기"
+		if _tab == "enhance":
+			var kit: Dictionary = PS.CHARS[_char()]
+			sub = "%s (%s)%s" % [String(kit["name"]), String(kit["job"]), "   ◀ Q / E ▶" if _chars.size() > 1 else ""]
+		c.draw_string(font, ORIGIN + Vector2(300, 80), sub, HORIZONTAL_ALIGNMENT_LEFT, 220.0, 14, Color(1, 1, 1, 0.55))
+
+		# 왼쪽 목록
+		var lx: float = ORIGIN.x + 24.0
+		var ly: float = ORIGIN.y + 104.0
+		var lw: float = 470.0
+		if _rows.is_empty():
+			var empty_text: String = "강화할 장비가 없습니다" if _tab == "enhance" else "만들 수 있는 것이 없습니다"
+			c.draw_string(font, Vector2(lx + 12, ly + 26), empty_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(0.7, 0.7, 0.75))
+		for row_i in range(ROWS):
+			var i: int = _scroll + row_i
+			if i >= _rows.size():
+				break
+			var row: Dictionary = _rows[i]
+			var id: String = String(row["id"])
+			var r := Rect2(Vector2(lx, ly + float(row_i) * ROW_H), Vector2(lw, ROW_H - 4.0))
+			var sel: bool = i == _index
+			c.draw_rect(r, Color(0.32, 0.16, 0.08, 0.95) if sel else Color(0.1, 0.07, 0.06, 0.9))
+			if sel:
+				c.draw_rect(r, Color(1.0, 0.65, 0.35), false, 2.0)
+			if not RS.draw_item_icon(c, id, r.position + Vector2(14, 15), 1):
+				c.draw_rect(Rect2(r.position + Vector2(8, 9), Vector2(12, 12)), PS.rarity_color(id))
+			var nm: String = String(PS.ITEMS[id]["name"])
+			var tail := ""
+			var col: Color = Color(0.95, 0.92, 0.85)
+			if _tab == "enhance":
+				if String(row["src"]) == "gear":
+					nm = "[%s] %s" % [String(PS.EQUIP_LABELS.get(String(row["key"]), "")), nm]
+				var n: int = PS.plus_of(id) + 1
+				if n > PS.PLUS_MAX:
+					tail = "최대"
+					col = Color(1.0, 0.8, 0.4)
+				else:
+					var ok_e: bool = PS.has_mats(PS.PLUS_MATS[n - 1]) and _gold() >= enhance_gold(id, n)
+					tail = "+%d  %d G" % [n, enhance_gold(id, n)]
+					if not ok_e:
+						col = Color(0.6, 0.56, 0.52)
+			else:
+				var rc: Dictionary = row["recipe"]
+				var has_in: bool = not (row["src"] as Dictionary).is_empty()
+				var ok_c: bool = has_in and PS.has_mats(rc["mats"]) and _gold() >= craft_gold(id)
+				tail = "%d G" % craft_gold(id)
+				if not ok_c:
+					col = Color(0.6, 0.56, 0.52) if has_in else Color(0.42, 0.4, 0.4)
+				if ok_c:
+					nm = "● " + nm   # 지금 만들 수 있음
+			c.draw_string(font, r.position + Vector2(28, 21), nm, HORIZONTAL_ALIGNMENT_LEFT, 330.0, 16, col)
+			c.draw_string(font, r.position + Vector2(0, 21), tail, HORIZONTAL_ALIGNMENT_RIGHT, lw - 12.0, 15, Color(1.0, 0.85, 0.35))
+		if _scroll > 0:
+			c.draw_string(font, Vector2(lx + lw * 0.5 - 6.0, ly - 4.0), "▲", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(1, 1, 1, 0.6))
+		if _scroll + ROWS < _rows.size():
+			c.draw_string(font, Vector2(lx + lw * 0.5 - 6.0, ly + float(ROWS) * ROW_H + 10.0), "▼", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(1, 1, 1, 0.6))
+
+		# 오른쪽: 고른 것의 설명, 비용
+		var dx: float = ORIGIN.x + 520.0
+		var dy: float = ORIGIN.y + 104.0
+		c.draw_rect(Rect2(Vector2(dx, dy), Vector2(356, 300)), Color(0.09, 0.06, 0.05, 0.9))
+		if _index < _rows.size():
+			if _tab == "enhance":
+				_paint_enhance(c, _rows[_index], dx, dy)
+			else:
+				_paint_craft(c, _rows[_index], dx, dy)
+
+		# 가진 재료 (아래)
+		var my: float = dy + 310.0
+		c.draw_string(font, Vector2(dx + 4, my + 14), "가진 재료", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(1.0, 0.75, 0.5))
+		for i in range(PS.MAT_ORDER.size()):
+			var mk: String = String(PS.MAT_ORDER[i])
+			var px: float = dx + 4.0 + float(i % 4) * 89.0
+			var py: float = my + 30.0 + float(int(i / 4.0)) * 28.0
+			if not RS.draw_item_icon(c, "mat_" + mk, Vector2(px + 10, py + 6), 1):
+				c.draw_circle(Vector2(px + 10, py + 6), 6.0, PS.MATERIALS[mk]["color"])
+			var cnt: int = PS.mat_count(mk)
+			c.draw_string(font, Vector2(px + 22, py + 11), "%s %d" % [String(PS.MATERIALS[mk]["name"]), cnt], HORIZONTAL_ALIGNMENT_LEFT, 66.0, 12,
+				Color(0.92, 0.9, 0.85) if cnt > 0 else Color(0.5, 0.48, 0.46))
+
+		c.draw_string(font, ORIGIN + Vector2(24, PANEL_SIZE.y - 46.0), "가방  %d / %d" % [_bag.size(), _bag_max], HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(0.75, 0.75, 0.8))
+		if _msg != "" and Time.get_ticks_msec() < _msg_until:
+			c.draw_string(font, ORIGIN + Vector2(0, PANEL_SIZE.y - 46.0), _msg, HORIZONTAL_ALIGNMENT_CENTER, PANEL_SIZE.x, 16, _msg_color)
+		var hint: String = "↑↓ 고르기   ◀▶ 강화/제작   Enter / A  %s   Esc / B 닫기" % ("강화" if _tab == "enhance" else "제작")
+		c.draw_string(font, ORIGIN + Vector2(0, PANEL_SIZE.y - 18.0), hint, HORIZONTAL_ALIGNMENT_CENTER, PANEL_SIZE.x, 14, Color(1, 1, 1, 0.5))
+
+	# 재료/골드 비용을 줄마다 (모자라면 붉게)
+	func _paint_cost(c: Control, cost: Dictionary, gold_need: int, x: float, y: float) -> float:
+		for k in PS.MAT_ORDER:
+			if not cost.has(k):
+				continue
+			var need: int = int(cost[k])
+			var have: int = PS.mat_count(String(k))
+			RS.draw_item_icon(c, "mat_" + String(k), Vector2(x + 10, y - 5), 1)
+			c.draw_string(font, Vector2(x + 24, y), "%s  %d / %d" % [String(PS.MATERIALS[k]["name"]), have, need], HORIZONTAL_ALIGNMENT_LEFT, 300.0, 15,
+				Color(0.6, 1.0, 0.6) if have >= need else Color(1.0, 0.5, 0.45))
+			y += 22.0
+		c.draw_string(font, Vector2(x + 24, y), "골드  %d G" % gold_need, HORIZONTAL_ALIGNMENT_LEFT, 300.0, 15,
+			Color(1.0, 0.85, 0.35) if _gold() >= gold_need else Color(1.0, 0.5, 0.45))
+		return y + 22.0
+
+	func _paint_enhance(c: Control, row: Dictionary, dx: float, dy: float) -> void:
+		var id: String = String(row["id"])
+		RS.draw_item_icon(c, id, Vector2(dx + 316, dy + 66), 3)
+		c.draw_string(font, Vector2(dx + 14, dy + 34), String(PS.ITEMS[id]["name"]), HORIZONTAL_ALIGNMENT_LEFT, 280.0, 20, PS.rarity_color(id))
+		var where: String = "가방" if String(row["src"]) == "bag" else "%s 장착 중" % String(PS.CHARS[String(row["char"])]["name"])
+		c.draw_string(font, Vector2(dx + 14, dy + 56), where, HORIZONTAL_ALIGNMENT_LEFT, 280.0, 14, Color(0.75, 0.72, 0.68))
+		var n: int = PS.plus_of(id) + 1
+		if n > PS.PLUS_MAX:
+			c.draw_string(font, Vector2(dx + 14, dy + 100), "최대(+%d)까지 강화한 장비입니다" % PS.PLUS_MAX, HORIZONTAL_ALIGNMENT_LEFT, 330.0, 15, Color(1.0, 0.8, 0.4))
+			return
+		var next_id: String = PS.plus_id(PS.base_id(id), n)
+		PS.ensure_item(next_id)
+		var y: float = dy + 100.0
+		c.draw_string(font, Vector2(dx + 14, y - 10.0), "+%d 로 강화하면" % n, HORIZONTAL_ALIGNMENT_LEFT, 300.0, 15, Color(1.0, 0.75, 0.5))
+		y += 14.0
+		for k in STAT_NAMES.keys():
+			var a: int = int(PS.ITEMS[next_id].get(k, 0))
+			var b: int = int(PS.ITEMS[id].get(k, 0))
+			if a == b:
+				continue
+			c.draw_string(font, Vector2(dx + 14, y), "%s   %d  →  %d   (+%d)" % [String(STAT_NAMES[k]), b, a, a - b], HORIZONTAL_ALIGNMENT_LEFT, 330.0, 15, Color(0.5, 1.0, 0.55))
+			y += 21.0
+		y += 8.0
+		c.draw_string(font, Vector2(dx + 14, y), "필요한 것", HORIZONTAL_ALIGNMENT_LEFT, 300.0, 14, Color(1.0, 0.75, 0.5))
+		_paint_cost(c, PS.PLUS_MATS[n - 1], enhance_gold(id, n), dx + 14.0, y + 22.0)
+
+	func _paint_craft(c: Control, row: Dictionary, dx: float, dy: float) -> void:
+		var id: String = String(row["id"])
+		var r: Dictionary = row["recipe"]
+		var src: Dictionary = row["src"]
+		RS.draw_item_icon(c, id, Vector2(dx + 316, dy + 66), 3)
+		c.draw_string(font, Vector2(dx + 14, dy + 34), String(PS.ITEMS[id]["name"]), HORIZONTAL_ALIGNMENT_LEFT, 280.0, 20, PS.rarity_color(id))
+		c.draw_string(font, Vector2(dx + 14, dy + 56), _kind(id), HORIZONTAL_ALIGNMENT_LEFT, 280.0, 14, Color(0.75, 0.72, 0.68))
+		c.draw_string(font, Vector2(dx + 14, dy + 80), _stat_line(id), HORIZONTAL_ALIGNMENT_LEFT, 280.0, 13, Color(0.85, 0.9, 1.0))
+		var it: Dictionary = PS.ITEMS[id]
+		var y: float = dy + 102.0
+		if it.has("ranged"):
+			c.draw_string(font, Vector2(dx + 14, y), "원거리 공격(K)이 바뀝니다", HORIZONTAL_ALIGNMENT_LEFT, 330.0, 13, Color(0.8, 0.7, 1.0))
+			y += 18.0
+		elif it.has("status"):
+			c.draw_string(font, Vector2(dx + 14, y), "공격 시 가끔 %s" % String(PS.STATUS_LABELS.get(String(it["status"]), "")), HORIZONTAL_ALIGNMENT_LEFT, 330.0, 13, Color(0.6, 1.0, 0.6))
+			y += 18.0
+		y += 10.0
+		c.draw_string(font, Vector2(dx + 14, y), "필요한 것", HORIZONTAL_ALIGNMENT_LEFT, 300.0, 14, Color(1.0, 0.75, 0.5))
+		y += 24.0
+		var in_name: String = String(PS.ITEMS[String(r["in"])]["name"])
+		RS.draw_item_icon(c, String(r["in"]), Vector2(dx + 24, y - 5), 1)
+		var have_in: bool = not src.is_empty()
+		var in_text: String = "%s  (%s)" % [in_name, _where(src)]
+		if have_in and PS.plus_of(String(src["id"])) > 0:
+			in_text = "%s +%d  (%s, 강화 이어짐)" % [in_name, PS.plus_of(String(src["id"])), _where(src)]
+		c.draw_string(font, Vector2(dx + 38, y), in_text, HORIZONTAL_ALIGNMENT_LEFT, 310.0, 15, Color(0.6, 1.0, 0.6) if have_in else Color(1.0, 0.5, 0.45))
+		y += 22.0
+		_paint_cost(c, r["mats"], craft_gold(id), dx + 14.0, y)
+
+	func _kind(id: String) -> String:
+		var it: Dictionary = PS.ITEMS[id]
+		var s: String = String(PS.SLOT_LABELS.get(String(it["slot"]), String(it["slot"])))
+		if it.has("wtype"):
+			s += " / " + String(PS.WTYPE_LABELS.get(String(it["wtype"]), ""))
+		elif it.has("atype"):
+			s += " / " + String(PS.ATYPE_LABELS.get(String(it["atype"]), ""))
+		if PS.is_two_handed(id):
+			s += " (양손)"
+		return s

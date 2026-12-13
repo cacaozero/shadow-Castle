@@ -2147,6 +2147,7 @@ const FX_SHEETS := {
 	"title_torch": [72, 120, 9, 40, 20, true, 36, 94],  # fire/torch (타이틀 횃불)
 	"end_firework": [240, 248, 9, 73, 20, false, 120, 100],  # explosions/firework-burst (엔딩 불꽃놀이)
 	"wall_crumble": [224, 112, 7, 51, 30, false, 68, 90],  # ice/ice-shatter (돌 색, 부서지는 순간부터)
+	"anvil_strike": [264, 136, 5, 43, 30, false, 132, 104],  # impacts/anvil-strike (새 효과, 대장간 강화·제작. 원본 tools/pixelfx/impacts/)
 	"status_burn": [48, 56, 6, 29, 24, true, 24, 50],  # status/burn-overlay (화상: 몸에 붙는 불꽃)
 	"status_poison": [48, 56, 7, 38, 24, true, 24, 50],  # status/poison-overlay (독: 초록 거품)
 	"status_frost": [48, 56, 8, 48, 24, true, 24, 50],  # status/frost-overlay (빙결: 얼음 결정과 눈)
@@ -2529,7 +2530,7 @@ static func item_icon(id: String) -> Texture2D:
 		return null
 	if _item_icon_cache.has(id):
 		return _item_icon_cache[id]
-	var path := "res://assets/items/%s.png" % id
+	var path := "res://assets/items/%s.png" % id.get_slice("+", 0)   # 대장간 강화품(번호+N)은 원래 장비 그림
 	var tex: Texture2D = null
 	if ResourceLoader.exists(path):
 		tex = load(path) as Texture2D

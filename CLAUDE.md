@@ -84,6 +84,14 @@
 - fetch 의뢰 물건은 Pickup kind "quest"(키 "quest:<item>", `_collected`). 처치 의뢰는 `_on_enemy_killed` → `_quest_on_kill`(구역 zone, 0이면 어디서나)
 - 세이브 키 "npc": {rescued, quests, quest_prog}
 
+## 대장간 (대장장이 고드윈: 강화 · 제작, 2026-12-13)
+- 규칙은 player.gd "대장간" 구역, 창은 main.gd 끝 `ForgeMenu` 내부 클래스. 은신처에서 고드윈(NPCS `"forge": true`)에게 E → "대장간 (강화 · 제작)"
+- 재료 7종 `MATERIALS`/`MAT_ORDER`: 쇳조각(1~2구역)·뼛조각(3, 박쥐)·톱니 태엽(4)·마력 가루(5, 원령)·강철(6·병영)·용비늘(7)·그림자 정수(8). 파티 공용 `PlayerScript.MATS`(최대 99, 세이브 키 "mats", `reset_pouch`가 비움). 몬스터 → 재료 `MAT_FROM`(새 몬스터를 KINDS에 넣으면 여기도), 일반 25%(+행운x0.002) 1개, 정예 2개, 보스 그 구역 재료(`ZONE_MAT`) 4개. 바닥 드롭 Pickup kind "mat"(value = 개수), 아이콘 `assets/items/mat_<번호>.png`(make_items.py `MATERIAL_ITEMS`). Tab 상태창에 재료 한 줄
+- 강화 +1~+5(`PLUS_MAX`): 단계마다 모든 능력치 +10%(주 능력치 atk/mag/def 또는 가장 큰 값은 최소 +1). 재료 `PLUS_MATS`(+1 쇳조각 … +5 용비늘·그림자 정수), 골드 `ForgeMenu.enhance_gold` = 원래 장비 값 x 0.25/0.4/0.6/0.85/1.2. 실패 없음
+- 강화품 번호는 `원래번호+N`(예 `iron_sword+3`). **ITEMS는 `static var`** 로 바뀌었고 강화품은 `PlayerScript.ensure_item(id)`가 그때 넣는다(세이브 불러올 때 장비·가방도 이걸로 확인). `base_id`/`plus_of`/`plus_id`. 강화품은 drop 0, shop_zone·monster 키 없음. 아이콘은 room.gd `item_icon`이 `+` 앞 번호로 찾음. ITEMS를 훑는 새 코드(수집률 등)는 `"plus"` 키가 있는 항목을 빼고 셀 것
+- 제작 `RECIPES`(바탕 장비 1개 + 재료 → 새 장비, 43줄) + 방어구 단계 올리기 자동 60줄(`ARMOR_STEP_MATS`, 1→2→3→4단계). 골드 `ForgeMenu.craft_gold` = 새 장비 값 x 0.4. 바탕은 가방 → 파티 장착 순으로 강화가 가장 높은 것, 강화 수치는 새 장비로 이어짐. 장착 중 한손 → 양손 무기가 되는데 방패를 들고 있으면 가방으로. 몬스터 고유 장비로 7·8구역 장비 만들기(흑기사 대검 → 타이탄 클리버 등)
+- 이펙트 `anvil_strike`(pixelfx 새 효과 impacts/anvil-strike, 원본 `tools/pixelfx/impacts/anvil-strike.js`), 창 안에서 재생(게임이 멈춰도 CanvasLayer가 ALWAYS)
+
 ## 조작
 - P1: A/D 이동, Space 점프, J 공격, K 원거리(MP), L 서브웨폰(하트), R 물약 마시기, F 물약 고르기, Shift 회피, E 상호작용, Q 전환, W/S, I 인벤토리
 - P2: 방향키, Ctrl, `.`, `,`, `;` 서브웨폰, `'` 물약, `\` 물약 고르기, `/`, Enter, `]`, `[` 인벤토리

@@ -23,7 +23,8 @@ const RoomFx := preload("res://scripts/room.gd")   # pixelfx 이펙트 재생 (f
 ## 능력치: atk 물리 공격력, mag 마법 공격력, def 방어력, hp/mp 최대치,
 ##   str 힘(공격력), con 체질(방어력), int 지능(마법 공격력/MP), mnd 정신력(마법 방어력), lck 행운(드롭/치명타)
 ## hands: 2 이면 양손 무기 (방패 칸 사용 불가). drop: 일반 적의 드롭 가중치 (0이면 상자/보스 전용). 0인 능력치는 적지 않는다.
-const ITEMS := {
+# static var: 대장간 강화품("번호+N")을 게임 중에 넣는다 (ensure_item). 그 밖에는 const 처럼 쓴다
+static var ITEMS: Dictionary = {
 	"wanderer_sword": {"name": "Wanderer's Sword", "slot": "weapon", "wtype": "sword", "atk": 2, "drop": 0},
 	"iron_sword": {"name": "Iron Sword", "slot": "weapon", "wtype": "sword", "atk": 5, "drop": 6},
 	"knight_blade": {"name": "Knight's Blade", "slot": "weapon", "wtype": "sword", "atk": 9, "drop": 0},
@@ -356,6 +357,7 @@ static var MAX_UPS: Dictionary = {"hp": 0, "mp": 0}   # 지금까지 먹은 개�
 static func reset_pouch() -> void:
 	POUCH = POUCH_START.duplicate()
 	MAX_UPS = {"hp": 0, "mp": 0}
+	MATS = {}
 
 
 static func pouch_count(id: String) -> int:
@@ -376,6 +378,212 @@ static func pouch_add(id: String, n: int = 1) -> bool:
 static func max_up_bonus(stat: String) -> int:
 	var per: int = int(MAX_UP["hp_up"]["amount"]) if stat == "hp" else int(MAX_UP["mp_up"]["amount"])
 	return int(MAX_UPS.get(stat, 0)) * per
+
+
+# ---------------------------------------------------------------- 대장간: 몬스터 재료, 강화(+1~+5), 제작
+# 은신처의 대장장이 고드윈(main.gd NPCS "godwin", 구출 뒤)이 ForgeMenu 를 연다.
+# 재료: 적을 쓰러뜨리면 그 몬스터 무리의 재료가 가끔 떨어진다 (MAT_FROM). 파티 공용 주머니 MATS (세이브 키 "mats")
+# 아이콘: assets/items/mat_<번호>.png (tools/make_items.py MATERIAL_ITEMS)
+const MATERIALS := {
+	"iron_scrap": {"name": "쇳조각", "zone": 1, "color": Color(0.72, 0.74, 0.78), "desc": "성문 병사와 도적이 지닌 쇠붙이. 1~2구역"},
+	"bone_shard": {"name": "뼛조각", "zone": 3, "color": Color(0.9, 0.86, 0.74), "desc": "언데드와 박쥐에게서 나온 단단한 뼈. 3구역·지하 수로"},
+	"cog_spring": {"name": "톱니 태엽", "zone": 4, "color": Color(0.85, 0.65, 0.3), "desc": "시계탑 자동인형의 태엽. 4구역"},
+	"arcane_dust": {"name": "마력 가루", "zone": 5, "color": Color(0.7, 0.5, 1.0), "desc": "마법사와 원령이 남긴 빛나는 가루. 5구역·지하 수로"},
+	"steel": {"name": "강철", "zone": 6, "color": Color(0.6, 0.72, 0.85), "desc": "간수와 흑기사의 갑옷을 녹인 강철. 6구역·병영"},
+	"dragon_scale": {"name": "용비늘", "zone": 7, "color": Color(0.95, 0.4, 0.25), "desc": "용의 둥지 괴물의 뜨거운 비늘. 7구역"},
+	"shadow_essence": {"name": "그림자 정수", "zone": 8, "color": Color(0.55, 0.35, 0.9), "desc": "그림자 유령의 정수. 8구역"},
+}
+const MAT_ORDER := ["iron_scrap", "bone_shard", "cog_spring", "arcane_dust", "steel", "dragon_scale", "shadow_essence"]
+# 몬스터 종류(enemy.gd KINDS) -> 떨어뜨리는 재료. 새 몬스터를 KINDS 에 넣으면 여기에도 추가
+const MAT_FROM := {"grunt": "iron_scrap", "archer": "iron_scrap", "soldier": "iron_scrap", "thief": "iron_scrap", "knifer": "iron_scrap",
+	"skeleton": "bone_shard", "ghoul": "bone_shard", "bonethrower": "bone_shard", "bat": "bone_shard",
+	"automaton": "cog_spring", "sentinel": "cog_spring", "turret": "cog_spring",
+	"spellblade": "arcane_dust", "acolyte": "arcane_dust", "mage": "arcane_dust", "specter": "arcane_dust",
+	"guard": "steel", "prisoner": "steel", "crossbow": "steel", "shieldbearer": "steel", "dread_knight": "steel",
+	"gargoyle": "dragon_scale", "imp": "dragon_scale", "firedrake": "dragon_scale",
+	"shade": "shadow_essence"}
+# 보스를 쓰러뜨리면 그 구역 재료를 BOSS_MATS 개 (구역 -> 재료)
+const ZONE_MAT := {1: "iron_scrap", 2: "iron_scrap", 3: "bone_shard", 4: "cog_spring", 5: "arcane_dust", 6: "steel", 7: "dragon_scale", 8: "shadow_essence"}
+const MAT_DROP_CHANCE := 0.25    # 일반 적 (행운 1당 +0.002)
+const MAT_DROP_ELITE := 2        # 정예는 꼭 2개
+const BOSS_MATS := 4
+const MAT_MAX := 99
+static var MATS: Dictionary = {}   # 재료 번호 -> 개수 (새 게임 때 reset_pouch 가 비운다)
+
+# 강화: +1 ~ +5. 한 단계마다 장비의 모든 능력치 +10% (주 능력치는 최소 +1)
+# 강화한 장비의 번호는 "원래번호+N" (예: iron_sword+3). ITEMS 에는 ensure_item 이 그때그때 넣는다
+const PLUS_MAX := 5
+const PLUS_RATE := 0.1
+const PLUS_STATS := ["atk", "mag", "def", "hp", "mp", "str", "con", "int", "mnd", "lck"]
+# +N 으로 올릴 때 드는 재료 (골드는 main.gd ForgeMenu.enhance_gold: 장비 값 x ENHANCE_GOLD_RATE)
+const PLUS_MATS := [
+	{"iron_scrap": 3},
+	{"iron_scrap": 2, "bone_shard": 3},
+	{"cog_spring": 3, "arcane_dust": 2},
+	{"steel": 4, "arcane_dust": 2},
+	{"dragon_scale": 3, "shadow_essence": 2},
+]
+
+# 제작: 바탕 장비 1개 + 재료 + 골드 -> 새 장비. 바탕 장비의 강화 수치는 새 장비로 이어진다
+# 골드는 main.gd ForgeMenu.craft_gold (새 장비 값 x CRAFT_GOLD_RATE). 방어구 단계 올리기는 recipes() 가 자동으로 만든다
+const RECIPES := [
+	# 검
+	{"out": "knight_blade", "in": "iron_sword", "mats": {"iron_scrap": 5}},
+	{"out": "silver_sword", "in": "knight_blade", "mats": {"bone_shard": 4, "cog_spring": 2}},
+	{"out": "arcane_blade", "in": "silver_sword", "mats": {"arcane_dust": 5}},
+	{"out": "royal_blade", "in": "silver_sword", "mats": {"steel": 5, "cog_spring": 2}},
+	{"out": "dragon_fang", "in": "royal_blade", "mats": {"dragon_scale": 5, "steel": 2}},
+	{"out": "abyssal_saber", "in": "runed_saber", "mats": {"dragon_scale": 4, "arcane_dust": 3}},
+	{"out": "sunbreaker", "in": "dragon_fang", "mats": {"shadow_essence": 4, "dragon_scale": 3}},
+	# 대검
+	{"out": "knight_greatsword", "in": "greatsword", "mats": {"bone_shard": 4, "cog_spring": 3}},
+	{"out": "nightfall_greatsword", "in": "knight_greatsword", "mats": {"dragon_scale": 5, "steel": 3}},
+	{"out": "titan_cleaver", "in": "dread_greatsword", "mats": {"shadow_essence": 5, "steel": 3}},
+	# 도끼
+	{"out": "hand_axe", "in": "rusty_axe", "mats": {"iron_scrap": 3}},
+	{"out": "battle_axe", "in": "hand_axe", "mats": {"bone_shard": 4, "cog_spring": 3}},
+	{"out": "executioner_axe", "in": "battle_axe", "mats": {"dragon_scale": 4, "steel": 3}},
+	# 둔기
+	{"out": "morning_star", "in": "iron_mace", "mats": {"bone_shard": 4}},
+	{"out": "war_hammer", "in": "morning_star", "mats": {"cog_spring": 4, "steel": 3}},
+	{"out": "abyssal_flail", "in": "femur_club", "mats": {"dragon_scale": 4, "steel": 2}},
+	{"out": "judgement_hammer", "in": "war_hammer", "mats": {"shadow_essence": 4, "steel": 4}},
+	# 단검
+	{"out": "iron_dagger", "in": "rusty_dagger", "mats": {"iron_scrap": 3}},
+	{"out": "steel_dagger", "in": "iron_dagger", "mats": {"bone_shard": 3, "iron_scrap": 3}},
+	{"out": "shadow_dagger", "in": "steel_dagger", "mats": {"arcane_dust": 4, "steel": 2}},
+	{"out": "nightfang", "in": "shadow_dagger", "mats": {"dragon_scale": 4, "arcane_dust": 2}},
+	{"out": "eclipse_fang", "in": "bloody_stiletto", "mats": {"shadow_essence": 4, "dragon_scale": 2}},
+	# 지팡이 / 완드
+	{"out": "crystal_staff", "in": "oak_staff", "mats": {"bone_shard": 3, "cog_spring": 2}},
+	{"out": "arcane_staff", "in": "crystal_staff", "mats": {"arcane_dust": 5}},
+	{"out": "void_staff", "in": "arcane_staff", "mats": {"dragon_scale": 3, "arcane_dust": 5}},
+	{"out": "starfall_staff", "in": "void_staff", "mats": {"shadow_essence": 5}},
+	{"out": "silver_wand", "in": "apprentice_wand", "mats": {"iron_scrap": 3}},
+	{"out": "rune_wand", "in": "silver_wand", "mats": {"arcane_dust": 4}},
+	{"out": "lich_wand", "in": "grimoire_wand", "mats": {"dragon_scale": 3, "arcane_dust": 4}},
+	# 방패
+	{"out": "iron_shield", "in": "wooden_shield", "mats": {"iron_scrap": 4}},
+	{"out": "knight_shield", "in": "iron_shield", "mats": {"bone_shard": 3, "cog_spring": 2}},
+	{"out": "tower_shield", "in": "knight_shield", "mats": {"steel": 5}},
+	{"out": "abyssal_shield", "in": "tower_shield", "mats": {"dragon_scale": 4, "steel": 3}},
+	{"out": "eclipse_aegis", "in": "bulwark_shield", "mats": {"shadow_essence": 4, "steel": 4}},
+	# 반지 / 귀걸이
+	{"out": "lightning_orb", "in": "power_band", "mats": {"cog_spring": 4}},
+	{"out": "frost_orb", "in": "mind_ring", "mats": {"arcane_dust": 4}},
+	{"out": "flame_orb", "in": "ruby_ring", "mats": {"dragon_scale": 3}},
+	{"out": "blood_moon_ring", "in": "broken_shackle", "mats": {"dragon_scale": 3, "steel": 2}},
+	{"out": "abyss_ring", "in": "scholar_ring", "mats": {"dragon_scale": 3, "arcane_dust": 4}},
+	{"out": "grave_charm", "in": "lucky_charm", "mats": {"bone_shard": 5}},
+	{"out": "phoenix_charm", "in": "vital_pendant", "mats": {"dragon_scale": 4, "steel": 2}},
+	{"out": "eclipse_earring", "in": "imp_horn", "mats": {"shadow_essence": 3, "dragon_scale": 3}},
+	{"out": "starlight_earring", "in": "turret_lens", "mats": {"shadow_essence": 3, "arcane_dust": 4}},
+]
+# 방어구 단계 올리기 (재질 4 x 부위 5): 1->2, 2->3, 3->4 단계에 드는 재료
+const ARMOR_STEP_MATS := [{"iron_scrap": 3, "bone_shard": 2}, {"cog_spring": 3, "arcane_dust": 2}, {"steel": 4, "dragon_scale": 2}]
+static var _recipe_cache: Array = []
+
+
+static func mat_count(id: String) -> int:
+	return int(MATS.get(id, 0))
+
+
+static func mat_add(id: String, n: int = 1) -> void:
+	if MATERIALS.has(id):
+		MATS[id] = mini(mat_count(id) + n, MAT_MAX)
+
+
+static func has_mats(cost: Dictionary) -> bool:
+	for k in cost.keys():
+		if mat_count(String(k)) < int(cost[k]):
+			return false
+	return true
+
+
+static func take_mats(cost: Dictionary) -> void:
+	for k in cost.keys():
+		MATS[String(k)] = maxi(mat_count(String(k)) - int(cost[k]), 0)
+
+
+# "재료 x개, ..." (가진 개수와 함께)
+static func mats_text(cost: Dictionary) -> String:
+	var parts := PackedStringArray()
+	for k in MAT_ORDER:
+		if cost.has(k):
+			parts.append("%s %d/%d" % [String(MATERIALS[k]["name"]), mat_count(String(k)), int(cost[k])])
+	return ", ".join(parts)
+
+
+static func base_id(id: String) -> String:
+	return id.get_slice("+", 0)
+
+
+static func plus_of(id: String) -> int:
+	return int(id.get_slice("+", 1)) if id.contains("+") else 0
+
+
+static func plus_id(base: String, n: int) -> String:
+	return base if n <= 0 else "%s+%d" % [base, n]
+
+
+# 이 번호의 아이템이 ITEMS 에 있게 한다 (강화품이면 원래 장비에서 만들어 넣는다). 쓸 수 있는 번호면 true
+static func ensure_item(id: String) -> bool:
+	if id == "":
+		return false
+	if ITEMS.has(id):
+		return true
+	var b: String = base_id(id)
+	var n: int = plus_of(id)
+	if not ITEMS.has(b) or n < 1 or n > PLUS_MAX or b.contains("+"):
+		return false
+	var src: Dictionary = ITEMS[b]
+	var it: Dictionary = src.duplicate()
+	it.erase("shop_zone")   # 한정 상품 표시(★) 없음
+	it.erase("monster")     # 고유 전리품 찾기에 걸리지 않게
+	it["drop"] = 0
+	it["base"] = b
+	it["plus"] = n
+	it["name"] = "%s +%d" % [String(src["name"]), n]
+	var main_stat := ""
+	for k in ["atk", "mag", "def"]:
+		if int(src.get(k, 0)) > 0:
+			main_stat = k
+			break
+	if main_stat == "":
+		var best := 0
+		for k in PLUS_STATS:
+			if int(src.get(k, 0)) > best:
+				best = int(src.get(k, 0))
+				main_stat = k
+	for k in PLUS_STATS:
+		var v: int = int(src.get(k, 0))
+		if v <= 0:
+			continue
+		var add: int = int(round(float(v) * PLUS_RATE * float(n)))
+		if k == main_stat:
+			add = maxi(add, n)
+		it[k] = v + add
+	ITEMS[id] = it
+	return true
+
+
+# 제작 목록 (RECIPES + 방어구 단계 올리기). 없는 장비 번호가 든 줄은 뺀다
+static func recipes() -> Array:
+	if not _recipe_cache.is_empty():
+		return _recipe_cache
+	var out: Array = []
+	for r in RECIPES:
+		if ITEMS.has(String(r["out"])) and ITEMS.has(String(r["in"])):
+			out.append(r)
+	for mat in ["cloth", "leather", "mail", "plate"]:
+		for part in ["helmet", "armor", "pants", "gloves", "boots"]:
+			for t in range(1, 4):
+				var a: String = "%s%d_%s" % [mat, t, part]
+				var b: String = "%s%d_%s" % [mat, t + 1, part]
+				if ITEMS.has(a) and ITEMS.has(b):
+					out.append({"out": b, "in": a, "mats": ARMOR_STEP_MATS[t - 1]})
+	_recipe_cache = out
+	return out
 
 
 # 지금 쓰는 원거리 공격의 번호: 장비에 "ranged"가 있으면 그것, 없으면 캐릭터 기본
