@@ -1244,7 +1244,10 @@ func _open_warp_menu() -> void:
 	for id in _warps:
 		var d: Dictionary = RoomsData.ROOMS[id]
 		var zi: int = clampi(int(d.get("zone", 1)) - 1, 0, ZONE_NAMES.size() - 1)
-		entries.append({"id": id, "label": "구역 %d   %s" % [int(d.get("zone", 1)), ZONE_NAMES[zi]]})
+		var wlabel: String = "구역 %d   %s" % [int(d.get("zone", 1)), ZONE_NAMES[zi]]
+		if String(d.get("name", "")) != "Save & Warp Room":
+			wlabel += "   " + String(d["name"])   # 한 구역에 휴식처가 둘이면 이름으로 가른다 (8구역 마지막 안식처)
+		entries.append({"id": id, "label": wlabel})
 	_prompt_label.visible = false
 	_warp_menu.open(entries, current_room_id)
 
