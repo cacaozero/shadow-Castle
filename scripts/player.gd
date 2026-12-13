@@ -242,7 +242,7 @@ const ITEMS := {
 	"marksman_boots": {"name": "Marksman Boots", "slot": "boots", "atype": "leather", "def": 3, "hp": 6, "str": 2, "lck": 3, "drop": 0, "monster": "crossbow"},
 	"gargoyle_hide": {"name": "Gargoyle Hide", "slot": "armor", "atype": "mail", "def": 10, "hp": 25, "str": 2, "con": 6, "drop": 0, "monster": "gargoyle"},
 	"imp_horn": {"name": "Imp Horn", "slot": "earring", "hp": 15, "str": 2, "int": 2, "lck": 4, "drop": 0, "monster": "imp"},
-	"drakefire_orb": {"name": "Drakefire Orb", "slot": "ring", "mp": 15, "str": 3, "int": 2, "ranged": "fireball", "drop": 0, "monster": "firedrake"},
+	"drakefire_orb": {"name": "Dragon Orb", "slot": "ring", "mp": 15, "str": 3, "int": 2, "ranged": "fireball", "drop": 0, "monster": "firedrake"},
 	"shade_shroud": {"name": "Shade Shroud", "slot": "armor", "atype": "cloth", "def": 4, "mp": 26, "int": 9, "mnd": 9, "drop": 0, "monster": "shade"},
 	"bulwark_shield": {"name": "Bulwark Shield", "slot": "shield", "def": 10, "hp": 20, "con": 4, "drop": 0, "monster": "shieldbearer"},
 	"batwing_boots": {"name": "Batwing Boots", "slot": "boots", "atype": "leather", "def": 2, "hp": 5, "str": 2, "lck": 4, "drop": 0, "monster": "bat"},

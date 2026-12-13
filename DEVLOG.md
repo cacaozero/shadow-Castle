@@ -236,5 +236,5 @@ AI(Claude)와 대화하며 만든 과정을 단계별로 정리했습니다. 각
 - 요청: 몬스터들에게 고유 아이템도 나오게
 - 일반 몬스터 25종마다 그 몬스터만 떨어뜨리는 장비 1개(총 25개, 도트 아이콘 포함). ITEMS 키 `monster`(enemy.gd KINDS 이름), drop 0이라 다른 적·상점에서는 안 나옴
 - 확률: 일반 3%, 정예 25%, 행운 1당 +0.05%. 일반 장비 드롭과 따로 굴림(main `_on_enemy_unique_drop`, `_spawn_enemy`에서 killed 신호에 종류·정예를 bind)
-- 능력치는 그 몬스터가 나오는 구역 상점 장비 정도. 흑기사(정예)의 Dread Greatsword는 공격력 28 화상, 화룡의 Drakefire Orb는 K를 파이어볼로
+- 능력치는 그 몬스터가 나오는 구역 상점 장비 정도. 흑기사(정예)의 Dread Greatsword는 공격력 28 화상, 화룡의 Dragon Orb(드래곤 오브)는 K를 파이어볼로
 - 인벤토리 설명에 "고유 전리품 · (몬스터 이름)만 떨어뜨림"(player.gd `MONSTER_NAMES`)
