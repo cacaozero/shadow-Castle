@@ -111,9 +111,16 @@ var platform_runs: Array = []     # 얇은 발판 줄 {r, c0, c1, rail}
 var stair_chains: Array = []      # 계단 {dir(1=오른쪽으로 올라감, -1=왼쪽), poly(쐐기 다각형), steps:[Vector2i]}
 var fake_tiles: Dictionary = {}   # 가짜 벽 칸 Vector2i -> 드러났는지(bool)
 var _cover_tiles: Dictionary = {}  # 숨은 상자(T)가 든 막힌 구멍 칸: 드러나기 전에는 벽으로 덮어 그린다 (fake_tiles 에도 들어 있다)
-var _broken_tiles: Dictionary = {} # 이미 부서진 b 벽 칸
+var _broken_tiles: Dictionary = {} # 이미 부서진 숨은 벽 칸
+var _secret_walls: Dictionary = {} # 아직 안 열린 숨은 벽 칸 Vector2i -> Breakable
 var _cover_node: FakeCover = null     # 아직 안 드러난 가짜 벽/구멍을 맨 위에 덮어 그리는 노드 (상자·사람이 비쳐 보이지 않게)
 const SECRET_POCKET_MAX := 24      # 이보다 큰 빈 공간은 숨은 구멍으로 보지 않는다
+# 숨은 벽 종류 (지도 문자 -> 누가 여는지). 모두 보통 벽과 똑같이 보이고, 여는 캐릭터가 가까이 오면 작은 표시가 드러난다
+#   b 보르크: 무거운 근접 공격(breaker)으로 두 번 쳐서 부순다      x 누구나: 아무 공격(근접·원거리)으로 두 번 쳐서 부순다
+#   O 아르덴: 아르덴이 쏜 화살(원거리)로 숨은 과녁을 맞히면 열린다   R 리젤: 리젤의 마법탄이 닿으면 봉인 룬이 풀린다
+#   Y 이안: 이안이 붙어 서서 E(상호작용)를 누르면 숨은 손잡이를 당겨 열린다
+const SECRET_WALLS := {"b": "borg", "x": "any", "O": "arden", "R": "lisel", "Y": "ian"}
+const SECRET_SENSE := 136.0    # 여는 캐릭터가 이만큼(px) 가까이 오면 표시가 보인다
 var _shard_count: int = 0
 
 # ---------------------------------------------------------------- 부술 수 있는 장식 (횃불·촛대·통·나무 상자)
@@ -217,10 +224,11 @@ func _parse() -> void:
 					ability_tiles["key"].append(Vector2i(c, r))
 				"Z":
 					veil_tiles.append(Vector2i(c, r))
-				"b":
+				"b", "x", "O", "R", "Y":
+					# 숨은 벽: 세이브 기록 키는 종류와 상관없이 b 를 쓴다 (main.gd 지도 정보와 같은 형식)
 					var key := "%s:b%d_%d" % [room_id, c, r]
 					if not broken_keys.has(key):
-						breakable_tiles.append({"tile": Vector2i(c, r), "key": key})
+						breakable_tiles.append({"tile": Vector2i(c, r), "key": key, "need": String(SECRET_WALLS[ch])})
 					else:
 						_broken_tiles[Vector2i(c, r)] = true
 				"D":
@@ -438,8 +446,67 @@ func _build_breakables() -> void:
 		wall.top_edge = not _looks_solid(t.x, t.y - 1)
 		wall.room = self
 		wall.tile = t
+		wall.need = String(b.get("need", "borg"))
+		wall.hp = 1 if wall.need == "arden" or wall.need == "lisel" else 2
 		wall.broken.connect(_on_wall_broken.bind(t))
 		add_child(wall)
+		_secret_walls[t] = wall
+
+
+# 숨은 벽 하나가 열리면 붙어 있는 같은 종류의 숨은 벽도 한꺼번에 열린다
+func open_wall_group(start: Vector2i) -> void:
+	if not _secret_walls.has(start):
+		return
+	var first = _secret_walls[start]
+	if first == null or not is_instance_valid(first):
+		return
+	var need: String = first.need
+	var stack: Array = [start]
+	var seen: Dictionary = {}
+	while stack.size() > 0:
+		var t: Vector2i = stack.pop_back()
+		if seen.has(t) or not _secret_walls.has(t):
+			continue
+		seen[t] = true
+		var w = _secret_walls[t]
+		if w == null or not is_instance_valid(w) or w.need != need:
+			continue
+		for o in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+			stack.append(t + o)
+	for t in seen:
+		var w = _secret_walls[t]
+		if w != null and is_instance_valid(w) and w.need == need:
+			_secret_walls.erase(t)
+			w.shatter()
+
+
+# 여는 캐릭터가 가까이 있으면 숨은 벽에 표시를 띄우고, 이안의 손잡이는 E 로 연다
+func _update_secret_walls() -> void:
+	var players: Array = get_tree().get_nodes_in_group("players")
+	for t in _secret_walls.keys():
+		var w = _secret_walls[t]
+		if w == null or not is_instance_valid(w):
+			_secret_walls.erase(t)
+			continue
+		var sense: float = 0.0
+		var close: bool = false
+		for p in players:
+			var cid: String = String(p.get("char_id"))
+			if w.need != "any" and cid != w.need:
+				continue
+			var d: float = (p.global_position - w.global_position).length()
+			var reach: float = SECRET_SENSE * (0.5 if w.need == "any" else 1.0)
+			if d < reach:
+				sense = maxf(sense, 1.0 - d / reach)
+			if w.need == "ian" and d < 52.0:
+				close = true
+				if p.has_method("wants_interact") and p.wants_interact():
+					open_wall_group(t)
+					break
+		if is_instance_valid(w) and (absf(w.sense - sense) > 0.02 or w.close != close):
+			w.sense = sense
+			w.close = close
+			w.queue_redraw()
 
 
 func _on_wall_broken(key: String, tile: Vector2i) -> void:
@@ -452,7 +519,7 @@ func _on_wall_broken(key: String, tile: Vector2i) -> void:
 	# 벽 뒤에 숨은 구멍이 붙어 있으면 같이 드러낸다
 	for o in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
 		var n: Vector2i = tile + o
-		if _cover_tiles.has(n):
+		if fake_tiles.has(n):
 			_reveal_fake(n)
 	_wall_art.clear()
 	queue_redraw()
@@ -620,7 +687,7 @@ func _looks_solid(c: int, r: int) -> bool:
 	var ch: String = (map[r] as String)[c]
 	if ch == "#" or ch == "f":
 		return true
-	if ch == "b" and not _broken_tiles.has(Vector2i(c, r)):
+	if SECRET_WALLS.has(ch) and not _broken_tiles.has(Vector2i(c, r)):
 		return true
 	var t: Vector2i = Vector2i(c, r)
 	return _cover_tiles.has(t) and not bool(fake_tiles.get(t, true))
@@ -1037,12 +1104,16 @@ class FakeCover extends Node2D:
 			room.draw_fake_cover(self)
 
 
-# ---------------------------------------------------------------- 부술 수 있는 벽 (보르크의 힘으로 부순다)
+# ---------------------------------------------------------------- 숨은 벽 (SECRET_WALLS: 캐릭터마다 여는 방법이 다르다)
 class Breakable extends StaticBody2D:
 	signal broken(key: String)
 	var key: String = ""
 	var hp: int = 2
+	var need: String = "borg"    # borg / any / arden / lisel / ian
+	var sense: float = 0.0       # 0~1. 여는 캐릭터가 가까울수록 표시가 진해진다 (방이 매 프레임 넣어 준다)
+	var close: bool = false      # 이안이 바로 옆에 있다 (E 안내)
 	var _flash: float = 0.0
+	var _t: float = 0.0
 	# 방이 넣어 주는 벽 색 (보통 벽과 똑같이 보이게)
 	var tile_col: Color = Color(0.42, 0.32, 0.30)
 	var line_col: Color = Color(0.2, 0.14, 0.12)
@@ -1063,17 +1134,55 @@ class Breakable extends StaticBody2D:
 		if _flash > 0.0:
 			_flash = maxf(_flash - delta, 0.0)
 			queue_redraw()
+		if sense > 0.0:
+			_t += delta
+			queue_redraw()
 
 	func rect() -> Rect2:
 		return Rect2(global_position - Vector2(16, 16), Vector2(32, 32))
 
+	# 공격이 닿았다. attacker = 때린/쏜 플레이어, heavy = 보르크의 무거운 근접 공격, ranged = 탄
+	# 이 벽을 여는 공격이면 true (맞는 소리는 부른 쪽에서 낸다)
+	func hit_by(attacker, heavy: bool, ranged: bool) -> bool:
+		var cid: String = ""
+		if attacker != null and is_instance_valid(attacker):
+			cid = String(attacker.get("char_id"))
+		var ok: bool = false
+		match need:
+			"any":
+				ok = true
+			"borg":
+				ok = heavy and not ranged
+			"arden":
+				ok = ranged and cid == "arden"
+			"lisel":
+				ok = ranged and cid == "lisel"
+		if not ok:
+			return false
+		hit()
+		return true
+
+	# 예전 방식 (보르크의 무거운 공격)
 	func hit() -> void:
 		hp -= 1
 		_flash = 0.12
 		queue_redraw()
 		if hp <= 0:
-			broken.emit(key)
-			queue_free()
+			if room != null and is_instance_valid(room):
+				room.open_wall_group(tile)
+			else:
+				shatter()
+
+	# 실제로 부서진다 (방의 open_wall_group 이 붙은 벽마다 부른다)
+	func shatter() -> void:
+		if is_queued_for_deletion():
+			return
+		if need == "lisel" or need == "arden":
+			sfx("magic", 0.7 if need == "lisel" else 1.3, -4.0)   # 룬이 풀리는 / 장치가 풀리는 소리
+		elif need == "ian":
+			sfx("door", 1.2, -3.0)   # 손잡이를 당기는 소리
+		broken.emit(key)
+		queue_free()
 
 	func _draw() -> void:
 		# 맞기 전에는 보통 벽과 똑같다. 한 번 맞으면 금이 가서 부서지는 벽인 걸 알 수 있다
@@ -1087,11 +1196,54 @@ class Breakable extends StaticBody2D:
 			draw_rect(Rect2(-16, -16, 32, 32), line_col, false, 1.0)
 			if top_edge:
 				draw_rect(Rect2(-16, -16, 32, 4), edge_col)
-		if hp < 2:
+		if hp < 2 and (need == "borg" or need == "any"):
 			var crack: Color = line_col.darkened(0.4)
 			draw_line(Vector2(-12, 10), Vector2(-2, 0), crack, 2.0)
 			draw_line(Vector2(-2, 0), Vector2(8, -10), crack, 2.0)
 			draw_line(Vector2(-2, 0), Vector2(6, 8), crack, 2.0)
+		if sense > 0.0:
+			_draw_sense()
+
+	# 여는 캐릭터에게만 보이는 작은 표시 (멀리서는 안 보이고 가까울수록 진해진다)
+	func _draw_sense() -> void:
+		var pulse: float = 0.75 + 0.25 * sin(_t * 4.0)
+		var a: float = clampf(sense * 1.6, 0.0, 1.0) * pulse
+		match need:
+			"any":
+				# 누구나: 가는 금
+				var c0 := Color(0.05, 0.04, 0.04, a * 0.8)
+				draw_line(Vector2(-8, -12), Vector2(-2, -3), c0, 1.0)
+				draw_line(Vector2(-2, -3), Vector2(-5, 6), c0, 1.0)
+				draw_line(Vector2(-2, -3), Vector2(6, 2), c0, 1.0)
+			"borg":
+				# 보르크: 속이 빈 듯한 굵은 금
+				var c1 := Color(0.08, 0.05, 0.03, a * 0.9)
+				draw_line(Vector2(-11, -11), Vector2(0, -2), c1, 2.0)
+				draw_line(Vector2(0, -2), Vector2(-4, 10), c1, 2.0)
+				draw_line(Vector2(0, -2), Vector2(10, 4), c1, 2.0)
+			"arden":
+				# 아르덴: 벽돌 틈에 숨은 작은 과녁
+				var c2 := Color(0.95, 0.8, 0.4, a)
+				draw_arc(Vector2.ZERO, 7.0, 0.0, TAU, 16, c2, 1.5)
+				draw_arc(Vector2.ZERO, 3.0, 0.0, TAU, 10, c2, 1.5)
+				draw_circle(Vector2.ZERO, 1.2, c2)
+			"lisel":
+				# 리젤: 희미한 봉인 룬
+				var c3 := Color(0.75, 0.45, 1.0, a)
+				draw_line(Vector2(0, -10), Vector2(8, 0), c3, 1.5)
+				draw_line(Vector2(8, 0), Vector2(0, 10), c3, 1.5)
+				draw_line(Vector2(0, 10), Vector2(-8, 0), c3, 1.5)
+				draw_line(Vector2(-8, 0), Vector2(0, -10), c3, 1.5)
+				draw_line(Vector2(0, -6), Vector2(0, 6), c3, 1.5)
+				draw_line(Vector2(-4, 0), Vector2(4, 0), c3, 1.5)
+			"ian":
+				# 이안: 돌 틈의 열쇠 구멍처럼 반짝이는 손잡이. 바로 옆이면 E 안내
+				var c4 := Color(0.6, 1.0, 0.7, a)
+				draw_circle(Vector2(0, -3), 3.0, c4)
+				draw_rect(Rect2(-1.5, -1, 3, 8), c4)
+				if close:
+					var font: Font = ThemeDB.fallback_font
+					draw_string(font, Vector2(-5, -20), "E", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(0.8, 1.0, 0.85, pulse))
 
 
 # ---------------------------------------------------------------- 부술 수 있는 장식 (횃불·촛대·통·나무 상자)
@@ -1188,7 +1340,7 @@ const CRUSH_MAX_FALL := 1100.0
 const CRUSH_HOLD := 0.9         # 바닥에 닿은 뒤 머무는 시간
 const CRUSH_RISE := 110.0       # 다시 올라가는 속도 (px/초)
 const CRUSH_REST := 0.8         # 다 올라간 뒤 다시 떨어질 수 있을 때까지
-const TRAP_SOLID := ["#", "=", "-", "b", "f", "/", "\\", "M", "L", "g", "G"]
+const TRAP_SOLID := ["#", "=", "-", "b", "x", "O", "R", "Y", "f", "/", "\\", "M", "L", "g", "G"]
 
 var spike_tiles: Array = []      # 가시 칸 Vector2i
 var swamp_tiles: Dictionary = {} # 독 늪 칸 Vector2i -> true
@@ -1722,6 +1874,8 @@ class TrapPlatform extends AnimatableBody2D:
 func _process(delta: float) -> void:
 	if not fake_tiles.is_empty():
 		_check_fake_walls()
+	if not _secret_walls.is_empty():
+		_update_secret_walls()
 	if kind != "" or boss_id != "" or not door_stands.is_empty() or not veil_tiles.is_empty():
 		_t += delta
 		queue_redraw()
