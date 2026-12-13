@@ -95,7 +95,7 @@ const BOSSES := {
 		"approach": 420.0, "retreat": 230.0, "hover": 26.0,
 		"color": Color(0.50, 0.35, 0.70), "rage": Color(0.75, 0.3, 0.95), "orb": Color(0.8, 0.5, 1.0), "phases": [0.5],
 		"skills": [["seeker", 1], ["pillar", 1], ["rain", 1], ["fan", 1], ["teleport", 1], ["summon", 2]],
-		"drop": "arcane_blade", "reward": "seal_break", "status": "freeze", "status_time": 2.5},
+		"drop": "arcane_staff", "reward": "seal_break", "status": "freeze", "status_time": 2.5},
 	# 간수: 느리고 단단하다. 사슬로 끌어당긴 뒤 내려찍는다
 	"warden": {"name": "Prison Warden", "style": "jailer", "hp": 950, "tempo": 1.3, "scale": 1.45, "dmg": 1.6, "xp": 780, "walk": 80.0,
 		"color": Color(0.40, 0.45, 0.50), "rage": Color(0.65, 0.4, 0.4), "orb": Color(0.9, 0.7, 0.4), "phases": [0.5],
@@ -116,7 +116,7 @@ const BOSSES := {
 		"dmg": 1.45, "xp": 600, "walk": 110.0, "approach": 50.0,
 		"color": Color(0.18, 0.36, 0.42), "rage": Color(0.25, 0.55, 0.7), "orb": Color(0.55, 0.85, 1.0), "phases": [0.5],
 		"skills": [["breach", 1], ["fishdash", 1], ["spit", 1], ["pillar", 1], ["rain", 2]],
-		"drop": "mail3_armor", "reward": "", "status": "freeze", "status_time": 1.5},
+		"drop": "cloth3_armor", "reward": "", "status": "freeze", "status_time": 1.5},
 	# 흑기사 단장 (버려진 병영): 흑기사들의 우두머리. 내려찍기 충격파, 3페이즈에 방패병을 부른다
 	"commander": {"name": "Dread Commander", "style": "knight", "hp": 1050, "tempo": 1.5, "scale": 1.5, "dmg": 1.7, "xp": 820, "walk": 105.0,
 		"color": Color(0.20, 0.18, 0.28), "rage": Color(0.5, 0.15, 0.6), "orb": Color(0.7, 0.45, 1.0), "phases": [0.6, 0.3],
