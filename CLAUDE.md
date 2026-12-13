@@ -77,7 +77,15 @@
 - `~` 독 늪: 바닥 줄(`#`)을 한 칸 파서 넣음. 발이 잠기면 player.gd `touch_swamp` → 느려짐(SWAMP_SLOW 0.5, 점프 0.8), 0.5초마다 2 피해(`hazard_dot`, 경직 없음). 거품 pixelfx `swamp_bubble`. 상태 이상(독)이 생기면 그쪽으로 바꿀 자리
 - 배치: tut3·loop1a·pris1·pris2·wall1·throne1 가시, clock1·wall1·throne1 떨어지는 천장, clock2 가로 발판(가시 구덩이 위), clock1 세로 발판(오른쪽 끝, 위 난간으로), cata2·loop5a·loop5b 독 늪
 
+## 업적·2회차 (main.gd "업적 / 2회차" 구역, `AchView` 내부 클래스)
+- 업적: `ACH_LIST` + 보스별 `BOSS_<보스 번호>`(`_ach_defs`가 BossScript.BOSSES에서 자동 생성, 새 보스도 자동). 세이브와 따로 `user://achievements.cfg`(새 게임·F9로 안 지워짐). 번호는 그대로 스팀 업적 API 이름: `_steam_unlock`이 Engine 싱글톤 "Steam"(GodotSteam)이 있으면 setAchievement/storeStats, 시작할 때 이미 푼 것도 다시 맞춤. 스팀웍스에 같은 이름으로 업적을 등록하면 됨
+- 풀기: 상태 업적은 `_ach_check()`(보스 처치, 줍기, 합류, 능력, 레벨업, 불러오기 뒤), 사건 업적은 `_ach_unlock(번호)`. 협동 금고 키 `VAULT_KEYS`(bar1:T0, throne1:T1, lib1:T1 — 금고 위치를 바꾸면 고칠 것). 수집률은 `_ach_collection_percent`(방·상자·조각·오브·숨은 상자·보스)
+- 알림: 화면 위 가운데 pixelfx `ach_unlock`(ui/achievement 핏빛 리본) + 한글 이름, 차례로. 목록: 타이틀 "업적", 게임 중 H 키, 상태창에 개수
+- 2회차: 왕 처치 → `_ach_on_ending`이 `user://ngplus.json`에 1번 플레이어 레벨·경험치·캐릭터, 장비(GEAR), 가방, 골드, 하트, 서브웨폰, 물약, 생명/마나의 결정, 동료 저장 → 타이틀 "N회차 시작"(`_pending_ng` → `_start_game`의 `_apply_ngplus_carry`). 지도·상자·능력·조각·보스는 처음부터. 세이브 키 "ng"(회차-1)
+- 2회차 세기: 적·보스 구역 +`NG_ZONE_SHIFT`(4)x회차(체력·공격·경험치 모두 구역 공식), 보스 체력 x(1+`NG_BOSS_HP` 0.5x회차), 장비 드롭 구역 +2x회차(최대 8, `_loot_zone`), 골드 x(1+0.5x회차). `NG_MAX` 5회차까지
+
 ## 조작
+- H 업적 목록 (게임 중)
 - P1: A/D 이동, Space 점프, J 공격, K 원거리(MP), L 서브웨폰(하트), R 물약 마시기, F 물약 고르기, Shift 회피, E 상호작용, Q 전환, W/S, I 인벤토리
 - P2: 방향키, Ctrl, `.`, `,`, `;` 서브웨폰, `'` 물약, `\` 물약 고르기, `/`, Enter, `]`, `[` 인벤토리
 - 패드: A 점프, X 공격, Y 특수, RT 서브웨폰, LT 물약, L3 물약 고르기, B 회피, RB 상호작용, LB 전환, R3 인벤토리, Start 지도

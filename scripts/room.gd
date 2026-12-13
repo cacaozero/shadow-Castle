@@ -2146,6 +2146,8 @@ const FX_SHEETS := {
 	"title_sky": [320, 180, 9, 144, 12, true, 160, 180],  # weather/clouds (타이틀/엔딩 밤하늘)
 	"title_torch": [72, 120, 9, 40, 20, true, 36, 94],  # fire/torch (타이틀 횃불)
 	"end_firework": [240, 248, 9, 73, 20, false, 120, 100],  # explosions/firework-burst (엔딩 불꽃놀이)
+	"ach_unlock": [220, 72, 5, 73, 30, false, 110, 36],  # ui/achievement 핏빛 리본 (업적 달성 알림, 화면 위 가운데)
+	"ngplus_toast": [220, 72, 5, 73, 30, false, 110, 36],  # ui/achievement 보라 리본 "NEW GAME+ BEGINS" (2회차 시작)
 	"wall_crumble": [224, 112, 7, 51, 30, false, 68, 90],  # ice/ice-shatter (돌 색, 부서지는 순간부터)
 	"status_burn": [48, 56, 6, 29, 24, true, 24, 50],  # status/burn-overlay (화상: 몸에 붙는 불꽃)
 	"status_poison": [48, 56, 7, 38, 24, true, 24, 50],  # status/poison-overlay (독: 초록 거품)
