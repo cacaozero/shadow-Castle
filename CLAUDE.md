@@ -86,6 +86,7 @@
 ## 도전 요소 (보스 재도전·타임어택·수집률)
 - 보스 재도전: 워프 석상 메뉴 맨 아래 "★ 보스 재도전"(id "@rematch", 보스를 하나라도 잡으면 보임) → `_rematch_menu`(WarpMenu 재사용, `set_title`). 한 보스 또는 "보스 연속 도전"(쓰러뜨린 보스 전부, 사이에 회복 없음). main.gd `_rematch` 사전, `_load_room`의 `cleared_now`(재도전 방이면 보스가 다시 나옴), `_rematch_defeated`(경험치 REMATCH_XP 0.5 + 골드, 아이템·능력·엔딩 없음, 출발한 방으로 돌아온 뒤 자동 저장). 전멸하면 `_party_wipe`가 재도전을 끝냄(잃는 것 없음). 다른 방에서 열려면 `_open_rematch_menu()`
 - 타임어택: `_boss_clock`(보스가 깨어날 때부터, INTRO_TIME 뺌, 멈춘 동안 안 셈) → `_record_boss_time`, 보스별 최고 기록 `_boss_times`, 연속 도전 최고 `_rush_best`. 세이브 키 "boss_times", "rush_best". 표시는 처치 메시지, 재도전 메뉴, 상태창(Tab)
+- 보스 러시·기록 랭킹(PR 37 위): 재도전 메뉴의 "보스 러시"(@rush)는 쓰러뜨린 보스 전부와 차례로(사이에 회복 없음). 진행 중 화면 위 가운데 시계 `_rush_label`(`_rush_clock_text`: "보스 러시 3 / 9  합계", 재도전은 이번 싸움 시간). 구간 기록 `_rematch["splits"]`. 랭킹은 세이브와 따로 `user://records.json`(`RECORDS_PATH`, `_records`: "rush" 10위까지 `RANK_RUSH`, "boss:<번호>" 5위까지 `RANK_BOSS`, 항목 t/n/party/lv/date/splits). 새 게임을 해도 남음. `_rank_add`(보스 러시는 보스 수 많은 쪽 → 빠른 쪽), 모든 보스 처치(첫 싸움 포함)가 보스별 랭킹에 들어감(`_record_boss_time`). 화면 `RecordBoard`(main.gd 내부 클래스, ←→ 쪽 넘기기): 재도전 메뉴 "◆ 기록 랭킹 보기"(@records)와 보스 러시 결과 화면(이번 구간 기록, 들어간 순위 줄 깜빡임). 이펙트 pixelfx `rush_clear`(ui/quest-complete "RUSH CLEAR"), `record_best`(ui/crit-number 금빛 "NEW BEST!", 1위 갱신 때, `_screen_fx`)
 - 수집률: `MapPainter.progress`가 방/상자·조각/숨은 상자/보스를 같은 무게로 세어 "percent". 지도(M) 오른쪽 위, 상태창, 엔딩 크레딧에 표시
 
 ## 미완료 / 다음 후보

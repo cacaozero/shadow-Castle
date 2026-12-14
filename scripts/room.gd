@@ -2205,6 +2205,8 @@ const FX_SHEETS := {
 	"heal_aoe": [256, 136, 6, 59, 20, false, 128, 104],  # holy/heal-aoe
 	"hit_spark": [136, 80, 4, 16, 30, false, 44, 64],  # impacts/hit-spark
 	"level_up": [176, 138, 8, 65, 20, false, 88, 114],  # ui/level-up
+	"record_best": [152, 120, 7, 46, 30, false, 76, 60],  # ui/crit-number 금빛 "NEW BEST!" (랭킹 1위)
+	"rush_clear": [204, 92, 6, 79, 30, false, 102, 46],  # ui/quest-complete "RUSH CLEAR" (보스 러시 결과 화면)
 	"parry": [200, 112, 5, 31, 30, false, 100, 96],  # impacts/parry
 	"pickup": [112, 108, 7, 42, 30, false, 56, 94],  # pickups/collect-burst
 	"proj_arrow": [112, 32, 3, 18, 30, true, 92, 16],  # projectiles/arrow
