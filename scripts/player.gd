@@ -330,8 +330,9 @@ const STATUS_LABELS := {"poison": "독", "burn": "화상", "freeze": "빙결"}
 const SUBWEAPONS := {
 	"dagger": {"label": "Dagger", "hearts": 1, "cd": 0.22, "damage": 10, "power": 0.5, "speed": 900.0, "life": 0.7,
 		"pierce": false, "size": 7.0, "shape": "dagger", "color": Color(0.9, 0.92, 0.95)},
-	"axe": {"label": "Axe", "hearts": 1, "cd": 0.55, "damage": 22, "power": 0.8, "speed": 300.0, "life": 1.4,
-		"pierce": true, "size": 12.0, "shape": "axe", "gravity": 1300.0, "vy": -720.0, "walls": false, "color": Color(0.78, 0.8, 0.85)},
+	# 도끼: 포물선 없이 앞으로 곧게 날아간다 (관통·벽 통과, 사거리 약 460px)
+	"axe": {"label": "Axe", "hearts": 1, "cd": 0.55, "damage": 22, "power": 0.8, "speed": 460.0, "life": 1.0,
+		"pierce": true, "size": 12.0, "shape": "axe", "walls": false, "color": Color(0.78, 0.8, 0.85)},
 	"holy_water": {"label": "Holy Water", "hearts": 2, "cd": 0.7, "damage": 6, "power": 0.3, "speed": 330.0, "life": 1.6,
 		"pierce": false, "size": 7.0, "shape": "flask", "gravity": 1200.0, "vy": -300.0, "flask": true, "color": Color(0.55, 0.75, 1.0)},
 	"cross": {"label": "Cross", "hearts": 3, "cd": 0.9, "damage": 16, "power": 0.6, "speed": 620.0, "life": 2.2,
