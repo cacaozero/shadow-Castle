@@ -2283,6 +2283,8 @@ const FX_SHEETS := {
 	"rush_clear": [204, 92, 6, 79, 30, false, 102, 46],  # ui/quest-complete "RUSH CLEAR" (보스 러시 결과 화면)
 	"parry": [200, 112, 5, 31, 30, false, 100, 96],  # impacts/parry
 	"pickup": [112, 108, 7, 42, 30, false, 56, 94],  # pickups/collect-burst
+	"diary_page": [72, 76, 9, 72, 30, true, 36, 70],  # pickups/diary-page (pixelfx 새 효과, 떠 있는 왕의 일기장)
+	"diary_collect": [112, 108, 7, 42, 30, false, 56, 94],  # pickups/collect-burst 보랏빛 (일기장을 주울 때)
 	"proj_arrow": [112, 32, 3, 18, 30, true, 92, 16],  # projectiles/arrow
 	"proj_fire": [136, 56, 4, 36, 30, true, 112, 28],  # fire/fireball
 	"proj_ice": [176, 64, 3, 24, 30, true, 146, 32],  # ice/ice-lance
@@ -2337,7 +2339,7 @@ const FX_SHEETS := {
 	"staff_sweep": [216, 84, 8, 24, 40, false, 104, 70],  # melee/spear-sweep 1~24프레임 보라 (지팡이: 낮고 넓게 쓸어내기)
 }
 # 효과 중심이 기준점보다 얼마나 위에 있는지 (시트 픽셀). 맞은 자리 한가운데에 띄울 때 쓴다
-const FX_CENTER_UP := {"boss_rage": 30.0, "hit_spark": 20.0, "blink": 30.0, "pickup": 30.0, "enemy_death": 17.0, "parry": 30.0}
+const FX_CENTER_UP := {"boss_rage": 30.0, "hit_spark": 20.0, "blink": 30.0, "pickup": 30.0, "diary_collect": 30.0, "enemy_death": 17.0, "parry": 30.0}
 
 static var _fx_cache: Dictionary = {}
 

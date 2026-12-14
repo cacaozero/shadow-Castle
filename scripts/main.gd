@@ -180,6 +180,9 @@ func _ready() -> void:
 	_map_view = MapView.new()
 	add_child(_map_view)
 	_map_view.build(_font)
+	_diary_view = DiaryView.new()   # 왕의 일기장 (B)
+	add_child(_diary_view)
+	_diary_view.build(_font)
 	_shop_menu = ShopMenu.new()
 	add_child(_shop_menu)
 	_shop_menu.build(_font)
@@ -509,6 +512,9 @@ func _unhandled_input(event: InputEvent) -> void:
 			if _status_panel.visible:
 				_refresh_status()
 			get_viewport().set_input_as_handled()
+		elif event.keycode == KEY_B:
+			_open_diary()   # 왕의 일기장
+			get_viewport().set_input_as_handled()
 		elif event.keycode == KEY_ENTER or event.keycode == KEY_KP_ENTER:
 			_try_join(2)   # 2번: 키보드 오른쪽 영역(방향키)
 		elif event.keycode == KEY_BACKSPACE:
@@ -694,6 +700,7 @@ func _load_room(id: String, entry: String) -> void:
 	for sp in room.pickup_spawns:
 		if not _collected.has(sp["key"]):
 			_spawn_pickup(sp["kind"], sp["id"], sp["pos"], sp["key"])
+	_spawn_diary_pages(id)   # 왕의 일기장
 
 	_place_players(room.get_entry(entry))
 
@@ -1138,6 +1145,9 @@ func _spawn_pickup(kind: String, id: String, pos: Vector2, key: String) -> void:
 
 func _on_pickup_collected(pk, who) -> void:
 	var pkind: String = String(pk.kind)
+	if pkind == "diary":
+		_collect_diary(pk, who)   # 왕의 일기장
+		return
 	# 하트와 골드는 자주 줍기 때문에 메시지 없이 소리와 작은 반짝임만
 	if pkind == "heart" or pkind == "big_heart" or pkind == "gold":
 		RoomScript.fx_spawn_centered(room, "pickup", pk.global_position + Vector2(0, -14), false, 0.5)
@@ -2074,6 +2084,7 @@ func _write_save_file() -> bool:
 		"unlocked": _unlocked.duplicate(),
 		"abilities": _party_abilities.duplicate(),
 		"shards": _shards,
+		"diary": _diary.duplicate(),   # 왕의 일기장
 		"visited": _visited.duplicate(),
 		"warps": _warps.duplicate(),
 		"collected": _collected.duplicate(),
@@ -2162,6 +2173,7 @@ func _read_save_file() -> bool:
 			_party_abilities[k] = bool(ad.get(k, false))
 
 	_shards = clampi(int(d.get("shards", 0)), 0, SHARD_TOTAL)
+	_diary = _true_set(d.get("diary", {}))   # 왕의 일기장 (옛 세이브에는 없다)
 	gold = maxi(int(d.get("gold", 0)), 0)
 	_visited = _true_set(d.get("visited", {}))
 	_collected = _true_set(d.get("collected", {}))
@@ -2320,6 +2332,82 @@ func _party_wipe() -> void:
 	_transitioning = false
 
 
+# ---------------------------------------------------------------- 왕의 일기장 (수집 요소)
+# 성 곳곳에 빛의 왕이 남긴 일기장 12장이 떠 있다. 주우면 바로 읽기 창이 열리고, B 키로 언제든 다시 읽는다.
+# 장 번호는 이야기 순서. room = 놓인 방, cell = [칸x, 칸y] (빈칸, 바로 아래가 벽이나 발판). 세이브 키 "diary" (장 번호 문자열 -> true)
+# 모두 모으면 엔딩 대화 뒤에 일기의 마지막 이야기가 이어진다 (DIARY_ENDING)
+const DIARY_PAGES := [
+	{"room": "tut3", "cell": [38, 3], "title": "The First Week",
+		"text": "Spring, the first year of the Grey Blight.\n\nThree villages fell silent this week. The sickness takes the breath first, then the color, then the name.\n\nMy physicians speak of patience. I have none left. I have ordered the gates opened to all who flee. No one will be turned away from this castle while I am king."},
+	{"room": "hall1", "cell": [8, 5], "title": "The Great Hall",
+		"text": "We have turned the great hall into a ward. There are more cots than candles now.\n\nMy captain sleeps on the stairs with his sword across his knees, as if steel could stop a fever. I told him to rest. He told me a king should not count the dead alone.\n\nHe is the better man."},
+	{"room": "cata1", "cell": [12, 4], "title": "The Crypt Fills",
+		"text": "The crypt is full. The gravekeeper asked me where we should lay the rest, and I had no answer for him.\n\nTonight Maren coughed at supper. She smiled and said it was only the dust.\n\nMy daughter has never once been able to lie to me."},
+	{"room": "cata2", "cell": [7, 13], "title": "A Voice Below",
+		"text": "Beneath the royal crypt lies an old well, sealed since my grandfather's day. Tonight it spoke.\n\nIt knew my name, and hers. It said: \"Give me what you will never use, and none within these walls shall die.\"\n\nI told it to be silent. I did not tell it no."},
+	{"room": "clock1", "cell": [36, 5], "title": "Counting",
+		"text": "The keeper of the clock tower says the great bell skipped an hour last night.\n\nI sat by Maren's bed and counted her breaths until dawn. Fewer than the night before.\n\nA king is asked to weigh many things. I find I can only weigh one."},
+	{"room": "aq2", "cell": [5, 6], "title": "The Black Water",
+		"text": "I went down to where the well meets the cistern. The voice asked for my eternity: my rest, my death, the quiet that comes after.\n\nA fair price, I thought. What use has a dead man for rest?\n\nI wrote my name in my own blood upon the black water, and the water drank the ink and kept it."},
+	{"room": "lib1", "cell": [24, 5], "title": "No One Died",
+		"text": "It worked. No one has died for forty days.\n\nThe sick do not recover, but they do not die. The old do not age. The candles do not burn down.\n\nThe librarian came to me pale as paper. Every book in the forbidden stacks now ends on the same page: the page of my contract."},
+	{"room": "pris1", "cell": [12, 3], "title": "Close the Gates",
+		"text": "Those who ride out past the walls turn to dust before the border stone. The promise holds only inside these walls.\n\nToday I ordered the gates sealed and told the warden to let no one leave.\n\nI called it mercy. They call it a prison. Perhaps both are true."},
+	{"room": "bar2", "cell": [34, 6], "title": "Rusted Oaths",
+		"text": "The black knights still drill in the yard, though none of them sleeps anymore.\n\nTheir commander asked me what it is they guard. I could not tell him that it is the shadow, and that the shadow is me.\n\nTheir oath to protect the crown has chained them to it."},
+	{"room": "wall1", "cell": [28, 4], "title": "It Has Wings",
+		"text": "My shadow no longer follows me. It walks the ramparts at night, and tonight it grew wings.\n\nThe guards call it a wyrm. I watched it circle the bell tower and felt my own heart beat in time with its wings.\n\nEverything I wished for, it now wears as its own."},
+	{"room": "wall2", "cell": [24, 6], "title": "Maren",
+		"text": "Maren came to me today. She is well again, but she does not grow.\n\nShe asked me why the sun never rises over the bell tower. I told her it was winter. Five years of winter.\n\nShe is the reason for all of this, and she is the one I can no longer bear to look at."},
+	{"room": "throne1", "cell": [35, 5], "title": "Five Pieces",
+		"text": "I can feel it eating what is left of me. Tonight, while it slept, I tore it into five pieces and hid them where my oldest friends keep watch.\n\nIf you are reading this, you came from outside, so it can still be undone. Gather the pieces. Bring them to me.\n\nI promised my people a morning. Let me keep that promise."},
+]
+# 일기장 12장을 모두 모았을 때 엔딩 대화 뒤에 이어지는 이야기
+const DIARY_ENDING := [
+	["리젤", "왕의 일기를 전부 모았어. …그는 끝까지 딸과 백성을 지키려 했던 거야."],
+	["보르크", "암행대장님이 마지막까지 왕 곁을 지킨 이유를 이제야 알겠군."],
+	["이안", "이번엔 보물보다 무거운 걸 주웠네."],
+	["내레이션", "마지막 장 뒷면에는 작은 글씨가 남아 있었다. \"마렌에게. 아침이 오면 창을 열어 다오.\""],
+]
+var _diary: Dictionary = {}     # 주운 일기장 (장 번호 문자열 -> true)
+var _diary_view = null
+
+
+func _diary_count() -> int:
+	return _diary.size()
+
+
+# 이 방에 놓인, 아직 줍지 않은 일기장을 띄운다 (_load_room 끝에서 부른다)
+func _spawn_diary_pages(id: String) -> void:
+	for i in range(DIARY_PAGES.size()):
+		var pg: Dictionary = DIARY_PAGES[i]
+		if String(pg["room"]) != id or _diary.has(str(i)):
+			continue
+		var cell: Array = pg["cell"]
+		var pos := Vector2(float(cell[0]) * RoomScript.TILE + RoomScript.TILE / 2.0, float(cell[1]) * RoomScript.TILE + RoomScript.TILE / 2.0)
+		_spawn_pickup("diary", str(i), pos, "")
+
+
+# 일기장을 주웠다: 세고, 반짝이고, 그 장을 바로 펼친다
+func _collect_diary(pk, who) -> void:
+	var idx: int = int(String(pk.id))
+	if idx < 0 or idx >= DIARY_PAGES.size():
+		return
+	_diary[str(idx)] = true
+	RoomScript.fx_spawn_centered(room, "diary_collect", pk.global_position)   # 보랏빛 반짝임 (pixelfx)
+	RoomScript.sfx("level_up", 0.8, -4.0)
+	_show_message(_tag(who.player_id) + "King's Diary  %d / %d  -  \"%s\"   (B: read again)" % [_diary_count(), DIARY_PAGES.size(), String(DIARY_PAGES[idx]["title"])])
+	_open_diary.call_deferred(idx)
+
+
+# 일기장 창 열기. page 가 -1 이면 마지막으로 고른 장 (처음엔 가장 앞 장)
+func _open_diary(page: int = -1) -> void:
+	if _transitioning or room == null or get_tree().paused:
+		return
+	RoomScript.sfx("ui_ok")
+	_diary_view.open(DIARY_PAGES, _diary, page, ZONE_NAMES, RoomsData.ROOMS)
+
+
 # ---------------------------------------------------------------- 엔딩
 # 마지막 보스(왕)를 쓰러뜨리면: 엔딩 대화 -> 화면이 어두워지고 -> 크레딧이 올라간다 -> THE END -> 타이틀로
 func _run_ending() -> void:
@@ -2327,6 +2415,8 @@ func _run_ending() -> void:
 	var true_end: bool = _shards >= SHARD_TOTAL
 	_ach_on_ending(true_end)   # 엔딩 업적 + 다음 회차로 이어받을 것 저장
 	await _say(ENDING_TRUE if true_end else ENDING_NORMAL)
+	if _diary_count() >= DIARY_PAGES.size():
+		await _say(DIARY_ENDING)   # 왕의 일기장을 모두 모았을 때
 	var tw := create_tween()
 	tw.tween_property(_fade, "color:a", 1.0, 1.2)
 	await tw.finished
@@ -2364,6 +2454,7 @@ func _credit_lines(true_end: bool) -> Array:
 	c.append(["n", "플레이 시간   %s" % _fmt_time(_play_time)])
 	c.append(["n", "파티 레벨   %d" % _party_level()])
 	c.append(["n", "탐험한 방   %d / %d" % [_visited.size(), RoomsData.ROOMS.size()]])
+	c.append(["n", "왕의 일기   %d / %d" % [_diary_count(), DIARY_PAGES.size()]])
 	c.append(["n", "그림자 조각   %d / %d" % [_shards, SHARD_TOTAL]])
 	c.append(["n", "수집률   %d%%" % int(_collection_progress()["percent"])])
 	c.append(["n", "엔딩   %s" % ("진 엔딩" if true_end else "노멀 엔딩")])
@@ -2781,7 +2872,7 @@ func _refresh_status() -> void:
 	if _status_label == null:
 		return
 	var lines := PackedStringArray()
-	lines.append("STATUS   (Tab to close)     I : Inventory / Equipment")
+	lines.append("STATUS   (Tab to close)     I : Inventory / Equipment     B : King's Diary  %d / %d" % [_diary_count(), DIARY_PAGES.size()])
 	var count := 0
 	for p in _actives():
 		count += 1
@@ -5801,6 +5892,183 @@ class EndScreen extends CanvasLayer:
 			get_tree().reload_current_scene()   # 다시 불러오면 타이틀 화면부터
 
 
+# ---------------------------------------------------------------- 왕의 일기장 창 (B)
+# 왼쪽: 일기장 목록 (못 찾은 장은 ??? 와 놓인 구역), 오른쪽: 고른 장을 낡은 종이 위에 펼친다
+# ↑↓ / W S / 패드 십자키로 고르기, Esc / B / Enter / Space / 패드 A·B 로 닫기
+class DiaryView extends CanvasLayer:
+	const RS := preload("res://scripts/room.gd")   # 효과음
+	const ROW_H := 36.0
+	const INK := Color(0.2, 0.13, 0.11)
+	var _active: bool = false
+	var _opened_at: int = 0
+	var _sel: int = 0
+	var _pages: Array = []
+	var _found: Dictionary = {}
+	var _zone_names: Array = []
+	var _rooms: Dictionary = {}
+	var _rows: Array = []
+	var _cursor: ColorRect
+	var _count: Label
+	var _title: Label
+	var _sub: Label
+	var _body: Label
+	var _paper: ColorRect
+
+	func _init() -> void:
+		layer = 33
+		process_mode = Node.PROCESS_MODE_ALWAYS
+		visible = false
+
+	func build(font: Font) -> void:
+		var dim := ColorRect.new()
+		dim.color = Color(0.0, 0.0, 0.02, 0.72)
+		dim.set_anchors_preset(Control.PRESET_FULL_RECT)
+		add_child(dim)
+		# 왼쪽 목록
+		var left := ColorRect.new()
+		left.color = Color(0.06, 0.04, 0.1, 0.96)
+		left.position = Vector2(86, 50)
+		left.size = Vector2(330, 548)
+		add_child(left)
+		var head := _label(font, "The King's Diary", Vector2(20, 12), 24, Color(0.85, 0.72, 1.0))
+		left.add_child(head)
+		_count = _label(font, "", Vector2(20, 46), 15, Color(0.75, 0.7, 0.8))
+		left.add_child(_count)
+		_cursor = ColorRect.new()
+		_cursor.color = Color(0.55, 0.35, 0.8, 0.35)
+		_cursor.size = Vector2(310, ROW_H - 4.0)
+		left.add_child(_cursor)
+		for i in range(12):
+			var r := _label(font, "", Vector2(20, 80.0 + ROW_H * i + 4.0), 17, Color(1, 1, 1))
+			left.add_child(r)
+			_rows.append(r)
+		# 오른쪽: 낡은 종이 (테두리 -> 종이 -> 글)
+		var edge := ColorRect.new()
+		edge.color = Color(0.32, 0.22, 0.14)
+		edge.position = Vector2(432, 50)
+		edge.size = Vector2(634, 548)
+		add_child(edge)
+		_paper = ColorRect.new()
+		_paper.color = Color(0.88, 0.8, 0.63)
+		_paper.position = Vector2(6, 6)
+		_paper.size = Vector2(622, 536)
+		edge.add_child(_paper)
+		var band := ColorRect.new()   # 위쪽이 조금 밝은 종이 (빛이 위에서 온다)
+		band.color = Color(0.95, 0.9, 0.76, 0.6)
+		band.position = Vector2(0, 0)
+		band.size = Vector2(622, 64)
+		_paper.add_child(band)
+		_title = _label(font, "", Vector2(36, 20), 26, INK)
+		_paper.add_child(_title)
+		_sub = _label(font, "", Vector2(38, 58), 14, Color(0.42, 0.3, 0.22))
+		_paper.add_child(_sub)
+		var rule := ColorRect.new()
+		rule.color = Color(0.45, 0.3, 0.2, 0.6)
+		rule.position = Vector2(36, 84)
+		rule.size = Vector2(550, 2)
+		_paper.add_child(rule)
+		_body = _label(font, "", Vector2(36, 100), 19, INK)
+		_body.size = Vector2(550, 380)
+		_body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		_paper.add_child(_body)
+		var seal := ColorRect.new()   # 붉은 봉랍
+		seal.color = Color(0.62, 0.13, 0.17)
+		seal.position = Vector2(560, 482)
+		seal.size = Vector2(30, 30)
+		seal.rotation = 0.785
+		_paper.add_child(seal)
+		var hint := _label(font, "↑↓ Select      Esc / B : Close", Vector2(500, 606), 14, Color(1, 1, 1, 0.55))
+		add_child(hint)
+
+	func _label(font: Font, text: String, pos: Vector2, size: int, col: Color) -> Label:
+		var l := Label.new()
+		l.text = text
+		l.position = pos
+		l.add_theme_font_override("font", font)
+		l.add_theme_font_size_override("font_size", size)
+		l.add_theme_color_override("font_color", col)
+		return l
+
+	# pages: 일기장 목록, found: 주운 장 (번호 문자열), page: 펼칠 장 (-1 = 지난번 장)
+	func open(pages: Array, found: Dictionary, page: int, zone_names: Array, rooms: Dictionary) -> void:
+		_pages = pages
+		_found = found
+		_zone_names = zone_names
+		_rooms = rooms
+		if page >= 0:
+			_sel = page
+		_sel = clampi(_sel, 0, maxi(_pages.size() - 1, 0))
+		_active = true
+		_opened_at = Time.get_ticks_msec()
+		visible = true
+		_refresh()
+		get_tree().paused = true
+
+	func _zone_of(i: int) -> String:
+		var rid: String = String(_pages[i]["room"])
+		var z: int = int(_rooms.get(rid, {}).get("zone", 1))
+		if z >= 1 and z <= _zone_names.size():
+			return String(_zone_names[z - 1])
+		return "the castle"
+
+	func _refresh() -> void:
+		_count.text = "Pages found  %d / %d" % [_found.size(), _pages.size()]
+		for i in range(_rows.size()):
+			var r: Label = _rows[i]
+			r.visible = i < _pages.size()
+			if not r.visible:
+				continue
+			if _found.has(str(i)):
+				r.text = "%2d.  %s" % [i + 1, String(_pages[i]["title"])]
+				r.add_theme_color_override("font_color", Color(0.95, 0.9, 0.8))
+			else:
+				r.text = "%2d.  ? ? ?" % (i + 1)
+				r.add_theme_color_override("font_color", Color(0.5, 0.46, 0.56))
+		_cursor.position = Vector2(10, 80.0 + ROW_H * _sel)
+		if _sel >= _pages.size():
+			return
+		if _found.has(str(_sel)):
+			_title.text = String(_pages[_sel]["title"])
+			_sub.text = "Page %d of the king's diary" % (_sel + 1)
+			_body.text = String(_pages[_sel]["text"])
+			_paper.modulate = Color(1, 1, 1)
+		else:
+			_title.text = "? ? ?"
+			_sub.text = "Page %d - not found yet" % (_sel + 1)
+			_body.text = "This page has not been found.\n\nA torn page glows faintly somewhere in the %s." % _zone_of(_sel)
+			_paper.modulate = Color(0.62, 0.58, 0.66)
+
+	func _input(event: InputEvent) -> void:
+		if not _active:
+			return
+		var move := 0
+		var close := false
+		if event is InputEventKey and event.pressed:
+			if event.keycode in [KEY_UP, KEY_W]:
+				move = -1
+			elif event.keycode in [KEY_DOWN, KEY_S]:
+				move = 1
+			elif not event.echo:
+				close = event.keycode in [KEY_ESCAPE, KEY_B, KEY_BACKSPACE, KEY_ENTER, KEY_KP_ENTER, KEY_SPACE, KEY_J, KEY_E, KEY_TAB]
+		elif event is InputEventJoypadButton and event.pressed:
+			if event.button_index == JOY_BUTTON_DPAD_UP:
+				move = -1
+			elif event.button_index == JOY_BUTTON_DPAD_DOWN:
+				move = 1
+			else:
+				close = event.button_index in [JOY_BUTTON_A, JOY_BUTTON_B, JOY_BUTTON_START, JOY_BUTTON_BACK]
+		if move != 0 and _pages.size() > 0:
+			_sel = (_sel + move + _pages.size()) % _pages.size()
+			RS.sfx("ui_move")
+			_refresh()
+		if close and Time.get_ticks_msec() - _opened_at > 350:
+			_active = false
+			visible = false
+			get_tree().paused = false
+		if event is InputEventKey or event is InputEventJoypadButton:
+			get_viewport().set_input_as_handled()
+
+
 # ---------------------------------------------------------------- 줍는 물건 (아이템, 능력 오브, 상자, 그림자 조각)
 class Pickup extends Node2D:
 	signal collected(pickup, who)
@@ -5834,11 +6102,16 @@ class Pickup extends Node2D:
 			"maxup":
 				fx_id = String(PlayerScript.MAX_UP.get(id, {}).get("icon", ""))
 				size_mul = 0.75
+			"diary":
+				fx_id = "diary_page"   # pickups/diary-page (pixelfx 새 효과, 떠 있는 일기장)
+				size_mul = 0.75
 		if fx_id != "":
 			_fx = RoomScript.fx_make(fx_id, false, size_mul)
 			if _fx != null:
 				if kind == "maxup":
 					_fx.position = Vector2(0, 14)   # 놓인 자리(상자 위치)에서 바닥에 맞춘다
+				elif kind == "diary":
+					_fx.position = Vector2(0, 16)   # 칸 가운데 -> 칸 바닥
 				add_child(_fx)
 				_fx.play()
 				_fx.frame = randi() % 20
@@ -5929,6 +6202,13 @@ class Pickup extends Node2D:
 					Vector2(0, bob - 16), Vector2(9, bob - 2), Vector2(5, bob + 14), Vector2(-5, bob + 14), Vector2(-9, bob - 2)]),
 					Color(0.75, 0.45, 1.0))
 				draw_circle(Vector2(0, bob), 3.5, Color(1, 1, 1))
+			"diary":
+				if _fx == null:   # 이펙트 시트가 없을 때만 도형으로 (낡은 종이와 붉은 봉랍)
+					draw_circle(Vector2(0, bob - 10.0), 22.0, Color(0.6, 0.4, 0.85, 0.16))
+					draw_rect(Rect2(-11, bob - 26.0, 22, 30), Color(0.92, 0.85, 0.68))
+					for ln in range(5):
+						draw_line(Vector2(-7, bob - 21.0 + ln * 5.0), Vector2(7 - (6 if ln == 4 else 0), bob - 21.0 + ln * 5.0), Color(0.25, 0.18, 0.16), 1.0)
+					draw_circle(Vector2(-5, bob - 1.0), 3.0, Color(0.72, 0.16, 0.2))
 			"potion":
 				if _fx == null:   # 이펙트 시트가 없을 때만 도형으로
 					draw_circle(Vector2(0, bob - 6.0), 7.0, Color(0.85, 0.2, 0.3))
