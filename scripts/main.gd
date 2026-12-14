@@ -135,6 +135,7 @@ func _ready() -> void:
 	cam.make_current()
 
 	_make_hud()
+	_make_curse_hud()
 	_dialogue = DialogueBox.new()
 	add_child(_dialogue)
 	_dialogue.build(_font)
@@ -429,6 +430,7 @@ func _unhandled_input(event: InputEvent) -> void:
 func _physics_process(_delta: float) -> void:
 	if room != null:
 		_play_time += _delta   # 메뉴/대화로 멈춰 있는 동안은 세지 않는다
+		_curse_tick(_delta)   # 저주 구역 타이머
 	if _transitioning or room == null:
 		return
 	var alive: Array = _alive()
@@ -580,6 +582,7 @@ func _load_room(id: String, entry: String) -> void:
 		_warps.append(id)
 		_show_message("Warp Room registered")
 	_place_merchant()
+	_curse_on_enter()
 
 
 # 살아 있는 플레이어들을 입구 근처에 나란히 세운다
@@ -604,6 +607,8 @@ func _spawn_enemy(data: Dictionary) -> void:
 	enemy.hp_scale = 1.0 + ENEMY_HP_PER_EXTRA * extra
 	enemy.killed.connect(_on_enemy_killed)
 	enemy.killed.connect(_on_enemy_unique_drop.bind(String(data["variant"]), bool(data["elite"])))   # 몬스터 고유 전리품
+	enemy.cursed = _is_curse_room()   # 저주 구역이면 강해진다 (보상도 커진다)
+	enemy.killed.connect(_on_curse_kill.bind(enemy, String(data["variant"]), bool(data["elite"])))
 	room.add_child(enemy)
 
 
@@ -1064,6 +1069,205 @@ func _respawn_enemies() -> void:
 		_spawn_enemy(entry_data)
 
 
+# ---------------------------------------------------------------- 저주 구역 (일정 시간마다 한 구역에 저주가 내린다)
+# 플레이 시간이 CURSE_EVERY 만큼 흐를 때마다, 들어가 본 구역 하나에 CURSE_TIME 동안 저주가 내린다.
+# 그 구역의 일반 적은 강해지고 (enemy.gd CURSE_HP/DMG/SPEED/XP, 보스는 그대로), 쓰러뜨리면 보상이 더 나온다:
+#   골드 한 번 더(큰 몫), 장비 굴림 한 번 더, 몬스터 고유 전리품 굴림 한 번 더, 하트, 대장간 재료 굴림 한 번 더(대장간이 있으면).
+# 저주가 머무는 동안 그 구역에서 CURSE_PURGE 마리를 쓰러뜨리면 "정화": 큰 보상이 떨어지고 저주가 일찍 걷힌다.
+# 상태는 세이브 파일 "curse" 에 함께 저장된다. 화면 위 가운데 띠, 지도/미니맵의 보랏빛 방으로 보인다.
+const CURSE_FIRST := 300.0        # 새 게임에서 첫 저주까지 (초)
+const CURSE_EVERY := 420.0        # 저주가 걷힌 뒤 다음 저주까지
+const CURSE_TIME := 240.0         # 저주가 머무는 시간
+const CURSE_WARN := 45.0          # 저주가 내리기 이만큼 전부터 화면 위에 예고
+const CURSE_PURGE := 12           # 정화에 필요한 처치 수
+const CURSE_GOLD_EXTRA := 0.6     # 저주받은 적이 한 번 더 떨어뜨리는 골드 (보통 골드 양 x 이 값, 늘 떨어진다. 보통 55% 확률이라 합치면 약 2배)
+const CURSE_ITEM_CHANCE := 0.15   # 장비를 한 번 더 굴릴 확률
+const CURSE_HEART_CHANCE := 0.35  # 하트를 하나 더 떨어뜨릴 확률
+var _curse_zone: int = 0          # 지금 저주받은 구역 (0 = 없음)
+var _curse_left: float = 0.0      # 저주가 걷히기까지 남은 시간
+var _curse_next: float = CURSE_FIRST   # 다음 저주까지 남은 시간
+var _curse_kills: int = 0         # 이번 저주에서 쓰러뜨린 저주받은 적
+var _curse_last: int = 0          # 바로 전에 저주받았던 구역 (같은 구역이 연달아 걸리지 않게)
+var _curse_label: Label
+var _curse_room_seen: String = "" # 저주 연출을 이미 보여 준 방 (같은 방을 드나들 때마다 해골이 찍히지 않게)
+
+
+func _make_curse_hud() -> void:
+	var layer := CanvasLayer.new()
+	layer.layer = 10
+	add_child(layer)
+	_curse_label = Label.new()
+	_curse_label.position = Vector2(336, 40)
+	_curse_label.size = Vector2(480, 24)
+	_curse_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_curse_label.add_theme_font_size_override("font_size", 16)
+	_curse_label.add_theme_color_override("font_outline_color", Color(0.05, 0.0, 0.1))
+	_curse_label.add_theme_constant_override("outline_size", 4)
+	_curse_label.visible = false
+	layer.add_child(_curse_label)
+
+
+func _curse_tick(delta: float) -> void:
+	if _transitioning:
+		return
+	if _curse_zone > 0:
+		_curse_left -= delta
+		if _curse_left <= 0.0:
+			_curse_end(false)
+	else:
+		_curse_next -= delta
+		if _curse_next <= 0.0:
+			_curse_start()
+	_update_curse_hud()
+
+
+# 저주가 내릴 수 있는 구역: 들어가 본 방 가운데 적이 사는 방(휴식처·보스방 말고)이 있는 구역
+func _curse_candidates() -> Array:
+	var zones: Array = []
+	for rid in _visited.keys():
+		var d: Dictionary = RoomsData.ROOMS.get(String(rid), {})
+		if d.is_empty() or String(d.get("kind", "")) == "hub" or String(d.get("boss", "")) != "":
+			continue
+		var z: int = int(d.get("zone", 0))
+		if z <= 0 or zones.has(z):
+			continue
+		var m: String = "".join(PackedStringArray(d.get("map", [])))
+		if m.contains("E") or m.contains("e") or m.contains("a"):
+			zones.append(z)
+	return zones
+
+
+func _curse_start() -> void:
+	var zones: Array = _curse_candidates()
+	if zones.size() > 1:
+		zones.erase(_curse_last)
+	if zones.is_empty():
+		_curse_next = 60.0   # 아직 갈 만한 구역이 없다: 조금 뒤에 다시 본다
+		return
+	_curse_zone = int(zones[randi() % zones.size()])
+	_curse_last = _curse_zone
+	_curse_left = CURSE_TIME
+	_curse_kills = 0
+	_curse_room_seen = ""
+	RoomScript.sfx("boss_roar", 0.7, -6.0)
+	_show_message("저주가 %s에 내렸다!  적이 강해지는 대신 보상이 커진다  (%d마리를 쓰러뜨리면 정화)" % [_zone_label(_curse_zone), CURSE_PURGE])
+	_curse_on_enter()
+
+
+func _curse_end(purified: bool) -> void:
+	var z := _curse_zone
+	_curse_zone = 0
+	_curse_left = 0.0
+	_curse_next = CURSE_EVERY
+	_curse_room_seen = ""
+	if not purified:
+		_show_message("%s의 저주가 걷혔다" % _zone_label(z))
+	if room != null:
+		_room_label.modulate = Color(0.8, 0.8, 1.0, 0.8)
+
+
+func _zone_label(z: int) -> String:
+	var zn: String = String(ZONE_NAMES[z - 1]) if z >= 1 and z <= ZONE_NAMES.size() else ""
+	return "%d구역 %s" % [z, zn] if zn != "" else "%d구역" % z
+
+
+func _curse_text() -> String:
+	if _curse_zone <= 0:
+		return ""
+	return "%s  %s 남음  정화 %d/%d" % [_zone_label(_curse_zone), _fmt_clock(_curse_left), _curse_kills, CURSE_PURGE]
+
+
+func _fmt_clock(sec: float) -> String:
+	var s: int = maxi(int(ceil(sec)), 0)
+	return "%d:%02d" % [int(s / 60.0), s % 60]
+
+
+# 지금 방이 저주 구역인가 (휴식처와 보스방은 아니다)
+func _is_curse_room() -> bool:
+	if _curse_zone <= 0 or room == null:
+		return false
+	var d: Dictionary = RoomsData.ROOMS.get(current_room_id, {})
+	return int(room.zone) == _curse_zone and String(d.get("kind", "")) != "hub" and String(d.get("boss", "")) == ""
+
+
+# 방에 들어왔을 때 / 저주가 막 내렸을 때: 있는 적을 저주받게 하고 해골이 찍히는 연출 (방마다 한 번)
+func _curse_on_enter() -> void:
+	if room == null:
+		return
+	if not _is_curse_room():
+		_room_label.modulate = Color(0.8, 0.8, 1.0, 0.8)
+		return
+	_room_label.modulate = Color(0.85, 0.55, 1.0, 0.95)
+	for e in get_tree().get_nodes_in_group("enemies"):
+		if e.has_method("make_cursed"):
+			e.make_cursed()
+	if _curse_room_seen == current_room_id:
+		return
+	_curse_room_seen = current_room_id
+	for p in _alive():
+		RoomScript.fx_spawn_at(room, "curse_fall", p.global_position + Vector2(0, 20), false, 0.75)   # pixelfx shadow/curse-fall
+	RoomScript.sfx("magic", 0.6, -4.0)
+
+
+func _update_curse_hud() -> void:
+	if _curse_label == null:
+		return
+	if _curse_zone > 0:
+		var here := _is_curse_room()
+		var pulse := 0.75 + 0.25 * sin(float(Time.get_ticks_msec()) * 0.006)
+		_curse_label.text = ("저주 구역 (여기!)  " if here else "저주 구역  ") + _curse_text() + "   보상 x2"
+		_curse_label.modulate = Color(0.95, 0.6, 1.0, pulse if here else 0.85)
+		_curse_label.visible = true
+	elif _curse_next <= CURSE_WARN and not _curse_candidates().is_empty():
+		_curse_label.text = "저주의 기운이 감돈다...  %s" % _fmt_clock(_curse_next)
+		_curse_label.modulate = Color(0.75, 0.6, 0.9, 0.7)
+		_curse_label.visible = true
+	else:
+		_curse_label.visible = false
+
+
+# 저주받은 적을 쓰러뜨렸다: 보통 보상(_on_enemy_killed 등) 위에 더 얹는다
+func _on_curse_kill(pos: Vector2, xp: int, e, variant: String, is_elite: bool) -> void:
+	if e == null or not is_instance_valid(e) or not bool(e.cursed):
+		return
+	_spawn_drop("gold", pos, int(round(float(_gold_amount(3, 7) + int(xp / 6.0)) * CURSE_GOLD_EXTRA)))
+	if randf() < CURSE_ITEM_CHANCE:
+		var party_chars: Array = []
+		for pp in _actives():
+			party_chars.append(pp.char_id)
+		_spawn_pickup("item", PlayerScript.roll_drop(party_chars, room.zone if room != null else 1), pos + Vector2(-10, -8), "")
+	if randf() < CURSE_HEART_CHANCE:
+		_spawn_drop("heart", pos)
+	_on_enemy_unique_drop(pos, xp, variant, is_elite)   # 고유 전리품 한 번 더 굴린다
+	if has_method("_on_enemy_mat_drop"):
+		call("_on_enemy_mat_drop", pos, xp, variant, is_elite)   # 대장간 재료 한 번 더 (대장간이 들어간 판에서만)
+	if _curse_zone > 0 and int(e.zone) == _curse_zone:
+		_curse_kills += 1
+		if _curse_kills >= CURSE_PURGE:
+			_curse_purify(pos)
+
+
+# 정화: 큰 보상 (골드 한 무더기, 장비 둘, 물약, 큰 하트, 대장간이 있으면 그 구역 재료 묶음) + 저주가 걷힌다
+func _curse_purify(pos: Vector2) -> void:
+	var z := _curse_zone
+	_curse_end(true)
+	RoomScript.fx_spawn_at(room, "curse_purify", pos + Vector2(0, 20), false, 0.75)   # pixelfx holy/smite
+	RoomScript.sfx("level_up", 0.9)
+	_shake_camera(5.0, 0.35)
+	for i in range(3):
+		_spawn_drop("gold", pos + Vector2(-20.0 + 20.0 * float(i), -10), _gold_amount(25, 40))
+	var party_chars: Array = []
+	for pp in _actives():
+		party_chars.append(pp.char_id)
+	for i in range(2):
+		_spawn_pickup("item", PlayerScript.roll_drop(party_chars, z), pos + Vector2(-16.0 + 32.0 * float(i), -16), "")
+	_spawn_drop("potion", pos, 0, _roll_potion())
+	_spawn_drop("big_heart", pos)
+	if has_method("_drop_boss_mats"):
+		call("_drop_boss_mats", pos)
+	_show_message("%s 정화!  저주가 걷히고 보상이 쏟아졌다" % _zone_label(z))
+
+
 # ---------------------------------------------------------------- 방 이동 (페이드)
 func _go(next_id: String, entry: String) -> void:
 	_transitioning = true
@@ -1145,6 +1349,8 @@ func _map_state() -> Dictionary:
 		"current": current_room_id,
 		"frac": frac,
 		"font": _font,
+		"curse_zone": _curse_zone,
+		"curse_text": _curse_text(),
 	}
 
 
@@ -1414,6 +1620,7 @@ func _write_save_file() -> bool:
 		"pouch": PlayerScript.POUCH.duplicate(),
 		"max_ups": PlayerScript.MAX_UPS.duplicate(),
 		"play_time": _play_time,
+		"curse": {"zone": _curse_zone, "left": _curse_left, "next": _curse_next, "kills": _curse_kills, "last": _curse_last},
 	}
 	var f := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
 	if f == null:
@@ -1499,6 +1706,7 @@ func _read_save_file() -> bool:
 			if PlayerScript.CHARS.has(String(cid)) and PlayerScript.SUBWEAPONS.has(sid):
 				PlayerScript.SUBS[String(cid)] = sid
 	_play_time = maxf(float(d.get("play_time", 0.0)), 0.0)
+	_curse_load(d.get("curse", {}))
 	# 물약 주머니와 생명/마나의 결정 (옛 세이브에는 없다: 시작 물약 그대로)
 	var pd = d.get("pouch", null)
 	if pd is Dictionary:
@@ -2886,6 +3094,9 @@ class MapCanvas extends Control:
 
 		draw_string(font, Vector2(0, 40), "MAP", HORIZONTAL_ALIGNMENT_CENTER, vs.x, 26, Color(0.85, 0.8, 1.0))
 		draw_string(font, Vector2(0, 62), "M / Esc / Enter  닫기", HORIZONTAL_ALIGNMENT_CENTER, vs.x, 14, Color(1, 1, 1, 0.5))
+		var cz: int = int(st.get("curse_zone", 0))
+		if cz > 0:
+			draw_string(font, Vector2(0, vs.y - 112.0), "보랏빛 방 = 저주 구역 (%s)" % String(st.get("curse_text", "")), HORIZONTAL_ALIGNMENT_CENTER, vs.x, 16, Color(0.9, 0.6, 1.0, 0.95))
 
 		MapPainter.paint(self, st, origin, minp, cw, ch, Rect2(minp, maxp - minp + Vector2.ONE), false)
 
@@ -3079,6 +3290,14 @@ class MapPainter:
 			else:
 				ci.draw_rect(r, Color(0.2, 0.3, 0.85))
 			ci.draw_rect(r, Color(0.04, 0.04, 0.12), false, 1.0 if small else 2.0)
+			# 저주 구역: 보랏빛으로 물들이고 깜박이는 테두리 (휴식처는 저주가 닿지 않는다)
+			var cz: int = int(st.get("curse_zone", 0))
+			if cz > 0 and int(d2.get("zone", 0)) == cz and String(d2.get("kind", "")) != "hub":
+				var cp2 := 0.5 + 0.5 * sin(float(Time.get_ticks_msec()) * 0.005)
+				ci.draw_rect(r, Color(0.55, 0.1, 0.75, 0.35 + 0.15 * cp2))
+				ci.draw_rect(r.grow(-1.0), Color(0.85, 0.5, 1.0, 0.5 + 0.4 * cp2), false, 1.0 if small else 2.0)
+				if not small and String(d2.get("boss", "")) == "":
+					ci.draw_string(font, r.position + Vector2(0, r.size.y * 0.5 + 5.0), "저주", HORIZONTAL_ALIGNMENT_CENTER, r.size.x, 12, Color(1.0, 0.85, 1.0, 0.9))
 
 			# 아직 없는 능력이 필요한 길 (오른쪽 위)
 			var info: Dictionary = info_of(st, id)
