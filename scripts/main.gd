@@ -406,13 +406,13 @@ func _unhandled_input(event: InputEvent) -> void:
 		elif event.keycode == KEY_F9:
 			_request_new_game()
 			get_viewport().set_input_as_handled()
-		elif event.keycode == KEY_B:
-			_open_diary()   # 왕의 일기장
-			get_viewport().set_input_as_handled()
 		elif event.keycode == KEY_TAB:
 			_status_panel.visible = not _status_panel.visible
 			if _status_panel.visible:
 				_refresh_status()
+			get_viewport().set_input_as_handled()
+		elif event.keycode == KEY_B:
+			_open_diary()   # 왕의 일기장
 			get_viewport().set_input_as_handled()
 		elif event.keycode == KEY_ENTER or event.keycode == KEY_KP_ENTER:
 			_try_join(2)   # 2번: 키보드 오른쪽 영역(방향키)
@@ -4057,7 +4057,7 @@ class DiaryView extends CanvasLayer:
 # ---------------------------------------------------------------- 줍는 물건 (아이템, 능력 오브, 상자, 그림자 조각)
 class Pickup extends Node2D:
 	signal collected(pickup, who)
-	var kind: String = "item"   # item, ability, chest, shard, heart, big_heart, gold, sub, potion, maxup, diary
+	var kind: String = "item"   # item, ability, chest, shard, heart, big_heart, gold, sub, potion, maxup
 	var id: String = ""
 	var key: String = ""
 	var color: Color = Color(1, 1, 1)
@@ -4169,6 +4169,13 @@ class Pickup extends Node2D:
 					Vector2(0, bob - 16), Vector2(9, bob - 2), Vector2(5, bob + 14), Vector2(-5, bob + 14), Vector2(-9, bob - 2)]),
 					Color(0.75, 0.45, 1.0))
 				draw_circle(Vector2(0, bob), 3.5, Color(1, 1, 1))
+			"diary":
+				if _fx == null:   # 이펙트 시트가 없을 때만 도형으로 (낡은 종이와 붉은 봉랍)
+					draw_circle(Vector2(0, bob - 10.0), 22.0, Color(0.6, 0.4, 0.85, 0.16))
+					draw_rect(Rect2(-11, bob - 26.0, 22, 30), Color(0.92, 0.85, 0.68))
+					for ln in range(5):
+						draw_line(Vector2(-7, bob - 21.0 + ln * 5.0), Vector2(7 - (6 if ln == 4 else 0), bob - 21.0 + ln * 5.0), Color(0.25, 0.18, 0.16), 1.0)
+					draw_circle(Vector2(-5, bob - 1.0), 3.0, Color(0.72, 0.16, 0.2))
 			"potion":
 				if _fx == null:   # 이펙트 시트가 없을 때만 도형으로
 					draw_circle(Vector2(0, bob - 6.0), 7.0, Color(0.85, 0.2, 0.3))
@@ -4181,13 +4188,6 @@ class Pickup extends Node2D:
 					draw_colored_polygon(PackedVector2Array([
 						Vector2(0, bob - 12), Vector2(10, bob - 3), Vector2(0, bob + 12), Vector2(-10, bob - 3)]), mc)
 					draw_circle(Vector2(-3, bob - 4), 2.5, Color(1, 1, 1))
-			"diary":
-				if _fx == null:   # 이펙트 시트가 없을 때만 도형으로 (낡은 종이와 붉은 봉랍)
-					draw_circle(Vector2(0, bob - 10.0), 22.0, Color(0.6, 0.4, 0.85, 0.16))
-					draw_rect(Rect2(-11, bob - 26.0, 22, 30), Color(0.92, 0.85, 0.68))
-					for ln in range(5):
-						draw_line(Vector2(-7, bob - 21.0 + ln * 5.0), Vector2(7 - (6 if ln == 4 else 0), bob - 21.0 + ln * 5.0), Color(0.25, 0.18, 0.16), 1.0)
-					draw_circle(Vector2(-5, bob - 1.0), 3.0, Color(0.72, 0.16, 0.2))
 			"chest":
 				draw_rect(Rect2(-14, -6, 28, 16), Color(0.5, 0.32, 0.18))
 				draw_rect(Rect2(-14, -12, 28, 7), Color(0.38, 0.24, 0.13))
