@@ -1,6 +1,6 @@
 # Shadow Castle 캐릭터 도트 스프라이트 생성기 (외부 그림 없이 코드로 그린다)
 # 사용법: python3 tools/make_sprites.py assets/sprites
-# 프레임 48x48, 오른쪽을 보는 그림. 게임에서는 2배로 키우고 왼쪽은 좌우 반전.
+# 프레임 48x48 (무기 종류별 플레이어 시트는 96x96, GRIP_F), 오른쪽을 보는 그림. 게임에서는 2배로 키우고 왼쪽은 좌우 반전.
 # 플레이어 시트: 6열 x 7행 (idle4, run6, jump2, attack4, hurt2, dodge4, shoot2)
 # 적 시트:      4열 x 4행 (walk4, windup2, attack2, hurt1)
 import math, os, sys
@@ -237,17 +237,32 @@ def wpn_sword(d, s, hand, ang, pose, length=11, w=2):
     w = s.get('ww', w)
     v = vec(ang, length)
     tip = (hand[0] + v[0], hand[1] + v[1])
-    pv = vec(ang + 90, 3)
-    line(d, (hand[0] - pv[0], hand[1] - pv[1]), (hand[0] + pv[0], hand[1] + pv[1]), s.get('guard', C('c8a040')), 1)
+    pv = vec(ang + 90, s.get('guard_w', 3))
+    line(d, (hand[0] - pv[0], hand[1] - pv[1]), (hand[0] + pv[0], hand[1] + pv[1]), s.get('guard', C('c8a040')), s.get('guard_t', 1))
     line(d, hand, tip, s['blade'], w)
-    line(d, hand, tip, light(s['blade'], 0.6), 1)
+    if w >= 4:
+        # 큰 칼: 가장자리는 밝게, 가운데 홈(풀러)은 어둡게, 끝은 뾰족하게
+        ev = vec(ang + 90, 1)
+        line(d, (hand[0] + ev[0], hand[1] + ev[1]), (tip[0] + ev[0], tip[1] + ev[1]), light(s['blade'], 0.6), 1)
+        fv = vec(ang, length * 0.7)
+        line(d, vec_add(hand, vec(ang, 3)), (hand[0] + fv[0], hand[1] + fv[1]), dark(s['blade'], 0.72), 1)
+        tv = vec(ang, 2)
+        line(d, tip, (tip[0] + tv[0], tip[1] + tv[1]), light(s['blade'], 0.4), 1)
+    else:
+        line(d, hand, tip, light(s['blade'], 0.6), 1)
     if s.get('blade_glow'):
         if pose.get('kind') in ('wind', 'atk') or pose.get('glow'):
             for k in range(2, int(length), 3):
                 q = vec(ang, k)
                 rect(d, hand[0] + q[0] + 1, hand[1] + q[1] - 1, 1, 1, light(s['blade'], 0.8))
-    bv = vec(ang + 180, 2)
-    line(d, hand, (hand[0] + bv[0], hand[1] + bv[1]), C('5a3a22'), 1)
+    bv = vec(ang + 180, s.get('hilt', 2))
+    line(d, hand, (hand[0] + bv[0], hand[1] + bv[1]), C('5a3a22'), 1 if s.get('hilt', 2) < 4 else 2)
+    if s.get('hilt', 2) >= 4:
+        rect(d, hand[0] + bv[0] - 1, hand[1] + bv[1] - 1, 2, 2, s.get('guard', C('c8a040')))   # 칼자루 끝 장식
+
+
+def vec_add(p, v):
+    return (p[0] + v[0], p[1] + v[1])
 
 
 def wpn_axe(d, s, hand, ang, pose):
@@ -257,12 +272,30 @@ def wpn_axe(d, s, hand, ang, pose):
     line(d, (hand[0] + bv[0], hand[1] + bv[1]), tip, C('6a4426'), 2)
     # 도끼날: 자루 끝에서 앞쪽으로 반달
     side = vec(ang + 90, 1)
-    for k in range(5):
+    hs = s.get('axe_head', 5)          # 도끼날 크기 (기본 5칸)
+    if hs > 5:
+        # 큰 도끼: 자루 끝에 반달 날 (u: 자루 방향, w: 날 쪽)
+        fw = vec(ang, 1)
+
+        def at(u, w):
+            return (tip[0] + fw[0] * u + side[0] * w, tip[1] + fw[1] * u + side[1] * w)
+        h = hs
+        body = [at(1, 0), at(2, h * 0.5), at(1, h), at(-h // 2, h + 1), at(-h + 1, h), at(-h, h * 0.5), at(-h + 1, 0)]
+        poly(d, body, s['blade'])
+        poly(d, [at(0, 0), at(0, h * 0.4), at(-h + 2, h * 0.4), at(-h + 2, 0)], dark(s['blade'], 0.72))
+        line(d, at(1, h), at(-h + 1, h), light(s['blade'], 0.7), 1)
+        line(d, at(2, h * 0.5), at(1, h), light(s['blade'], 0.5), 1)
+        poly(d, [at(0, 0), at(-2, -3), at(-4, -3), at(-5, 0)], dark(s['blade'], 0.8))   # 뒤쪽 작은 뿔
+        line(d, at(2, 0), at(-h, 0), C('4a2e18'), 2)                                     # 날을 꿰뚫는 자루 끝
+        return
+    mid = hs // 2
+    for k in range(hs):
         p = (tip[0] - vec(ang, k)[0], tip[1] - vec(ang, k)[1])
-        wdt = 5 - abs(k - 2)
+        wdt = hs - abs(k - mid)
         q = (p[0] + side[0] * wdt, p[1] + side[1] * wdt)
         line(d, p, q, s['blade'], 1)
-    line(d, (tip[0] + side[0] * 4, tip[1] + side[1] * 4), (tip[0] - vec(ang, 4)[0] + side[0] * 4, tip[1] - vec(ang, 4)[1] + side[1] * 4), light(s['blade'], 0.6), 1)
+    e = hs - 1
+    line(d, (tip[0] + side[0] * e, tip[1] + side[1] * e), (tip[0] - vec(ang, e)[0] + side[0] * e, tip[1] - vec(ang, e)[1] + side[1] * e), light(s['blade'], 0.6), 1)
 
 
 def wpn_staff(d, s, hand, ang, pose):
@@ -274,6 +307,15 @@ def wpn_staff(d, s, hand, ang, pose):
     gs = s.get('gem_size', 4)
     rect(d, tip[0] - gs // 2, tip[1] - gs // 2, gs, gs, glow)
     rect(d, tip[0] - gs // 4, tip[1] - gs // 4, max(2, gs // 2), max(2, gs // 2), light(glow, 0.7))
+    if gs >= 6:
+        # 큰 지팡이: 보석을 감싼 갈래 머리
+        pv = vec(ang + 90, 1)
+        for sg in (-1, 1):
+            a0 = (tip[0] - v[0] / max(1, s.get('wlen', 12)) * 3 + pv[0] * sg * 2, tip[1] - v[1] / max(1, s.get('wlen', 12)) * 3 + pv[1] * sg * 2)
+            a1 = (tip[0] + pv[0] * sg * (gs // 2 + 1), tip[1] + pv[1] * sg * (gs // 2 + 1))
+            a2 = (tip[0] + v[0] / max(1, s.get('wlen', 12)) * 3 + pv[0] * sg * 1, tip[1] + v[1] / max(1, s.get('wlen', 12)) * 3 + pv[1] * sg * 1)
+            line(d, a0, a1, s.get('trim', C('d4aa40')), 1)
+            line(d, a1, a2, s.get('trim', C('d4aa40')), 1)
     if pose.get('glow'):
         for ox, oy in ((-3, 0), (3, 0), (0, -3), (0, 3)):
             rect(d, tip[0] + ox, tip[1] + oy, 1, 1, light(glow, 0.3))
@@ -404,43 +446,43 @@ def shoot_row(spec):
 # 각도: 0 아래, 90 앞, 180 위, 270 뒤
 GRIPS = {
     # 한손검: 머리 위에서 앞 아래로 비스듬히 베기 (예전 그림과 같은 동작)
-    'sword': dict(fn='wpn_sword', idle=(25, 50), run_wpn=None, two=False,
+    'sword': dict(fn='wpn_sword', over=dict(wlen=13, guard_w=3), idle=(25, 50), run_wpn=None, two=False,
                   atk=[dict(arm=170, wpn=200, barm=-40, lean=-1, legs=[(-3, 0), (3, 0)]),
                        dict(arm=110, wpn=95, barm=-60, lean=2, legs=[(-5, 0), (5, 0)], crouch=1),
                        dict(arm=50, wpn=40, barm=-70, lean=3, legs=[(-5, 0), (5, 0)], crouch=2),
                        dict(arm=30, wpn=60, barm=-30, lean=1, legs=[(-4, 0), (4, 0)], crouch=1)]),
     # 대검: 어깨에 메고 다니다가 두 손으로 머리 뒤까지 들어 올려 바닥까지 내려찍는다
-    'greatsword': dict(fn='wpn_sword', over=dict(wlen=17, ww=3), idle=(70, 205), run_wpn=210, two=True,
+    'greatsword': dict(fn='wpn_sword', over=dict(wlen=26, ww=4, guard_w=5, guard_t=2, hilt=5), idle=(70, 215), run_wpn=215, two=True,
                        atk=[dict(arm=175, wpn=225, lean=-2, crouch=1, legs=[(-4, 0), (3, 0)]),
                             dict(arm=145, wpn=150, lean=1, legs=[(-4, 0), (4, 0)]),
                             dict(arm=85, wpn=65, lean=4, crouch=3, legs=[(-6, 0), (6, 0)]),
-                            dict(arm=60, wpn=25, lean=4, crouch=4, legs=[(-6, 0), (6, 0)])]),
+                            dict(arm=60, wpn=48, lean=4, crouch=4, legs=[(-6, 0), (6, 0)])]),
     # 도끼: 몸 뒤로 크게 젖혔다가 옆으로 후려친다
-    'axe': dict(fn='wpn_axe', idle=(20, 35), run_wpn=None, two=False,
+    'axe': dict(fn='wpn_axe', over=dict(wlen=19, axe_head=9), idle=(45, 150), run_wpn=155, two=False,
                 atk=[dict(arm=-70, wpn=-100, barm=40, lean=-2, crouch=1, legs=[(-4, 0), (3, 0)]),
                      dict(arm=30, wpn=60, barm=-20, lean=1, legs=[(-5, 0), (5, 0)]),
                      dict(arm=95, wpn=100, barm=-50, lean=3, legs=[(-5, 0), (5, 0)], crouch=1),
                      dict(arm=110, wpn=150, barm=-40, lean=2, legs=[(-4, 0), (4, 0)])]),
     # 둔기: 머리 위로 곧게 들어 바닥까지 내리친다 (늘어뜨려 들고 다닌다)
-    'mace': dict(fn='wpn_mace', over=dict(wlen=10, mace_r=3), idle=(15, 10), run_wpn=None, two=False,
+    'mace': dict(fn='wpn_mace', over=dict(wlen=14, mace_r=4, ww=2), idle=(40, 150), run_wpn=150, two=False,
                  atk=[dict(arm=180, wpn=180, barm=-30, lean=-2, legs=[(-3, 0), (3, 0)]),
                       dict(arm=170, wpn=170, barm=-35, lean=-1, bob=1, crouch=1, legs=[(-4, 0), (3, 0)]),
                       dict(arm=95, wpn=70, barm=-60, lean=3, crouch=2, legs=[(-5, 0), (5, 0)]),
                       dict(arm=55, wpn=5, barm=-60, lean=4, crouch=4, legs=[(-6, 0), (6, 0)])]),
     # 단검: 거꾸로 쥐고 낮게 들고 다니다가 앞으로 빠르게 찌른다
-    'dagger': dict(fn='wpn_dagger', idle=(35, 340), run_wpn=330, two=False,
+    'dagger': dict(fn='wpn_dagger', over=dict(wlen=7), idle=(35, 340), run_wpn=330, two=False,
                    atk=[dict(arm=30, wpn=330, barm=40, lean=-1, crouch=2, legs=[(-4, 0), (3, 0)]),
                         dict(arm=95, wpn=92, barm=-40, lean=3, crouch=1, legs=[(-5, 0), (5, 0)]),
                         dict(arm=92, wpn=90, barm=-50, lean=4, crouch=1, legs=[(-6, 0), (6, 0)]),
                         dict(arm=50, wpn=340, barm=-10, lean=1, legs=[(-4, 0), (4, 0)])]),
     # 지팡이: 두 손으로 세워 들고, 앞으로 길게 내뻗어 마법을 쏜다
-    'staff': dict(fn='wpn_staff', over=dict(wlen=14, wback=8, gem_size=4), idle=(40, 178), run_wpn=165, two=True, caster=True,
+    'staff': dict(fn='wpn_staff', over=dict(wlen=22, wback=9, gem_size=6, ww=2), idle=(40, 178), run_wpn=165, two=True, caster=True,
                   atk=[dict(arm=150, wpn=185, lean=-1, glow=True),
                        dict(arm=105, wpn=100, lean=2, glow=True, legs=[(-4, 0), (4, 0)]),
                        dict(arm=95, wpn=92, lean=3, legs=[(-5, 0), (5, 0)], crouch=1),
                        dict(arm=70, wpn=130, lean=1)]),
     # 완드: 한 손으로 가볍게 쥐고 손목으로 튕기듯 휘두른다
-    'wand': dict(fn='wpn_staff', over=dict(wlen=6, wback=1, gem_size=2, ww=1), idle=(25, 70), run_wpn=None, two=False, caster=True,
+    'wand': dict(fn='wpn_staff', over=dict(wlen=8, wback=1, gem_size=3, ww=1), idle=(25, 70), run_wpn=None, two=False, caster=True,
                  atk=[dict(arm=160, wpn=175, barm=-30, lean=-1, glow=True),
                       dict(arm=120, wpn=110, barm=-40, lean=1, glow=True, legs=[(-4, 0), (4, 0)]),
                       dict(arm=95, wpn=85, barm=-50, lean=2, legs=[(-4, 0), (4, 0)]),
@@ -450,6 +492,8 @@ GRIPS = {
 # 캐릭터마다 쓸 수 있는 무기 종류 (player.gd CHARS 의 "weapons" 와 같게)
 CHAR_WEAPONS = {'arden': ['sword', 'greatsword'], 'borg': ['greatsword', 'axe', 'mace'],
                 'lisel': ['staff', 'wand'], 'ian': ['dagger', 'sword']}
+# 무기 종류별 시트의 프레임 크기. 그림은 가운데 정렬이라 게임 코드는 그대로 (텍스처 크기 / 열 수)
+GRIP_F = 96
 # 대검 날 색 (캐릭터 쪽에 없으면)
 WEAPON_BLADE = {'greatsword': C('c8d0dc'), 'mace': C('9aa0aa')}
 
@@ -500,8 +544,11 @@ def make_player_grips(out):
             g = GRIPS[wt]
             spec = dict(CHARS[cid])
             spec['weapon_fn'] = globals()[g['fn']]
-            for k in ('wlen', 'ww', 'wback', 'gem_size', 'mace_r'):
+            for k in ('wlen', 'ww', 'wback', 'gem_size', 'mace_r', 'axe_head', 'guard_w', 'guard_t', 'hilt'):
                 spec.pop(k, None)
+            # 큰 무기가 칸 밖으로 잘리지 않게 프레임을 96x96 으로 키운다 (발은 가운데에서 같은 거리)
+            spec['F'] = GRIP_F
+            spec['ground'] = PLAYER['ground'] + (GRIP_F - F) // 2
             spec.update(g.get('over', {}))
             if wt in WEAPON_BLADE:
                 spec['blade'] = WEAPON_BLADE[wt]
@@ -518,7 +565,7 @@ def dodge_frames(spec):
     # 웅크린 자세를 90도씩 돌려 구르는 모습
     base = humanoid(spec, dict(crouch=8, legs=[(1, 2), (4, 1)], arm=110, barm=90, wpn=100, lean=3, weapon=False, cape=-4, hem=1))
     out = []
-    pivot = (24, spec['ground'] - 9)
+    pivot = (spec.get('F', F) // 2, spec['ground'] - 9)
     for k in range(4):
         out.append(base.rotate(-90 * k, resample=Image.NEAREST, center=pivot))
     return out
@@ -774,8 +821,12 @@ def wpn_mace(d, s, hand, ang, pose):
     r = s.get('mace_r', 2)
     rect(d, tip[0] - r, tip[1] - r, r * 2 + 1, r * 2 + 1, s['blade'])
     rect(d, tip[0] - r, tip[1] - r, r, r, light(s['blade'], 0.5))
-    for ox, oy in ((-r - 1, 0), (r + 1, 0), (0, -r - 1), (0, r + 1)):
-        rect(d, tip[0] + ox, tip[1] + oy, 1, 1, dark(s['blade'], 0.7))
+    sp = 1 if r < 4 else 2             # 큰 둔기는 가시가 길다
+    for ox, oy in ((-r - sp, 0), (r + 1, 0), (0, -r - sp), (0, r + 1)):
+        rect(d, tip[0] + ox, tip[1] + oy, sp, sp, dark(s['blade'], 0.7))
+    if r >= 4:
+        for ox, oy in ((-r, -r), (r, -r), (-r, r), (r, r)):
+            rect(d, tip[0] + ox, tip[1] + oy, 1, 1, dark(s['blade'], 0.6))
 
 
 def wpn_bone(d, s, hand, ang, pose):
