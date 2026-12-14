@@ -1396,10 +1396,10 @@ func _zone_label(z: int) -> String:
 func _curse_text() -> String:
 	if _curse_zone <= 0:
 		return ""
-	return "%s  %s 남음  정화 %d/%d" % [_zone_label(_curse_zone), _fmt_clock(_curse_left), _curse_kills, CURSE_PURGE]
+	return "%s  %s 남음  정화 %d/%d" % [_zone_label(_curse_zone), _curse_clock(_curse_left), _curse_kills, CURSE_PURGE]
 
 
-func _fmt_clock(sec: float) -> String:
+func _curse_clock(sec: float) -> String:
 	var s: int = maxi(int(ceil(sec)), 0)
 	return "%d:%02d" % [int(s / 60.0), s % 60]
 
@@ -1441,7 +1441,7 @@ func _update_curse_hud() -> void:
 		_curse_label.modulate = Color(0.95, 0.6, 1.0, pulse if here else 0.85)
 		_curse_label.visible = true
 	elif _curse_next <= CURSE_WARN and not _curse_candidates().is_empty():
-		_curse_label.text = "저주의 기운이 감돈다...  %s" % _fmt_clock(_curse_next)
+		_curse_label.text = "저주의 기운이 감돈다...  %s" % _curse_clock(_curse_next)
 		_curse_label.modulate = Color(0.75, 0.6, 0.9, 0.7)
 		_curse_label.visible = true
 	else:
