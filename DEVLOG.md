@@ -254,3 +254,11 @@ AI(Claude)와 대화하며 만든 과정을 단계별로 정리했습니다. 각
 - 8구역(throne1)에 일반 적 8마리 추가(그림자 유령 7, 원거리 1)
 - 흑기사 고유 Dread Greatsword 공격력 28 → 24, 힘 6 → 5
 - lib1 협동 금고 보상 별똥별 지팡이(전설) → 공허의 지팡이(7구역급)
+
+## 왕의 일기장 수집 (2026-12-14)
+- 요청: 성 곳곳에 흩어진 일기장을 모아서 왕의 과거 이야기 알아가기
+- 12장, 장 번호 = 이야기 순서(main.gd `DIARY_PAGES`: room, cell, title, text). 지도 문자를 쓰지 않고 방 이름 + 칸 좌표로 놓아서 rooms_data.gd는 그대로. 놓인 곳: tut3, hall1, cata1, cata2, clock1, aq2, lib1, pris1, bar2, wall1, wall2, throne1 (모두 위쪽 발판 위, 능력 없이 닿는 자리)
+- 이야기: 회색 역병 → 대장·묘지기·시계탑지기·사서·간수·흑기사 단장이 겪은 일 → 지하 우물의 목소리와 "영원"을 바친 계약 → 아무도 죽지 않고 늙지도 않는 성, 성문 봉쇄, 날개 달린 그림자(비룡) → 왕이 그림자를 다섯 조각으로 찢어 숨김(그림자 조각, 진 엔딩 "약속"과 이어짐). 딸 마렌
+- 주우면 보랏빛 반짝임 + 바로 읽기 창(`DiaryView`, 게임 멈춤). B 키로 언제든 목록과 읽기(↑↓ 고르기, Esc/B 닫기). 못 찾은 장은 ??? 와 놓인 구역 이름
+- 세이브 키 "diary"(장 번호 문자열). 상태창(Tab) 맨 위 줄에 개수, 엔딩 크레딧 "왕의 일기 n / 12", 12장을 모두 모으면 엔딩 대화 뒤에 `DIARY_ENDING` 4줄
+- 이펙트(pixelfx): 떠 있는 일기장 `diary_page`(새 효과 pickups/diary-page, 원본 tools/pixelfx/pickups/diary-page.js), 주울 때 `diary_collect`(pickups/collect-burst 보랏빛)

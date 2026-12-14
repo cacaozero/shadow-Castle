@@ -56,6 +56,11 @@
   - barboss (3,7), bar4 왼쪽 끝 → 흑기사 단장 `commander`(style "knight", 3페이즈). 새 기술 cleave(내려찍기 + 양옆으로 땅을 타는 그림자 불길 `Projectile.flame`, 2페이즈부터 두 겹), 3페이즈 summon은 방 키 `minion`(방패병)
 - 물(room.gd `_build_water`/`_check_water`/`_draw_water`, TrapNode kind "water", 거품 pixelfx `water_bubbles`): 몸 가운데가 물 칸이면 player.gd `touch_water` → 걷기 WATER_SLOW 0.55, 중력 0.3배·가라앉는 속도 최대 140, 점프 대신 헤엄(WATER_STROKE 0.75, 0.28초 간격, 연타로 수면까지 올라가 뛰어나옴). 높은 곳에서 떨어지면 물보라 `fish_splash`
 
+## 왕의 일기장 (수집)
+- main.gd `DIARY_PAGES` 12장(room, cell [칸x, 칸y], title, text 영어), 지도 문자 없이 방+칸으로 배치(`_spawn_diary_pages`, Pickup kind "diary"). 세이브 키 "diary", 변수 `_diary`
+- B 키 `DiaryView`(목록+읽기), 주우면 바로 열림. 12장 다 모으면 엔딩 뒤 `DIARY_ENDING`. 이펙트 diary_page/diary_collect (pixelfx)
+- 이야기 줄기: 회색 역병, 딸 마렌, 지하 우물의 목소리, 왕의 "영원"을 바친 계약, 그림자를 다섯 조각으로 찢음(그림자 조각과 이어짐). 새 장을 넣을 때 이 흐름에 맞출 것
+
 ## 하트·골드·장식
 - 서브웨폰 4종 `player.gd SUBWEAPONS`: dagger(1하트), axe(1, 포물선·관통·벽 통과), holy_water(2, 깨지면 푸른 불길 HolyFire), cross(3, 부메랑). 캐릭터마다 하나(`PlayerScript.SUBS`), 하트는 파티 공용(`PlayerScript.HEARTS`, 최대 99, 시작 5)
 - 골드: main.gd `gold`, `add_gold(n)` (상점은 음수로 깎음), 세이브 키 gold/hearts/subs
