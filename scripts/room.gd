@@ -1249,10 +1249,11 @@ class Breakable extends StaticBody2D:
 	func shatter() -> void:
 		if is_queued_for_deletion():
 			return
+		var rs = load("res://scripts/room.gd")   # 안쪽 클래스에서는 바깥 static 함수(sfx)를 바로 부를 수 없다
 		if need == "lisel" or need == "arden":
-			sfx("magic", 0.7 if need == "lisel" else 1.3, -4.0)   # 룬이 풀리는 / 장치가 풀리는 소리
+			rs.sfx("magic", 0.7 if need == "lisel" else 1.3, -4.0)   # 룬이 풀리는 / 장치가 풀리는 소리
 		elif need == "ian":
-			sfx("door", 1.2, -3.0)   # 손잡이를 당기는 소리
+			rs.sfx("door", 1.2, -3.0)   # 손잡이를 당기는 소리
 		broken.emit(key)
 		queue_free()
 
