@@ -88,8 +88,16 @@
 - 구출 `_talk_npc`(웅크린 NPC → 구출), 은신처 메뉴 `NpcMenu` 내부 클래스, 그림 `Npc` 내부 클래스(시트 4열x3행: 서기/말하기/웅크림), 거래는 `_open_shop(p, _npc_stock(id))`
 - fetch 의뢰 물건은 Pickup kind "quest"(키 "quest:<item>", `_collected`). 처치 의뢰는 `_on_enemy_killed` → `_quest_on_kill`(구역 zone, 0이면 어디서나)
 - 세이브 키 "npc": {rescued, quests, quest_prog}
+## 업적·2회차 (main.gd "업적 / 2회차" 구역, `AchView` 내부 클래스)
+- 업적: `ACH_LIST` + 보스별 `BOSS_<보스 번호>`(`_ach_defs`가 BossScript.BOSSES에서 자동 생성, 새 보스도 자동). 세이브와 따로 `user://achievements.cfg`(새 게임·F9로 안 지워짐). 번호는 그대로 스팀 업적 API 이름: `_steam_unlock`이 Engine 싱글톤 "Steam"(GodotSteam)이 있으면 setAchievement/storeStats, 시작할 때 이미 푼 것도 다시 맞춤. 스팀웍스에 같은 이름으로 업적을 등록하면 됨
+- 풀기: 상태 업적은 `_ach_check()`(보스 처치, 줍기, 합류, 능력, 레벨업, 불러오기 뒤), 사건 업적은 `_ach_unlock(번호)`. 협동 금고 키 `VAULT_KEYS`(bar1:T0, throne1:T1, lib1:T1 — 금고 위치를 바꾸면 고칠 것). 수집률은 `_ach_collection_percent`(방·상자·조각·오브·숨은 상자·보스)
+- 알림: 화면 위 가운데 pixelfx `ach_unlock`(ui/achievement 핏빛 리본) + 한글 이름, 차례로. 목록: 타이틀 "업적", 게임 중 H 키, 상태창에 개수
+- 2회차: 왕 처치 → `_ach_on_ending`이 `user://ngplus.json`에 1번 플레이어 레벨·경험치·캐릭터, 장비(GEAR), 가방, 골드, 하트, 서브웨폰, 물약, 생명/마나의 결정, 동료 저장 → 타이틀 "N회차 시작"(`_pending_ng` → `_start_game`의 `_apply_ngplus_carry`). 지도·상자·능력·조각·보스는 처음부터. 세이브 키 "ng"(회차-1)
+- 2회차 세기: 적·보스 구역 +`NG_ZONE_SHIFT`(4)x회차(체력·공격·경험치 모두 구역 공식), 보스 체력 x(1+`NG_BOSS_HP` 0.5x회차), 장비 드롭 구역 +2x회차(최대 8, `_loot_zone`), 골드 x(1+0.5x회차). `NG_MAX` 5회차까지
+- 2회차 보스 특수 패턴: boss.gd `NG_SKILLS`(보스 → 기술), `boss.ng`(main `_spawn_boss`가 `_ng_level()`), 1페이즈부터 skill_list에 추가. 코드는 boss.gd "2회차 특수 패턴" 구역 `_ng_prepare`(예고: pixelfx `ng_omen` 저주 문양)/`_ng_start`/`_ng_active`. 기사 ng_blades(검기 낮게-높게-낮게), 도적 대장 ng_shadowstep(등 뒤 순간이동 베기 3연속), 묘지기 ng_gravefield(방 전체 망자의 손 2줄 엇갈려, pixelfx `ng_hands`), 시계탑 ng_timestop(모두 빙결 1.6초 + 톱니 양옆 2번, pixelfx `ng_timestop`), 사서 ng_tomestorm(두 갈래 나선 탄 48발), 간수장 ng_chainprison(모두 끌어당김 + 충격파 2번), 비룡 ng_meteor(불덩이 14개, 화상), 왕 ng_eclipse(방 가운데 순간이동, 탄 고리 3겹 + 유도탄), 거대어 ng_maelstrom(위쪽 반원 물방울 2번), 흑기사 단장 ng_legion(내려찍기 + 불길 3겹 + 양쪽 높은 검기, 2페이즈부터 방패병). 새 보스는 NG_SKILLS에 넣어야 특수 패턴이 생김
 
 ## 조작
+- H 업적 목록 (게임 중)
 - P1: A/D 이동, Space 점프, J 공격, K 원거리(MP), L 서브웨폰(하트), R 물약 마시기, F 물약 고르기, Shift 회피, E 상호작용, Q 전환, W/S, I 인벤토리
 - P2: 방향키, Ctrl, `.`, `,`, `;` 서브웨폰, `'` 물약, `\` 물약 고르기, `/`, Enter, `]`, `[` 인벤토리
 - 패드: A 점프, X 공격, Y 특수, RT 서브웨폰, LT 물약, L3 물약 고르기, B 회피, RB 상호작용, LB 전환, R3 인벤토리, Start 지도
