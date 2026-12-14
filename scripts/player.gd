@@ -301,8 +301,9 @@ const ATYPE_LABELS := {"cloth": "천", "leather": "가죽", "mail": "사슬", "p
 const RANGED := {
 	"arrow": {"label": "화살", "type": "proj", "mp": 8, "cd": 0.5, "damage": 14, "speed": 800.0, "life": 0.9,
 		"pierce": false, "size": 7.0, "shape": "arrow", "magic": false, "color": Color(0.92, 0.86, 0.68)},
+	# 투척 도끼: 포물선 없이 앞으로 곧게 날아간다 (사거리 약 520px)
 	"throwing_axe": {"label": "투척 도끼", "type": "proj", "mp": 10, "cd": 0.7, "damage": 20, "speed": 430.0, "life": 1.2,
-		"pierce": false, "size": 11.0, "shape": "axe", "magic": false, "gravity": 650.0, "vy": -250.0, "color": Color(0.78, 0.8, 0.85)},
+		"pierce": false, "size": 11.0, "shape": "axe", "magic": false, "color": Color(0.78, 0.8, 0.85)},
 	"magic_bolt": {"label": "마탄", "type": "proj", "mp": 8, "cd": 0.35, "damage": 11, "speed": 640.0, "life": 1.0,
 		"pierce": false, "homing": true, "size": 8.0, "shape": "orb", "magic": true, "color": Color(0.8, 0.5, 1.0)},
 	"dagger": {"label": "단검 투척", "type": "proj", "mp": 5, "cd": 0.25, "damage": 9, "speed": 840.0, "life": 0.6,
