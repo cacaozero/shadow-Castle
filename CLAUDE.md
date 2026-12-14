@@ -15,11 +15,11 @@
 - 사용자 설명은 한국어, 요청 하나씩 구현 후 간단히 보고
 
 ## 구조
-- `scripts/rooms_data.gd`: 방 데이터 55개. 문자열 지도(48x22, 보스방 40폭). 문자: `#` 벽 `.` 빈칸 `P` 시작 `l/r` 가장자리 도착 `S` 저장 `W` 워프 `E/e/a` 적 `B` 보스 `g/G` 문 `M` 봉인 `L` 잠금 `b` 부서지는 벽 `C` 상자 `H` 조각 `D/J` 오브 `U/V` 벽 타기/슬라이드 오브 `1`–`9` 문 `=` 얇은 발판 `-` 난간 발판 `/` `\` 계단(지도 문자열에서는 `\\`) `f` 가짜 벽 `T` 숨겨진 상자(`secrets` 목록) `Z` 그림자 장막(대시로만 통과) `^` 가시 `K` 떨어지는 천장 `m`+`_` 움직이는 가로 발판과 길 `k`+`:` 움직이는 세로 발판과 길 `~` 독 늪 `w` 물(지나갈 수 있지만 느림, 보스 B가 물 옆이면 B 칸도 물)
+- `scripts/rooms_data.gd`: 방 데이터 55개. 문자열 지도(48x22, 보스방 40폭). 문자: `#` 벽 `.` 빈칸 `P` 시작 `l/r` 가장자리 도착 `S` 저장 `W` 워프 `E/e/a` 적 `B` 보스 `g/G` 문 `M` 봉인 `L` 잠금 `b` 보르크가 부수는 벽 `x` 누구나 부수는 벽 `O` 아르덴 화살 과녁 벽 `R` 리젤 봉인 룬 벽 `Y` 이안 비밀 손잡이 벽 `C` 상자 `H` 조각 `D/J` 오브 `U/V` 벽 타기/슬라이드 오브 `1`–`9` 문 `=` 얇은 발판 `-` 난간 발판 `/` `\` 계단(지도 문자열에서는 `\\`) `f` 가짜 벽 `T` 숨겨진 상자(`secrets` 목록) `Z` 그림자 장막(대시로만 통과) `^` 가시 `K` 떨어지는 천장 `m`+`_` 움직이는 가로 발판과 길 `k`+`:` 움직이는 세로 발판과 길 `~` 독 늪 `w` 물(지나갈 수 있지만 느림, 보스 B가 물 옆이면 B 칸도 물)
   - 방 키: name, kind("hub"), zone, enemy, boss, unlock, pos, exits, doors, chests, secrets, hints, intro, outro, map, (선택) pool/ranged/elite(이 방의 E/a/e 적), bgm(이 방 곡), minion(보스가 부르는 졸개)
   - 월드는 뱀 모양 행 배치. 시작: room1(0,0) → tut1 → tut2 → rest0(허브) → tut3 → boss1(5,0)
 - `scripts/room.gd`: 방 그리기/충돌/안내문(`hints`)
-  - 숨은 상자 감추기: `f` 가짜 벽과 `T`가 든 작은 막힌 구멍(벽/`f`/`b`/`Z`로 둘러싸인 빈칸 24칸 이하, `_cover_secret_pockets`)은 드러나기 전 FakeCover 노드(z 4)가 진짜 벽과 똑같이 덮어 그림(상자·사람도 가려짐). 닿으면 이어진 칸 전체가 드러남. `b` 벽도 보통 벽 색, 한 번 맞으면 금이 감. 부서지거나 드러날 때 `wall_crumble` 이펙트(pixelfx ice/ice-shatter 돌 색)
+  - 숨은 상자 감추기: `f` 가짜 벽과 `T`가 든 작은 막힌 구멍(벽/`f`/`b`/`Z`로 둘러싸인 빈칸 24칸 이하, `_cover_secret_pockets`)은 드러나기 전 FakeCover 노드(z 4)가 진짜 벽과 똑같이 덮어 그림(상자·사람도 가려짐). 닿으면 이어진 칸 전체가 드러남. 숨은 벽(`SECRET_WALLS`: b 보르크 무거운 근접 2타, x 누구나 아무 공격 2타, O 아르덴 화살 1발, R 리젤 마법탄 1발, Y 이안 옆에서 E)도 보통 벽과 똑같이 그리고, 여는 캐릭터가 `SECRET_SENSE`(136px, x는 절반) 안에 오면 작은 표시(금/과녁/룬/손잡이)가 보임. 붙은 같은 종류는 한꺼번에 열림(`open_wall_group`). 맞는 판정은 player.gd `_hit_in_box`와 Wave 벽 충돌에서 `hit_by(공격자, heavy, ranged)`. 세이브 키는 종류와 상관없이 `방:b열_행`. 리젤 순간이동(`_cast_blink`)은 숨은 벽 앞에서 멈춤(벽 너머로 못 감, 보통 `#` 벽은 그대로 넘음). 협동 금고(여러 캐릭터를 Q로 바꿔 가며 차례로 열어야 하는 숨은 상자): bar1 오른쪽 위(이안 Y → 리젤이 `##` 두 칸 벽 순간이동 → 아르덴 O → 보르크 b, 생명의 결정), throne1 왼쪽 위 탑(아르덴 O → 굴뚝 벽 타기(이안 또는 벽 타기 능력) → 리젤 R → 보르크 b, 불사조 부적), lib1 오른쪽(누구나 x → 보르크 b → 리젤 R → 이안 Y, 마나의 결정). 안쪽은 `f`로 채워 바깥에서는 통짜 벽으로 보임. 숨은 상자 보상 등급(2026-12-12): 1~2구역 가짜 벽 상자는 쓸만한 1~2단계, 3~5구역 2~3단계, 6구역 4단계 방어구, 7구역 7구역 무기·반지, 8구역 전설. 캐릭터 벽·장막·능력 게이트처럼 어렵게 얻는 상자는 한 단계 위, 협동 금고: bar1·throne1은 전설(이클립스 귀걸이·타이탄 클리버), lib1은 5구역이라 7구역급 공허의 지팡이(2026-12-13). 4단계·7구역·전설 장비는 PR 34 ITEMS에 있으니 PR 34가 먼저 병합돼야 함. 부서지거나 드러날 때 `wall_crumble` 이펙트(pixelfx ice/ice-shatter 돌 색)
   - 얇은 발판은 충돌 층 8(한쪽 방향), 플레이어·적 collision_mask = 1|8. 플레이어는 S+점프로 발판 아래로 내려감(`_drop_time`). 계단은 45도 쐐기 다각형(층 1), floor_max_angle 50도·floor_snap 18
   - 점프 높이 약 120px(3.75칸): 발판끼리 세로 3칸, 가로 4칸 이내로 배치. 보스방에는 발판을 넣지 않음
   - 계단(`/` `\`)은 쐐기 충돌에 걸려 길을 막아서 2026-12-10에 모든 방에서 뺐음. 새 방에도 계단 대신 `=`/`-` 얇은 발판(아래에서 뛰어 올라감)을 쓸 것. 언덕 아래 숨은 상자는 `f` 가짜 벽 두 줄로 감쌈(room1·wall2)
@@ -33,9 +33,12 @@
 ## 시스템 요약
 - 직업: 아르덴=기사(검/대검, 가죽/사슬, 방패 O), 보르크=전사(대검/도끼/둔기, 사슬/판금, 방패 O), 리젤=마법사(지팡이/완드, 천, 방패 X), 이안=도적(단검/검, 천/가죽, 방패 X)
 - 레벨업 성장: player.gd CHARS의 "grow"(레벨당), "key"(직업 중요 능력치). 기사 힘·체질 2.0, 전사 힘·체질 2.5, 마법사 지능 2.5·정신력 2.0, 도적 힘 1.8·행운 2.0. 오른 수치는 `level_gains` → main `_on_level_up` 안내문
-- 능력치: STR/CON/INT/MND/LCK. ATK=STR/2+무기, MAG=INT/2+무기, DEF=CON/2+직업+방어구, MDEF=MND/2, 치명타=min(0.3, LCK*0.004) 피해 x1.5, 드롭 확률=0.15+운*0.005
+- 레벨·구역 밸런스(2026-12-12): MAX_LEVEL 30, xp_needed = 40 + 30n + 1.5n²(n = 레벨-1), 한 번 훑으면 구역 1~8 들어갈 때 Lv 약 1·5·8·10·15·17·21·23. 적 enemy.gd 상단 ZONE_HP_GROWTH 0.5·CONTACT 12+10zf·SHOT 8+6zf·XP_GROWTH 0.5, 보스 기술 피해 x(1+0.2zf)(boss.gd ZONE_DMG, main이 boss.zone 지정), 플레이어가 받는 피해 최소 25%(player.gd MIN_DAMAGE_RATE). 2026-12-13: 받는 피해 = 피해x80/(80+방어)(`DEF_SCALE`), 장비 방어 1/3이 MDEF에(`ARMOR_MDEF_RATE`), 2단계 드롭 2구역·3단계 4구역부터(`drop_zone_min`), 골드 구역 배율 1.0(`GOLD_PER_ZONE`), 값 점수² 0.25(`PRICE_CURVE`), 리젤 hp 0.85
+- 능력치: STR/CON/INT/MND/LCK. ATK=STR/2+무기, MAG=INT/2+무기, DEF=CON/2+직업+방어구, MDEF=MND/2+장비 방어x0.34, 치명타=min(0.3, LCK*0.004) 피해 x1.5, 드롭 확률=0.15+운*0.005
 - 장비 11칸: helmet, armor, pants, gloves, boots, ear1, ear2, ring1, ring2, weapon, shield. 양손 무기(hands=2)는 방패 칸 차단
 - 아이템 108종+ (`ITEMS`), 방어구는 재질 4 x 부위 5 x 3단계 자동 생성 (`cloth1_helmet`, `plate3_armor` ...)
+- 후반 전리품 (ITEMS 키 `zone_min`): 그 구역부터만 적에게서 떨어지고(`roll_drop(chars, zone)`) 상점에서는 팔지 않음. 6구역 4단계 방어구(`cloth4_*` 등 20), 7구역 4단계 무기 7·방패·반지 2, 8구역 전설 8(주황 등급 `rarity_color`). 아이콘은 make_items.py `MAT` 4단계와 `LATE_ITEMS`
+- 몬스터 고유 전리품 (ITEMS 키 `monster` = KINDS 이름, drop 0): 몬스터 25종마다 1개, 일반 3%·정예 25%(player.gd `UNIQUE_DROP_CHANCE`/`UNIQUE_DROP_ELITE`), main `_on_enemy_unique_drop`(killed 신호에 bind). 설명용 이름 `MONSTER_NAMES`, 아이콘 make_items.py `MONSTER_ITEMS`. 새 몬스터를 KINDS에 넣으면 여기에도 추가
 - 마법 피해(마법탄, 보스 비접지 투사체)는 MDEF 적용
 - 상태 이상(독 poison/화상 burn/빙결 freeze): 규칙 room.gd `STATUS_INFO`와 `status_*` 정적 함수. player/enemy/boss 모두 `apply_status(kind, 시간, 한 번 피해)`, `clear_status(kind)`, `has_status(kind)`, 변수 `statuses`. 적 KINDS·보스 BOSSES·탄의 "status"/"status_time", 무기 ITEMS "status", RANGED "status"/"stun_hit". 플레이어 take_damage 5·6번째 인자로 상태 이상 전달. 이펙트 status_burn/poison/frost (pixelfx overlay)
 - 원거리(K): 아르덴 활, 보르크 투척 도끼, 리젤 마탄, 이안 단검. 오브 반지(lightning/flame/frost_orb) 착용 시 교체
@@ -58,7 +61,7 @@
 - 골드: main.gd `gold`, `add_gold(n)` (상점은 음수로 깎음), 세이브 키 gold/hearts/subs
 - 부술 수 있는 장식(torch/candle/barrel/crate): room.gd `_place_props`가 지도 수정 없이 방 이름 시드로 자동 배치(보스방 제외), `Prop` 내부 클래스, 그룹 "props", 어떤 공격으로도 부서짐, `prop_broken` 신호 → main `_on_prop_broken`이 드롭. 방에 다시 들어오면 되살아남
 - 서브웨폰 고정 위치 `room.gd SUB_ROOMS` (tut2 단검, hall1 도끼, cata1 성수, clock1 십자가): 첫 장식이 금빛 횃불, 한 번 주우면 "방:sub" 키로 기억. 그 밖에 장식에서 4% 확률
-- 드롭: main `_spawn_drop`(튀어 올라 바닥에 내려앉음, 12초 뒤 사라짐), 적 처치/장식/상자/보스. 이펙트 시트(pixelfx): torch, candle, heart, coin, obj_break, holy_flame
+- 드롭: main `_spawn_drop`(튀어 올라 바닥에 내려앉음, 12초 뒤 사라짐), 적 처치/장식/상자/보스. 이펙트 시트(pixelfx): torch, candle, heart(크리스탈 하트 `pickups/crystal-heart`, pixelfx 저장소에 없는 새 효과), coin, obj_break, holy_flame
 
 ## 소모품·최대치 증가
 - 소모품 `player.gd CONSUMABLES`(potion/hi_potion/ether/antidote/elixir), 파티 공용 주머니 `PlayerScript.POUCH`(종류별 최대 9, 영약 3, 시작 회복 물약 2), 고른 것 `pouch_sel`(플레이어별). `use_selected_item`/`apply_consumable`, 안내는 `notice` 신호 → main `_show_message`
@@ -87,13 +90,14 @@
 
 ## 미완료 / 다음 후보
 - 하트/서브웨폰/부술 수 있는 장식: 구현됨 (아래 "하트·골드·장식" 참고). 원거리 K는 MP, 서브웨폰은 하트
-- 상점: 휴식처 두 석상 사이 상인(main.gd `_place_merchant`, `ShopMenu`, `Merchant`). 판매 목록 `_shop_stock`(구역별 점수 상한), 값 `ShopMenu.price_of`, 되팔기 1/4. 골드 `gold`/`add_gold`
+- 상점: 휴식처 두 석상 사이 상인(main.gd `_place_merchant`, `ShopMenu`, `Merchant`). 판매 목록 `_shop_stock`(소모품 → 이 구역 한정 상품 → 공통 장비. 공통은 구역별 점수 상한, 한정 상품은 ITEMS의 `"shop_zone": 구역`(drop 0, 구역마다 3개, 목록에 ★, `ShopMenu.is_local`)), 값 `ShopMenu.price_of`, 되팔기 1/4. 골드 `gold`/`add_gold`
 - 파일 세이브: `user://savegame.json` (main.gd `_write_save_file`/`_read_save_file`), 세이브 지점에서 저장, F9 두 번 = 새 게임(타이틀 건너뜀). 플레이 시간 `play_time`도 저장
 - 타이틀 화면: main.gd `TitleScreen`(이어하기/새 게임/설정/종료, 밤하늘·횃불 pixelfx 시트 `title_sky`/`title_torch`). 설정은 `user://settings.cfg`(음악·효과음 0~10, 전체 화면), room.gd `bgm_user_db`/`sfx_user_db`로 적용
 - 엔딩: 왕 처치 → 엔딩 대화 → `EndScreen` 크레딧(main.gd `CREDITS` 상수, 보스 목록, 기록) → THE END + 불꽃놀이(`end_firework`) → 타이틀로
 - 벽·배경 도트: `tools/make_tiles.py`(PIL)로 `assets/tiles/zone<N>.png`(32px 칸 8열x2행: 벽 무늬 8 + 윗/아랫/왼/오른 테두리), `assets/bg/zone<N>_far.png`(하늘·달, 스크롤 0.1), `zone<N>_mid.png`(성 안쪽 벽, 창 투명, 스크롤 0.5) 생성. room.gd `draw_wall_tile`(진짜 벽·가짜 벽 덮개·부서지는 벽 공용, 새 벽 문자도 이걸로), `BgLayer` 내부 클래스(패럴랙스), 배경 촛대 불꽃 `BG_FLAMES`(make_tiles.py 출력과 맞출 것)·pixelfx `bg_wisp`/`bg_arcane`/`bg_brazier`/`candle`. 9구역 이상은 1~8구역 그림 재사용, 파일 없으면 옛 색 도형
 - 도트 스프라이트: `tools/make_sprites.py`(PIL)로 `assets/sprites/player_<id>.png`(6열x7행), `enemy_<variant>.png`(4열x4행, 48x48), `boss_<id>.png`(4열x4행 서기/걷기/예고/공격, 96x96, 2배x보스 scale) 생성. 오른쪽 보기+flip_h. player.gd/enemy.gd/boss.gd `_update_sprite`, 시트 없으면 옛 `_draw` 도형. 플레이어 4, 적 21, 보스 8 모두 있음
 - 휴식처 석상 도트: `tools/make_statues.py`(PIL)로 `assets/sprites/statue_save.png`(여신상 96x136), `statue_pillar.png`(기둥 32x48, 가운데 16줄 되풀이), `statue_warp.png`(아치 문 64x92), `statue_griffin.png`(40x56). room.gd `_draw_statue`/`_draw_statue_pillar`(2배), 빛은 `_place_hub_fx`의 pixelfx `save_orb`(arcane-orb 푸른 색)·`warp_portal`(arcane/portal). 그림이 없으면 옛 도형
+- 아이템 아이콘 도트: `tools/make_items.py`(PIL, make_sprites.py 붓 재사용)로 `assets/items/<ITEMS 번호>.png`, `use_<소모품>.png`, `sub_<서브웨폰>.png`, HUD 하트 `heart.png`(20x20, 123장) 생성. room.gd `item_icon(id)`/`draw_item_icon(ci, id, 가운데, 정수 배, 색)`(없으면 false → 옛 도형). 인벤토리 2~3배, 상점 1배(설명 3배), 바닥 드롭·서브웨폰 2배. 새 아이템을 ITEMS에 넣으면 make_items.py에도 그림을 추가할 것
 - 온라인 코옵 미구현
 - 효과음: `assets/sfx/*.wav` 24종(합성, `tools/make_sfx.py`), 재생은 `RoomFx.sfx("이름", 음높이, dB)` (room.gd 맨 아래, 전체 볼륨 `SFX_VOLUME_DB`)
 - 배경 음악(zone1·zone2·zone3·zone7·zone8·boss·ruins2·fortress는 악마성·이스 풍 록/오케스트라로 새로 작곡, `Tune` 클래스에 음 이름으로 멜로디 작성, 배치는 make_bgm.py `TRACKS`, 방 데이터 "bgm" 키로 방별 곡 지정 가능): `assets/bgm/*.ogg` 11곡(zone1~8, hub, boss, boss_final, 합성, `tools/make_bgm.py`, numpy+scipy+ffmpeg), 재생은 `RoomScript.bgm("이름")` 크로스페이드(room.gd 맨 아래, `BGM_VOLUME_DB`). main.gd `_load_room` 끝에서 방에 맞는 곡, 보스전 시작/처치 때 전환

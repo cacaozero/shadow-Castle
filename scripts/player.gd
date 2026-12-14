@@ -33,7 +33,7 @@ const ITEMS := {
 	"dragon_fang": {"name": "Dragon Fang", "slot": "weapon", "wtype": "sword", "atk": 20, "str": 3, "drop": 0, "status": "burn"},
 	"greatsword": {"name": "Greatsword", "slot": "weapon", "wtype": "greatsword", "atk": 10, "str": 2, "drop": 4, "hands": 2},
 	"knight_greatsword": {"name": "Knight's Greatsword", "slot": "weapon", "wtype": "greatsword", "atk": 15, "str": 3, "drop": 1, "hands": 2},
-	"doom_greatsword": {"name": "Doom Greatsword", "slot": "weapon", "wtype": "greatsword", "atk": 25, "str": 5, "drop": 1, "hands": 2},
+	"doom_greatsword": {"name": "Doom Greatsword", "slot": "weapon", "wtype": "greatsword", "atk": 25, "str": 5, "drop": 1, "hands": 2, "zone_min": 6},
 	"rusty_axe": {"name": "Rusty Axe", "slot": "weapon", "wtype": "axe", "atk": 3, "drop": 0},
 	"hand_axe": {"name": "Hand Axe", "slot": "weapon", "wtype": "axe", "atk": 6, "str": 1, "drop": 5},
 	"battle_axe": {"name": "Battle Axe", "slot": "weapon", "wtype": "axe", "atk": 16, "str": 3, "drop": 2, "hands": 2},
@@ -145,7 +145,120 @@ const ITEMS := {
 	"ruby_earring": {"name": "Ruby Earring", "slot": "earring", "hp": 10, "str": 1, "drop": 3},
 	"grave_charm": {"name": "Grave Charm", "slot": "earring", "hp": 30, "mnd": 2, "lck": 2, "drop": 0},
 	"phoenix_charm": {"name": "Phoenix Charm", "slot": "earring", "hp": 40, "con": 2, "lck": 4, "drop": 0},
+
+	# 구역 한정 상품: 그 구역 휴식처 상인만 판다 (shop_zone = 구역 번호). drop 0 이라 적에게서는 나오지 않는다
+	# 1 성 입구
+	"gatekeeper_sword": {"name": "Gatekeeper's Sword", "slot": "weapon", "wtype": "sword", "atk": 6, "con": 2, "drop": 0, "shop_zone": 1},
+	"watchman_helm": {"name": "Watchman's Helm", "slot": "helmet", "atype": "mail", "def": 2, "hp": 8, "con": 1, "drop": 0, "shop_zone": 1},
+	"lantern_charm": {"name": "Lantern Charm", "slot": "earring", "hp": 10, "mnd": 1, "lck": 3, "drop": 0, "shop_zone": 1},
+	# 2 대연회장
+	"feast_knife": {"name": "Feast Knife", "slot": "weapon", "wtype": "dagger", "atk": 7, "str": 1, "lck": 3, "drop": 0, "shop_zone": 2},
+	"ballroom_robe": {"name": "Ballroom Robe", "slot": "armor", "atype": "cloth", "def": 1, "mp": 12, "int": 3, "mnd": 2, "drop": 0, "shop_zone": 2},
+	"waltz_ring": {"name": "Waltz Ring", "slot": "ring", "mp": 5, "str": 1, "lck": 4, "drop": 0, "shop_zone": 2},
+	# 3 지하 묘지
+	"grave_shovel": {"name": "Grave Shovel", "slot": "weapon", "wtype": "mace", "atk": 10, "str": 1, "con": 2, "drop": 0, "shop_zone": 3, "status": "poison"},
+	"bone_mail": {"name": "Bone Mail", "slot": "armor", "atype": "mail", "def": 5, "hp": 15, "con": 2, "mnd": 1, "drop": 0, "shop_zone": 3},
+	"ghostlight_wand": {"name": "Ghostlight Wand", "slot": "weapon", "wtype": "wand", "mag": 9, "mp": 10, "int": 3, "drop": 0, "shop_zone": 3, "status": "freeze"},
+	# 4 시계탑 (지하 수로도 4구역)
+	"clockwork_axe": {"name": "Clockwork Axe", "slot": "weapon", "wtype": "axe", "atk": 12, "str": 2, "con": 1, "drop": 0, "shop_zone": 4},
+	"pendulum_shield": {"name": "Pendulum Shield", "slot": "shield", "def": 7, "hp": 10, "con": 2, "drop": 0, "shop_zone": 4},
+	"chrono_earring": {"name": "Chrono Earring", "slot": "earring", "mp": 10, "int": 2, "lck": 4, "drop": 0, "shop_zone": 4},
+	# 5 대도서관
+	"sage_staff": {"name": "Sage's Staff", "slot": "weapon", "wtype": "staff", "mag": 15, "mp": 25, "int": 5, "mnd": 2, "drop": 0, "hands": 2, "shop_zone": 5},
+	"scholar_cowl": {"name": "Scholar's Cowl", "slot": "helmet", "atype": "cloth", "def": 2, "mp": 15, "int": 3, "mnd": 3, "drop": 0, "shop_zone": 5},
+	"ink_dagger": {"name": "Ink Dagger", "slot": "weapon", "wtype": "dagger", "atk": 11, "str": 2, "lck": 4, "drop": 0, "shop_zone": 5, "status": "poison"},
+	# 6 감옥 (버려진 병영도 6구역)
+	"jailer_flail": {"name": "Jailer's Flail", "slot": "weapon", "wtype": "mace", "atk": 16, "str": 3, "con": 2, "drop": 0, "shop_zone": 6},
+	"shackle_gauntlets": {"name": "Shackle Gauntlets", "slot": "gloves", "atype": "plate", "def": 5, "hp": 12, "str": 2, "con": 3, "drop": 0, "shop_zone": 6},
+	"iron_maiden_ring": {"name": "Iron Maiden Ring", "slot": "ring", "def": 3, "hp": 15, "con": 4, "drop": 0, "shop_zone": 6},
+	# 7 성벽
+	"rampart_greatsword": {"name": "Rampart Greatsword", "slot": "weapon", "wtype": "greatsword", "atk": 24, "str": 4, "con": 2, "drop": 0, "hands": 2, "shop_zone": 7},
+	"stormguard_boots": {"name": "Stormguard Boots", "slot": "boots", "atype": "mail", "def": 5, "hp": 12, "con": 2, "lck": 3, "drop": 0, "shop_zone": 7},
+	"storm_orb": {"name": "Storm Orb", "slot": "ring", "int": 3, "mnd": 2, "mp": 15, "ranged": "lightning_ball", "drop": 0, "shop_zone": 7},
+	# 8 옥좌로 가는 길
+	"crown_scepter": {"name": "Crown Scepter", "slot": "weapon", "wtype": "wand", "mag": 18, "mp": 15, "int": 5, "mnd": 3, "drop": 0, "shop_zone": 8},
+	"usurper_plate": {"name": "Usurper's Plate", "slot": "armor", "atype": "plate", "def": 11, "hp": 45, "str": 2, "con": 5, "drop": 0, "shop_zone": 8},
+	"kings_signet": {"name": "King's Signet", "slot": "ring", "hp": 15, "mp": 10, "str": 3, "int": 3, "lck": 3, "drop": 0, "shop_zone": 8},
+	# 후반 전리품: zone_min 구역부터만 적에게서 떨어진다 (상점에서는 팔지 않는다). 기존 3단계보다 한 단계 위
+	# 6구역부터: 4단계 방어구 (재질 4 x 부위 5)
+	"cloth4_helmet": {"name": "Voidweave Hood", "slot": "helmet", "atype": "cloth", "def": 3, "mp": 17, "int": 6, "mnd": 6, "drop": 2, "zone_min": 6},
+	"leather4_helmet": {"name": "Duskreaver Cap", "slot": "helmet", "atype": "leather", "def": 4, "hp": 9, "str": 3, "lck": 3, "drop": 2, "zone_min": 6},
+	"mail4_helmet": {"name": "Wraithguard Coif", "slot": "helmet", "atype": "mail", "def": 7, "hp": 17, "str": 2, "con": 6, "drop": 2, "zone_min": 6},
+	"plate4_helmet": {"name": "Abyssal Helm", "slot": "helmet", "atype": "plate", "def": 10, "hp": 23, "str": 4, "con": 7, "drop": 2, "zone_min": 6},
+	"cloth4_armor": {"name": "Voidweave Robe", "slot": "armor", "atype": "cloth", "def": 4, "mp": 29, "int": 10, "mnd": 10, "drop": 2, "zone_min": 6},
+	"leather4_armor": {"name": "Duskreaver Jerkin", "slot": "armor", "atype": "leather", "def": 7, "hp": 14, "str": 6, "lck": 6, "drop": 2, "zone_min": 6},
+	"mail4_armor": {"name": "Wraithguard Hauberk", "slot": "armor", "atype": "mail", "def": 12, "hp": 29, "str": 3, "con": 10, "drop": 2, "zone_min": 6},
+	"plate4_armor": {"name": "Abyssal Plate", "slot": "armor", "atype": "plate", "def": 16, "hp": 39, "str": 7, "con": 13, "drop": 2, "zone_min": 6},
+	"cloth4_pants": {"name": "Voidweave Trousers", "slot": "pants", "atype": "cloth", "def": 3, "mp": 20, "int": 7, "mnd": 7, "drop": 2, "zone_min": 6},
+	"leather4_pants": {"name": "Duskreaver Pants", "slot": "pants", "atype": "leather", "def": 6, "hp": 10, "str": 4, "lck": 4, "drop": 2, "zone_min": 6},
+	"mail4_pants": {"name": "Wraithguard Chausses", "slot": "pants", "atype": "mail", "def": 9, "hp": 20, "str": 2, "con": 7, "drop": 2, "zone_min": 6},
+	"plate4_pants": {"name": "Abyssal Greaves", "slot": "pants", "atype": "plate", "def": 12, "hp": 28, "str": 6, "con": 9, "drop": 2, "zone_min": 6},
+	"cloth4_gloves": {"name": "Voidweave Gloves", "slot": "gloves", "atype": "cloth", "def": 2, "mp": 13, "int": 4, "mnd": 4, "drop": 2, "zone_min": 6},
+	"leather4_gloves": {"name": "Duskreaver Gloves", "slot": "gloves", "atype": "leather", "def": 3, "hp": 7, "str": 3, "lck": 3, "drop": 2, "zone_min": 6},
+	"mail4_gloves": {"name": "Wraithguard Gauntlets", "slot": "gloves", "atype": "mail", "def": 6, "hp": 13, "str": 2, "con": 4, "drop": 2, "zone_min": 6},
+	"plate4_gloves": {"name": "Abyssal Gauntlets", "slot": "gloves", "atype": "plate", "def": 7, "hp": 17, "str": 3, "con": 6, "drop": 2, "zone_min": 6},
+	"cloth4_boots": {"name": "Voidweave Shoes", "slot": "boots", "atype": "cloth", "def": 2, "mp": 13, "int": 4, "mnd": 4, "drop": 2, "zone_min": 6},
+	"leather4_boots": {"name": "Duskreaver Boots", "slot": "boots", "atype": "leather", "def": 3, "hp": 7, "str": 3, "lck": 3, "drop": 2, "zone_min": 6},
+	"mail4_boots": {"name": "Wraithguard Boots", "slot": "boots", "atype": "mail", "def": 6, "hp": 13, "str": 2, "con": 4, "drop": 2, "zone_min": 6},
+	"plate4_boots": {"name": "Abyssal Sabatons", "slot": "boots", "atype": "plate", "def": 7, "hp": 17, "str": 3, "con": 6, "drop": 2, "zone_min": 6},
+	# 7구역부터: 4단계 무기와 방패
+	"abyssal_saber": {"name": "Abyssal Saber", "slot": "weapon", "wtype": "sword", "atk": 23, "str": 4, "con": 1, "drop": 2, "zone_min": 7},
+	"nightfall_greatsword": {"name": "Nightfall Greatsword", "slot": "weapon", "wtype": "greatsword", "atk": 31, "str": 6, "drop": 2, "hands": 2, "zone_min": 7},
+	"executioner_axe": {"name": "Executioner's Axe", "slot": "weapon", "wtype": "axe", "atk": 27, "str": 6, "con": 1, "drop": 2, "hands": 2, "zone_min": 7},
+	"abyssal_flail": {"name": "Abyssal Flail", "slot": "weapon", "wtype": "mace", "atk": 20, "str": 3, "con": 4, "drop": 2, "zone_min": 7},
+	"nightfang": {"name": "Nightfang", "slot": "weapon", "wtype": "dagger", "atk": 17, "str": 3, "lck": 6, "drop": 2, "zone_min": 7, "status": "poison"},
+	"void_staff": {"name": "Void Staff", "slot": "weapon", "wtype": "staff", "mag": 22, "mp": 35, "int": 8, "mnd": 3, "drop": 2, "hands": 2, "zone_min": 7},
+	"lich_wand": {"name": "Lich Wand", "slot": "weapon", "wtype": "wand", "mag": 17, "mp": 12, "int": 6, "mnd": 3, "drop": 2, "zone_min": 7, "status": "freeze"},
+	"abyssal_shield": {"name": "Abyssal Shield", "slot": "shield", "def": 12, "hp": 22, "con": 4, "drop": 2, "zone_min": 7},
+	"blood_moon_ring": {"name": "Blood Moon Ring", "slot": "ring", "hp": 25, "str": 6, "lck": 3, "drop": 2, "zone_min": 7},
+	"abyss_ring": {"name": "Abyss Ring", "slot": "ring", "mp": 30, "int": 6, "mnd": 3, "drop": 2, "zone_min": 7},
+	# 8구역부터: 전설 장비 (드물게 떨어진다, 주황색 등급)
+	"sunbreaker": {"name": "Sunbreaker", "slot": "weapon", "wtype": "sword", "atk": 29, "str": 5, "con": 2, "drop": 1, "zone_min": 8, "status": "burn"},
+	"titan_cleaver": {"name": "Titan Cleaver", "slot": "weapon", "wtype": "greatsword", "atk": 38, "str": 8, "con": 2, "drop": 1, "hands": 2, "zone_min": 8, "status": "burn"},
+	"judgement_hammer": {"name": "Judgement Hammer", "slot": "weapon", "wtype": "mace", "atk": 33, "str": 5, "con": 5, "drop": 1, "hands": 2, "zone_min": 8},
+	"eclipse_fang": {"name": "Eclipse Fang", "slot": "weapon", "wtype": "dagger", "atk": 22, "str": 4, "lck": 9, "drop": 1, "zone_min": 8, "status": "poison"},
+	"starfall_staff": {"name": "Starfall Staff", "slot": "weapon", "wtype": "staff", "mag": 28, "mp": 45, "int": 11, "mnd": 4, "drop": 1, "hands": 2, "zone_min": 8, "status": "freeze"},
+	"eclipse_aegis": {"name": "Eclipse Aegis", "slot": "shield", "def": 15, "hp": 30, "con": 5, "mnd": 2, "drop": 1, "zone_min": 8},
+	"eclipse_earring": {"name": "Eclipse Earring", "slot": "earring", "hp": 50, "con": 3, "lck": 5, "drop": 1, "zone_min": 8},
+	"starlight_earring": {"name": "Starlight Earring", "slot": "earring", "mp": 25, "int": 3, "mnd": 4, "lck": 3, "drop": 1, "zone_min": 8},
+	# 몬스터 고유 전리품: 그 몬스터(enemy.gd KINDS 이름 = "monster")를 쓰러뜨렸을 때만 가끔 떨어진다 (main _on_enemy_unique_drop)
+	# drop 0 이라 다른 적·상점에서는 나오지 않는다. 능력치는 그 몬스터가 나오는 구역의 상점 장비 정도
+	"gate_badge": {"name": "Gate Guard's Badge", "slot": "earring", "hp": 12, "con": 2, "drop": 0, "monster": "grunt"},
+	"fletcher_gloves": {"name": "Fletcher's Gloves", "slot": "gloves", "atype": "leather", "def": 1, "hp": 3, "str": 1, "lck": 3, "drop": 0, "monster": "archer"},
+	"raider_saber": {"name": "Raider's Saber", "slot": "weapon", "wtype": "sword", "atk": 8, "str": 1, "lck": 2, "drop": 0, "monster": "soldier"},
+	"thief_hood": {"name": "Thief's Hood", "slot": "helmet", "atype": "leather", "def": 2, "hp": 4, "lck": 5, "drop": 0, "monster": "thief"},
+	"bloody_stiletto": {"name": "Bloody Stiletto", "slot": "weapon", "wtype": "dagger", "atk": 9, "str": 1, "lck": 3, "drop": 0, "monster": "knifer", "status": "poison"},
+	"bone_buckler": {"name": "Bone Buckler", "slot": "shield", "def": 5, "hp": 8, "con": 2, "drop": 0, "monster": "skeleton"},
+	"ghoul_claws": {"name": "Ghoul Claws", "slot": "gloves", "atype": "leather", "def": 2, "hp": 4, "str": 3, "drop": 0, "monster": "ghoul"},
+	"femur_club": {"name": "Femur Club", "slot": "weapon", "wtype": "mace", "atk": 11, "str": 2, "con": 1, "drop": 0, "monster": "bonethrower"},
+	"cog_ring": {"name": "Cog Ring", "slot": "ring", "mp": 5, "str": 3, "con": 2, "drop": 0, "monster": "automaton"},
+	"sentinel_plate": {"name": "Sentinel Plate", "slot": "armor", "atype": "plate", "def": 7, "hp": 18, "str": 1, "con": 4, "drop": 0, "monster": "sentinel"},
+	"turret_lens": {"name": "Turret Lens", "slot": "earring", "mp": 10, "int": 2, "lck": 4, "drop": 0, "monster": "turret"},
+	"runed_saber": {"name": "Runed Saber", "slot": "weapon", "wtype": "sword", "atk": 13, "mag": 6, "mp": 10, "int": 2, "drop": 0, "monster": "spellblade"},
+	"acolyte_cowl": {"name": "Acolyte's Cowl", "slot": "helmet", "atype": "cloth", "def": 2, "mp": 14, "int": 3, "mnd": 4, "drop": 0, "monster": "acolyte"},
+	"grimoire_wand": {"name": "Grimoire Wand", "slot": "weapon", "wtype": "wand", "mag": 13, "mp": 12, "int": 4, "mnd": 1, "drop": 0, "monster": "mage", "status": "freeze"},
+	"warden_shield": {"name": "Warden's Shield", "slot": "shield", "def": 9, "hp": 18, "con": 4, "drop": 0, "monster": "guard"},
+	"broken_shackle": {"name": "Broken Shackle", "slot": "ring", "hp": 10, "str": 4, "lck": 3, "drop": 0, "monster": "prisoner"},
+	"marksman_boots": {"name": "Marksman Boots", "slot": "boots", "atype": "leather", "def": 3, "hp": 6, "str": 2, "lck": 3, "drop": 0, "monster": "crossbow"},
+	"gargoyle_hide": {"name": "Gargoyle Hide", "slot": "armor", "atype": "mail", "def": 10, "hp": 25, "str": 2, "con": 6, "drop": 0, "monster": "gargoyle"},
+	"imp_horn": {"name": "Imp Horn", "slot": "earring", "hp": 15, "str": 2, "int": 2, "lck": 4, "drop": 0, "monster": "imp"},
+	"drakefire_orb": {"name": "Dragon Orb", "slot": "ring", "mp": 15, "str": 3, "int": 2, "ranged": "fireball", "drop": 0, "monster": "firedrake"},
+	"shade_shroud": {"name": "Shade Shroud", "slot": "armor", "atype": "cloth", "def": 4, "mp": 26, "int": 9, "mnd": 9, "drop": 0, "monster": "shade"},
+	"bulwark_shield": {"name": "Bulwark Shield", "slot": "shield", "def": 10, "hp": 20, "con": 4, "drop": 0, "monster": "shieldbearer"},
+	"batwing_boots": {"name": "Batwing Boots", "slot": "boots", "atype": "leather", "def": 2, "hp": 5, "str": 2, "lck": 4, "drop": 0, "monster": "bat"},
+	"spectral_veil": {"name": "Spectral Veil", "slot": "helmet", "atype": "cloth", "def": 2, "mp": 14, "int": 4, "mnd": 5, "drop": 0, "monster": "specter"},
+	"dread_greatsword": {"name": "Dread Greatsword", "slot": "weapon", "wtype": "greatsword", "atk": 24, "str": 5, "con": 2, "drop": 0, "hands": 2, "monster": "dread_knight", "status": "burn"},
 }
+
+# 몬스터 고유 전리품 설명에 쓰는 몬스터 이름 (enemy.gd KINDS 키)
+const MONSTER_NAMES := {"grunt": "성문 병사", "archer": "궁수", "soldier": "암행 병사", "thief": "도적", "knifer": "단검쟁이",
+	"skeleton": "해골 검사", "ghoul": "구울", "bonethrower": "뼈 투척자", "automaton": "톱니 자동인형", "sentinel": "큰 파수꾼",
+	"turret": "포탑", "spellblade": "마검사", "acolyte": "신도", "mage": "마법사", "guard": "간수", "prisoner": "죄수",
+	"crossbow": "석궁병", "gargoyle": "가고일", "imp": "임프", "firedrake": "화룡", "shade": "그림자 유령",
+	"shieldbearer": "방패병", "bat": "박쥐", "specter": "원령", "dread_knight": "흑기사"}
+# 고유 전리품 확률 (일반 / 정예). 행운이 높으면 조금 더
+const UNIQUE_DROP_CHANCE := 0.03
+const UNIQUE_DROP_ELITE := 0.25
 
 # 장비 칸 (착용 위치). 반지와 귀걸이는 두 칸씩.
 const EQUIP_KEYS := ["helmet", "armor", "pants", "gloves", "boots", "ear1", "ear2", "ring1", "ring2", "weapon", "shield"]
@@ -376,7 +489,7 @@ static func equip_in(gear: Dictionary, id: String, key: String) -> Array:
 
 # 레벨 + 장비로 모든 능력치를 계산한다 (화면 비교에도 쓴다)
 ## 공격력 ATK = 힘/2 + 무기 공격력 / 마법력 MAG = 지능/2 + 무기 마법력
-## 방어력 DEF = 체질/2 + 방어구 방어력 / 마법 방어 MDEF = 정신력/2
+## 방어력 DEF = 체질/2 + 방어구 방어력 / 마법 방어 MDEF = 정신력/2 + 장비 방어력 x ARMOR_MDEF_RATE
 static func stats_for(char_id: String, level: int, gear: Dictionary) -> Dictionary:
 	var kit: Dictionary = CHARS[char_id]
 	var base: Dictionary = kit["stats"]
@@ -398,7 +511,7 @@ static func stats_for(char_id: String, level: int, gear: Dictionary) -> Dictiona
 	out["atk"] = int(floor(float(s["str"]) * 0.5)) + int(tot["atk"])
 	out["mag"] = int(floor(float(s["int"]) * 0.5)) + int(tot["mag"])
 	out["def"] = int(floor(float(s["con"]) * 0.5)) + int(kit.get("def", 0)) + int(tot["def"])
-	out["mdef"] = int(floor(float(s["mnd"]) * 0.5))
+	out["mdef"] = int(floor(float(s["mnd"]) * 0.5)) + int(floor(float(tot["def"]) * ARMOR_MDEF_RATE))
 	out["max_hp"] = int(round(float(BASE_HP + (level - 1) * 12) * float(kit.get("hp", 1.0)))) + int(tot["hp"])
 	out["max_mp"] = int(round(float(BASE_MP + (level - 1) * 4) * float(kit.get("mp", 1.0)))) + int(tot["mp"]) \
 		+ int(floor(float(s["int"]) * 0.5))
@@ -409,13 +522,31 @@ static func stats_for(char_id: String, level: int, gear: Dictionary) -> Dictiona
 	return out
 
 
+# 이 아이템이 적에게서 떨어지기 시작하는 구역 (2026-12-13 밸런스).
+# ITEMS 의 zone_min 이 있으면 그 값, 없으면 드롭 가중치로 단계를 짐작한다: 2(2단계) -> 2구역, 1(3단계) -> 4구역.
+# zone_min 을 적지 않은 아이템은 상점에서 계속 판다 (상점은 ITEMS 의 zone_min 만 본다)
+static func drop_zone_min(id: String) -> int:
+	var it: Dictionary = ITEMS[id]
+	if it.has("zone_min"):
+		return int(it["zone_min"])
+	var w: int = int(it.get("drop", 0))
+	if w == 1:
+		return DROP_TIER3_ZONE
+	if w == 2:
+		return DROP_TIER2_ZONE
+	return 1
+
+
 # 일반 적의 드롭 목록에서 가중치에 따라 하나를 뽑는다.
 # chars: 지금 파티가 쓰는 캐릭터들 - 쓸 수 없는 장비는 덜 나온다.
-static func roll_drop(chars: Array = []) -> String:
+# zone: 지금 구역. 후반 전리품(ITEMS 의 zone_min)은 그 구역부터만 나온다
+static func roll_drop(chars: Array = [], zone: int = 1) -> String:
 	var total := 0.0
 	var weights := {}
 	for id in ITEMS.keys():
 		var w: float = float(ITEMS[id].get("drop", 0))
+		if zone < drop_zone_min(String(id)):
+			w = 0.0
 		if w > 0.0 and not chars.is_empty() and not usable_by_any(chars, String(id)):
 			w *= 0.2
 		weights[id] = w
@@ -439,8 +570,14 @@ static func slot_color(slot: String) -> Color:
 	return Color(0.6, 1.0, 0.6)
 
 
-# 등급 색: 점수가 높을수록 회색 -> 초록 -> 파랑 -> 보라
+# 등급 색: 점수가 높을수록 회색 -> 초록 -> 파랑 -> 보라 (후반 전설은 주황)
 static func rarity_color(id: String) -> Color:
+	# 후반 전리품: 8구역 전설은 주황, 6~7구역은 보라
+	var zmin: int = int(ITEMS[id].get("zone_min", 0)) if ITEMS.has(id) else 0
+	if zmin >= 8:
+		return Color(1.0, 0.6, 0.2)
+	if zmin > 0:
+		return Color(0.8, 0.5, 1.0)
 	var s := item_score(id)
 	if s < 10.0:
 		return Color(0.7, 0.7, 0.75)
@@ -550,7 +687,7 @@ const CHARS := {
 		},
 	},
 	"lisel": {
-		"name": "Lisel", "color": Color(0.72, 0.58, 0.95), "hp": 0.75, "mp": 1.6, "speed": 1.0, "jump": 1.0, "def": 0,
+		"name": "Lisel", "color": Color(0.72, 0.58, 0.95), "hp": 0.85, "mp": 1.6, "speed": 1.0, "jump": 1.0, "def": 0,
 		"ranged": "magic_bolt",
 		"job": "메이지", "weapons": ["staff", "wand"], "armors": ["cloth"], "shield": false, "caster": true,
 		"stats": {"str": 2, "con": 4, "int": 10, "mnd": 8, "lck": 5},
@@ -621,7 +758,12 @@ const CHARS := {
 	},
 }
 
-const MAX_LEVEL := 20
+const MAX_LEVEL := 30
+const MIN_DAMAGE_RATE := 0.25   # 방어력이 아무리 높아도 받는 피해의 25%는 들어온다 (2026-12-12 밸런스)
+const DEF_SCALE := 80.0         # 받는 피해 = 피해 x 80 / (80 + 방어력). 방어력 80이면 절반 (2026-12-13 밸런스, 빼기 방식에서 비율 방식으로)
+const ARMOR_MDEF_RATE := 0.34   # 장비 방어력의 약 1/3이 마법 방어에도 더해진다
+const DROP_TIER2_ZONE := 2      # 2단계 장비(드롭 가중치 2)가 적에게서 떨어지기 시작하는 구역
+const DROP_TIER3_ZONE := 4      # 3단계 장비(드롭 가중치 1)가 적에게서 떨어지기 시작하는 구역
 const STAT_LABEL_KO := {"str": "힘", "con": "체질", "int": "지능", "mnd": "정신력", "lck": "행운"}
 const DASH_SPEED := 760.0           # 대시 능력을 얻으면 회피가 대시로 바뀐다 (약 228px)
 const DASH_DURATION := 0.30
@@ -1519,13 +1661,13 @@ func _hit_in_box(box: Rect2, base_dmg: int, knock: Vector2, breaker: bool, radia
 		if box.intersects(pr.rect()):
 			_hit_list.append(pr)
 			pr.hit()
-	if breaker:
-		for b in get_tree().get_nodes_in_group("breakables"):
-			if b in _hit_list:
-				continue
-			if box.intersects(b.rect()):
-				_hit_list.append(b)
-				b.hit()
+	# 숨은 벽: 벽마다 여는 캐릭터·공격이 다르다 (room.gd SECRET_WALLS). 맞는 공격일 때만 반응한다
+	for b in get_tree().get_nodes_in_group("breakables"):
+		if b in _hit_list:
+			continue
+		if box.intersects(b.rect()):
+			_hit_list.append(b)
+			if b.hit_by(self, breaker, false):
 				RoomFx.sfx("hit", 0.6, -3.0)   # 효과음 (벽을 치는 둔탁한 소리)
 
 
@@ -1787,7 +1929,16 @@ func _cast_blink(sp: Dictionary) -> void:
 			q.shape = shape
 			q.collision_mask = 1
 			q.transform = Transform2D(0.0, target)
-			free = space.intersect_shape(q, 1).is_empty()
+			var hits: Array = space.intersect_shape(q, 4)
+			free = hits.is_empty()
+			# 숨은 벽(이안 손잡이·아르덴 과녁·룬·부서지는 벽)은 순간이동으로 넘지 못한다. 그 앞에서 멈춘다
+			var secret: bool = false
+			for h in hits:
+				var col = h.get("collider")
+				if col != null and is_instance_valid(col) and col.has_method("hit_by"):
+					secret = true
+			if secret:
+				break
 		if not free:
 			seen_block = true
 		elif seen_block:
@@ -1873,8 +2024,10 @@ func _power(_data: Dictionary) -> int:
 	return atk
 
 
+# 다음 레벨까지 필요한 경험치. 한 번 훑으면 구역 1~8 들어갈 때 대략 Lv 1, 5, 8, 10, 15, 17, 21, 23
 func xp_needed() -> int:
-	return 40 + (level - 1) * 30
+	var n: int = level - 1
+	return 40 + n * 30 + int(1.5 * float(n * n))
 
 
 func gain_xp(amount: int) -> void:
@@ -2049,8 +2202,10 @@ func take_damage(amount: int, knock: Vector2, magic: bool = false, status: Strin
 	# 보호막: 받는 피해가 줄어든다
 	if guard_time > 0.0:
 		amount = int(ceil(float(amount) * guard_mult))
-	# 물리 피해는 방어력(체질), 마법 피해는 마법 방어(정신력)만큼 줄어든다 (최소 1)
-	var final_amount := maxi(amount - (mdef if magic else defense), 1)
+	# 물리 피해는 방어력, 마법 피해는 마법 방어로 비율만큼 줄어든다: 피해 x DEF_SCALE / (DEF_SCALE + 방어) (최소 원래 피해의 MIN_DAMAGE_RATE, 1 이상)
+	var floor_amount: int = maxi(int(ceil(float(amount) * MIN_DAMAGE_RATE)), 1)
+	var armor_val: float = float(maxi(mdef if magic else defense, 0))
+	var final_amount: int = maxi(int(round(float(amount) * DEF_SCALE / (DEF_SCALE + armor_val))), floor_amount)
 	hp = maxi(hp - final_amount, 0)
 	RoomFx.sfx("hurt")   # 효과음
 	if status != "" and hp > 0:
@@ -2468,6 +2623,13 @@ class Wave extends Node2D:
 		var ray_mask: int = (1 | PLATFORM_LAYER) if (flask and velocity.y > 0.0) else 1   # 성수는 떨어지면서 발판에도 깨진다
 		var q := PhysicsRayQueryParameters2D.create(global_position, next_pos, ray_mask)
 		var wall_hit: Dictionary = get_world_2d().direct_space_state.intersect_ray(q)
+		if not wall_hit.is_empty():
+			# 숨은 벽에 탄이 닿았다 (아르덴의 화살 과녁, 리젤의 봉인 룬, 누구나 부수는 벽)
+			var wcol = wall_hit.get("collider")
+			if wcol != null and is_instance_valid(wcol) and wcol.has_method("hit_by") and not (wcol in _hit):
+				_hit.append(wcol)
+				if wcol.hit_by(shooter, false, true):
+					RoomFx.sfx("hit", 0.8, -4.0)
 		if not wall_hit.is_empty() and (walls or flask):
 			if flask:
 				_burst(wall_hit["position"])

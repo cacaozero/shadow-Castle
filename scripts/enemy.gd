@@ -11,6 +11,13 @@ signal killed(pos: Vector2, xp: int)
 const SIZE := Vector2(28, 40)
 const RoomFx := preload("res://scripts/room.gd")   # pixelfx 이펙트 재생 (fx_ 로 시작하는 함수)
 const OBSTACLE_JUMP := -480.0
+# 구역별 세기 (레벨 곡선과 맞춘 값, 2026-12-12 밸런스). zf = 구역 - 1
+const ZONE_HP_GROWTH := 0.5        # 체력 40 x (1 + 0.5 x zf)
+const CONTACT_BASE := 12           # 몸통 피해 12 + 10 x zf (방어력이 높아도 25%는 들어간다: player.gd MIN_DAMAGE_RATE)
+const CONTACT_PER_ZONE := 10
+const SHOT_BASE := 8               # 탄 피해 8 + 6 x zf
+const SHOT_PER_ZONE := 6
+const XP_GROWTH := 0.5             # 경험치 20 x (1 + 0.5 x zf)
 const CLIMB_JUMP := -600.0
 
 # tint: 몸 색, hp/spd/dmg: 배율, ai: 행동, shape: 모양, shot: 쏘는 탄 정보
@@ -140,9 +147,9 @@ func _ready() -> void:
 	hover = float(cfg.get("hover", 0.0))
 	_ranged = ai in ["shooter", "lobber", "caster"]
 	var zf := float(zone - 1)
-	max_hp = int(round(40.0 * (1.0 + 0.45 * zf) * hp_scale * float(cfg["hp"])))
-	contact_damage = int(round(float(10 + 3 * (zone - 1)) * float(cfg["dmg"])))
-	xp_reward = int(round(20.0 * (1.0 + 0.4 * zf) * float(cfg.get("xp", 1.0))))
+	max_hp = int(round(40.0 * (1.0 + ZONE_HP_GROWTH * zf) * hp_scale * float(cfg["hp"])))
+	contact_damage = int(round(float(CONTACT_BASE + CONTACT_PER_ZONE * (zone - 1)) * float(cfg["dmg"])))
+	xp_reward = int(round(20.0 * (1.0 + XP_GROWTH * zf) * float(cfg.get("xp", 1.0))))
 	move_speed *= float(cfg["spd"])
 	patrol_speed *= float(cfg["spd"])
 	detect_range = float(cfg.get("detect", detect_range))
@@ -470,7 +477,7 @@ func _dread_slam() -> void:
 		b.ground = true
 		b.position = feet + Vector2(side * 30.0, -4.0)   # 바닥 바로 위 (바닥 면에 붙으면 벽으로 잡힌다)
 		b.velocity = Vector2(side * float(sh.get("speed", 300.0)), 0.0)
-		b.damage = int(round(float(6 + 2 * (zone - 1)) * float(sh.get("dmg", 1.0))))
+		b.damage = int(round(float(SHOT_BASE + SHOT_PER_ZONE * (zone - 1)) * float(sh.get("dmg", 1.0))))
 		b.color = sh.get("color", Color(0.7, 0.45, 1.0))
 		b.radius = float(sh.get("radius", 12.0))
 		b.life = 1.6
@@ -634,7 +641,7 @@ func _fire_one() -> void:
 	if spread > 0.0:
 		dir = dir.rotated((float(_burst_idx) - float(count - 1) / 2.0) * spread * float(facing))
 	b.velocity = dir * spd
-	b.damage = int(round(float(6 + 2 * (zone - 1)) * float(sh.get("dmg", 1.0))))
+	b.damage = int(round(float(SHOT_BASE + SHOT_PER_ZONE * (zone - 1)) * float(sh.get("dmg", 1.0))))
 	b.color = sh.get("color", Color(0.85, 0.75, 0.5))
 	b.radius = float(sh.get("radius", 0.0))
 	b.homing = float(sh.get("homing", 0.0))
