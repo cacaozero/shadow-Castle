@@ -24,6 +24,7 @@
   - 점프 높이 약 120px(3.75칸): 발판끼리 세로 3칸, 가로 4칸 이내로 배치. 보스방에는 발판을 넣지 않음
   - 계단(`/` `\`)은 쐐기 충돌에 걸려 길을 막아서 2026-12-10에 모든 방에서 뺐음. 새 방에도 계단 대신 `=`/`-` 얇은 발판(아래에서 뛰어 올라감)을 쓸 것. 언덕 아래 숨은 상자는 `f` 가짜 벽 두 줄로 감쌈(room1·wall2)
 - `scripts/player.gd`: 캐릭터 4종, 아이템/장비/능력치, 원거리(RANGED), 콤보와 방향 전환
+  - 무기 종류별 공격 `WEAPON_STYLES`(reach/speed/dmg/knock/up/fx/armor/breaker/crit/proj_*): 캐릭터 공격 데이터는 start 무기 종류 기준, 다른 종류는 비율로 바꿈(`_styled_attack`, 마법 기술은 `"spell": true`면 리치 고정). 스프라이트 `player_<캐릭터>_<무기종류>.png`(make_sprites.py `GRIPS`/`CHAR_WEAPONS`, 없으면 `player_<캐릭터>.png`). 이펙트 cleave(대검)/staff_sweep(지팡이)/smash(둔기)/thrust 작게(단검)
 - `scripts/enemy.gd`: 몬스터 종류(KINDS). `jumper: true`인 것만 점프 추격 (도적/구울/죄수/가고일)
   - 맵 확장 몬스터: shieldbearer(ai shield, 정면 공격 1/6 피해, 4번 막으면 방패가 튕겨 나감, 느리게 돌아섬), bat(ai bat, 천장에 매달렸다 내리꽂음, 시트 예고 행 = 매달림), specter(ai specter, 벽 통과·`_fade`로 흐려지면 무적), dread_knight(ai dread, 정예용, 내려찍기 + 땅 타는 충격파 `Bolt.ground`, 돌진). `sprite_scale` 키로 그림 크기. 이펙트 shield_block/dread_slam/dread_flame (pixelfx)
 - `scripts/boss.gd`: 보스 AI와 8가지 스타일. 상단 튜닝 상수 HP_MULT 1.9, COOLDOWN_MULT 0.7, RECOVER_MULT, PHASE_TEMPO, CHAIN_CHANCE. 첫 보스(`EASY_BOSSES` knight)를 뺀 보스는 강화 배율 HARD_HP 1.3·HARD_DMG 1.25·HARD_TEMPO 1.1·HARD_COOLDOWN 0.85·HARD_RECOVER 0.8·HARD_CHAIN +0.1 (`hard` 변수). 연출: 등장 컷인 `INTRO_TIME`, 2페이즈 포효 `RAGE_TIME`(state "rage", `phase_changed` 신호), 2페이즈 공용 탄 고리 `nova`. 보스 체력 바는 main.gd `_make_boss_bar`(화면 아래), 컷인 `_play_boss_cutin`, 흔들림 `_shake_camera`
