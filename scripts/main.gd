@@ -979,6 +979,9 @@ func _spawn_pickup(kind: String, id: String, pos: Vector2, key: String) -> void:
 
 func _on_pickup_collected(pk, who) -> void:
 	var pkind: String = String(pk.kind)
+	if pkind == "diary":
+		_collect_diary(pk, who)   # 왕의 일기장
+		return
 	# 하트와 골드는 자주 줍기 때문에 메시지 없이 소리와 작은 반짝임만
 	if pkind == "heart" or pkind == "big_heart" or pkind == "gold":
 		RoomScript.fx_spawn_centered(room, "pickup", pk.global_position + Vector2(0, -14), false, 0.5)
@@ -992,9 +995,6 @@ func _on_pickup_collected(pk, who) -> void:
 		return
 	if pkind == "potion":
 		_collect_potion(String(pk.id), who, pk.global_position)
-		return
-	if pkind == "diary":
-		_collect_diary(pk, who)
 		return
 	RoomScript.fx_spawn_centered(room, "pickup", pk.global_position)   # 주울 때 반짝임 (pixelfx)
 	RoomScript.sfx("chest" if pkind == "chest" else ("level_up" if pkind == "ability" or pkind == "maxup" else "pickup"))   # 효과음
@@ -1412,6 +1412,7 @@ func _write_save_file() -> bool:
 		"unlocked": _unlocked.duplicate(),
 		"abilities": _party_abilities.duplicate(),
 		"shards": _shards,
+		"diary": _diary.duplicate(),   # 왕의 일기장
 		"visited": _visited.duplicate(),
 		"warps": _warps.duplicate(),
 		"collected": _collected.duplicate(),
@@ -1424,7 +1425,6 @@ func _write_save_file() -> bool:
 		"pouch": PlayerScript.POUCH.duplicate(),
 		"max_ups": PlayerScript.MAX_UPS.duplicate(),
 		"play_time": _play_time,
-		"diary": _diary.duplicate(),
 	}
 	var f := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
 	if f == null:
@@ -1495,13 +1495,13 @@ func _read_save_file() -> bool:
 			_party_abilities[k] = bool(ad.get(k, false))
 
 	_shards = clampi(int(d.get("shards", 0)), 0, SHARD_TOTAL)
+	_diary = _true_set(d.get("diary", {}))   # 왕의 일기장 (옛 세이브에는 없다)
 	gold = maxi(int(d.get("gold", 0)), 0)
 	_visited = _true_set(d.get("visited", {}))
 	_collected = _true_set(d.get("collected", {}))
 	_broken = _true_set(d.get("broken", {}))
 	_cleared = _true_set(d.get("cleared", {}))
 	_seen = _true_set(d.get("seen", {}))
-	_diary = _true_set(d.get("diary", {}))
 	PlayerScript.HEARTS = clampi(int(d.get("hearts", PlayerScript.HEART_START)), 0, PlayerScript.HEART_MAX)
 	PlayerScript.SUBS.clear()
 	var sd = d.get("subs", {})
@@ -1753,8 +1753,8 @@ func _credit_lines(true_end: bool) -> Array:
 	c.append(["n", "플레이 시간   %s" % _fmt_time(_play_time)])
 	c.append(["n", "파티 레벨   %d" % _party_level()])
 	c.append(["n", "탐험한 방   %d / %d" % [_visited.size(), RoomsData.ROOMS.size()]])
-	c.append(["n", "그림자 조각   %d / %d" % [_shards, SHARD_TOTAL]])
 	c.append(["n", "왕의 일기   %d / %d" % [_diary_count(), DIARY_PAGES.size()]])
+	c.append(["n", "그림자 조각   %d / %d" % [_shards, SHARD_TOTAL]])
 	c.append(["n", "엔딩   %s" % ("진 엔딩" if true_end else "노멀 엔딩")])
 	c.append(["gap", ""])
 	c.append(["gap", ""])
@@ -2114,7 +2114,7 @@ func _refresh_status() -> void:
 	if _status_label == null:
 		return
 	var lines := PackedStringArray()
-	lines.append("STATUS   (Tab to close)     I : Inventory / Equipment")
+	lines.append("STATUS   (Tab to close)     I : Inventory / Equipment     B : King's Diary  %d / %d" % [_diary_count(), DIARY_PAGES.size()])
 	var count := 0
 	for p in _actives():
 		count += 1
@@ -2133,7 +2133,7 @@ func _refresh_status() -> void:
 	# 능력이 8개라 한 줄에 4개씩 두 줄로
 	lines.append("Abilities:  " + "   ".join(ab.slice(0, 4)))
 	lines.append("            " + "   ".join(ab.slice(4)))
-	lines.append("Shadow Shards:  %d / %d        King's Diary:  %d / %d  (B)" % [_shards, SHARD_TOTAL, _diary_count(), DIARY_PAGES.size()])
+	lines.append("Shadow Shards:  %d / %d" % [_shards, SHARD_TOTAL])
 	_status_label.text = "\n".join(lines)
 	_status_panel.size = Vector2(832, 156 + 62 * maxi(count, 1))
 
