@@ -1168,10 +1168,250 @@ def knight():   # 기사 "서약의 기사": F단조 140bpm, 호른 부름 -> �
 
 
 
+# ---------------------------------------------------------------- 보스별 전용 곡 (boss_<id>.ogg, 없으면 boss.ogg)
+# 모든 보스 곡은 같은 뼈대: 도입 4마디 / A 8마디(리드 1) / B 8마디(리드 2) / C 8마디(A를 트윈 기타로) / 브레이크 4마디
+GALLOP = [0, None, 0, 0] * 4
+CHUG8 = [0, None, 0, None] * 4
+
+
+def _hits(s, b, beats, gain=1.1):
+	r, _ = s.ch(b)
+	low = r - 12 if r - 12 >= 40 else r
+	for beat in beats:
+		s.play("power", low, b, beat, 0.5, gain, pan=-0.5); s.play("power", low, b, beat + 0.01, 0.5, gain, pan=0.5)
+		s.hit(p_timp(hz(r - 12)), b, beat, 0.6)
+
+
+def _boss_intro(s, kind, INTRO, intro_hits):
+	# 보스마다 완전히 다른 도입 4마디
+	if kind == "flamenco":   # 하프시코드 혼자 빠른 프리지안 질주 + 캐스터네츠, 3마디째 밴드 합류
+		run = "E6:.25 D6:.25 C6:.25 B5:.25 A5:.25 G#5:.25 F5:.25 E5:.25 F5:.25 G#5:.25 A5:.25 B5:.25 C6:.25 B5:.25 A5:.25 G#5:.25  "
+		s.line("harpsi2", 0, run + "F6:.25 E6:.25 D6:.25 C6:.25 B5:.25 A5:.25 G#5:.25 F5:.25 E5:.5 F5:.5 E5:1", gain=0.7, rev=0.3)
+		s.drums(INTRO, [(lambda: p_tick(1, True), [0, 3, 6, 8, 10, 12, 13, 14], 0.7)])
+		s.bass("rbass", [2, 3], [(i * 0.5, 0.45, "r") for i in range(8)], gain=0.8)
+		s.drums([2], [(p_rkick, [0, 4, 8, 12], 0.8)])
+		s.drums([3], [(p_rkick, [0, 4], 0.8), (p_rsnare, [8, 10, 12, 13, 14, 15], 0.6)])
+		_hits(s, 3, (0,), 0.9)
+	elif kind == "toll":   # 낮은 조종이 울리고 합창이 부풀어 오름, 북은 마지막에만
+		for b in INTRO:
+			for beat in (0, 2):
+				s.play("bell", s.ch(b)[0] - 12, b, beat, 2, 0.5, rev=0.6)
+		s.pads("choir_oo", INTRO, octave=1, gain=0.35, rev=0.6)
+		s.drums([3], [(p_taiko, [0, 6, 8, 12, 14], 0.8)])
+	elif kind == "clock":   # 째깍 소리만 -> 종 -> 톱니바퀴 건반 -> 네 박 킥과 일격
+		s.line("bell", 1, "A5:1 E5:1 C6:1 B5:1", gain=0.45, rev=0.5)
+		s.drums([2, 3], [(p_rkick, [0, 4, 8, 12], 0.8)])
+		s.drums([3], [(p_rsnare, [12, 13, 14, 15], 0.6)])
+		_hits(s, 3, (2, 3), 0.9)
+	elif kind == "arcane":   # 하프시코드와 셀레스타가 마법진처럼 도는 아르페지오, 바이올린이 길게
+		s.arp16("harpsi2", INTRO, [0, 2, 4, 2, 1, 3, 4, 3], octave=2, gain=0.45)
+		s.arp16("celesta", INTRO, [4, None, None, 2, None, None, 3, None, 4, None, None, 1, None, None, None, None], octave=2, gain=0.3)
+		s.line("violin", 2, "F#5:4  A#5:4", gain=0.6, rev=0.5)
+		s.drums([3], [(p_rkick, [0, 8], 0.7), (p_rsnare, [12, 14, 15], 0.6)])
+	elif kind == "chains":   # 쇠사슬과 큰북만, 무거운 파워 코드 두 번, 낮은 금관이 길게
+		_hits(s, 0, (0,), 1.2)
+		_hits(s, 2, (0,), 1.2)
+		s.line("brass", 0, "D3:4  D3:4  Eb3:4  D3:2 A2:2", gain=0.7, rev=0.4)
+	elif kind == "roar":   # 팀파니 연타가 커지고 바람이 몰아친 뒤 금관 팡파르
+		for b in (0, 1):
+			for i in range(16):
+				s.hit(p_timp(hz(s.ch(b)[0] - 12)), b, i * 0.25, 0.15 + 0.3 * (b * 16 + i) / 32)
+		s.hit(p_swell(s.bar * 2), 0, 0, 0.6, rev=0.6)
+		for b in (2, 3):
+			r, iv = s.ch(b)
+			for beat, ln in ((0, 0.4), (0.5, 0.4), (1, 1.4), (3, 0.9)):
+				for k, i in enumerate(iv):
+					s.play("brass", r + i, b, beat, ln, 0.55, pan=(k - 1) * 0.35, rev=0.3)
+		s.hit(p_crash(), 2, 0, 0.8)
+	elif kind == "cathedral":   # 파이프 오르간 독주로 시작, 종이 울리고 마지막 마디에 밴드가 들어옴
+		s.line("porgan", 0, "D5:1 A4:1 F5:1 D5:1  D5:1 Bb4:1 F5:1 D5:1  Bb4:1 G4:1 D5:1 Bb4:1  C#5:1 E5:1 A5:2", gain=0.6, rev=0.5)
+		s.line("porgan", 0, "D3:4  Bb2:4  G2:4  A2:4", gain=0.6, rev=0.5)
+		s.drums([3], [(p_rsnare, list(range(8, 16)), 0.6), (lambda: p_tom(110), [12, 14], 0.7)])
+		_hits(s, 3, (2,), 1.0)
+	elif kind == "waves":   # 파도와 물방울, 깊은 베이스가 길게 깔리고 북은 없음
+		s.bass("fmbass", INTRO, [(0, 3.8, "r")], gain=0.9, octave=-1)
+		for b in INTRO:
+			for _ in range(3):
+				s.hit(p_drip(), b, float(s.rng.uniform(0, 4)), 1.2, pan=float(s.rng.uniform(-0.8, 0.8)), rev=0.6)
+		s.hit(p_swell(s.bar * 4), 0, 0, 0.8, rev=0.7)
+	elif kind == "march":   # 스네어 행진만 -> 금관 팡파르와 말발굽 킥
+		s.drums([0, 1], [(p_rsnare, [0, 3, 4, 6, 8, 11, 12, 13, 14, 15], 0.55)])
+		for b in (2, 3):
+			r, iv = s.ch(b)
+			for beat, ln in ((0, 0.3), (0.33, 0.3), (0.67, 0.3), (1, 1.4), (3, 0.9)):
+				for k, i in enumerate(iv):
+					s.play("brass", r + 12 + i, b, beat, ln, 0.5, pan=(k - 1) * 0.35, rev=0.3)
+		s.drums([2, 3], [(p_rkick, [0, 2, 3, 4, 6, 7, 8, 10, 11, 12, 14, 15], 0.6)])
+		s.hit(p_crash(), 2, 0, 0.8)
+	else:   # 기본: 파워 코드 + 팀파니 일격, 마지막 마디에 드럼이 몰아침
+		for b in INTRO:
+			_hits(s, b, intro_hits)
+			s.hit(p_crash(), b, 0, 0.6 if b else 0.9)
+		s.drums([3], [(p_rsnare, list(range(8, 16)), 0.6), (lambda: p_tom(120), [8, 10], 0.6)])
+
+
+
+def boss_tune(bpm, chords, seed, key, melA, melB, leadA="guitar", leadB="violin", riff=None, home="",
+		drums="rock", flavors=(), brk_line="", intro_hits=(0, 0.75, 1.5), intro="hits"):
+	s = Tune(bpm, chords, seed=seed)
+	INTRO, A, B, C, BRK = R(0, 4), R(4, 12), R(12, 20), R(20, 28), R(28, 32)
+	main = A + B + C
+	riff = riff or GALLOP
+	_boss_intro(s, intro, INTRO, intro_hits)
+	# 리프와 베이스
+	_riff(s, main, riff, CHUG8 if riff is not CHUG8 else riff, home, gain=0.55, bass_gain=0.75, accent=(0, 4, 8, 12))
+	s.bass("rbass", BRK, [(0, 1.9, "r"), (2, 1.9, "r")], gain=0.85)
+	# 드럼
+	if drums == "half":
+		s.drums(main, [(p_rkick, [0, 3, 10], 0.9), (p_rsnare, [8], 0.85), (p_ride, [0, 4, 8, 12], 0.8)])
+	elif drums == "gallop":
+		s.drums(main, [(p_rkick, [0, 2, 3, 4, 6, 7, 8, 10, 11, 12, 14, 15], 0.6), (p_rsnare, [4, 12], 0.8), (p_hat, list(range(0, 16, 2)), 0.6)])
+	else:
+		s.drums(A + C, [(p_rkick, [0, 3, 6, 8, 11, 14], 0.85), (p_rsnare, [4, 12], 0.75), (p_hat, list(range(0, 16, 2)), 0.7)])
+		s.drums(B, [(p_rkick, list(range(0, 16, 2)), 0.8), (p_rsnare, [4, 12], 0.8), (p_ride, list(range(0, 16, 2)), 0.9)])
+	s.drums(BRK, [(p_rkick, [0, 10], 0.8), (p_rsnare, [8], 0.7), (p_ride, [0, 4, 8, 12], 0.6)])
+	s.drums([31], [(lambda: p_tom(130), [8, 9, 10], 0.7), (lambda: p_tom(95), [11, 12, 13], 0.7), (p_rsnare, [14, 15], 0.7)])
+	for b in (4, 12, 20):
+		s.hit(p_crash(), b, 0, 0.85, pan=0.3)
+	# 멜로디
+	s.line(leadA, 4, melA, gain=0.85, rev=0.3, echo=0.18)
+	s.line(leadB, 12, melB, gain=0.85, rev=0.35, echo=0.15)
+	s.twin("guitar", 20, melA, key, gain=0.72, rev=0.3, echo=0.12)
+	s.line("porgan" if "organ" in flavors else "violin", 20, melA, gain=0.35, rev=0.35, shift=-12 if "organ" in flavors else 0)
+	if brk_line:
+		s.line(leadB, 28, brk_line, gain=0.6, rev=0.5, echo=0.3)
+	# 보스마다 다른 색
+	if "organ" in flavors:
+		s.pads("porgan", INTRO + B + BRK, octave=1, gain=0.4, rev=0.45, top=False)
+	if "choir" in flavors:
+		s.pads("choir", INTRO + C + BRK, octave=1, gain=0.25, rev=0.5)
+	if "harpsi" in flavors:
+		s.arp16("harpsi2", B + BRK, [0, 1, 2, 3, 4, 3, 2, 1], octave=2, gain=0.35)
+	if "fmkey" in flavors:
+		s.arp16("fmkey", INTRO + B + BRK, [0, 2, 1, 3, 2, 4, 3, 2], octave=2, gain=0.35, pan=0.45)
+	if "celesta" in flavors:
+		s.arp16("celesta", A + C, [4, None, None, 3, None, None, 2, None, 4, None, None, 3, None, 1, None, None], octave=2, gain=0.25, pan=0.5)
+	if "ticks" in flavors:
+		s.drums(R(0, 32), [(lambda: p_tick(1, True), [0, 4, 8, 12], 0.7), (lambda: p_tick(1, False), [2, 6, 10, 14], 0.6)])
+	if "castanet" in flavors:
+		s.drums(A + C, [(lambda: p_tick(1, True), [1, 3, 5, 9, 11, 13], 0.55)])
+	if "chains" in flavors:
+		for b in R(0, 32):
+			if b % 2 == 1:
+				s.hit(p_clank(), b, float(s.rng.choice([1.5, 2.5, 3.5])), 0.9, pan=float(s.rng.uniform(-0.7, 0.7)), rev=0.4)
+		s.drums(INTRO + BRK, [(p_taiko, [0, 6, 10], 0.7)])
+	if "bells" in flavors:
+		for b in INTRO + BRK:
+			s.play("bell", s.ch(b)[0] + 12, b, 0, 4, 0.35, rev=0.5)
+	if "swell" in flavors:
+		for b in R(0, 32)[::4]:
+			s.hit(p_swell(s.bar * 4), b, 0, 0.5, rev=0.6)
+		s.pads("soft_str", A + C, octave=1, gain=0.18, rev=0.5, top=False)
+	if "stabs" in flavors:
+		for b in B:
+			r, iv = s.ch(b)
+			for beat in (0, 1.5, 3):
+				for k, i in enumerate(iv):
+					s.play("brass", r + i, b, beat, 0.5, 0.3, pan=(k - 1) * 0.35, rev=0.3)
+	return s
+
+
+E_PHRYG = {4, 5, 7, 8, 9, 11, 0, 2}
+C_DOOM = {0, 2, 3, 5, 7, 8, 10, 11, 1}
+A_HARM = {9, 11, 0, 2, 4, 5, 7, 8}
+B_HARM = {11, 1, 2, 4, 6, 7, 9, 10}
+D_PHRYG = {2, 3, 5, 7, 9, 10, 0, 1}
+F_HARM = {5, 7, 8, 10, 0, 1, 3, 4}
+D_HARM = {2, 4, 5, 7, 9, 10, 1, 3}
+G_HARM = {7, 9, 10, 0, 2, 3, 5, 6}
+C_HARM = {0, 2, 3, 5, 7, 8, 10, 11}
+
+
+def boss_captain():   # 진홍의 그림자 대장(도적): E 프리지안 도미넌트 184bpm, 스페인풍, 캐스터네츠
+	return boss_tune(184, "E F E F  E F G F E F Dm E  Am G F E Am G F E  E F G F E F Dm E  Dm E Dm E", 901, E_PHRYG,
+		"B4:.5 C5:.5 B4:.5 G#4:.5 B4:1 E5:1  F5:1.5 E5:.5 D5:.5 C5:.5 A4:1  B4:.5 D5:.5 G5:1.5 F5:.5 D5:1  C5:.5 D5:.5 E5:.5 F5:.5 A5:2  "
+		"G#5:1 F5:.5 E5:.5 D5:.5 C5:.5 B4:1  A4:.5 C5:.5 F5:1 E5:.5 F5:.5 A5:1  F5:1 D5:1 A4:1 F5:1  E5:.25 F5:.25 E5:.25 D5:.25 C5:.25 B4:.25 A4:.25 G#4:.25 E4:2",
+		"E5:2 A5:2  B5:1.5 A5:.5 G5:2  A5:1 C6:1 F5:2  G#5:3 B5:1  C6:1.5 B5:.5 A5:1 E5:1  D6:1.5 C6:.5 B5:1 G5:1  C6:.5 B5:.5 A5:.5 G5:.5 F5:1 A5:1  G#5:2 B5:1 E6:1",
+		riff=[0, None, 0, 1, 0, None, 0, 1, 0, None, 4, None, 3, None, 1, None], home="E", flavors=("castanet", "harpsi"),
+		brk_line="F5:4  G#5:4  F5:2 A5:2  G#5:4", intro="flamenco")
+
+
+def boss_gravekeeper():   # 묘지기(사령술사): C단조 108bpm, 반박자 둠, 오르간·합창·종
+	return boss_tune(108, "Cm Cm Ab G  Cm Ab Fm G Cm Ab Db G  Fm Cm Ab G Fm Cm Db G  Cm Ab Fm G Cm Ab Db G  Cm Db Cm G", 902, C_DOOM,
+		"C5:2 Eb5:1 D5:1  C5:3 G4:1  Ab4:1 C5:1 F5:1.5 Eb5:.5  D5:3 B4:1  G5:2 F5:1 Eb5:1  Eb5:1.5 D5:.5 C5:2  Db5:1 F5:1 Ab5:1.5 G5:.5  G5:3 B4:1",
+		"Ab5:2 G5:1 F5:1  G5:2 Eb5:1 C5:1  C6:2 Bb5:1 Ab5:1  B5:3 G5:1  F5:1 Ab5:1 C6:2  Eb6:1.5 D6:.5 C6:2  Db6:1 C6:1 Ab5:1 F5:1  G5:2 F5:1 D5:1",
+		leadB="porgan", riff=[0, None, None, None, 0, None, 1, None, 0, None, None, None, 0, None, 1, None], home="Cm", drums="half",
+		flavors=("organ", "choir", "bells"), intro_hits=(0, 2), brk_line="C5:4  Db5:4  C5:4  B4:4", intro="toll")
+
+
+def boss_clockwarden():   # 시계탑 수호자(기계): A단조 152bpm, 째깍 박자, FM 건반 톱니바퀴, 기계 리프
+	return boss_tune(152, "Am Am Am Am  Am F G E Am F Dm E  F G Em Am F G E E  Am F G E Am F Dm E  Am Dm E E", 903, A_HARM,
+		"A5:.5 E5:.5 A5:.5 B5:.5 C6:1 B5:1  A5:.5 F5:.5 A5:.5 C6:.5 F6:1 E6:1  D6:.5 B5:.5 G5:.5 B5:.5 D6:1 C6:1  B5:1 G#5:1 E5:2  "
+		"C6:.5 B5:.5 A5:.5 G#5:.5 A5:1 E5:1  F5:.5 G5:.5 A5:.5 C6:.5 F6:2  E6:.5 D6:.5 C6:.5 A5:.5 F5:1 D6:1  B5:.5 C6:.5 B5:.5 G#5:.5 E5:2",
+		"A5:3 C6:1  B5:3 D6:1  E6:1.5 D6:.5 B5:1 G5:1  A5:3 r:1  F5:.5 A5:.5 C6:1 F6:1.5 E6:.5  D6:1.5 B5:.5 G5:2  G#5:1 B5:1 D6:1 F6:1  E6:3 r:1",
+		leadA="fmlead", leadB="guitar", riff=[0, 0, 12, 0, 0, 0, 10, 0, 0, 0, 8, 0, 7, 0, 3, 0], home="Am",
+		flavors=("ticks", "fmkey", "bells"), intro_hits=(0, 1, 2, 3), intro="clock")
+
+
+def boss_librarian():   # 사서(마법사): B단조 144bpm, 하프시코드 질주, 셀레스타 반짝임, 바이올린
+	return boss_tune(144, "Bm Bm G F#  Bm Em F# Bm G Em C# F#  Em Bm G D Em Bm C#dim F#  Bm Em F# Bm G Em C# F#  Bm G Em F#", 904, B_HARM,
+		"F#5:1 B5:1 D6:1.5 C#6:.5  B5:1 G5:1 E5:2  A#5:1 C#6:1 F#6:1.5 E6:.5  D6:2 B5:2  B5:.5 D6:.5 G6:2 F#6:.5 E6:.5  D6:.5 C#6:.5 B5:1 G5:1 E5:1  E#5:.5 G#5:.5 C#6:1 B5:1 G#5:1  A#5:1 C#6:1 F#5:2",
+		"G5:2 B5:1 E6:1  D6:1.5 C#6:.5 B5:2  B5:1 D6:1 G5:2  F#5:2 A5:1 D6:1  E6:1.5 D6:.5 B5:1 G5:1  F#5:1.5 G5:.5 B5:2  C#6:.5 E6:.5 G6:.5 E6:.5 C#6:1 A#5:1  F#5:3 r:1",
+		leadA="violin", leadB="fmlead", riff=CHUG8, home="", drums="rock", flavors=("harpsi", "celesta", "choir"),
+		brk_line="B5:4  G5:4  E5:2 G5:2  F#5:4", intro="arcane")
+
+
+def boss_warden():   # 감옥 간수장(거한): D 프리지안 128bpm, 무거운 리프, 쇠사슬과 타이코, 낮은 금관
+	return boss_tune(128, "Dm Dm Eb Dm  Dm Eb Dm C Dm Eb Bb A  Gm Dm Eb Dm Gm Dm Eb A  Dm Eb Dm C Dm Eb Bb A  Dm Eb Dm A", 905, D_PHRYG,
+		"D4:1.5 F4:.5 A4:2  G4:1 Bb4:1 Eb5:2  D5:1.5 C5:.5 A4:2  G4:1 E4:1 C4:2  A4:1 D5:1 F5:1.5 E5:.5  Eb5:2 D5:1 Bb4:1  D5:1 F5:1 Bb4:2  C#5:2 E5:1 A4:1",
+		"Bb5:2 A5:1 G5:1  F5:2 E5:1 D5:1  G5:1 Bb5:1 Eb6:1.5 D6:.5  D6:3 A5:1  G5:.5 A5:.5 Bb5:.5 D6:.5 G6:2  F6:1.5 E6:.5 D6:1 A5:1  G5:1 Bb5:1 Eb6:1 D6:1  C#6:3 r:1",
+		leadA="brass", leadB="guitar", riff=[0, None, 0, None, None, 1, None, None, 0, None, 0, None, None, 1, None, 0], home="Dm",
+		drums="half", flavors=("chains", "stabs"), intro_hits=(0, 1.5, 3), intro="chains")
+
+
+def boss_wyrm():   # 그림자 비룡(용): F단조 166bpm, 장대한 합창·금관, 팀파니
+	return boss_tune(166, "Fm Fm Db C  Fm Db Ab Eb Fm Db Bbm C  Db Eb Fm Fm Db Eb C C  Fm Db Ab Eb Fm Db Bbm C  Bbm C Db C", 906, F_HARM,
+		"C5:.5 F5:.5 Ab5:1 G5:.5 F5:.5 C6:1  Db6:1.5 C6:.5 Ab5:2  Eb5:.5 Ab5:.5 C6:1 Bb5:1 Ab5:1  G5:2 Bb5:1 Eb6:1  "
+		"F6:1.5 Eb6:.5 C6:1 Ab5:1  Ab5:.5 Bb5:.5 C6:.5 Db6:.5 F6:2  Db6:1 Bb5:1 F5:1 Db6:1  C6:.25 Bb5:.25 Ab5:.25 G5:.25 F5:.25 E5:.25 Db5:.25 C5:.25 E5:1 G5:1",
+		"Ab5:3 F5:1  G5:3 Bb5:1  C6:2 Ab5:1 F5:1  F5:3 r:1  Db6:2 C6:1 Ab5:1  Bb5:2 G5:1 Eb5:1  E5:1 G5:1 C6:1 E6:1  C6:3 r:1",
+		leadA="guitar", leadB="brass", riff=[0, None, 0, 0, 0, None, 0, 0, 0, None, 0, 0, 3, None, 5, 7], home="Fm",
+		flavors=("choir", "stabs", "organ"), intro="roar")
+
+
+def boss_king():   # 그림자 왕(최종): D단조 150bpm, 대성당 오르간·합창·종, 바이올린과 트윈 기타
+	return boss_tune(150, "Dm Bb Gm A  Dm Bb Gm A Dm Bb Eb A  Gm Dm Bb F Gm Dm Eb A  Dm Bb Gm A Dm Bb Eb A  Dm C Bb A", 907, D_HARM,
+		"A5:1.5 D6:.5 F6:2  F6:.5 E6:.5 D6:1 Bb5:2  G5:.5 A5:.5 Bb5:1 D6:1 G6:1  E6:1.5 C#6:.5 A5:2  "
+		"D6:1 F6:1 A6:1.5 G6:.5  F6:1 D6:1 Bb5:2  G5:.5 Bb5:.5 Eb6:1 D6:1 C6:1  C#6:.5 D6:.5 E6:1 A5:2",
+		"D5:2 G5:1 Bb5:1  A5:2 F5:1 D5:1  F5:1 Bb5:1 D6:1.5 C6:.5  C6:2 A5:1 F5:1  Bb5:1.5 A5:.5 G5:1 D6:1  F6:1.5 E6:.5 D6:1 A5:1  G5:1 Bb5:1 Eb6:1 G6:1  E6:2 C#6:1 A5:1",
+		leadA="violin", leadB="guitar", riff=[0, None, 0, 0, 0, None, 0, 0, 0, None, 0, 0, 12, None, 10, 7], home="Dm",
+		flavors=("organ", "choir", "bells", "harpsi"), intro_hits=(0, 2), intro="cathedral")
+
+
+def boss_leviathan():   # 거대어(물): G단조 136bpm, 물결 같은 FM 건반, 깊은 베이스, 파도 소리
+	return boss_tune(136, "Gm Gm Eb D  Gm Eb Cm D Gm Eb F D  Eb F Dm Gm Eb F D D  Gm Eb Cm D Gm Eb F D  Cm D Eb D", 908, G_HARM,
+		"D5:1 G5:1 Bb5:1.5 A5:.5  G5:1 Eb5:1 Bb4:2  C5:.5 Eb5:.5 G5:1 C6:1.5 Bb5:.5  A5:2 F#5:1 D5:1  G5:1.5 A5:.5 Bb5:1 D6:1  Eb6:2 D6:1 Bb5:1  C6:1 A5:1 F5:1 C6:1  D6:3 r:1",
+		"Bb5:3 G5:1  C6:3 A5:1  D6:1.5 C6:.5 A5:1 F5:1  G5:3 D5:1  Eb6:1.5 D6:.5 Bb5:1 G5:1  F6:1.5 Eb6:.5 C6:1 A5:1  D6:.5 C6:.5 Bb5:.5 A5:.5 G5:.5 F#5:.5 E5:.5 D5:.5  F#5:3 r:1",
+		leadA="fmlead", leadB="violin", riff=[0, None, None, 0, None, None, 0, None, 0, None, None, 0, None, None, 7, None], home="Gm",
+		drums="half", flavors=("fmkey", "swell"), brk_line="G5:4  F#5:4  G5:2 Bb5:2  A5:4", intro="waves")
+
+
+def boss_commander():   # 흑기사단 단장: C단조 174bpm, 말발굽 갤럽, 금관 일격, 바이올린과 트윈 기타
+	return boss_tune(174, "Cm Cm Ab G  Cm Ab Bb Cm Cm Ab Fm G  Ab Bb Gm Cm Ab Bb G G  Cm Ab Bb Cm Cm Ab Fm G  Fm G Ab G", 909, C_HARM,
+		"G5:1 C6:1 Eb6:1.5 D6:.5  C6:1 Ab5:1 Eb5:2  F5:.5 Bb5:.5 D6:1 C6:1 Bb5:1  C6:3 G5:1  Eb6:1 D6:.5 C6:.5 G5:1 Eb5:1  Ab5:1.5 C6:.5 Eb6:2  F6:1 Eb6:.5 D6:.5 C6:1 Ab5:1  B5:.5 C6:.5 D6:1 G5:2",
+		"Eb5:2 Ab5:1 C6:1  D6:2 Bb5:1 F5:1  G5:1.5 Bb5:.5 D6:2  C6:2 G5:1 Eb5:1  Ab5:1 C6:1 Eb6:2  F6:1.5 Eb6:.5 D6:1 Bb5:1  B5:1 D6:1 F6:1 D6:1  G5:3 r:1",
+		leadA="violin", leadB="guitar", riff=[0, None, 0, 0, 0, None, 0, 0, 0, None, 0, 0, 3, None, 5, 7], home="Cm", drums="gallop",
+		flavors=("stabs", "choir"), intro="march")
+
+
+BOSS_TRACKS = dict(boss_captain=boss_captain, boss_gravekeeper=boss_gravekeeper, boss_clockwarden=boss_clockwarden,
+	boss_librarian=boss_librarian, boss_warden=boss_warden, boss_wyrm=boss_wyrm, boss_king=boss_king,
+	boss_leviathan=boss_leviathan, boss_commander=boss_commander)
+
+
 # 구역 곡 배치: 성 입구=푸른 쇠의 맹세, 대연회장=서약의 기사, 지하 묘지=잠든 유적, 성벽=무너진 성벽 위에서, 옥좌로 가는 길=성문을 넘어
 # 새 구역(방 데이터의 "bgm"): 지하 수로=ruins2(모래에 묻힌 신전), 버려진 병영=fortress(잿빛 요새)
 TRACKS = dict(zone1=heroic, zone2=knight, zone3=zone3, zone4=zone4, zone5=zone5, zone6=zone6, zone7=zone7, zone8=gate_rock,
-	hub=hub, boss=boss, boss_final=boss_final, ruins2=ruins2, fortress=fortress)
+	hub=hub, boss=boss, boss_final=boss_final, ruins2=ruins2, fortress=fortress, **BOSS_TRACKS)   # boss = 문지기 기사, boss_final = 옛 왕 곡(예비)
 
 if __name__ == "__main__":
 	for name, fn in list(TRACKS.items()) + list(EXTRA.items()):

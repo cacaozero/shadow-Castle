@@ -94,6 +94,6 @@
 - 아이템 아이콘 도트: `tools/make_items.py`(PIL, make_sprites.py 붓 재사용)로 `assets/items/<ITEMS 번호>.png`, `use_<소모품>.png`, `sub_<서브웨폰>.png`, HUD 하트 `heart.png`(20x20, 123장) 생성. room.gd `item_icon(id)`/`draw_item_icon(ci, id, 가운데, 정수 배, 색)`(없으면 false → 옛 도형). 인벤토리 2~3배, 상점 1배(설명 3배), 바닥 드롭·서브웨폰 2배. 새 아이템을 ITEMS에 넣으면 make_items.py에도 그림을 추가할 것
 - 온라인 코옵 미구현
 - 효과음: `assets/sfx/*.wav` 24종(합성, `tools/make_sfx.py`), 재생은 `RoomFx.sfx("이름", 음높이, dB)` (room.gd 맨 아래, 전체 볼륨 `SFX_VOLUME_DB`)
-- 배경 음악(zone1·zone2·zone3·zone7·zone8·boss·ruins2·fortress는 악마성·이스 풍 록/오케스트라로 새로 작곡, `Tune` 클래스에 음 이름으로 멜로디 작성, 배치는 make_bgm.py `TRACKS`, 방 데이터 "bgm" 키로 방별 곡 지정 가능): `assets/bgm/*.ogg` 11곡(zone1~8, hub, boss, boss_final, 합성, `tools/make_bgm.py`, numpy+scipy+ffmpeg), 재생은 `RoomScript.bgm("이름")` 크로스페이드(room.gd 맨 아래, `BGM_VOLUME_DB`). main.gd `_load_room` 끝에서 방에 맞는 곡, 보스전 시작/처치 때 전환
+- 배경 음악(zone1·zone2·zone3·zone7·zone8·boss·ruins2·fortress는 악마성·이스 풍 록/오케스트라로 새로 작곡, `Tune` 클래스에 음 이름으로 멜로디 작성, 배치는 make_bgm.py `TRACKS`, 방 데이터 "bgm" 키로 방별 곡 지정 가능): `assets/bgm/*.ogg` 11곡(zone1~8, hub, boss, boss_final, 합성, `tools/make_bgm.py`, numpy+scipy+ffmpeg), 재생은 `RoomScript.bgm("이름")` 크로스페이드(room.gd 맨 아래, `BGM_VOLUME_DB`). main.gd `_load_room` 끝에서 방에 맞는 곡, 보스전 시작/처치 때 전환. 보스 곡은 `boss_<boss_id>.ogg`(make_bgm.py `BOSS_TRACKS`, `boss_tune` 뼈대), 없으면 `boss.ogg`
 - 사용자 플레이 후 밸런스 조정 (보스 난이도, 드롭률 등)
 - 오류 보고 시 줄 번호와 함께 받아 수정
