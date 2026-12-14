@@ -3218,6 +3218,7 @@ func _write_ngplus_file() -> void:
 		"subs": PlayerScript.SUBS.duplicate(),
 		"pouch": PlayerScript.POUCH.duplicate(),
 		"max_ups": PlayerScript.MAX_UPS.duplicate(),
+		"mats": PlayerScript.MATS.duplicate(),
 	}
 	var f := FileAccess.open(NGPLUS_PATH, FileAccess.WRITE)
 	if f == null:
@@ -3262,13 +3263,13 @@ func _apply_ngplus_carry() -> void:
 			var src: Dictionary = gd[cid]
 			var slots: Dictionary = PlayerScript.gear_of(String(cid))
 			for k in PlayerScript.EQUIP_KEYS:
-				if src.has(k) and (String(src[k]) == "" or PlayerScript.ITEMS.has(String(src[k]))):
+				if src.has(k) and (String(src[k]) == "" or PlayerScript.ensure_item(String(src[k]))):   # 강화품(번호+N)도 이어받는다
 					slots[k] = String(src[k])
 	_bag.clear()
 	var bd = d.get("bag", [])
 	if bd is Array:
 		for item in bd:
-			if PlayerScript.ITEMS.has(String(item)) and _bag.size() < BAG_MAX:
+			if PlayerScript.ensure_item(String(item)) and _bag.size() < BAG_MAX:
 				_bag.append(String(item))
 	var ud = d.get("unlocked", [])
 	if ud is Array:
@@ -3296,6 +3297,12 @@ func _apply_ngplus_carry() -> void:
 	var md = d.get("max_ups", {})
 	if md is Dictionary:
 		PlayerScript.MAX_UPS = {"hp": maxi(int(md.get("hp", 0)), 0), "mp": maxi(int(md.get("mp", 0)), 0)}
+	var matd = d.get("mats", {})   # 대장간 재료도 이어받는다
+	if matd is Dictionary:
+		PlayerScript.MATS = {}
+		for k in matd.keys():
+			if PlayerScript.MATERIALS.has(String(k)):
+				PlayerScript.MATS[String(k)] = clampi(int(matd[k]), 0, PlayerScript.MAT_MAX)
 
 
 # 2회차 시작 알림 (pixelfx 보라 리본) + 업적
