@@ -637,6 +637,7 @@ func _spawn_boss(pos: Vector2) -> void:
 	boss.position = pos
 	var extra := float(maxi(_actives().size() - 1, 0))
 	boss.hp_scale = (1.0 + BOSS_HP_PER_EXTRA * extra) * (1.0 + NG_BOSS_HP * float(_ng_level()))
+	boss.ng = _ng_level()   # 2회차면 보스마다 특수 패턴 (boss.gd NG_SKILLS)
 	boss.fight_started.connect(_on_boss_fight_started)
 	boss.defeated.connect(_on_boss_defeated)
 	boss.hp_changed.connect(_on_boss_hp_changed)
@@ -2094,6 +2095,7 @@ func _refresh_status() -> void:
 # Engine 싱글톤 "Steam" 이 생기고, _ach_unlock 이 setAchievement/storeStats 를 불러 같이 풀린다 (없으면 게임 안에서만).
 # 2회차: 왕을 쓰러뜨리면 user://ngplus.json 에 레벨·장비·가방·골드·물약·결정·동료를 남기고, 타이틀에 "N회차 시작"이 생긴다.
 # 2회차에서는 지도·상자·능력·조각·보스가 처음부터이고, 적은 NG_ZONE_SHIFT 구역만큼 세다 (체력·공격·경험치 모두 구역 공식 그대로).
+# 보스는 2회차에서 보스마다 특수 패턴 하나를 더 쓴다 (boss.gd NG_SKILLS, boss.ng).
 const ACH_PATH := "user://achievements.cfg"
 const NGPLUS_PATH := "user://ngplus.json"
 const NG_ZONE_SHIFT := 4       # 회차마다 적이 몇 구역만큼 세지는지 (1구역 적 = 2회차에서 5구역 적 세기)

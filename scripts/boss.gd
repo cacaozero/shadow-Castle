@@ -45,7 +45,22 @@ const SKILL_DEFS := {
 	"cleave": {"base": 30.0, "cooldown": 6.0, "windup": 0.9},       # 대검 내려찍기 + 양옆으로 땅을 타는 그림자 불길
 	# --- 2페이즈 공용 ---
 	"nova": {"base": 24.0, "cooldown": 10.0, "windup": 1.0},        # 사방으로 터지는 탄 고리 2겹 (모든 보스가 2페이즈부터)
+	# --- 2회차 전용 특수 패턴 (NG_SKILLS, 보스마다 하나. 예고 때 공중에 저주 문양 pixelfx ng_omen) ---
+	"ng_blades": {"base": 30.0, "cooldown": 11.0, "windup": 1.0},      # 기사: 검기 3연발 (낮게-높게-낮게: 뛰고, 서고, 뛰고)
+	"ng_shadowstep": {"base": 30.0, "cooldown": 12.0, "windup": 0.9},  # 도적 대장: 등 뒤 순간이동 베기 3연속 (좌우를 번갈아)
+	"ng_gravefield": {"base": 30.0, "cooldown": 13.0, "windup": 1.1},  # 묘지기: 방 전체에 망자의 손이 두 번 솟는다 (첫 줄과 엇갈린 둘째 줄)
+	"ng_timestop": {"base": 30.0, "cooldown": 14.0, "windup": 1.0},    # 시계탑: 시간 왜곡으로 모두 느려진 사이 톱니바퀴 양옆 2겹
+	"ng_tomestorm": {"base": 30.0, "cooldown": 13.0, "windup": 1.0},   # 사서: 두 갈래 나선으로 도는 마탄 폭풍
+	"ng_chainprison": {"base": 30.0, "cooldown": 13.0, "windup": 1.0}, # 간수장: 방 안 모두를 사슬로 끌어당긴 뒤 충격파 2번
+	"ng_meteor": {"base": 30.0, "cooldown": 13.0, "windup": 1.1},      # 비룡: 하늘에서 방 전체로 불덩이가 쏟아진다 (화상)
+	"ng_eclipse": {"base": 30.0, "cooldown": 14.0, "windup": 1.2},     # 왕: 방 가운데로 순간이동, 엇갈린 탄 고리 3겹 + 유도탄
+	"ng_maelstrom": {"base": 30.0, "cooldown": 12.0, "windup": 1.0},   # 거대어: 수면 위로 솟아 물방울 부채를 위로 두 번 흩뿌린다
+	"ng_legion": {"base": 30.0, "cooldown": 13.0, "windup": 1.1},      # 흑기사 단장: 내려찍기 + 속도가 다른 불길 3겹 + 양쪽 검기
 }
+# 2회차(main.gd _ng > 0)에서만 보스가 쓰는 특수 패턴. 1페이즈부터 쓴다. 새 보스는 여기에 넣지 않으면 특수 패턴 없음
+const NG_SKILLS := {"knight": "ng_blades", "captain": "ng_shadowstep", "gravekeeper": "ng_gravefield", "clockwarden": "ng_timestop",
+	"librarian": "ng_tomestorm", "warden": "ng_chainprison", "wyrm": "ng_meteor", "king": "ng_eclipse",
+	"leviathan": "ng_maelstrom", "commander": "ng_legion"}
 
 # 보스 정의. skills: [기술, 쓸 수 있는 최소 페이즈], phases: 체력 비율이 이 값 이하로 내려가면 다음 페이즈
 # 보스 체력 배율 / 박진감: 체력을 늘리고, 쉬는 시간을 줄이고, 2페이즈부터는 더 빠르고 연속으로 공격한다
@@ -173,6 +188,9 @@ var statuses: Dictionary = {}    # 걸린 상태 이상 (room.gd STATUS_INFO). a
 var _status_fx: Dictionary = {}  # 상태 이상 이펙트 노드
 var _pillar_ys: Array = []       # 거대어: 물기둥이 솟는 바닥 높이 (기둥마다)
 var _fish_air: bool = false      # 거대어: 물 밖으로 솟구쳐 공중에 있는지
+var ng: int = 0                  # 2회차 단계 (main 이 정한다. 0 = 1회차). 0 보다 크면 NG_SKILLS 특수 패턴을 쓴다
+var _ng_xs: Array = []           # 묘지기 특수 패턴: 두 줄의 손이 솟을 자리 [[첫 줄], [둘째 줄]]
+var _ng_mark: int = -1           # 특수 패턴 안에서 한 번만 할 일을 기억 (이펙트·소리)
 
 
 func _ready() -> void:
@@ -185,6 +203,8 @@ func _ready() -> void:
 	dmg_mult = float(cfg["dmg"]) * (HARD_DMG if hard else 1.0) * (1.0 + ZONE_DMG * float(maxi(zone, 1) - 1))
 	skill_list = (cfg["skills"] as Array).duplicate()
 	skill_list.append(["nova", 2])   # 2페이즈 공용 패턴
+	if ng > 0 and NG_SKILLS.has(boss_id):
+		skill_list.append([String(NG_SKILLS[boss_id]), 1])   # 2회차 전용 특수 패턴
 	body_size = BASE_SIZE * float(cfg["scale"])
 	if cfg.has("size"):
 		body_size = cfg["size"]   # 거대어처럼 가로로 긴 몸
@@ -413,6 +433,9 @@ func _on_active_start() -> void:
 			_spawn_flames(330.0)
 			if phase >= 2:
 				_spawn_flames(210.0)   # 2페이즈부터 느린 불길이 한 겹 더
+		_:
+			if skill.begins_with("ng_"):
+				_ng_start()
 
 
 func _state_active() -> void:
@@ -599,6 +622,11 @@ func _state_active() -> void:
 				_try_hit(120.0 * s, 100.0 * s, _d(22), Vector2(facing * 320.0, -320.0))
 			if state_time >= 0.4:
 				_to_recover(0.8)
+		_:
+			if skill.begins_with("ng_"):
+				_ng_active()
+			else:
+				_to_recover(0.5)   # 모르는 기술이면 멈춰 서지 않게
 
 
 # 근접 공격 이펙트 (pixelfx 시트, room.gd FX_SHEETS). 기준점은 보스 발밑, 보는 쪽으로 뒤집는다.
@@ -811,6 +839,8 @@ func _score(skill_name: String, dx: float, dy: float) -> float:
 				s += 15.0
 			if get_tree().get_nodes_in_group("players").size() > 1:
 				s += 10.0
+	if skill_name.begins_with("ng_"):
+		s += 15.0 + 10.0 * float(phase - 1)   # 2회차 특수 패턴: 자주, 페이즈가 오르면 더 자주
 	# 마법사는 가까워지면 순간이동으로 도망친다
 	if style == "mage" and skill_name == "teleport" and adx < 230.0:
 		s += 45.0
@@ -859,6 +889,8 @@ func _start_skill(skill_name: String) -> void:
 			var gsp: AnimatedSprite2D = RoomFx.fx_spawn_at(get_parent(), "fish_geyser", Vector2(float(_pillar_xs[gi]), _pillar_base(gi)), false, 1.4)
 			if gsp != null:
 				gsp.frame = clampi(int((GEYSER_ERUPT - lead) * 30.0), 0, 60)
+	if skill_name.begins_with("ng_"):
+		_ng_prepare(skill_name)   # 2회차 특수 패턴: 저주 문양 예고, 묘지기 손 자리
 
 
 # ---------------------------------------------------------------- 공격 판정과 탄
@@ -1112,7 +1144,7 @@ func _fish_move(delta: float) -> void:
 			_shock_timer = 0.2
 		return
 	var ty: float = _home_y + sin(_anim * 1.5) * 12.0
-	if skill == "spit" and state in ["windup", "active", "recover"]:
+	if (skill == "spit" or skill == "ng_maelstrom") and state in ["windup", "active", "recover"]:
 		ty = _water_top() - body_size.y * 0.1   # 수면 위로 머리를 내민다 (이때 물 밖에서도 때리기 쉽다)
 	elif skill == "breach" and state == "windup":
 		ty = _home_y + 30.0   # 깊이 가라앉아 힘을 모은다
@@ -1411,6 +1443,15 @@ func _draw() -> void:
 					draw_rect(Rect2(lx - 34.0, fy - 8.0, 68.0, 8.0), Color(1.0, 0.3, 0.3, pulse + 0.35))
 			"chain":
 				draw_rect(_local_front(380.0, 44.0), Color(1.0, 0.2, 0.2, pulse))
+			"ng_blades":
+				for hy in [18.0, -50.0]:
+					draw_line(Vector2(facing * 30.0, hy), Vector2(facing * 520.0, hy), Color(0.8, 0.3, 1.0, pulse + 0.2), 4.0)
+			"ng_gravefield":
+				_draw_ng_columns(0, Color(0.8, 0.3, 1.0, pulse * 0.6))
+			"ng_chainprison":
+				draw_rect(Rect2(-520.0, -body_size.y / 2.0, 1040.0, body_size.y), Color(0.8, 0.3, 1.0, pulse * 0.6))
+			"ng_legion":
+				draw_rect(Rect2(-600.0, body_size.y / 2.0 - 14.0, 1200.0, 14.0), Color(0.8, 0.3, 1.0, pulse + 0.1))
 			"breath":
 				for a_deg in [-8.0, 12.0, 32.0]:
 					var dir := Vector2(float(facing), 0.0).rotated(deg_to_rad(a_deg) * float(facing))
@@ -1453,10 +1494,275 @@ func _draw() -> void:
 	# 사슬
 	if _chain_time > 0.0 and skill == "chain":
 		draw_line(Vector2(facing * 20.0, 4.0), Vector2(facing * 380.0, 4.0), Color(0.8, 0.8, 0.85), 5.0)
+	# 2회차 특수 패턴: 예고 동안 보라 고리, 묘지기 둘째 줄 예고, 간수장 사슬
+	if skill.begins_with("ng_"):
+		if state == "windup":
+			var np := 0.35 + 0.25 * sin(state_time * 18.0)
+			draw_arc(Vector2.ZERO, (40.0 + 90.0 * (1.0 - clampf(state_time / maxf(_windup_dur, 0.01), 0.0, 1.0))) * _s(), 0.0, TAU, 32, Color(0.75, 0.3, 1.0, np), 5.0)
+		elif state == "active" and skill == "ng_gravefield" and state_time < 0.95:
+			_draw_ng_columns(1, Color(0.8, 0.3, 1.0, 0.3 + 0.25 * sin(state_time * 24.0)))
+		if _chain_time > 0.0 and skill == "ng_chainprison":
+			for sd in [-1.0, 1.0]:
+				draw_line(Vector2(sd * 20.0, 4.0), Vector2(sd * 520.0, 4.0), Color(0.8, 0.8, 0.85), 5.0)
 	# 도적의 돌진 잔상
 	if skill == "slash_dash" and state == "active":
 		draw_rect(Rect2(-facing * 90.0 - 10.0 if facing > 0 else 10.0, -26.0, 90.0, 52.0), Color(cfg["color"].r, cfg["color"].g, cfg["color"].b, 0.25))
 
+
+
+# ---------------------------------------------------------------- 2회차 특수 패턴 (NG_SKILLS)
+# 예고가 시작될 때: 보스 머리 위에 저주 문양 (pixelfx shadow/hex-sigil, ng_omen), 낮은 포효. 기술별 준비
+func _ng_prepare(skill_name: String) -> void:
+	_ng_mark = -1
+	RoomFx.fx_spawn_at(get_parent(), "ng_omen", global_position + Vector2(0.0, -body_size.y * 0.5 - 10.0), false, maxf(_s(), 1.0) * 0.8)
+	RoomFx.sfx("boss_roar", 1.3, -8.0)
+	if skill_name == "ng_gravefield":
+		# 방 전체에 240px 간격으로 첫 줄, 그 사이사이에 둘째 줄
+		var w: float = _room_width()
+		var base_x: float = _player.global_position.x if _player != null else global_position.x
+		var row_a: Array = []
+		var row_b: Array = []
+		var x0: float = fposmod(base_x, 240.0)
+		var x: float = x0
+		while x < w:
+			if x > 40.0 and x < w - 40.0:
+				row_a.append(x)
+			var xb: float = x + 120.0
+			if xb > 40.0 and xb < w - 40.0:
+				row_b.append(xb)
+			x += 240.0
+		_ng_xs = [row_a, row_b]
+		# 손이 솟는 이펙트: 예고가 끝나는 순간 손이 다 올라와 있도록 중간부터 재생
+		_ng_hands(row_a, _windup_dur / maxf(tempo, 0.1))
+
+
+func _room_width() -> float:
+	var room = get_parent()
+	if room != null and "width_px" in room and float(room.width_px) > 0.0:
+		return float(room.width_px)
+	return global_position.x + 600.0
+
+
+# 망자의 손 (pixelfx shadow/grasping-hands). lead: 지금부터 손이 다 올라올 때까지 실제 초
+func _ng_hands(xs: Array, lead: float) -> void:
+	var fy: float = _floor_y()
+	for hx in xs:
+		var hsp: AnimatedSprite2D = RoomFx.fx_spawn_at(get_parent(), "ng_hands", Vector2(float(hx), fy), randf() < 0.5, 0.7)
+		if hsp != null:
+			hsp.frame = clampi(int((0.6 - lead) * 30.0), 0, 18)
+
+
+# 기술이 발동하는 순간
+func _ng_start() -> void:
+	_stage = 0
+	match skill:
+		"ng_shadowstep":
+			_stage = -1
+		"ng_timestop":
+			RoomFx.fx_spawn_at(get_parent(), "ng_timestop", global_position + Vector2(0.0, -body_size.y * 0.2), false, 1.2)   # pixelfx arcane/time-stop
+			RoomFx.sfx("warp", 0.6, -2.0)
+			for pl in get_tree().get_nodes_in_group("players"):
+				pl.apply_status("freeze", 1.6, 1)   # 시간 왜곡: 잠깐 느려진다 (정신력이 높으면 짧다)
+		"ng_chainprison":
+			_chain_time = 0.35
+			RoomFx.sfx("parry", 0.5)
+			for pl in get_tree().get_nodes_in_group("players"):
+				var off: float = pl.global_position.x - global_position.x
+				if absf(off) < 560.0:
+					pl.take_damage(_d(8), Vector2(-signf(off) * clampf(absf(off) * 1.6, 200.0, 760.0), -160.0))   # 보스 쪽으로 끌려온다
+		"ng_eclipse":
+			_blink_to(_room_width() * 0.5, [0.0, -120.0, 120.0])
+			velocity = Vector2.ZERO
+			_face_player()
+			_spawn_nova(0.0)
+			_shock_timer = 0.3
+		"ng_legion":
+			_melee_fx("dread_slam", false, 0.85, body_size.x / 2.0 + 40.0 * _s())
+			RoomFx.sfx("wall_break", 0.5)
+			_spawn_flames(380.0)
+			_spawn_flames(260.0)
+			_spawn_flames(160.0)
+			for sd in [-1.0, 1.0]:
+				_spawn_orb(Vector2(sd * 36.0, -30.0), Vector2(sd * 420.0 * tempo, 0.0), _d(14), 16.0)   # 높은 검기: 불길을 뛰어넘다 맞지 않게 조심
+
+
+# 발동 중 (state_time 은 보스 시간)
+func _ng_active() -> void:
+	var s := _s()
+	velocity.x = 0.0
+	match skill:
+		"ng_blades":
+			# 낮게(뛰어서 피함) - 높게(서서 피함) - 낮게
+			var heights := [18.0, -50.0, 18.0]
+			while _stage < 3 and state_time >= float(_stage) * 0.32:
+				_spawn_orb(Vector2(facing * 36.0, float(heights[_stage])), Vector2(facing * 360.0 * tempo, 0.0), _d(14), 16.0)
+				_stage += 1
+			if _stage >= 3 and state_time >= 0.95:
+				_to_recover(0.8)
+		"ng_shadowstep":
+			var cyc := 0.6
+			var idx := int(state_time / cyc)
+			if idx >= 3:
+				_to_recover(1.0)
+				return
+			var st := state_time - float(idx) * cyc
+			if idx != _stage:
+				_stage = idx
+				_hit_done = false
+				_do_backstab()   # 지금 있는 쪽의 반대편 등 뒤로 (좌우를 번갈아)
+				RoomFx.fx_spawn_centered(get_parent(), "blink", global_position, false)
+			if st >= 0.32 and _ng_mark != idx:
+				_ng_mark = idx
+				_melee_fx("slash_shadow", false)
+			if st >= 0.32 and st <= 0.48 and not _hit_done:
+				_try_hit(80.0 * s, 80.0 * s, _d(18), Vector2(facing * 300.0, -260.0))
+		"ng_gravefield":
+			if _ng_mark < 0:
+				_ng_mark = 0
+				_shock_timer = 0.25
+				RoomFx.sfx("boss_roar", 0.7, -4.0)
+			if state_time <= 0.35:
+				_ng_column_hit(0)
+			if _ng_mark == 0 and state_time >= 0.3:
+				_ng_mark = 1
+				_ng_hands(_ng_xs[1] if _ng_xs.size() > 1 else [], (0.95 - 0.3) / maxf(tempo, 0.1))
+			if state_time >= 0.95 and state_time <= 1.3:
+				_ng_column_hit(1)
+			if state_time >= 1.45:
+				_to_recover(0.9)
+		"ng_timestop":
+			# 시간이 느려진 사이 양옆으로 톱니바퀴가 두 번
+			if _stage == 0 and state_time >= 0.25:
+				_stage = 1
+				_spawn_gear_dir(-1.0)
+				_spawn_gear_dir(1.0)
+			if _stage == 1 and state_time >= 0.9:
+				_stage = 2
+				_spawn_gear_dir(-1.0)
+				_spawn_gear_dir(1.0)
+			if _stage >= 2 and state_time >= 1.2:
+				_to_recover(0.9)
+		"ng_tomestorm":
+			# 두 갈래 나선: 0.06초마다 반대 방향 두 발씩 24번
+			while _stage < 24 and state_time >= float(_stage) * 0.06:
+				var ang: float = float(_stage) * 0.42
+				for arm in [0.0, PI]:
+					var dir := Vector2.RIGHT.rotated(ang + arm)
+					_spawn_orb(dir * 28.0, dir * 210.0 * tempo, _d(10), 11.0)
+				_stage += 1
+			if _stage >= 24 and state_time >= 1.6:
+				_to_recover(1.0)
+		"ng_chainprison":
+			if _stage == 0 and state_time >= 0.45:
+				_stage = 1
+				_shockwave()
+				_spawn_quake()
+				_melee_fx("smash_dark", false, 1.0, 0.0)
+			if _stage == 1 and state_time >= 1.0:
+				_stage = 2
+				_spawn_quake()
+			if _stage >= 2 and state_time >= 1.3:
+				_to_recover(1.0)
+		"ng_meteor":
+			# 방 전체에 불덩이 14개, 세 번째마다 플레이어 머리 위를 노린다
+			var w: float = _room_width()
+			while _stage < 14 and state_time >= float(_stage) * 0.11:
+				var mx: float = randf_range(40.0, w - 40.0)
+				if _stage % 3 == 0 and _player != null:
+					mx = _player.global_position.x + randf_range(-30.0, 30.0)
+				var p := Projectile.new()
+				p.position = Vector2(mx, global_position.y - 460.0)
+				p.velocity = Vector2(randf_range(-50.0, 50.0), 500.0 * tempo)
+				p.damage = _d(13)
+				p.radius = 18.0
+				p.color = Color(1.0, 0.5, 0.2)
+				p.life = 3.0
+				p.status = "burn"
+				p.status_time = 3.0
+				get_parent().add_child(p)
+				_stage += 1
+			if _stage >= 14 and state_time >= 1.8:
+				_to_recover(1.0)
+		"ng_eclipse":
+			if _stage == 0 and state_time >= 0.35:
+				_stage = 1
+				_spawn_nova(0.33)
+			if _stage == 1 and state_time >= 0.55:
+				_stage = 2
+				_spawn_seekers()
+			if _stage == 2 and state_time >= 0.7:
+				_stage = 3
+				_spawn_nova(0.66)
+			if _stage >= 3 and state_time >= 1.1:
+				_to_recover(1.2)
+		"ng_maelstrom":
+			# 수면 위로 머리를 내밀고 위쪽 반원으로 물방울을 두 번 (두 번째는 엇갈리게)
+			while _stage < 2 and state_time >= 0.1 + float(_stage) * 0.5:
+				var top := Vector2(0.0, -body_size.y * 0.3)
+				for i in range(9):
+					var ang: float = deg_to_rad(-170.0 + (float(i) + 0.5 * float(_stage)) * 20.0)
+					var dir := Vector2.RIGHT.rotated(ang)
+					_spawn_orb(top, dir * 300.0 * tempo, _d(11), 13.0)
+				RoomFx.sfx("magic", 0.5, -4.0)
+				_splash(global_position.x, 1.0)
+				_stage += 1
+			if _stage >= 2 and state_time >= 1.0:
+				_to_recover(0.9)
+		"ng_legion":
+			if state_time <= 0.18 and not _hit_done:
+				_try_hit(130.0 * s, 100.0 * s, _d(22), Vector2(facing * 340.0, -320.0))
+			if _stage == 0 and state_time >= 0.6 and phase >= 2:
+				_stage = 1
+				summon.emit([global_position + Vector2(-200.0, 0.0), global_position + Vector2(200.0, 0.0)])   # 2페이즈부터 방패병도
+			if state_time >= 0.9:
+				_to_recover(1.0)
+		_:
+			_to_recover(0.5)
+
+
+# 묘지기: 한 줄의 손 기둥에 맞았는지
+func _ng_column_hit(row: int) -> void:
+	if row >= _ng_xs.size():
+		return
+	var fy: float = _floor_y()
+	for hx in _ng_xs[row]:
+		var box := Rect2(float(hx) - 34.0, fy - 150.0, 68.0, 150.0)
+		for pl in get_tree().get_nodes_in_group("players"):
+			if box.intersects(pl.hurt_rect()) and not pl.has_meta("ng_hit_%d" % row):
+				pl.set_meta("ng_hit_%d" % row, true)
+				pl.take_damage(_d(16), Vector2(signf(pl.global_position.x - float(hx)) * 240.0, -420.0))
+				_clear_hit_meta_later(pl, row)
+
+
+func _clear_hit_meta_later(pl, row: int) -> void:
+	await get_tree().create_timer(0.6).timeout
+	if is_instance_valid(pl):
+		pl.remove_meta("ng_hit_%d" % row)
+
+
+# 시계탑: 정한 방향으로 구르는 톱니바퀴
+func _spawn_gear_dir(dir: float) -> void:
+	var p := Projectile.new()
+	p.position = global_position + Vector2(dir * 30.0, body_size.y / 2.0 - 22.0)
+	p.velocity = Vector2(dir * 300.0 * tempo, 0.0)
+	p.damage = _d(15)
+	p.radius = 22.0
+	p.ground = true
+	p.gear = true
+	p.color = cfg["orb"]
+	p.life = 4.0
+	get_parent().add_child(p)
+
+
+# 묘지기 예고: 손이 솟을 자리 (row 줄)
+func _draw_ng_columns(row: int, col: Color) -> void:
+	if row >= _ng_xs.size():
+		return
+	var fy: float = _floor_y() - global_position.y
+	for hx in _ng_xs[row]:
+		var lx: float = float(hx) - global_position.x
+		draw_rect(Rect2(lx - 34.0, fy - 150.0, 68.0, 150.0), Color(col.r, col.g, col.b, col.a * 0.5))
+		draw_rect(Rect2(lx - 38.0, fy - 8.0, 76.0, 8.0), col)
 
 
 # ---------------------------------------------------------------- 도트 스프라이트
