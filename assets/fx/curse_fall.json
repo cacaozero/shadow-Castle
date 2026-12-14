@@ -1,0 +1,2305 @@
+{
+ "frames": [
+  {
+   "filename": "curse-fall 0",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 112,
+    "h": 124
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 112,
+    "h": 124
+   },
+   "sourceSize": {
+    "w": 112,
+    "h": 124
+   },
+   "duration": 33
+  },
+  {
+   "filename": "curse-fall 1",
+   "frame": {
+    "x": 112,
+    "y": 0,
+    "w": 112,
+    "h": 124
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 112,
+    "h": 124
+   },
+   "sourceSize": {
+    "w": 112,
+    "h": 124
+   },
+   "duration": 33
+  },
+  {
+   "filename": "curse-fall 2",
+   "frame": {
+    "x": 224,
+    "y": 0,
+    "w": 112,
+    "h": 124
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 112,
+    "h": 124
+   },
+   "sourceSize": {
+    "w": 112,
+    "h": 124
+   },
+   "duration": 33
+  },
+  {
+   "filename": "curse-fall 3",
+   "frame": {
+    "x": 336,
+    "y": 0,
+    "w": 112,
+    "h": 124
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 112,
+    "h": 124
+   },
+   "sourceSize": {
+    "w": 112,
+    "h": 124
+   },
+   "duration": 33
+  },
+  {
+   "filename": "curse-fall 4",
+   "frame": {
+    "x": 448,
+    "y": 0,
+    "w": 112,
+    "h": 124
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 112,
+    "h": 124
+   },
+   "sourceSize": {
+    "w": 112,
+    "h": 124
+   },
+   "duration": 33
+  },
+  {
+   "filename": "curse-fall 5",
+   "frame": {
+    "x": 560,
+    "y": 0,
+    "w": 112,
+    "h": 124
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 112,
+    "h": 124
+   },
+   "sourceSize": {
+    "w": 112,
+    "h": 124
+   },
+   "duration": 33
+  },
+  {
+   "filename": "curse-fall 6",
+   "frame": {
+    "x": 672,
+    "y": 0,
+    "w": 112,
+    "h": 124
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 112,
+    "h": 124
+   },
+   "sourceSize": {
+    "w": 112,
+    "h": 124
+   },
+   "duration": 33
+  },
+  {
+   "filename": "curse-fall 7",
+   "frame": {
+    "x": 784,
+    "y": 0,
+    "w": 112,
+    "h": 124
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 112,
+    "h": 124
+   },
+   "sourceSize": {
+    "w": 112,
+    "h": 124
+   },
+   "duration": 33
+  },
+  {
+   "filename": "curse-fall 8",
+   "frame": {
+    "x": 896,
+    "y": 0,
+    "w": 112,
+    "h": 124
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 112,
+    "h": 124
+   },
+   "sourceSize": {
+    "w": 112,
+    "h": 124
+   },
+   "duration": 33
+  },
+  {
+   "filename": "curse-fall 9",
+   "frame": {
+    "x": 1008,
+    "y": 0,
+    "w": 112,
+    "h": 124
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 112,
+    "h": 124
+   },
+   "sourceSize": {
+    "w": 112,
+    "h": 124
+   },
+   "duration": 33
+  },
+  {
+   "filename": "curse-fall 10",
+   "frame": {
+    "x": 1120,
+    "y": 0,
+    "w": 112,
+    "h": 124
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 112,
+    "h": 124
+   },
+   "sourceSize": {
+    "w": 112,
+    "h": 124
+   },
+   "duration": 33
+  },
+  {
+   "filename": "curse-fall 11",
+   "frame": {
+    "x": 0,
+    "y": 124,
+    "w": 112,
+    "h": 124
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 112,
+    "h": 124
+   },
+   "sourceSize": {
+    "w": 112,
+    "h": 124
+   },
+   "duration": 33
+  },
+  {
+   "filename": "curse-fall 12",
+   "frame": {
+    "x": 112,
+    "y": 124,
+    "w": 112,
+    "h": 124
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 112,
+    "h": 124
+   },
+   "sourceSize": {
+    "w": 112,
+    "h": 124
+   },
+   "duration": 33
+  },
+  {
+   "filename": "curse-fall 13",
+   "frame": {
+    "x": 224,
+    "y": 124,
+    "w": 112,
+    "h": 124
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 112,
+    "h": 124
+   },
+   "sourceSize": {
+    "w": 112,
+    "h": 124
+   },
+   "duration": 33
+  },
+  {
+   "filename": "curse-fall 14",
+   "frame": {
+    "x": 336,
+    "y": 124,
+    "w": 112,
+    "h": 124
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 112,
+    "h": 124
+   },
+   "sourceSize": {
+    "w": 112,
+    "h": 124
+   },
+   "duration": 33
+  },
+  {
+   "filename": "curse-fall 15",
+   "frame": {
+    "x": 448,
+    "y": 124,
+    "w": 112,
+    "h": 124
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 112,
+    "h": 124
+   },
+   "sourceSize": {
+    "w": 112,
+    "h": 124
+   },
+   "duration": 33
+  },
+  {
+   "filename": "curse-fall 16",
+   "frame": {
+    "x": 560,
+    "y": 124,
+    "w": 112,
+    "h": 124
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 112,
+    "h": 124
+   },
+   "sourceSize": {
+    "w": 112,
+    "h": 124
+   },
+   "duration": 33
+  },
+  {
+   "filename": "curse-fall 17",
+   "frame": {
+    "x": 672,
+    "y": 124,
+    "w": 112,
+    "h": 124
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 112,
+    "h": 124
+   },
+   "sourceSize": {
+    "w": 112,
+    "h": 124
+   },
+   "duration": 33
+  },
+  {
+   "filename": "curse-fall 18",
+   "frame": {
+    "x": 784,
+    "y": 124,
+    "w": 112,
+    "h": 124
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 112,
+    "h": 124
+   },
+   "sourceSize": {
+    "w": 112,
+    "h": 124
+   },
+   "duration": 33
+  },
+  {
+   "filename": "curse-fall 19",
+   "frame": {
+    "x": 896,
+    "y": 124,
+    "w": 112,
+    "h": 124
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 112,
+    "h": 124
+   },
+   "sourceSize": {
+    "w": 112,
+    "h": 124
+   },
+   "duration": 33
+  },
+  {
+   "filename": "curse-fall 20",
+   "frame": {
+    "x": 1008,
+    "y": 124,
+    "w": 112,
+    "h": 124
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 112,
+    "h": 124
+   },
+   "sourceSize": {
+    "w": 112,
+    "h": 124
+   },
+   "duration": 33
+  },
+  {
+   "filename": "curse-fall 21",
+   "frame": {
+    "x": 1120,
+    "y": 124,
+    "w": 112,
+    "h": 124
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 112,
+    "h": 124
+   },
+   "sourceSize": {
+    "w": 112,
+    "h": 124
+   },
+   "duration": 33
+  },
+  {
+   "filename": "curse-fall 22",
+   "frame": {
+    "x": 0,
+    "y": 248,
+    "w": 112,
+    "h": 124
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 112,
+    "h": 124
+   },
+   "sourceSize": {
+    "w": 112,
+    "h": 124
+   },
+   "duration": 33
+  },
+  {
+   "filename": "curse-fall 23",
+   "frame": {
+    "x": 112,
+    "y": 248,
+    "w": 112,
+    "h": 124
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 112,
+    "h": 124
+   },
+   "sourceSize": {
+    "w": 112,
+    "h": 124
+   },
+   "duration": 33
+  },
+  {
+   "filename": "curse-fall 24",
+   "frame": {
+    "x": 224,
+    "y": 248,
+    "w": 112,
+    "h": 124
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 112,
+    "h": 124
+   },
+   "sourceSize": {
+    "w": 112,
+    "h": 124
+   },
+   "duration": 33
+  },
+  {
+   "filename": "curse-fall 25",
+   "frame": {
+    "x": 336,
+    "y": 248,
+    "w": 112,
+    "h": 124
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 112,
+    "h": 124
+   },
+   "sourceSize": {
+    "w": 112,
+    "h": 124
+   },
+   "duration": 33
+  },
+  {
+   "filename": "curse-fall 26",
+   "frame": {
+    "x": 448,
+    "y": 248,
+    "w": 112,
+    "h": 124
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 112,
+    "h": 124
+   },
+   "sourceSize": {
+    "w": 112,
+    "h": 124
+   },
+   "duration": 33
+  },
+  {
+   "filename": "curse-fall 27",
+   "frame": {
+    "x": 560,
+    "y": 248,
+    "w": 112,
+    "h": 124
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 112,
+    "h": 124
+   },
+   "sourceSize": {
+    "w": 112,
+    "h": 124
+   },
+   "duration": 33
+  },
+  {
+   "filename": "curse-fall 28",
+   "frame": {
+    "x": 672,
+    "y": 248,
+    "w": 112,
+    "h": 124
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 112,
+    "h": 124
+   },
+   "sourceSize": {
+    "w": 112,
+    "h": 124
+   },
+   "duration": 33
+  },
+  {
+   "filename": "curse-fall 29",
+   "frame": {
+    "x": 784,
+    "y": 248,
+    "w": 112,
+    "h": 124
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 112,
+    "h": 124
+   },
+   "sourceSize": {
+    "w": 112,
+    "h": 124
+   },
+   "duration": 33
+  },
+  {
+   "filename": "curse-fall 30",
+   "frame": {
+    "x": 896,
+    "y": 248,
+    "w": 112,
+    "h": 124
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 112,
+    "h": 124
+   },
+   "sourceSize": {
+    "w": 112,
+    "h": 124
+   },
+   "duration": 33
+  },
+  {
+   "filename": "curse-fall 31",
+   "frame": {
+    "x": 1008,
+    "y": 248,
+    "w": 112,
+    "h": 124
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 112,
+    "h": 124
+   },
+   "sourceSize": {
+    "w": 112,
+    "h": 124
+   },
+   "duration": 33
+  },
+  {
+   "filename": "curse-fall 32",
+   "frame": {
+    "x": 1120,
+    "y": 248,
+    "w": 112,
+    "h": 124
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 112,
+    "h": 124
+   },
+   "sourceSize": {
+    "w": 112,
+    "h": 124
+   },
+   "duration": 33
+  },
+  {
+   "filename": "curse-fall 33",
+   "frame": {
+    "x": 0,
+    "y": 372,
+    "w": 112,
+    "h": 124
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 112,
+    "h": 124
+   },
+   "sourceSize": {
+    "w": 112,
+    "h": 124
+   },
+   "duration": 33
+  },
+  {
+   "filename": "curse-fall 34",
+   "frame": {
+    "x": 112,
+    "y": 372,
+    "w": 112,
+    "h": 124
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 112,
+    "h": 124
+   },
+   "sourceSize": {
+    "w": 112,
+    "h": 124
+   },
+   "duration": 33
+  },
+  {
+   "filename": "curse-fall 35",
+   "frame": {
+    "x": 224,
+    "y": 372,
+    "w": 112,
+    "h": 124
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 112,
+    "h": 124
+   },
+   "sourceSize": {
+    "w": 112,
+    "h": 124
+   },
+   "duration": 33
+  },
+  {
+   "filename": "curse-fall 36",
+   "frame": {
+    "x": 336,
+    "y": 372,
+    "w": 112,
+    "h": 124
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 112,
+    "h": 124
+   },
+   "sourceSize": {
+    "w": 112,
+    "h": 124
+   },
+   "duration": 33
+  },
+  {
+   "filename": "curse-fall 37",
+   "frame": {
+    "x": 448,
+    "y": 372,
+    "w": 112,
+    "h": 124
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 112,
+    "h": 124
+   },
+   "sourceSize": {
+    "w": 112,
+    "h": 124
+   },
+   "duration": 33
+  },
+  {
+   "filename": "curse-fall 38",
+   "frame": {
+    "x": 560,
+    "y": 372,
+    "w": 112,
+    "h": 124
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 112,
+    "h": 124
+   },
+   "sourceSize": {
+    "w": 112,
+    "h": 124
+   },
+   "duration": 33
+  },
+  {
+   "filename": "curse-fall 39",
+   "frame": {
+    "x": 672,
+    "y": 372,
+    "w": 112,
+    "h": 124
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 112,
+    "h": 124
+   },
+   "sourceSize": {
+    "w": 112,
+    "h": 124
+   },
+   "duration": 33
+  },
+  {
+   "filename": "curse-fall 40",
+   "frame": {
+    "x": 784,
+    "y": 372,
+    "w": 112,
+    "h": 124
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 112,
+    "h": 124
+   },
+   "sourceSize": {
+    "w": 112,
+    "h": 124
+   },
+   "duration": 33
+  },
+  {
+   "filename": "curse-fall 41",
+   "frame": {
+    "x": 896,
+    "y": 372,
+    "w": 112,
+    "h": 124
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 112,
+    "h": 124
+   },
+   "sourceSize": {
+    "w": 112,
+    "h": 124
+   },
+   "duration": 33
+  },
+  {
+   "filename": "curse-fall 42",
+   "frame": {
+    "x": 1008,
+    "y": 372,
+    "w": 112,
+    "h": 124
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 112,
+    "h": 124
+   },
+   "sourceSize": {
+    "w": 112,
+    "h": 124
+   },
+   "duration": 33
+  },
+  {
+   "filename": "curse-fall 43",
+   "frame": {
+    "x": 1120,
+    "y": 372,
+    "w": 112,
+    "h": 124
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 112,
+    "h": 124
+   },
+   "sourceSize": {
+    "w": 112,
+    "h": 124
+   },
+   "duration": 33
+  },
+  {
+   "filename": "curse-fall 44",
+   "frame": {
+    "x": 0,
+    "y": 496,
+    "w": 112,
+    "h": 124
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 112,
+    "h": 124
+   },
+   "sourceSize": {
+    "w": 112,
+    "h": 124
+   },
+   "duration": 33
+  },
+  {
+   "filename": "curse-fall 45",
+   "frame": {
+    "x": 112,
+    "y": 496,
+    "w": 112,
+    "h": 124
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 112,
+    "h": 124
+   },
+   "sourceSize": {
+    "w": 112,
+    "h": 124
+   },
+   "duration": 33
+  },
+  {
+   "filename": "curse-fall 46",
+   "frame": {
+    "x": 224,
+    "y": 496,
+    "w": 112,
+    "h": 124
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 112,
+    "h": 124
+   },
+   "sourceSize": {
+    "w": 112,
+    "h": 124
+   },
+   "duration": 33
+  },
+  {
+   "filename": "curse-fall 47",
+   "frame": {
+    "x": 336,
+    "y": 496,
+    "w": 112,
+    "h": 124
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 112,
+    "h": 124
+   },
+   "sourceSize": {
+    "w": 112,
+    "h": 124
+   },
+   "duration": 33
+  },
+  {
+   "filename": "curse-fall 48",
+   "frame": {
+    "x": 448,
+    "y": 496,
+    "w": 112,
+    "h": 124
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 112,
+    "h": 124
+   },
+   "sourceSize": {
+    "w": 112,
+    "h": 124
+   },
+   "duration": 33
+  },
+  {
+   "filename": "curse-fall 49",
+   "frame": {
+    "x": 560,
+    "y": 496,
+    "w": 112,
+    "h": 124
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 112,
+    "h": 124
+   },
+   "sourceSize": {
+    "w": 112,
+    "h": 124
+   },
+   "duration": 33
+  },
+  {
+   "filename": "curse-fall 50",
+   "frame": {
+    "x": 672,
+    "y": 496,
+    "w": 112,
+    "h": 124
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 112,
+    "h": 124
+   },
+   "sourceSize": {
+    "w": 112,
+    "h": 124
+   },
+   "duration": 33
+  },
+  {
+   "filename": "curse-fall 51",
+   "frame": {
+    "x": 784,
+    "y": 496,
+    "w": 112,
+    "h": 124
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 112,
+    "h": 124
+   },
+   "sourceSize": {
+    "w": 112,
+    "h": 124
+   },
+   "duration": 33
+  },
+  {
+   "filename": "curse-fall 52",
+   "frame": {
+    "x": 896,
+    "y": 496,
+    "w": 112,
+    "h": 124
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 112,
+    "h": 124
+   },
+   "sourceSize": {
+    "w": 112,
+    "h": 124
+   },
+   "duration": 33
+  },
+  {
+   "filename": "curse-fall 53",
+   "frame": {
+    "x": 1008,
+    "y": 496,
+    "w": 112,
+    "h": 124
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 112,
+    "h": 124
+   },
+   "sourceSize": {
+    "w": 112,
+    "h": 124
+   },
+   "duration": 33
+  },
+  {
+   "filename": "curse-fall 54",
+   "frame": {
+    "x": 1120,
+    "y": 496,
+    "w": 112,
+    "h": 124
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 112,
+    "h": 124
+   },
+   "sourceSize": {
+    "w": 112,
+    "h": 124
+   },
+   "duration": 33
+  },
+  {
+   "filename": "curse-fall 55",
+   "frame": {
+    "x": 0,
+    "y": 620,
+    "w": 112,
+    "h": 124
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 112,
+    "h": 124
+   },
+   "sourceSize": {
+    "w": 112,
+    "h": 124
+   },
+   "duration": 33
+  },
+  {
+   "filename": "curse-fall 56",
+   "frame": {
+    "x": 112,
+    "y": 620,
+    "w": 112,
+    "h": 124
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 112,
+    "h": 124
+   },
+   "sourceSize": {
+    "w": 112,
+    "h": 124
+   },
+   "duration": 33
+  },
+  {
+   "filename": "curse-fall 57",
+   "frame": {
+    "x": 224,
+    "y": 620,
+    "w": 112,
+    "h": 124
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 112,
+    "h": 124
+   },
+   "sourceSize": {
+    "w": 112,
+    "h": 124
+   },
+   "duration": 33
+  },
+  {
+   "filename": "curse-fall 58",
+   "frame": {
+    "x": 336,
+    "y": 620,
+    "w": 112,
+    "h": 124
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 112,
+    "h": 124
+   },
+   "sourceSize": {
+    "w": 112,
+    "h": 124
+   },
+   "duration": 33
+  },
+  {
+   "filename": "curse-fall 59",
+   "frame": {
+    "x": 448,
+    "y": 620,
+    "w": 112,
+    "h": 124
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 112,
+    "h": 124
+   },
+   "sourceSize": {
+    "w": 112,
+    "h": 124
+   },
+   "duration": 33
+  },
+  {
+   "filename": "curse-fall 60",
+   "frame": {
+    "x": 560,
+    "y": 620,
+    "w": 112,
+    "h": 124
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 112,
+    "h": 124
+   },
+   "sourceSize": {
+    "w": 112,
+    "h": 124
+   },
+   "duration": 33
+  },
+  {
+   "filename": "curse-fall 61",
+   "frame": {
+    "x": 672,
+    "y": 620,
+    "w": 112,
+    "h": 124
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 112,
+    "h": 124
+   },
+   "sourceSize": {
+    "w": 112,
+    "h": 124
+   },
+   "duration": 33
+  },
+  {
+   "filename": "curse-fall 62",
+   "frame": {
+    "x": 784,
+    "y": 620,
+    "w": 112,
+    "h": 124
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 112,
+    "h": 124
+   },
+   "sourceSize": {
+    "w": 112,
+    "h": 124
+   },
+   "duration": 33
+  },
+  {
+   "filename": "curse-fall 63",
+   "frame": {
+    "x": 896,
+    "y": 620,
+    "w": 112,
+    "h": 124
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 112,
+    "h": 124
+   },
+   "sourceSize": {
+    "w": 112,
+    "h": 124
+   },
+   "duration": 33
+  },
+  {
+   "filename": "curse-fall 64",
+   "frame": {
+    "x": 1008,
+    "y": 620,
+    "w": 112,
+    "h": 124
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 112,
+    "h": 124
+   },
+   "sourceSize": {
+    "w": 112,
+    "h": 124
+   },
+   "duration": 33
+  },
+  {
+   "filename": "curse-fall 65",
+   "frame": {
+    "x": 1120,
+    "y": 620,
+    "w": 112,
+    "h": 124
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 112,
+    "h": 124
+   },
+   "sourceSize": {
+    "w": 112,
+    "h": 124
+   },
+   "duration": 33
+  },
+  {
+   "filename": "curse-fall 66",
+   "frame": {
+    "x": 0,
+    "y": 744,
+    "w": 112,
+    "h": 124
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 112,
+    "h": 124
+   },
+   "sourceSize": {
+    "w": 112,
+    "h": 124
+   },
+   "duration": 33
+  },
+  {
+   "filename": "curse-fall 67",
+   "frame": {
+    "x": 112,
+    "y": 744,
+    "w": 112,
+    "h": 124
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 112,
+    "h": 124
+   },
+   "sourceSize": {
+    "w": 112,
+    "h": 124
+   },
+   "duration": 33
+  },
+  {
+   "filename": "curse-fall 68",
+   "frame": {
+    "x": 224,
+    "y": 744,
+    "w": 112,
+    "h": 124
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 112,
+    "h": 124
+   },
+   "sourceSize": {
+    "w": 112,
+    "h": 124
+   },
+   "duration": 33
+  },
+  {
+   "filename": "curse-fall 69",
+   "frame": {
+    "x": 336,
+    "y": 744,
+    "w": 112,
+    "h": 124
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 112,
+    "h": 124
+   },
+   "sourceSize": {
+    "w": 112,
+    "h": 124
+   },
+   "duration": 33
+  },
+  {
+   "filename": "curse-fall 70",
+   "frame": {
+    "x": 448,
+    "y": 744,
+    "w": 112,
+    "h": 124
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 112,
+    "h": 124
+   },
+   "sourceSize": {
+    "w": 112,
+    "h": 124
+   },
+   "duration": 33
+  },
+  {
+   "filename": "curse-fall 71",
+   "frame": {
+    "x": 560,
+    "y": 744,
+    "w": 112,
+    "h": 124
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 112,
+    "h": 124
+   },
+   "sourceSize": {
+    "w": 112,
+    "h": 124
+   },
+   "duration": 33
+  },
+  {
+   "filename": "curse-fall 72",
+   "frame": {
+    "x": 672,
+    "y": 744,
+    "w": 112,
+    "h": 124
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 112,
+    "h": 124
+   },
+   "sourceSize": {
+    "w": 112,
+    "h": 124
+   },
+   "duration": 33
+  },
+  {
+   "filename": "curse-fall 73",
+   "frame": {
+    "x": 784,
+    "y": 744,
+    "w": 112,
+    "h": 124
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 112,
+    "h": 124
+   },
+   "sourceSize": {
+    "w": 112,
+    "h": 124
+   },
+   "duration": 33
+  },
+  {
+   "filename": "curse-fall 74",
+   "frame": {
+    "x": 896,
+    "y": 744,
+    "w": 112,
+    "h": 124
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 112,
+    "h": 124
+   },
+   "sourceSize": {
+    "w": 112,
+    "h": 124
+   },
+   "duration": 33
+  },
+  {
+   "filename": "curse-fall 75",
+   "frame": {
+    "x": 1008,
+    "y": 744,
+    "w": 112,
+    "h": 124
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 112,
+    "h": 124
+   },
+   "sourceSize": {
+    "w": 112,
+    "h": 124
+   },
+   "duration": 33
+  },
+  {
+   "filename": "curse-fall 76",
+   "frame": {
+    "x": 1120,
+    "y": 744,
+    "w": 112,
+    "h": 124
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 112,
+    "h": 124
+   },
+   "sourceSize": {
+    "w": 112,
+    "h": 124
+   },
+   "duration": 33
+  },
+  {
+   "filename": "curse-fall 77",
+   "frame": {
+    "x": 0,
+    "y": 868,
+    "w": 112,
+    "h": 124
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 112,
+    "h": 124
+   },
+   "sourceSize": {
+    "w": 112,
+    "h": 124
+   },
+   "duration": 33
+  },
+  {
+   "filename": "curse-fall 78",
+   "frame": {
+    "x": 112,
+    "y": 868,
+    "w": 112,
+    "h": 124
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 112,
+    "h": 124
+   },
+   "sourceSize": {
+    "w": 112,
+    "h": 124
+   },
+   "duration": 33
+  },
+  {
+   "filename": "curse-fall 79",
+   "frame": {
+    "x": 224,
+    "y": 868,
+    "w": 112,
+    "h": 124
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 112,
+    "h": 124
+   },
+   "sourceSize": {
+    "w": 112,
+    "h": 124
+   },
+   "duration": 33
+  },
+  {
+   "filename": "curse-fall 80",
+   "frame": {
+    "x": 336,
+    "y": 868,
+    "w": 112,
+    "h": 124
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 112,
+    "h": 124
+   },
+   "sourceSize": {
+    "w": 112,
+    "h": 124
+   },
+   "duration": 33
+  },
+  {
+   "filename": "curse-fall 81",
+   "frame": {
+    "x": 448,
+    "y": 868,
+    "w": 112,
+    "h": 124
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 112,
+    "h": 124
+   },
+   "sourceSize": {
+    "w": 112,
+    "h": 124
+   },
+   "duration": 33
+  },
+  {
+   "filename": "curse-fall 82",
+   "frame": {
+    "x": 560,
+    "y": 868,
+    "w": 112,
+    "h": 124
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 112,
+    "h": 124
+   },
+   "sourceSize": {
+    "w": 112,
+    "h": 124
+   },
+   "duration": 33
+  },
+  {
+   "filename": "curse-fall 83",
+   "frame": {
+    "x": 672,
+    "y": 868,
+    "w": 112,
+    "h": 124
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 112,
+    "h": 124
+   },
+   "sourceSize": {
+    "w": 112,
+    "h": 124
+   },
+   "duration": 33
+  },
+  {
+   "filename": "curse-fall 84",
+   "frame": {
+    "x": 784,
+    "y": 868,
+    "w": 112,
+    "h": 124
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 112,
+    "h": 124
+   },
+   "sourceSize": {
+    "w": 112,
+    "h": 124
+   },
+   "duration": 33
+  },
+  {
+   "filename": "curse-fall 85",
+   "frame": {
+    "x": 896,
+    "y": 868,
+    "w": 112,
+    "h": 124
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 112,
+    "h": 124
+   },
+   "sourceSize": {
+    "w": 112,
+    "h": 124
+   },
+   "duration": 33
+  },
+  {
+   "filename": "curse-fall 86",
+   "frame": {
+    "x": 1008,
+    "y": 868,
+    "w": 112,
+    "h": 124
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 112,
+    "h": 124
+   },
+   "sourceSize": {
+    "w": 112,
+    "h": 124
+   },
+   "duration": 33
+  },
+  {
+   "filename": "curse-fall 87",
+   "frame": {
+    "x": 1120,
+    "y": 868,
+    "w": 112,
+    "h": 124
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 112,
+    "h": 124
+   },
+   "sourceSize": {
+    "w": 112,
+    "h": 124
+   },
+   "duration": 33
+  },
+  {
+   "filename": "curse-fall 88",
+   "frame": {
+    "x": 0,
+    "y": 992,
+    "w": 112,
+    "h": 124
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 112,
+    "h": 124
+   },
+   "sourceSize": {
+    "w": 112,
+    "h": 124
+   },
+   "duration": 33
+  },
+  {
+   "filename": "curse-fall 89",
+   "frame": {
+    "x": 112,
+    "y": 992,
+    "w": 112,
+    "h": 124
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 112,
+    "h": 124
+   },
+   "sourceSize": {
+    "w": 112,
+    "h": 124
+   },
+   "duration": 33
+  },
+  {
+   "filename": "curse-fall 90",
+   "frame": {
+    "x": 224,
+    "y": 992,
+    "w": 112,
+    "h": 124
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 112,
+    "h": 124
+   },
+   "sourceSize": {
+    "w": 112,
+    "h": 124
+   },
+   "duration": 33
+  },
+  {
+   "filename": "curse-fall 91",
+   "frame": {
+    "x": 336,
+    "y": 992,
+    "w": 112,
+    "h": 124
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 112,
+    "h": 124
+   },
+   "sourceSize": {
+    "w": 112,
+    "h": 124
+   },
+   "duration": 33
+  },
+  {
+   "filename": "curse-fall 92",
+   "frame": {
+    "x": 448,
+    "y": 992,
+    "w": 112,
+    "h": 124
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 112,
+    "h": 124
+   },
+   "sourceSize": {
+    "w": 112,
+    "h": 124
+   },
+   "duration": 33
+  },
+  {
+   "filename": "curse-fall 93",
+   "frame": {
+    "x": 560,
+    "y": 992,
+    "w": 112,
+    "h": 124
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 112,
+    "h": 124
+   },
+   "sourceSize": {
+    "w": 112,
+    "h": 124
+   },
+   "duration": 33
+  },
+  {
+   "filename": "curse-fall 94",
+   "frame": {
+    "x": 672,
+    "y": 992,
+    "w": 112,
+    "h": 124
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 112,
+    "h": 124
+   },
+   "sourceSize": {
+    "w": 112,
+    "h": 124
+   },
+   "duration": 33
+  },
+  {
+   "filename": "curse-fall 95",
+   "frame": {
+    "x": 784,
+    "y": 992,
+    "w": 112,
+    "h": 124
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 112,
+    "h": 124
+   },
+   "sourceSize": {
+    "w": 112,
+    "h": 124
+   },
+   "duration": 33
+  },
+  {
+   "filename": "curse-fall 96",
+   "frame": {
+    "x": 896,
+    "y": 992,
+    "w": 112,
+    "h": 124
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 112,
+    "h": 124
+   },
+   "sourceSize": {
+    "w": 112,
+    "h": 124
+   },
+   "duration": 33
+  },
+  {
+   "filename": "curse-fall 97",
+   "frame": {
+    "x": 1008,
+    "y": 992,
+    "w": 112,
+    "h": 124
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 112,
+    "h": 124
+   },
+   "sourceSize": {
+    "w": 112,
+    "h": 124
+   },
+   "duration": 33
+  },
+  {
+   "filename": "curse-fall 98",
+   "frame": {
+    "x": 1120,
+    "y": 992,
+    "w": 112,
+    "h": 124
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 112,
+    "h": 124
+   },
+   "sourceSize": {
+    "w": 112,
+    "h": 124
+   },
+   "duration": 33
+  },
+  {
+   "filename": "curse-fall 99",
+   "frame": {
+    "x": 0,
+    "y": 1116,
+    "w": 112,
+    "h": 124
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 112,
+    "h": 124
+   },
+   "sourceSize": {
+    "w": 112,
+    "h": 124
+   },
+   "duration": 33
+  },
+  {
+   "filename": "curse-fall 100",
+   "frame": {
+    "x": 112,
+    "y": 1116,
+    "w": 112,
+    "h": 124
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 112,
+    "h": 124
+   },
+   "sourceSize": {
+    "w": 112,
+    "h": 124
+   },
+   "duration": 33
+  },
+  {
+   "filename": "curse-fall 101",
+   "frame": {
+    "x": 224,
+    "y": 1116,
+    "w": 112,
+    "h": 124
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 112,
+    "h": 124
+   },
+   "sourceSize": {
+    "w": 112,
+    "h": 124
+   },
+   "duration": 33
+  },
+  {
+   "filename": "curse-fall 102",
+   "frame": {
+    "x": 336,
+    "y": 1116,
+    "w": 112,
+    "h": 124
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 112,
+    "h": 124
+   },
+   "sourceSize": {
+    "w": 112,
+    "h": 124
+   },
+   "duration": 33
+  }
+ ],
+ "meta": {
+  "app": "https://github.com/patch-gg/pixelfx",
+  "version": "1",
+  "image": "curse-fall.png",
+  "format": "RGBA8888",
+  "size": {
+   "w": 1232,
+   "h": 1240
+  },
+  "scale": "1",
+  "frameTags": [
+   {
+    "name": "curse-fall",
+    "from": 0,
+    "to": 102,
+    "direction": "forward"
+   }
+  ],
+  "pixelfx": {
+   "id": "shadow/curse-fall",
+   "name": "Curse fall",
+   "fps": 30,
+   "loop": false,
+   "frames": 103,
+   "frameSize": [
+    112,
+    124
+   ],
+   "pivot": [
+    56,
+    108
+   ],
+   "columns": 11
+  }
+ }
+}

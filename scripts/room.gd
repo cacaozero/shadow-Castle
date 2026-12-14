@@ -2267,6 +2267,9 @@ const FX_SHEETS := {
 	"use_mp": [80, 104, 9, 58, 30, false, 40, 92],  # holy/heal 푸른 빛 (마나 물약)
 	"use_cure": [80, 104, 9, 58, 30, false, 40, 92],  # holy/heal 초록 빛 (해독제)
 	"revive": [192, 160, 11, 145, 45, false, 96, 140],  # holy/resurrection (부활의 영약, 조금 빠르게)
+	"curse_aura": [56, 72, 9, 58, 24, true, 28, 64],  # status/curse-aura (새 효과, 저주 구역의 강해진 적 발밑 보랏빛 얼룩·연기·해골)
+	"curse_fall": [112, 124, 11, 103, 30, false, 56, 108],  # shadow/curse-fall (새 효과, 저주가 내릴 때 해골이 찍히고 부서짐)
+	"curse_purify": [224, 176, 9, 85, 30, false, 112, 148],  # holy/smite (저주 정화: 빛이 내리꽂힘)
 	"blink": [112, 108, 7, 42, 30, false, 56, 94],  # pickups/collect-burst
 	"boss_death": [280, 248, 9, 77, 20, false, 140, 206],  # shadow/dark-explosion
 	"boss_intro": [208, 150, 10, 115, 30, false, 104, 122],  # spawn/spawn-portal (보스 등장 균열)

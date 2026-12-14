@@ -330,3 +330,12 @@ AI(Claude)와 대화하며 만든 과정을 단계별로 정리했습니다. 각
 - 러시가 끝나면 결과 화면(구간 기록 + 랭킹, 들어간 줄 깜빡임) + pixelfx "RUSH CLEAR" 띠, 1위면 "NEW BEST!"
 - 보스별 랭킹 1위를 새로 바꾸면 화면에 "NEW BEST!", 처치 메시지에 "랭킹 N위"
 - 고도에서 실행해 보지 못함. gdparse 통과, 탭 들여쓰기 확인
+
+## 저주 구역 이벤트 (2026-12-14)
+- 요청: 일정 시간마다 저주 구역이 생겨서 적이 강해지는 대신 보상이 커지는 이벤트
+- 플레이 시간 5분 뒤 첫 저주, 그 뒤 저주가 걷히고 7분마다 다음 저주(main.gd "저주 구역" 구역, `CURSE_FIRST`/`CURSE_EVERY`). 들어가 본 구역 중 적이 사는 구역 하나에 4분(`CURSE_TIME`). 같은 구역이 연달아 걸리지 않음. 휴식처·보스방·보스는 그대로
+- 저주받은 적(enemy.gd `cursed`, `make_cursed()`): 체력 x1.6, 몸통·탄 피해 x1.35, 속도 x1.12, 경험치 x1.5, 보랏빛 몸 + 발밑 저주 이펙트(새 pixelfx `status/curse-aura` → `curse_aura`)
+- 보상(main `_on_curse_kill`): 골드 한 번 더(합치면 약 2배), 장비 굴림 +15%, 하트 35%, 몬스터 고유 전리품 한 번 더 굴림, 대장간 재료 한 번 더 굴림(대장간 PR 44가 들어간 판에서만, `has_method`로 확인)
+- 정화: 저주가 머무는 동안 그 구역에서 12마리(`CURSE_PURGE`) 쓰러뜨리면 저주가 일찍 걷히고 골드 3무더기, 그 구역 장비 2개, 물약, 큰 하트, (대장간이 있으면) 그 구역 재료 묶음. 이펙트 pixelfx holy/smite → `curse_purify`
+- 표시: 화면 위 가운데 띠(구역, 남은 시간, 정화 수, 45초 전 예고 "저주의 기운이 감돈다"), 저주 구역 방에 들어가면 해골이 찍히는 연출(새 pixelfx `shadow/curse-fall` → `curse_fall`, 방마다 한 번)과 보랏빛 방 이름, 지도·미니맵에서 그 구역 방이 보랏빛으로 깜박임
+- 세이브 키 "curse"(zone/left/next/kills/last). 새 이펙트 원본은 tools/pixelfx/status/curse-aura.js, tools/pixelfx/shadow/curse-fall.js

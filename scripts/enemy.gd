@@ -18,6 +18,11 @@ const CONTACT_PER_ZONE := 10
 const SHOT_BASE := 8               # 탄 피해 8 + 6 x zf
 const SHOT_PER_ZONE := 6
 const XP_GROWTH := 0.5             # 경험치 20 x (1 + 0.5 x zf)
+# 저주 구역(main.gd "저주 구역")의 적: 더 단단하고 아프고 빠르지만 경험치를 더 준다
+const CURSE_HP := 1.6
+const CURSE_DMG := 1.35            # 몸통·탄 피해 배율
+const CURSE_SPEED := 1.12
+const CURSE_XP := 1.5
 const CLIMB_JUMP := -600.0
 
 # tint: 몸 색, hp/spd/dmg: 배율, ai: 행동, shape: 모양, shot: 쏘는 탄 정보
@@ -83,6 +88,7 @@ const SHIELD_BREAK_HITS := 4      # 방패병이 이만큼 막으면 방패가 �
 @export var elite: bool = false       # 정예: 체력/공격력/경험치가 더 높다
 @export var zone: int = 1             # 구역 번호 (클수록 강하다)
 @export var hp_scale: float = 1.0     # 코옵 인원에 따른 체력 배율
+@export var cursed: bool = false      # 저주 구역의 적 (main.gd 가 정한다, 이미 있는 적은 make_cursed())
 @export var move_speed: float = 70.0
 @export var patrol_speed: float = 45.0
 @export var gravity: float = 1500.0
@@ -138,6 +144,9 @@ var _dive_t: float = 0.0
 var _fade: float = 1.0           # 원령: 보이는 정도 (0 투명 ~ 1)
 var _recover: float = 0.0        # 흑기사: 내려찍은 뒤 굳어 있는 시간
 var _dread_move: int = 0         # 흑기사: 0 내려찍기, 1 돌진
+var _shot_mult: float = 1.0      # 탄 피해 배율 (저주)
+var _curse_on: bool = false      # 저주 강화를 이미 받았는지
+var _curse_fx = null             # 발밑 저주 이펙트 (pixelfx curse_aura)
 
 
 func _ready() -> void:
@@ -159,6 +168,8 @@ func _ready() -> void:
 		xp_reward *= 2
 		move_speed *= 1.15
 	hp = max_hp
+	if cursed:
+		make_cursed()
 
 	spawn_position = global_position
 	_home_y = global_position.y
@@ -477,7 +488,7 @@ func _dread_slam() -> void:
 		b.ground = true
 		b.position = feet + Vector2(side * 30.0, -4.0)   # 바닥 바로 위 (바닥 면에 붙으면 벽으로 잡힌다)
 		b.velocity = Vector2(side * float(sh.get("speed", 300.0)), 0.0)
-		b.damage = int(round(float(SHOT_BASE + SHOT_PER_ZONE * (zone - 1)) * float(sh.get("dmg", 1.0))))
+		b.damage = int(round(float(SHOT_BASE + SHOT_PER_ZONE * (zone - 1)) * float(sh.get("dmg", 1.0)) * _shot_mult))
 		b.color = sh.get("color", Color(0.7, 0.45, 1.0))
 		b.radius = float(sh.get("radius", 12.0))
 		b.life = 1.6
@@ -641,7 +652,7 @@ func _fire_one() -> void:
 	if spread > 0.0:
 		dir = dir.rotated((float(_burst_idx) - float(count - 1) / 2.0) * spread * float(facing))
 	b.velocity = dir * spd
-	b.damage = int(round(float(SHOT_BASE + SHOT_PER_ZONE * (zone - 1)) * float(sh.get("dmg", 1.0))))
+	b.damage = int(round(float(SHOT_BASE + SHOT_PER_ZONE * (zone - 1)) * float(sh.get("dmg", 1.0)) * _shot_mult))
 	b.color = sh.get("color", Color(0.85, 0.75, 0.5))
 	b.radius = float(sh.get("radius", 0.0))
 	b.homing = float(sh.get("homing", 0.0))
@@ -854,6 +865,8 @@ func _update_sprite() -> void:
 	var m := Color(1, 1, 1)
 	if elite:
 		m = Color(1.25, 1.15, 0.9)
+	if cursed:
+		m = m * Color(1.1, 0.82, 1.3)   # 저주: 보랏빛
 	if flash > 0.0:
 		m = Color(2.6, 2.6, 2.6)
 	elif _wind > 0.0:
@@ -867,11 +880,37 @@ func _update_sprite() -> void:
 	_spr.self_modulate = m
 
 
+# 저주 구역의 적으로 바꾼다. 체력은 지금 남은 비율을 지킨 채 늘어난다 (스폰 때도, 저주가 막 내렸을 때도 쓴다)
+func make_cursed() -> void:
+	if _curse_on:
+		return
+	_curse_on = true
+	cursed = true
+	var ratio: float = float(hp) / float(maxi(max_hp, 1))
+	max_hp = int(round(float(max_hp) * CURSE_HP))
+	hp = maxi(1, int(round(float(max_hp) * ratio)))
+	contact_damage = int(round(float(contact_damage) * CURSE_DMG))
+	_shot_mult = CURSE_DMG
+	xp_reward = int(round(float(xp_reward) * CURSE_XP))
+	move_speed *= CURSE_SPEED
+	patrol_speed *= CURSE_SPEED
+	var big: float = float(cfg.get("sprite_scale", 2.0)) / 2.0
+	_curse_fx = RoomFx.fx_attach(self, "curse_aura", big)
+	if _curse_fx != null:
+		_curse_fx.position = Vector2(0.0, SIZE.y * 0.5)   # 이펙트 기준점 = 발밑
+		_curse_fx.show_behind_parent = true   # 몸(스프라이트) 뒤에, 해골은 머리 위로 보인다
+		move_child(_curse_fx, 0)   # 스프라이트보다 먼저 그려지게
+		_curse_fx.frame = randi() % 50   # 여러 마리가 똑같이 깜박이지 않게
+	queue_redraw()
+
+
 # ---------------------------------------------------------------- 그리기 (임시 도형, 스프라이트가 없는 종류만)
 func _draw() -> void:
 	var tint: Color = cfg.get("tint", Color(0.7, 0.2, 0.25))
 	if elite:
 		tint = tint.lightened(0.25)
+	if cursed:
+		tint = tint.lerp(Color(0.6, 0.3, 0.85), 0.45)
 	var col := Color(1, 1, 1) if flash > 0.0 else tint
 	var f := float(facing)
 	var winding := _wind > 0.0

@@ -77,6 +77,12 @@
 - 얻는 곳: 상점 맨 위("use:" 번호, 주머니로 들어감), 적 처치 5%(`POTION_DROP_CHANCE`), 장식 3%, `_roll_potion`. 주머니가 가득이면 그 자리에서 마시거나 골드로
 - 생명/마나의 결정 `MAX_UP`(hp_up +20, mp_up +10, 파티 공용 `MAX_UPS`, `stats_for`에 더함). 지도 `secrets`/`chests` 목록에 "hp_up"/"mp_up"을 적으면 상자 대신 떠 있는 결정(room.gd `_chest_kind`, Pickup kind "maxup"). 지금: hp_up tut1·tut2·hall2·wall2, mp_up rest1·cata1·loop0a
 - 세이브 키 "pouch", "max_ups". 이펙트(pixelfx): item_* 물약 5색(pickups/potion), vessel_hp/mp(pickups/gem-spin), use_hp/mp/cure(holy/heal), revive(holy/resurrection)
+## 저주 구역 이벤트 (main.gd "저주 구역" 구역)
+- 플레이 시간 `CURSE_FIRST` 300초 뒤 첫 저주, 걷힌 뒤 `CURSE_EVERY` 420초마다. 들어가 본 구역 중 적이 사는 구역 하나(`_curse_candidates`)에 `CURSE_TIME` 240초. 휴식처·보스방 제외, 같은 구역 연달아 X
+- 적: enemy.gd `cursed`/`make_cursed()`(CURSE_HP 1.6, CURSE_DMG 1.35 몸통·탄 `_shot_mult`, CURSE_SPEED 1.12, CURSE_XP 1.5), 발밑 pixelfx `curse_aura`. main `_spawn_enemy`가 `_is_curse_room()`으로 정하고, 저주가 막 내리면 `_curse_on_enter`가 방 안 적에 make_cursed
+- 보상 `_on_curse_kill`(killed 신호에 적·종류·정예 bind): 골드 추가, 장비 +15%, 하트, 고유 전리품·대장간 재료(`_on_enemy_mat_drop`이 있으면) 한 번 더. `CURSE_PURGE` 12마리 → `_curse_purify` 큰 보상(`_drop_boss_mats`가 있으면 재료 묶음) + 저주 해제
+- 표시: `_curse_label`(화면 위 가운데, 45초 전 예고), 방 들어갈 때 `curse_fall`(방마다 한 번), 정화 `curse_purify`, 지도 `_map_state` "curse_zone"/"curse_text" → MapPainter 보랏빛 방. 세이브 키 "curse"
+
 ## 함정 (room.gd `_build_traps` 구역, `TrapNode`/`TrapPlatform` 내부 클래스)
 - `^` 가시: 바닥 위 칸. 닿으면 SPIKE_DMG+구역xSPIKE_DMG_ZONE 피해(방어력 무시, `_hazard_hit`)와 위로 튕김. 회피·무적 중엔 안 맞음
 - `K` 떨어지는 천장: 천장 바로 아래, 가로로 이어진 K가 한 덩어리. 아래에 오면 흔들림(CRUSH_SHAKE) → 낙하 → 바닥 쿵(pixelfx `crusher_dust`, 화면 흔들림) → 다시 올라감. 비고체, 떨어지는 동안만 피해
