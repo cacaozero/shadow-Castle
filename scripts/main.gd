@@ -130,6 +130,15 @@ var _boss_clock: float = 0.0       # 지금 보스전 시간 (메뉴로 멈춘 �
 var _boss_clock_on: bool = false
 var _rematch: Dictionary = {}      # 재도전 중: {"room": 싸울 방, "queue": 남은 방, "return": 돌아갈 방, "rush": 연속 도전인지, "total": 누적 시간}
 var _rematch_menu = null
+
+# ---- 보스 러시 기록 랭킹 (세이브와 따로 user://records.json 에 둔다. 새 게임을 해도 남는다)
+const RECORDS_PATH := "user://records.json"
+const RANK_RUSH := 10   # 보스 러시 랭킹 칸 수
+const RANK_BOSS := 5    # 보스별 랭킹 칸 수
+var _records: Dictionary = {}    # "rush" -> [{t, n, party, lv, date, splits}], "boss:<보스 번호>" -> [{t, party, lv, date}]
+var _record_board = null         # 랭킹 화면 (RecordBoard)
+var _rush_label: Label = null    # 재도전·보스 러시 중 화면 위 가운데 시계
+var _hud_layer: CanvasLayer = null
 static var _skip_title: bool = false   # F9 새 게임처럼 바로 시작할 때는 타이틀을 건너뛴다
 
 
@@ -160,6 +169,10 @@ func _ready() -> void:
 	_rematch_menu.build(_font)
 	_rematch_menu.set_title("기억의 회랑  -  다시 싸울 보스를 고르세요", 640.0)
 	_rematch_menu.chosen.connect(_on_rematch_chosen)
+	_record_board = RecordBoard.new()   # 기록 랭킹 화면
+	add_child(_record_board)
+	_record_board.build(_font)
+	_record_board.closed.connect(_on_record_board_closed)
 	_inv_menu = InvMenu.new()
 	add_child(_inv_menu)
 	_inv_menu.build(_font)
@@ -184,6 +197,7 @@ func _ready() -> void:
 	# 장비 보관함은 static 이라 장면을 다시 불러와도 남는다. 새로 시작할 때 비운다
 	PlayerScript.GEAR.clear()
 	_load_settings()
+	_load_records()
 	if _skip_title:
 		_skip_title = false
 		_start_game(false)
@@ -519,6 +533,10 @@ func _physics_process(_delta: float) -> void:
 		_play_time += _delta   # 메뉴/대화로 멈춰 있는 동안은 세지 않는다
 		if _boss_clock_on:
 			_boss_clock += _delta   # 보스전 시간 (타임어택 기록)
+		if _rush_label != null:
+			_rush_label.visible = not _rematch.is_empty()
+			if _rush_label.visible:
+				_rush_label.text = _rush_clock_text()
 	if _transitioning or room == null:
 		return
 	var alive: Array = _alive()
@@ -1478,7 +1496,8 @@ func _open_rematch_menu() -> void:
 	var entries: Array = []
 	if rooms.size() >= 2:
 		var rush_txt: String = _fmt_clock(_rush_best) if _rush_best > 0.0 else "-"
-		entries.append({"id": "@rush", "label": "보스 연속 도전  (%d명)     최고 %s" % [rooms.size(), rush_txt]})
+		entries.append({"id": "@rush", "label": "보스 러시  (%d명 연속)     최고 %s" % [rooms.size(), rush_txt]})
+	entries.append({"id": "@records", "label": "◆ 기록 랭킹 보기"})
 	for id in rooms:
 		var bid: String = String(RoomsData.ROOMS[id]["boss"])
 		var best: float = float(_boss_times.get(bid, 0.0))
@@ -1491,6 +1510,9 @@ func _on_rematch_chosen(id: String) -> void:
 	_warp_block_until = Time.get_ticks_msec() + 500
 	if id == "" or _transitioning:
 		return
+	if id == "@records":
+		_record_board.open(_records, "rush", 0, [], "")
+		return
 	var queue: Array = []
 	var rush := id == "@rush"
 	if rush:
@@ -1500,10 +1522,11 @@ func _on_rematch_chosen(id: String) -> void:
 	if queue.is_empty():
 		return
 	var first: String = String(queue.pop_front())
-	_rematch = {"room": first, "queue": queue, "return": current_room_id, "rush": rush, "total": 0.0}
+	_rematch = {"room": first, "queue": queue, "return": current_room_id, "rush": rush, "total": 0.0,
+		"count": queue.size() + 1, "splits": []}
 	RoomScript.sfx("warp")   # 효과음
 	_go(first, _rematch_entry(first))
-	_show_message("보스 연속 도전 시작!" if rush else "보스 재도전")
+	_show_message("보스 러시 시작!  %d명을 쉬지 않고 연달아" % (queue.size() + 1) if rush else "보스 재도전")
 
 
 # 보스방에 들어오던 쪽 입구 (보통 왼쪽, 막다른 보스방은 오른쪽)
@@ -1529,6 +1552,8 @@ func _rematch_defeated(pos: Vector2, fight_time: float, record_msg: String) -> v
 			p.restore_full()   # 연속 도전은 보스 사이에 회복하지 않는다
 	add_gold(_gold_amount(20, 40))
 	_rematch["total"] = float(_rematch.get("total", 0.0)) + fight_time
+	var splits: Array = _rematch.get("splits", [])
+	splits.append([String(room.boss_id), fight_time])   # 보스 러시 구간 기록
 	_show_message("재도전 승리: %s   %s%s" % [String(cfg["name"]), _fmt_clock(fight_time), record_msg])
 	await get_tree().create_timer(2.6).timeout
 	if _rematch.is_empty():
@@ -1542,19 +1567,29 @@ func _rematch_defeated(pos: Vector2, fight_time: float, record_msg: String) -> v
 		return
 	var back: String = String(_rematch.get("return", _save_room_id))
 	var done_msg := ""
+	var rush_rank := 0
+	var total: float = float(_rematch.get("total", 0.0))
 	if rush:
-		var total: float = float(_rematch.get("total", 0.0))
 		if _rush_best <= 0.0 or total < _rush_best:
-			done_msg = "보스 연속 도전 완료!  %s   신기록!" % _fmt_clock(total)
+			done_msg = "보스 러시 완료!  %s   신기록!" % _fmt_clock(total)
 			_rush_best = total
 		else:
-			done_msg = "보스 연속 도전 완료!  %s   (최고 %s)" % [_fmt_clock(total), _fmt_clock(_rush_best)]
+			done_msg = "보스 러시 완료!  %s   (최고 %s)" % [_fmt_clock(total), _fmt_clock(_rush_best)]
+		# 랭킹: 많이 쓰러뜨린 기록이 먼저, 같은 수면 빠른 기록이 먼저
+		rush_rank = _rank_add("rush", {"t": total, "n": splits.size(), "splits": splits.duplicate(true)})
+		if rush_rank > 0:
+			done_msg += "   랭킹 %d위" % rush_rank
 	if not RoomsData.ROOMS.has(back):
 		back = _save_room_id
 	await _go(back, "P")
 	_write_save_file()   # 기록을 바로 남긴다 (세이브 지점은 그대로)
 	if done_msg != "":
 		_show_message(done_msg)
+	if rush:
+		# 결과 화면: 이번 구간 기록과 보스 러시 랭킹 (순위에 들었으면 그 줄이 빛난다)
+		var note := "이번 기록  %s   보스 %d명" % [_fmt_clock(total), splits.size()]
+		note += ("   랭킹 %d위!" % rush_rank) if rush_rank > 0 else "   (랭킹 밖)"
+		_record_board.open(_records, "rush", rush_rank, splits, note)
 
 
 # 보스전 기록을 남기고, 처치 메시지 뒤에 붙일 말을 돌려준다
@@ -1562,10 +1597,116 @@ func _record_boss_time(bid: String, t: float) -> String:
 	if bid == "" or t <= 0.0:
 		return ""
 	var old: float = float(_boss_times.get(bid, 0.0))
+	var msg := ""
 	if old <= 0.0 or t < old:
 		_boss_times[bid] = t
-		return "   신기록!" if old > 0.0 else ""
-	return "   (최고 %s)" % _fmt_clock(old)
+		msg = "   신기록!" if old > 0.0 else ""
+	else:
+		msg = "   (최고 %s)" % _fmt_clock(old)
+	# 보스별 랭킹 (모든 세이브를 통틀어). 1위를 새로 바꾸면 화면에 NEW BEST!
+	var had: bool = Array(_records.get("boss:" + bid, [])).size() > 0
+	var rank: int = _rank_add("boss:" + bid, {"t": t})
+	if rank > 0:
+		msg += "   랭킹 %d위" % rank
+		if rank == 1 and had:
+			_screen_fx("record_best", Vector2(576, 230))
+	return msg
+
+
+# ---------------------------------------------------------------- 기록 랭킹
+# 세이브 파일과 따로 user://records.json 에 둔다 (F9 새 게임이나 다른 파티로 해도 남는다)
+func _load_records() -> void:
+	_records = {}
+	if not FileAccess.file_exists(RECORDS_PATH):
+		return
+	var f := FileAccess.open(RECORDS_PATH, FileAccess.READ)
+	if f == null:
+		return
+	var d = JSON.parse_string(f.get_as_text())
+	f.close()
+	if not (d is Dictionary):
+		return
+	for k in d.keys():
+		var key: String = String(k)
+		if key != "rush" and not (key.begins_with("boss:") and BossScript.BOSSES.has(key.substr(5))):
+			continue
+		var arr = d[k]
+		if not (arr is Array):
+			continue
+		var clean: Array = []
+		for e in arr:
+			if e is Dictionary and float(e.get("t", 0.0)) > 0.0:
+				clean.append(e)
+		_records[key] = clean
+
+
+func _save_records() -> void:
+	var f := FileAccess.open(RECORDS_PATH, FileAccess.WRITE)
+	if f == null:
+		return
+	f.store_string(JSON.stringify(_records, "\t"))
+	f.close()
+
+
+# a 가 b 보다 앞 순위인지. 보스 러시는 쓰러뜨린 보스 수가 많은 쪽, 같으면 빠른 쪽
+func _rank_better(key: String, a: Dictionary, b: Dictionary) -> bool:
+	if key == "rush":
+		var na: int = int(a.get("n", 0))
+		var nb: int = int(b.get("n", 0))
+		if na != nb:
+			return na > nb
+	return float(a.get("t", 0.0)) < float(b.get("t", 0.0))
+
+
+# 기록을 랭킹에 넣는다. 들어간 순위(1부터)를 돌려주고, 순위 밖이면 0
+func _rank_add(key: String, entry: Dictionary) -> int:
+	var e: Dictionary = entry.duplicate(true)
+	var names := PackedStringArray()
+	for p in _actives():
+		names.append(p.char_name())
+	e["party"] = " · ".join(names)
+	e["lv"] = _party_level()
+	e["date"] = Time.get_date_string_from_system()
+	var arr: Array = _records.get(key, [])
+	var pos := 0
+	while pos < arr.size() and not _rank_better(key, e, arr[pos]):
+		pos += 1   # 같은 기록이면 먼저 세운 기록이 앞
+	var limit: int = RANK_RUSH if key == "rush" else RANK_BOSS
+	if pos >= limit:
+		return 0
+	arr.insert(pos, e)
+	if arr.size() > limit:
+		arr.resize(limit)
+	_records[key] = arr
+	_save_records()
+	return pos + 1
+
+
+# 재도전·보스 러시 중 화면 위 시계
+func _rush_clock_text() -> String:
+	var cur: float = maxf(_boss_clock - BossScript.INTRO_TIME, 0.0) if _boss_clock_on else 0.0
+	if bool(_rematch.get("rush", false)):
+		var count: int = int(_rematch.get("count", 1))
+		var left: int = Array(_rematch.get("queue", [])).size()
+		var total: float = float(_rematch.get("total", 0.0)) + cur
+		return "보스 러시  %d / %d     %s" % [count - left, count, _fmt_clock(total)]
+	return "재도전     %s" % _fmt_clock(cur)
+
+
+# 화면 위(HUD)에 한 번 재생하고 사라지는 pixelfx 이펙트. pos 는 화면 좌표
+func _screen_fx(id: String, pos: Vector2) -> void:
+	if _hud_layer == null:
+		return
+	var spr: AnimatedSprite2D = RoomScript.fx_make(id)
+	if spr == null:
+		return
+	_hud_layer.add_child(spr)
+	spr.position = pos
+	spr.play()
+
+
+func _on_record_board_closed() -> void:
+	_warp_block_until = Time.get_ticks_msec() + 500
 
 
 # 초 -> "1:23.4" (보스전 기록용)
@@ -2133,6 +2274,7 @@ func _make_hud() -> void:
 	var layer := CanvasLayer.new()
 	layer.layer = 10
 	add_child(layer)
+	_hud_layer = layer
 
 	# 체력·MP 두 줄 (예전 기력 바는 없앴다. 기술은 MP를 쓴다) + 경험치
 	var hp_bar := _make_bar(layer, Vector2(16, 14), Color(0.85, 0.25, 0.3))
@@ -2227,6 +2369,18 @@ func _make_hud() -> void:
 	_prompt_label.text = "Press E (Enter / RB) to save"
 	_prompt_label.visible = false
 	layer.add_child(_prompt_label)
+
+	# 재도전·보스 러시 중 시계 (화면 위 가운데)
+	_rush_label = Label.new()
+	_rush_label.position = Vector2(326, 122)
+	_rush_label.size = Vector2(500, 32)
+	_rush_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_rush_label.add_theme_font_size_override("font_size", 22)
+	_rush_label.add_theme_color_override("font_outline_color", Color(0, 0, 0))
+	_rush_label.add_theme_constant_override("outline_size", 6)
+	_rush_label.modulate = Color(1.0, 0.86, 0.45)
+	_rush_label.visible = false
+	layer.add_child(_rush_label)
 
 	_msg_label = Label.new()
 	_msg_label.position = Vector2(200, 250)
@@ -4253,6 +4407,222 @@ class WarpMenu extends CanvasLayer:
 		visible = false
 		get_tree().paused = false
 		chosen.emit(id)
+
+
+# ---------------------------------------------------------------- 기록 랭킹 화면
+# 보스 러시 랭킹(10위까지)과 보스별 처치 시간 랭킹(5위까지). ←→ 로 쪽을 넘긴다.
+# 보스 러시를 끝내면 결과 화면으로도 열린다: 오른쪽에 이번 구간 기록, 들어간 순위 줄이 빛나고 pixelfx 이펙트
+class RecordBoard extends CanvasLayer:
+	const RS := preload("res://scripts/room.gd")   # 이펙트 시트, 효과음
+	const BS := preload("res://scripts/boss.gd")
+	signal closed
+	const ROWS := 10
+	const COLS := [24.0, 84.0, 214.0, 300.0, 380.0, 640.0]   # 순위, 시간, 보스 수, 레벨, 파티, 날짜
+	var _font: Font
+	var _active: bool = false
+	var _opened_at: int = 0
+	var _pages: Array = []      # "rush", "boss:knight", ...
+	var _page: int = 0
+	var _records: Dictionary = {}
+	var _hl_key: String = ""
+	var _hl_rank: int = 0
+	var _splits: Array = []
+	var _panel: ColorRect
+	var _title: Label
+	var _note: Label
+	var _head: Array = []
+	var _cells: Array = []      # 줄마다 [순위, 시간, 보스 수, 레벨, 파티, 날짜] 라벨
+	var _split_title: Label
+	var _split_label: Label
+	var _hint: Label
+	var _t: float = 0.0
+
+	func _init() -> void:
+		layer = 32
+		process_mode = Node.PROCESS_MODE_ALWAYS
+		visible = false
+
+	func _label(parent: Node, pos: Vector2, size: int, col: Color) -> Label:
+		var l := Label.new()
+		l.position = pos
+		l.add_theme_font_override("font", _font)
+		l.add_theme_font_size_override("font_size", size)
+		l.modulate = col
+		parent.add_child(l)
+		return l
+
+	func build(font: Font) -> void:
+		_font = font
+		var dim := ColorRect.new()
+		dim.color = Color(0, 0, 0, 0.55)
+		dim.set_anchors_preset(Control.PRESET_FULL_RECT)
+		dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		add_child(dim)
+		_panel = ColorRect.new()
+		_panel.color = Color(0.03, 0.02, 0.08, 0.95)
+		_panel.position = Vector2(76, 70)
+		_panel.size = Vector2(1000, 520)
+		add_child(_panel)
+		var line := ColorRect.new()   # 위쪽 금빛 줄
+		line.color = Color(0.85, 0.65, 0.25, 0.8)
+		line.position = Vector2(0, 0)
+		line.size = Vector2(1000, 3)
+		_panel.add_child(line)
+		_title = _label(_panel, Vector2(24, 14), 24, Color(1.0, 0.85, 0.45))
+		_note = _label(_panel, Vector2(24, 48), 17, Color(0.85, 0.9, 1.0))
+		var heads := ["순위", "시간", "보스", "레벨", "파티", "날짜"]
+		for c in range(heads.size()):
+			_head.append(_label(_panel, Vector2(COLS[c], 84), 15, Color(0.7, 0.65, 0.85)))
+			_head[c].text = heads[c]
+		for r in range(ROWS):
+			var row: Array = []
+			for c in range(COLS.size()):
+				row.append(_label(_panel, Vector2(COLS[c], 112 + r * 34), 19, Color(0.8, 0.8, 0.88)))
+			_cells.append(row)
+		_split_title = _label(_panel, Vector2(752, 84), 15, Color(0.7, 0.65, 0.85))
+		_split_title.text = "이번 구간 기록"
+		_split_label = _label(_panel, Vector2(752, 112), 16, Color(0.85, 0.85, 0.95))
+		_hint = _label(_panel, Vector2(24, 486), 14, Color(1, 1, 1, 0.55))
+		_hint.text = "←→ 다른 보스 랭킹     Enter / Esc / A / B 닫기"
+
+	# page_key: 처음 보여 줄 쪽 ("rush" 또는 "boss:<번호>"), hl_rank: 빛낼 순위(0 = 없음), splits: [[보스 번호, 초], ...], note: 제목 아래 한 줄
+	func open(records: Dictionary, page_key: String, hl_rank: int, splits: Array, note: String) -> void:
+		_records = records
+		_pages = ["rush"]
+		for bid in BS.BOSSES.keys():
+			_pages.append("boss:" + String(bid))
+		_page = maxi(_pages.find(page_key), 0)
+		_hl_key = page_key
+		_hl_rank = hl_rank
+		_splits = splits
+		_note.text = note
+		_active = true
+		_opened_at = Time.get_ticks_msec()
+		_t = 0.0
+		visible = true
+		_refresh()
+		get_tree().paused = true
+		if hl_rank > 0 and page_key == "rush":
+			_play_fx("rush_clear", Vector2(576, 44))
+			if hl_rank == 1:
+				_play_fx("record_best", Vector2(576, 330))
+			RS.sfx("level_up")   # 효과음
+
+	func _play_fx(id: String, pos: Vector2) -> void:
+		var spr: AnimatedSprite2D = RS.fx_make(id)
+		if spr == null:
+			return
+		add_child(spr)
+		spr.position = pos
+		spr.play()
+
+	static func _fmt(sec: float) -> String:
+		var m: int = int(sec / 60.0)
+		var r: float = sec - float(m) * 60.0
+		return "%d:%04.1f" % [m, r]
+
+	func _refresh() -> void:
+		var key: String = String(_pages[_page])
+		var rush: bool = key == "rush"
+		if rush:
+			_title.text = "기록 랭킹  -  보스 러시"
+		else:
+			_title.text = "기록 랭킹  -  %s" % String(BS.BOSSES[key.substr(5)]["name"])
+		_title.text += "      (%d / %d)" % [_page + 1, _pages.size()]
+		_head[2].visible = rush
+		var arr: Array = _records.get(key, [])
+		var limit: int = ROWS if rush else 5
+		for r in range(ROWS):
+			var row: Array = _cells[r]
+			var has: bool = r < arr.size() and r < limit
+			for c in range(row.size()):
+				row[c].visible = r < limit
+			if r >= limit:
+				continue
+			var hl: bool = key == _hl_key and _hl_rank == r + 1
+			var col := Color(0.8, 0.8, 0.88)
+			if hl:
+				col = Color(1.0, 0.9, 0.45)
+			elif has and r == 0:
+				col = Color(1.0, 0.78, 0.4)
+			for c in range(row.size()):
+				row[c].modulate = col
+			row[0].text = "%d위" % (r + 1)
+			if not has:
+				row[1].text = "-"
+				for c in range(2, row.size()):
+					row[c].text = ""
+				continue
+			var e: Dictionary = arr[r]
+			row[1].text = _fmt(float(e.get("t", 0.0)))
+			row[2].text = ("%d명" % int(e.get("n", 0))) if rush else ""
+			row[3].text = "Lv %d" % int(e.get("lv", 1))
+			row[4].text = String(e.get("party", ""))
+			row[5].text = String(e.get("date", ""))
+		# 이번 구간 기록 (보스 러시 결과로 열었을 때만)
+		var show_split: bool = rush and _splits.size() > 0 and _hl_key == "rush"
+		_split_title.visible = show_split
+		_split_label.visible = show_split
+		if show_split:
+			var lines := PackedStringArray()
+			for s in _splits:
+				var bid: String = String(s[0])
+				var nm: String = String(BS.BOSSES[bid]["name"]) if BS.BOSSES.has(bid) else bid
+				lines.append("%s  %s" % [nm, _fmt(float(s[1]))])
+			_split_label.text = "\n".join(lines)
+		# 결과 화면이 아닌 쪽은 위 안내 줄을 비운다
+		if _hl_key != "" and key != _hl_key:
+			_note.modulate = Color(0.85, 0.9, 1.0, 0.35)
+		else:
+			_note.modulate = Color(0.85, 0.9, 1.0)
+
+	func _process(delta: float) -> void:
+		if not _active:
+			return
+		_t += delta
+		# 들어간 순위 줄이 깜빡이며 빛난다
+		var key: String = String(_pages[_page])
+		if _hl_rank > 0 and key == _hl_key and _hl_rank <= _cells.size():
+			var k: float = 0.75 + 0.25 * sin(_t * 6.0)
+			for l in _cells[_hl_rank - 1]:
+				l.modulate = Color(1.0, 0.9 * k + 0.1, 0.45 * k, 1.0)
+
+	func _input(event: InputEvent) -> void:
+		if not _active:
+			return
+		if Time.get_ticks_msec() - _opened_at < 300:
+			get_viewport().set_input_as_handled()
+			return
+		var dir := 0
+		var close := false
+		if event is InputEventKey and event.pressed and not event.echo:
+			match event.keycode:
+				KEY_LEFT, KEY_A:
+					dir = -1
+				KEY_RIGHT, KEY_D:
+					dir = 1
+				KEY_ENTER, KEY_KP_ENTER, KEY_SPACE, KEY_E, KEY_J, KEY_Z, KEY_ESCAPE, KEY_X, KEY_BACKSPACE:
+					close = true
+		elif event is InputEventJoypadButton and event.pressed:
+			match event.button_index:
+				JOY_BUTTON_DPAD_LEFT, JOY_BUTTON_LEFT_SHOULDER:
+					dir = -1
+				JOY_BUTTON_DPAD_RIGHT, JOY_BUTTON_RIGHT_SHOULDER:
+					dir = 1
+				JOY_BUTTON_A, JOY_BUTTON_B, JOY_BUTTON_BACK:
+					close = true
+		else:
+			return
+		get_viewport().set_input_as_handled()
+		if dir != 0:
+			RS.sfx("ui_move")   # 효과음
+			_page = (_page + dir + _pages.size()) % _pages.size()
+			_refresh()
+		elif close:
+			_active = false
+			visible = false
+			get_tree().paused = false
+			closed.emit()
 
 
 # ---------------------------------------------------------------- 타이틀 화면
