@@ -98,6 +98,14 @@
 - 2회차 세기: 적·보스 구역 +`NG_ZONE_SHIFT`(4)x회차(체력·공격·경험치 모두 구역 공식), 보스 체력 x(1+`NG_BOSS_HP` 0.5x회차), 장비 드롭 구역 +2x회차(최대 8, `_loot_zone`), 골드 x(1+0.5x회차). `NG_MAX` 5회차까지
 - 2회차 보스 특수 패턴: boss.gd `NG_SKILLS`(보스 → 기술), `boss.ng`(main `_spawn_boss`가 `_ng_level()`), 1페이즈부터 skill_list에 추가. 코드는 boss.gd "2회차 특수 패턴" 구역 `_ng_prepare`(예고: pixelfx `ng_omen` 저주 문양)/`_ng_start`/`_ng_active`. 기사 ng_blades(검기 낮게-높게-낮게), 도적 대장 ng_shadowstep(등 뒤 순간이동 베기 3연속), 묘지기 ng_gravefield(방 전체 망자의 손 2줄 엇갈려, pixelfx `ng_hands`), 시계탑 ng_timestop(모두 빙결 1.6초 + 톱니 양옆 2번, pixelfx `ng_timestop`), 사서 ng_tomestorm(두 갈래 나선 탄 48발), 간수장 ng_chainprison(모두 끌어당김 + 충격파 2번), 비룡 ng_meteor(불덩이 14개, 화상), 왕 ng_eclipse(방 가운데 순간이동, 탄 고리 3겹 + 유도탄), 거대어 ng_maelstrom(위쪽 반원 물방울 2번), 흑기사 단장 ng_legion(내려찍기 + 불길 3겹 + 양쪽 높은 검기, 2페이즈부터 방패병). 새 보스는 NG_SKILLS에 넣어야 특수 패턴이 생김
 
+## 대장간 (대장장이 고드윈: 강화 · 제작, 2026-12-13)
+- 규칙은 player.gd "대장간" 구역, 창은 main.gd 끝 `ForgeMenu` 내부 클래스. 은신처에서 고드윈(NPCS `"forge": true`)에게 E → "대장간 (강화 · 제작)"
+- 재료 7종 `MATERIALS`/`MAT_ORDER`: 쇳조각(1~2구역)·뼛조각(3, 박쥐)·톱니 태엽(4)·마력 가루(5, 원령)·강철(6·병영)·용비늘(7)·그림자 정수(8). 파티 공용 `PlayerScript.MATS`(최대 99, 세이브 키 "mats", `reset_pouch`가 비움). 몬스터 → 재료 `MAT_FROM`(새 몬스터를 KINDS에 넣으면 여기도), 일반 25%(+행운x0.002) 1개, 정예 2개, 보스 그 구역 재료(`ZONE_MAT`) 4개. 바닥 드롭 Pickup kind "mat"(value = 개수), 아이콘 `assets/items/mat_<번호>.png`(make_items.py `MATERIAL_ITEMS`). Tab 상태창에 재료 한 줄
+- 강화 +1~+5(`PLUS_MAX`): 단계마다 모든 능력치 +10%(주 능력치 atk/mag/def 또는 가장 큰 값은 최소 +1). 재료 `PLUS_MATS`(+1 쇳조각 … +5 용비늘·그림자 정수), 골드 `ForgeMenu.enhance_gold` = 원래 장비 값 x 0.25/0.4/0.6/0.85/1.2. 실패 없음
+- 강화품 번호는 `원래번호+N`(예 `iron_sword+3`). **ITEMS는 `static var`** 로 바뀌었고 강화품은 `PlayerScript.ensure_item(id)`가 그때 넣는다(세이브 불러올 때 장비·가방도 이걸로 확인). `base_id`/`plus_of`/`plus_id`. 강화품은 drop 0, shop_zone·monster 키 없음. 아이콘은 room.gd `item_icon`이 `+` 앞 번호로 찾음. ITEMS를 훑는 새 코드(수집률 등)는 `"plus"` 키가 있는 항목을 빼고 셀 것
+- 제작 `RECIPES`(바탕 장비 1개 + 재료 → 새 장비, 43줄) + 방어구 단계 올리기 자동 60줄(`ARMOR_STEP_MATS`, 1→2→3→4단계). 골드 `ForgeMenu.craft_gold` = 새 장비 값 x 0.4. 바탕은 가방 → 파티 장착 순으로 강화가 가장 높은 것, 강화 수치는 새 장비로 이어짐. 장착 중 한손 → 양손 무기가 되는데 방패를 들고 있으면 가방으로. 몬스터 고유 장비로 7·8구역 장비 만들기(흑기사 대검 → 타이탄 클리버 등)
+- 이펙트 `anvil_strike`(pixelfx 새 효과 impacts/anvil-strike, 원본 `tools/pixelfx/impacts/anvil-strike.js`), 창 안에서 재생(게임이 멈춰도 CanvasLayer가 ALWAYS)
+
 ## 조작
 - H 업적 목록 (게임 중)
 - P1: A/D 이동, Space 점프, J 공격, K 원거리(MP), L 서브웨폰(하트), R 물약 마시기, F 물약 고르기, Shift 회피, E 상호작용, Q 전환, W/S, I 인벤토리

@@ -2299,6 +2299,7 @@ const FX_SHEETS := {
 	"ng_timestop": [196, 136, 9, 109, 45, false, 98, 118],  # arcane/time-stop 1.5배 빠르게 (2회차 시계탑 수호자: 시간 왜곡)
 	"wall_crumble": [224, 112, 7, 51, 30, false, 68, 90],  # ice/ice-shatter (돌 색, 부서지는 순간부터)
 	"arena_seal": [200, 220, 10, 82, 30, false, 100, 192],  # arcane/magic-circle-cast 그림자 색, 36번 프레임부터 (결투장 문이 닫힐 때)
+	"anvil_strike": [264, 136, 5, 43, 30, false, 132, 104],  # impacts/anvil-strike (새 효과, 대장간 강화·제작. 원본 tools/pixelfx/impacts/)
 	"status_burn": [48, 56, 6, 29, 24, true, 24, 50],  # status/burn-overlay (화상: 몸에 붙는 불꽃)
 	"status_poison": [48, 56, 7, 38, 24, true, 24, 50],  # status/poison-overlay (독: 초록 거품)
 	"status_frost": [48, 56, 8, 48, 24, true, 24, 50],  # status/frost-overlay (빙결: 얼음 결정과 눈)
@@ -2685,7 +2686,7 @@ static func item_icon(id: String) -> Texture2D:
 		return null
 	if _item_icon_cache.has(id):
 		return _item_icon_cache[id]
-	var path := "res://assets/items/%s.png" % id
+	var path := "res://assets/items/%s.png" % id.get_slice("+", 0)   # 대장간 강화품(번호+N)은 원래 장비 그림
 	var tex: Texture2D = null
 	if ResourceLoader.exists(path):
 		tex = load(path) as Texture2D

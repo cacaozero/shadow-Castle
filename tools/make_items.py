@@ -5,6 +5,7 @@
 #   use_<소모품>.png        물약 등 (player.gd CONSUMABLES)
 #   sub_<서브웨폰>.png      단검·도끼·성수·십자가 (player.gd SUBWEAPONS)
 #   heart.png               HUD 하트 (크리스탈)
+#   mat_<재료>.png          대장간 재료 (player.gd MATERIALS)
 # 게임에서는 정수 배(인벤토리 2~3배, 상점 1배, 바닥 2배)로 키워 그린다 (room.gd item_icon / draw_item_icon)
 # 화풍은 tools/make_sprites.py 와 같다: 어두운 외곽선, 왼쪽 위에서 오는 빛
 import os, sys
@@ -893,6 +894,98 @@ MONSTER_ITEMS = {
 }
 
 
+# ------------------------------------------------------------------ 대장간 재료 (player.gd MATERIALS, mat_<번호>.png)
+def m_iron_scrap():
+    pen = Pen()
+    pen.poly([(2, 12), (8, 9), (10, 14), (5, 17)], IRON)
+    pen.poly([(9, 6), (15, 4), (17, 10), (11, 11)], STEEL)
+    pen.poly([(11, 13), (17, 13), (15, 18), (10, 17)], RUST)
+    pen.line((9, 6), (15, 4), SILVER)
+    pen.p(3, 12, SILVER)
+    pen.p(12, 14, C('c88a50'))
+    return pen.done()
+
+
+def m_bone_shard():
+    pen = Pen()
+    pen.diag(4, 15, 11, BONE, width=3, hi=C('fff8e0'), lo=C('b0a68c'))
+    for cx, cy in ((3, 15), (5, 17), (15, 3), (17, 5)):
+        pen.ell(cx - 2, cy - 2, cx + 1, cy + 1, BONE)
+    pen.p(15, 3, C('fff8e0'))
+    return pen.done()
+
+
+def m_cog_spring():
+    import math
+    pen = Pen()
+    br = C('c8963a')
+    for i in range(8):
+        a = i * math.pi / 4
+        x, y = 10 + math.cos(a) * 7.5, 10 + math.sin(a) * 7.5
+        pen.r(int(round(x)) - 1, int(round(y)) - 1, 3, 3, br)
+    pen.ell(4, 4, 16, 16, br)
+    pen.ell(5, 5, 14, 14, light(br, 0.2))
+    pen.ell(8, 8, 12, 12, C('3a2a18'))
+    pen.p(6, 7, C('ffe0a0'))
+    pen.p(7, 6, C('ffe0a0'))
+    return pen.done()
+
+
+def m_arcane_dust():
+    pen = Pen()
+    vi = C('8a50d0')
+    pen.ell(2, 11, 18, 19, dark(vi, 0.3))
+    pen.ell(4, 9, 16, 17, vi)
+    pen.ell(7, 8, 13, 13, light(vi, 0.3))
+    for x, y in ((10, 3), (5, 6), (15, 6), (9, 10), (12, 12)):
+        pen.p(x, y, C('f0e0ff'))
+    pen.p(10, 2, C('c0a0ff'))
+    pen.p(10, 4, C('c0a0ff'))
+    pen.p(9, 3, C('c0a0ff'))
+    pen.p(11, 3, C('c0a0ff'))
+    return pen.done()
+
+
+def m_steel():
+    pen = Pen()
+    pen.poly([(2, 15), (5, 9), (17, 9), (18, 15)], C('7a8aa0'))
+    pen.poly([(5, 9), (7, 6), (15, 6), (17, 9)], C('d8e4f0'))
+    pen.r(3, 15, 15, 2, C('4a5668'))
+    pen.line((7, 6), (15, 6), C('ffffff'))
+    pen.p(9, 12, C('a8b8cc'))
+    pen.p(10, 12, C('a8b8cc'))
+    return pen.done()
+
+
+def m_dragon_scale():
+    pen = Pen()
+    rd = C('d84020')
+    pen.poly([(10, 2), (17, 9), (14, 17), (6, 17), (3, 9)], dark(rd, 0.25))
+    pen.poly([(10, 3), (15, 9), (12, 15), (8, 15), (5, 9)], rd)
+    pen.poly([(10, 4), (12, 8), (10, 13), (8, 8)], C('ff9040'))
+    pen.line((10, 5), (10, 12), C('ffd070'))
+    pen.p(6, 8, C('ffb060'))
+    return pen.done()
+
+
+def m_shadow_essence():
+    pen = Pen()
+    vi = C('6a40c0')
+    pen.poly([(10, 1), (14, 7), (15, 12), (12, 18), (8, 18), (5, 12), (7, 6)], dark(vi, 0.35))
+    pen.poly([(10, 4), (13, 9), (13, 13), (11, 16), (9, 16), (7, 13), (8, 8)], vi)
+    pen.ell(8, 10, 12, 15, C('b090ff'))
+    pen.ell(9, 11, 11, 13, C('f0e8ff'))
+    pen.p(14, 3, C('b090ff'))
+    pen.p(4, 6, C('b090ff'))
+    return pen.done()
+
+
+MATERIAL_ITEMS = {
+    'iron_scrap': m_iron_scrap, 'bone_shard': m_bone_shard, 'cog_spring': m_cog_spring, 'arcane_dust': m_arcane_dust,
+    'steel': m_steel, 'dragon_scale': m_dragon_scale, 'shadow_essence': m_shadow_essence,
+}
+
+
 # ------------------------------------------------------------------ 모두 만들기
 def all_icons():
     out = {}
@@ -921,6 +1014,8 @@ def all_icons():
         out[k] = fn()
     for k, fn in MONSTER_ITEMS.items():
         out[k] = fn()
+    for k, fn in MATERIAL_ITEMS.items():
+        out['mat_' + k] = fn()
     return out
 
 
