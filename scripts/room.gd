@@ -28,6 +28,8 @@ const PALETTES := [
 # 파일이 없으면 예전처럼 PALETTES 색 도형으로 그린다. 9구역 이상(새 구역)은 1~8구역 그림을 돌려 쓴다
 const TILE_ART_DIR := "res://assets/tiles/"
 const BG_ART_DIR := "res://assets/bg/"
+const STATUE_DIR := "res://assets/sprites/"   # 휴식처 석상 도트 (tools/make_statues.py). 없으면 옛 도형
+const STATUE_PIXEL := 2.0   # 석상 그림 1픽셀 = 화면 2픽셀
 const ART_ZONES := 8
 const WALL_PICK := [0, 1, 2, 3, 4, 0, 1, 2, 3, 4, 0, 1, 5, 6, 7, 2]   # 벽 무늬 고르기 (5~7 특별 무늬는 가끔)
 const WALL_DEEP_MOD := Color(0.78, 0.78, 0.84)   # 사방이 벽인 깊은 칸은 조금 어둡게 (테두리 벽이 도드라지게)
@@ -123,6 +125,15 @@ const SECRET_WALLS := {"b": "borg", "x": "any", "O": "arden", "R": "lisel", "Y":
 const SECRET_SENSE := 136.0    # 여는 캐릭터가 이만큼(px) 가까이 오면 표시가 보인다
 var _shard_count: int = 0
 
+# ---------------------------------------------------------------- 결투장 (방 데이터 "arena": true, 8구역 근위대의 결투장)
+# 파티가 방 안쪽(가장자리에서 ARENA_MARGIN 칸)으로 들어오면 양쪽 문(g, G)이 쇠창살로 닫히고,
+# 이 방의 적을 모두 쓰러뜨리면 다시 열린다. 한 번 이기면 게임을 끌 때까지 열린 채로 둔다 (적은 방에 다시 오면 되살아난다)
+const ARENA_MARGIN := 6
+static var _arena_won: Dictionary = {}
+var arena: bool = false
+var _arena_state: int = 0     # 0 기다림, 1 싸우는 중, 2 끝남
+var _arena_bgm: String = ""   # 싸움이 끝나면 돌아갈 방 곡
+
 # ---------------------------------------------------------------- 부술 수 있는 장식 (횃불·촛대·통·나무 상자)
 # 지도를 고치지 않고 방마다 자동으로 놓는다 (방 이름으로 정한 난수라서 매번 같은 자리).
 # 부수면 하트/골드가 떨어지고, 방에 다시 들어오면 되살아난다.
@@ -149,6 +160,9 @@ func setup(id: String, data: Dictionary, cleared: bool = false) -> void:
 	enemy_variant = data.get("enemy", "grunt")
 	_chest_items = data.get("chests", [])
 	_secret_items = data.get("secrets", [])
+	arena = bool(data.get("arena", false))
+	_arena_state = 2 if _arena_won.has(id) else 0
+	_arena_bgm = bgm_for_room(data)
 	var zinfo: Dictionary = ZONE_ENEMIES.get(zone, ZONE_ENEMIES[1])
 	var zpool: Array = zinfo["pool"]
 	enemy_variant = String(zpool[1]) if zpool.size() > 1 else String(zpool[0])   # 보스가 부르는 졸개
@@ -175,6 +189,7 @@ func _ready() -> void:
 	_cover_secret_pockets()
 	_place_props()
 	_build_traps()   # 함정: 가시 ^, 떨어지는 천장 K, 움직이는 발판 m/k, 독 늪 ~
+	_place_hub_fx()   # 휴식처 석상의 빛 (세이브 구슬, 워프 포털, pixelfx)
 	set_ability_gates(abilities)
 	queue_redraw()
 
@@ -378,7 +393,7 @@ func _build_gates() -> void:
 		for t in gate_tiles[side]:
 			_gate_shapes[side].append(_make_gate_shape(t))
 	# 오른쪽 문은 보스를 쓰러뜨리기 전까지 닫혀 있다
-	var right_closed: bool = gate_tiles["right"].size() > 0 and not _boss_cleared
+	var right_closed: bool = gate_tiles["right"].size() > 0 and not _boss_cleared and not arena   # 결투장 문은 싸움이 시작될 때 닫힌다
 	set_gate("right", right_closed)
 	set_gate("left", false)
 	for ab in ["seal_break", "key"]:
@@ -420,6 +435,63 @@ func _build_veils() -> void:
 		shape.shape = box
 		body.add_child(shape)
 		add_child(body)
+
+
+# 결투장: 파티가 안쪽으로 들어오면 문을 닫고, 적이 모두 쓰러지면 연다
+func _update_arena() -> void:
+	if _arena_state == 0:
+		if _arena_foes() == 0:
+			return   # 적이 아직 생기기 전이면 기다린다
+		var lo: float = float(ARENA_MARGIN * TILE)
+		var hi: float = width_px - float(ARENA_MARGIN * TILE)
+		for p in get_tree().get_nodes_in_group("players"):
+			var lp: Vector2 = to_local((p as Node2D).global_position)
+			if lp.x > lo and lp.x < hi:
+				_arena_seal(true)
+				return
+	elif _arena_state == 1:
+		if _arena_foes() == 0:
+			_arena_seal(false)
+
+
+# 이 방에 남은 적 수 (쓰러져 사라지는 중인 적은 뺀다)
+func _arena_foes() -> int:
+	var n := 0
+	for e in get_tree().get_nodes_in_group("enemies"):
+		if e.get_parent() == self and not e.is_queued_for_deletion():
+			n += 1
+	return n
+
+
+func _arena_seal(closed: bool) -> void:
+	_arena_state = 1 if closed else 2
+	if not closed:
+		_arena_won[room_id] = true
+	for side in ["left", "right"]:
+		set_gate(side, closed)
+		var tiles: Array = gate_tiles[side]
+		if tiles.is_empty():
+			continue
+		var bottom: Vector2i = tiles[0]
+		for t in tiles:
+			if t.y > bottom.y:
+				bottom = t
+		var foot := Vector2(bottom.x * TILE + TILE / 2.0, (bottom.y + 1) * TILE)
+		if closed:
+			fx_spawn_at(self, "arena_seal", to_global(foot), false, 0.6)   # 문 앞에 그림자 마법진과 빛기둥 (pixelfx)
+		else:
+			fx_spawn_at(self, "wall_crumble", to_global(foot), false, 0.5)   # 쇠창살이 돌가루로 부서진다 (pixelfx)
+	var game = get_parent()
+	if closed:
+		sfx("boss_roar", 0.8)
+		bgm("boss", 0.6)
+		if game != null and game.has_method("_show_message"):
+			game._show_message("왕실 근위대가 길을 막는다! 모두 쓰러뜨려라!")
+	else:
+		sfx("wall_break")
+		bgm(_arena_bgm, 2.0)
+		if game != null and game.has_method("_show_message"):
+			game._show_message("결투장의 문이 열렸다")
 
 
 # 파티가 능력을 얻으면 해당 문이 열린다
@@ -1876,15 +1948,83 @@ func _process(delta: float) -> void:
 		_check_fake_walls()
 	if not _secret_walls.is_empty():
 		_update_secret_walls()
+	if arena and _arena_state < 2:
+		_update_arena()
 	if kind != "" or boss_id != "" or not door_stands.is_empty() or not veil_tiles.is_empty():
 		_t += delta
 		queue_redraw()
+
+
+# 휴식처 석상 그림 한 장을 발밑 가운데(foot) 기준으로 2배로 그린다. 그림이 없으면 false
+func _draw_statue(id: String, foot: Vector2, flip: bool = false) -> bool:
+	var tex: Texture2D = _art_tex(STATUE_DIR + id + ".png")
+	if tex == null:
+		return false
+	var w: float = float(tex.get_width()) * STATUE_PIXEL
+	var h: float = float(tex.get_height()) * STATUE_PIXEL
+	var dst := Rect2(foot.x - w * 0.5, foot.y - h, w, h)
+	if flip:
+		draw_set_transform(Vector2(foot.x * 2.0, 0.0), 0.0, Vector2(-1.0, 1.0))
+		draw_texture_rect(tex, dst, false)
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	else:
+		draw_texture_rect(tex, dst, false)
+	return true
+
+
+# 세이브 룸 기둥: 머리 16줄 / 몸통 16줄(되풀이) / 받침 16줄 (statue_pillar.png 32x48)
+func _draw_statue_pillar(cx: float, top_y: float, floor_y: float) -> bool:
+	var tex: Texture2D = _art_tex(STATUE_DIR + "statue_pillar.png")
+	if tex == null:
+		return false
+	var k: float = STATUE_PIXEL
+	var w: float = 32.0 * k
+	var x0: float = cx - w * 0.5
+	var seg: float = 16.0 * k
+	draw_texture_rect_region(tex, Rect2(x0, floor_y - seg, w, seg), Rect2(0, 32, 32, 16))
+	var y: float = floor_y - seg
+	while y - seg > top_y + seg:
+		draw_texture_rect_region(tex, Rect2(x0, y - seg, w, seg), Rect2(0, 16, 32, 16))
+		y -= seg
+	var rest: float = y - (top_y + seg)
+	if rest > 0.0:
+		draw_texture_rect_region(tex, Rect2(x0, top_y + seg, w, rest), Rect2(0, 16, 32, rest / k))
+	draw_texture_rect_region(tex, Rect2(x0, top_y, w, seg), Rect2(0, 0, 32, 16))
+	return true
+
+
+# 석상의 빛: 세이브 여신상이 받쳐 든 푸른 구슬, 워프 문 안의 포털 (pixelfx 시트, 계속 재생)
+const SAVE_ORB_UP := 104.0    # 바닥에서 구슬 이펙트 기준점까지 (구슬 한가운데는 그보다 52 위 = 여신상의 모은 손)
+const WARP_PORTAL_SIZE := 1.0
+func _place_hub_fx() -> void:
+	if kind != "hub":
+		return
+	if save_stands.size() > 0 and _art_tex(STATUE_DIR + "statue_save.png") != null:
+		var s: Vector2 = save_stands[0]
+		var orb: AnimatedSprite2D = fx_make("save_orb", false, 0.5)
+		if orb != null:
+			orb.position = Vector2(s.x, s.y + 28.0 - SAVE_ORB_UP)
+			add_child(orb)
+			orb.play()
+	if warp_stands.size() > 0 and _art_tex(STATUE_DIR + "statue_warp.png") != null:
+		var w: Vector2 = warp_stands[0]
+		var portal: AnimatedSprite2D = fx_make("warp_portal", false, WARP_PORTAL_SIZE)
+		if portal != null:
+			portal.position = Vector2(w.x, w.y + 28.0 - 6.0)
+			add_child(portal)
+			portal.play()
 
 
 # 세이브 룸: 날개 달린 여신상과 떠오르는 푸른 빛 알갱이
 func _draw_save_decor() -> void:
 	var s: Vector2 = save_stands[0] if save_stands.size() > 0 else Vector2(width_px * 0.5, height_px - 130.0)
 	var floor_y := s.y + 28.0
+	# 도트 그림이 있으면 그것으로 (기둥 둘 + 여신상, 빛은 pixelfx 구슬)
+	if _draw_statue("statue_save", Vector2(s.x, floor_y)):
+		for dx in [-250.0, 250.0]:
+			_draw_statue_pillar(s.x + dx, 120.0, floor_y)
+		draw_string(ThemeDB.fallback_font, Vector2(s.x - 60.0, floor_y - 282.0), "SAVE", HORIZONTAL_ALIGNMENT_CENTER, 120.0, 20, Color(0.6, 0.85, 1.0, 0.9))
+		return
 	var stone := Color(0.16, 0.18, 0.28)
 	var light := Color(0.28, 0.32, 0.46)
 	# 양쪽 기둥
@@ -1922,6 +2062,12 @@ func _draw_save_decor() -> void:
 func _draw_warp_decor() -> void:
 	var s: Vector2 = warp_stands[0] if warp_stands.size() > 0 else Vector2(width_px * 0.5, height_px - 130.0)
 	var floor_y := s.y + 28.0
+	# 도트 그림이 있으면 그것으로: 작아진 아치 문(128x184) + 그리핀 둘, 문 안의 빛은 pixelfx 포털
+	if _draw_statue("statue_warp", Vector2(s.x, floor_y)):
+		_draw_statue("statue_griffin", Vector2(s.x - 112.0, floor_y))
+		_draw_statue("statue_griffin", Vector2(s.x + 112.0, floor_y), true)
+		draw_string(ThemeDB.fallback_font, Vector2(s.x - 60.0, floor_y - 196.0), "WARP", HORIZONTAL_ALIGNMENT_CENTER, 120.0, 20, Color(0.8, 0.7, 1.0, 0.9))
+		return
 	var stone := Color(0.20, 0.17, 0.12)
 	var light := Color(0.38, 0.32, 0.22)
 	# 아치 문틀
@@ -2121,6 +2267,9 @@ const FX_SHEETS := {
 	"use_mp": [80, 104, 9, 58, 30, false, 40, 92],  # holy/heal 푸른 빛 (마나 물약)
 	"use_cure": [80, 104, 9, 58, 30, false, 40, 92],  # holy/heal 초록 빛 (해독제)
 	"revive": [192, 160, 11, 145, 45, false, 96, 140],  # holy/resurrection (부활의 영약, 조금 빠르게)
+	"curse_aura": [56, 72, 9, 58, 24, true, 28, 64],  # status/curse-aura (새 효과, 저주 구역의 강해진 적 발밑 보랏빛 얼룩·연기·해골)
+	"curse_fall": [112, 124, 11, 103, 30, false, 56, 108],  # shadow/curse-fall (새 효과, 저주가 내릴 때 해골이 찍히고 부서짐)
+	"curse_purify": [224, 176, 9, 85, 30, false, 112, 148],  # holy/smite (저주 정화: 빛이 내리꽂힘)
 	"blink": [112, 108, 7, 42, 30, false, 56, 94],  # pickups/collect-burst
 	"boss_death": [280, 248, 9, 77, 20, false, 140, 206],  # shadow/dark-explosion
 	"boss_intro": [208, 150, 10, 115, 30, false, 104, 122],  # spawn/spawn-portal (보스 등장 균열)
@@ -2130,8 +2279,12 @@ const FX_SHEETS := {
 	"heal_aoe": [256, 136, 6, 59, 20, false, 128, 104],  # holy/heal-aoe
 	"hit_spark": [136, 80, 4, 16, 30, false, 44, 64],  # impacts/hit-spark
 	"level_up": [176, 138, 8, 65, 20, false, 88, 114],  # ui/level-up
+	"record_best": [152, 120, 7, 46, 30, false, 76, 60],  # ui/crit-number 금빛 "NEW BEST!" (랭킹 1위)
+	"rush_clear": [204, 92, 6, 79, 30, false, 102, 46],  # ui/quest-complete "RUSH CLEAR" (보스 러시 결과 화면)
 	"parry": [200, 112, 5, 31, 30, false, 100, 96],  # impacts/parry
 	"pickup": [112, 108, 7, 42, 30, false, 56, 94],  # pickups/collect-burst
+	"diary_page": [72, 76, 9, 72, 30, true, 36, 70],  # pickups/diary-page (pixelfx 새 효과, 떠 있는 왕의 일기장)
+	"diary_collect": [112, 108, 7, 42, 30, false, 56, 94],  # pickups/collect-burst 보랏빛 (일기장을 주울 때)
 	"proj_arrow": [112, 32, 3, 18, 30, true, 92, 16],  # projectiles/arrow
 	"proj_fire": [136, 56, 4, 36, 30, true, 112, 28],  # fire/fireball
 	"proj_ice": [176, 64, 3, 24, 30, true, 146, 32],  # ice/ice-lance
@@ -2146,7 +2299,14 @@ const FX_SHEETS := {
 	"title_sky": [320, 180, 9, 144, 12, true, 160, 180],  # weather/clouds (타이틀/엔딩 밤하늘)
 	"title_torch": [72, 120, 9, 40, 20, true, 36, 94],  # fire/torch (타이틀 횃불)
 	"end_firework": [240, 248, 9, 73, 20, false, 120, 100],  # explosions/firework-burst (엔딩 불꽃놀이)
+	"ach_unlock": [220, 72, 5, 73, 30, false, 110, 36],  # ui/achievement 핏빛 리본 (업적 달성 알림, 화면 위 가운데)
+	"ngplus_toast": [220, 72, 5, 73, 30, false, 110, 36],  # ui/achievement 보라 리본 "NEW GAME+ BEGINS" (2회차 시작)
+	"ng_omen": [168, 128, 10, 127, 75, false, 84, 112],  # shadow/hex-sigil 2.5배 빠르게 (2회차 보스 특수 패턴 예고: 머리 위 저주 문양)
+	"ng_hands": [200, 116, 8, 94, 30, false, 100, 100],  # shadow/grasping-hands (2회차 묘지기: 바닥에서 솟는 망자의 손)
+	"ng_timestop": [196, 136, 9, 109, 45, false, 98, 118],  # arcane/time-stop 1.5배 빠르게 (2회차 시계탑 수호자: 시간 왜곡)
 	"wall_crumble": [224, 112, 7, 51, 30, false, 68, 90],  # ice/ice-shatter (돌 색, 부서지는 순간부터)
+	"arena_seal": [200, 220, 10, 82, 30, false, 100, 192],  # arcane/magic-circle-cast 그림자 색, 36번 프레임부터 (결투장 문이 닫힐 때)
+	"anvil_strike": [264, 136, 5, 43, 30, false, 132, 104],  # impacts/anvil-strike (새 효과, 대장간 강화·제작. 원본 tools/pixelfx/impacts/)
 	"status_burn": [48, 56, 6, 29, 24, true, 24, 50],  # status/burn-overlay (화상: 몸에 붙는 불꽃)
 	"status_poison": [48, 56, 7, 38, 24, true, 24, 50],  # status/poison-overlay (독: 초록 거품)
 	"status_frost": [48, 56, 8, 48, 24, true, 24, 50],  # status/frost-overlay (빙결: 얼음 결정과 눈)
@@ -2155,6 +2315,8 @@ const FX_SHEETS := {
 	"bg_arcane": [56, 76, 10, 60, 15, true, 28, 64],  # fire/candle 보라 불꽃 (도서관 배경 촛대)
 	"bg_wisp": [80, 124, 9, 45, 15, true, 40, 94],  # fire/spirit-flame 초록 도깨비불 (묘지 배경 벽 촛대)
 	"bg_brazier": [112, 148, 8, 45, 15, true, 56, 136],  # fire/brazier (성벽 배경 화로)
+	"save_orb": [136, 112, 8, 72, 30, true, 68, 104],  # arcane/arcane-orb 푸른 색 (세이브 여신상의 구슬)
+	"warp_portal": [152, 116, 8, 72, 30, true, 76, 106],  # arcane/portal (워프 아치 문 안의 빛)
 	"shield_block": [148, 104, 5, 34, 30, false, 40, 88],  # impacts/shield-block (쇳빛, 방패병이 막을 때)
 	"dread_slam": [288, 208, 9, 97, 30, false, 144, 164],  # impacts/ground-slam (그림자 색, 흑기사 내려찍기)
 	"dread_flame": [104, 112, 9, 72, 30, true, 52, 102],  # shadow/shadow-flames (흑기사 충격파 불길)
@@ -2173,9 +2335,11 @@ const FX_SHEETS := {
 	"claw": [128, 96, 8, 28, 36, false, 36, 84],  # melee/claw-swipe (구울·가고일 같은 짐승의 할퀴기)
 	"smash": [208, 112, 8, 57, 30, false, 80, 92],  # melee/hammer-smash 내려치는 순간부터 (내려찍기 착지)
 	"smash_dark": [208, 112, 8, 57, 30, false, 80, 92],  # melee/hammer-smash 어둠 보라 (보스 내려찍기/도약 착지)
+	"cleave": [208, 116, 8, 28, 40, false, 68, 96],  # melee/heavy-cleave 8~35프레임 (대검: 머리 위에서 바닥까지 내려찍는 불씨 궤적)
+	"staff_sweep": [216, 84, 8, 24, 40, false, 104, 70],  # melee/spear-sweep 1~24프레임 보라 (지팡이: 낮고 넓게 쓸어내기)
 }
 # 효과 중심이 기준점보다 얼마나 위에 있는지 (시트 픽셀). 맞은 자리 한가운데에 띄울 때 쓴다
-const FX_CENTER_UP := {"boss_rage": 30.0, "hit_spark": 20.0, "blink": 30.0, "pickup": 30.0, "enemy_death": 17.0, "parry": 30.0}
+const FX_CENTER_UP := {"boss_rage": 30.0, "hit_spark": 20.0, "blink": 30.0, "pickup": 30.0, "diary_collect": 30.0, "enemy_death": 17.0, "parry": 30.0}
 
 static var _fx_cache: Dictionary = {}
 
@@ -2529,7 +2693,7 @@ static func item_icon(id: String) -> Texture2D:
 		return null
 	if _item_icon_cache.has(id):
 		return _item_icon_cache[id]
-	var path := "res://assets/items/%s.png" % id
+	var path := "res://assets/items/%s.png" % id.get_slice("+", 0)   # 대장간 강화품(번호+N)은 원래 장비 그림
 	var tex: Texture2D = null
 	if ResourceLoader.exists(path):
 		tex = load(path) as Texture2D

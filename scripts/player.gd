@@ -5,7 +5,6 @@ extends CharacterBody2D
 ## 최대 4인 코옵을 고려해 player_id별로 입력을 따로 만든다.
 
 signal hp_changed(current: int, maximum: int)
-signal energy_changed(current: int, maximum: int)
 signal mp_changed(current: int, maximum: int)
 signal combo_changed(count: int)
 signal died
@@ -23,7 +22,8 @@ const RoomFx := preload("res://scripts/room.gd")   # pixelfx 이펙트 재생 (f
 ## 능력치: atk 물리 공격력, mag 마법 공격력, def 방어력, hp/mp 최대치,
 ##   str 힘(공격력), con 체질(방어력), int 지능(마법 공격력/MP), mnd 정신력(마법 방어력), lck 행운(드롭/치명타)
 ## hands: 2 이면 양손 무기 (방패 칸 사용 불가). drop: 일반 적의 드롭 가중치 (0이면 상자/보스 전용). 0인 능력치는 적지 않는다.
-const ITEMS := {
+# static var: 대장간 강화품("번호+N")을 게임 중에 넣는다 (ensure_item). 그 밖에는 const 처럼 쓴다
+static var ITEMS: Dictionary = {
 	"wanderer_sword": {"name": "Wanderer's Sword", "slot": "weapon", "wtype": "sword", "atk": 2, "drop": 0},
 	"iron_sword": {"name": "Iron Sword", "slot": "weapon", "wtype": "sword", "atk": 5, "drop": 6},
 	"knight_blade": {"name": "Knight's Blade", "slot": "weapon", "wtype": "sword", "atk": 9, "drop": 0},
@@ -269,6 +269,32 @@ const SLOT_KEYS := {"weapon": ["weapon"], "shield": ["shield"], "helmet": ["helm
 const SLOT_LABELS := {"weapon": "무기", "shield": "방패", "helmet": "헬멧", "armor": "상의", "pants": "하의",
 	"gloves": "장갑", "boots": "신발", "ring": "반지", "earring": "귀걸이"}
 const WTYPE_LABELS := {"sword": "검", "greatsword": "대검", "axe": "도끼", "mace": "둔기", "dagger": "단검", "staff": "지팡이", "wand": "완드"}
+# 무기 종류별 공격 성질. 캐릭터의 공격 데이터(CHARS 의 basic/skills)는 그 캐릭터가 처음 든 무기 종류(start weapon) 기준이고,
+# 다른 종류를 들면 아래 값의 비율만큼 바뀐다 (_styled_attack).
+# reach: 리치(px, 판정 가로 길이 비율), speed: 공격 속도 (높을수록 빠름, 공격 시간 전체에 나눔),
+# dmg: 기본 피해 비율, knock: 밀어내기 비율, up: 판정 높이를 위로 더 늘리는 양(px, 내려치는 무기는 크게, 단검은 줄어듦),
+# fx: 기본 베기 이펙트 (pixelfx 시트), armor: 공격 중 경직 없음, breaker: 부서지는 벽을 부숨, crit: 치명타 확률 더하기,
+# proj_*: 탄을 쏘는 기본 공격(리젤)의 탄 크기·사거리·속도 비율. 스프라이트는 player_<캐릭터>_<무기종류>.png (잡는 자세와 공격 모션)
+const WEAPON_STYLES := {
+	"sword": {"reach": 54.0, "speed": 1.0, "dmg": 1.0, "knock": 1.0, "up": 0.0, "fx": "slash",
+		"desc": "균형 잡힌 베기"},
+	"greatsword": {"reach": 76.0, "speed": 0.78, "dmg": 1.3, "knock": 1.35, "up": 22.0, "fx": "cleave", "armor": true,
+		"desc": "긴 리치 · 느림 · 두 손으로 내려찍기 · 공격 중 경직 없음"},
+	"axe": {"reach": 60.0, "speed": 0.9, "dmg": 1.12, "knock": 1.15, "up": 6.0, "fx": "slash_ember",
+		"desc": "옆으로 크게 후려치기 · 조금 느림"},
+	"mace": {"reach": 50.0, "speed": 0.85, "dmg": 1.1, "knock": 1.5, "up": 14.0, "fx": "smash", "breaker": true,
+		"desc": "머리 위에서 내리치기 · 강한 밀어내기 · 벽을 부숨"},
+	"dagger": {"reach": 42.0, "speed": 1.25, "dmg": 0.85, "knock": 0.7, "up": -10.0, "fx": "stab", "crit": 0.08,
+		"desc": "짧은 리치 · 빠른 찌르기 · 치명타 +8%"},
+	"staff": {"reach": 72.0, "speed": 0.9, "dmg": 1.15, "knock": 1.2, "up": 8.0, "fx": "staff_sweep",
+		"proj_size": 1.3, "proj_life": 1.25, "proj_speed": 0.95,
+		"desc": "긴 리치 · 큰 마탄 · 조금 느림"},
+	"wand": {"reach": 44.0, "speed": 1.15, "dmg": 0.95, "knock": 0.9, "up": 0.0, "fx": "slash",
+		"proj_size": 1.0, "proj_life": 1.0, "proj_speed": 1.15,
+		"desc": "빠른 시전 · 빠른 마탄"},
+}
+const STYLE_REACH_MIN := 0.7    # 리치 비율 한계 (캐릭터 기본 무기 대비)
+const STYLE_REACH_MAX := 1.45
 const ATYPE_LABELS := {"cloth": "천", "leather": "가죽", "mail": "사슬", "plate": "판금"}
 # 원거리 공격 (K 키). 캐릭터마다 기본이 다르고, "ranged" 항목이 있는 장비를 착용하면 그 공격으로 바뀐다.
 # magic: true 이면 마법력(MAG), false 이면 공격력(ATK)으로 피해가 늘어난다. shape: 탄의 모양.
@@ -356,6 +382,7 @@ static var MAX_UPS: Dictionary = {"hp": 0, "mp": 0}   # 지금까지 먹은 개�
 static func reset_pouch() -> void:
 	POUCH = POUCH_START.duplicate()
 	MAX_UPS = {"hp": 0, "mp": 0}
+	MATS = {}
 
 
 static func pouch_count(id: String) -> int:
@@ -376,6 +403,212 @@ static func pouch_add(id: String, n: int = 1) -> bool:
 static func max_up_bonus(stat: String) -> int:
 	var per: int = int(MAX_UP["hp_up"]["amount"]) if stat == "hp" else int(MAX_UP["mp_up"]["amount"])
 	return int(MAX_UPS.get(stat, 0)) * per
+
+
+# ---------------------------------------------------------------- 대장간: 몬스터 재료, 강화(+1~+5), 제작
+# 은신처의 대장장이 고드윈(main.gd NPCS "godwin", 구출 뒤)이 ForgeMenu 를 연다.
+# 재료: 적을 쓰러뜨리면 그 몬스터 무리의 재료가 가끔 떨어진다 (MAT_FROM). 파티 공용 주머니 MATS (세이브 키 "mats")
+# 아이콘: assets/items/mat_<번호>.png (tools/make_items.py MATERIAL_ITEMS)
+const MATERIALS := {
+	"iron_scrap": {"name": "쇳조각", "zone": 1, "color": Color(0.72, 0.74, 0.78), "desc": "성문 병사와 도적이 지닌 쇠붙이. 1~2구역"},
+	"bone_shard": {"name": "뼛조각", "zone": 3, "color": Color(0.9, 0.86, 0.74), "desc": "언데드와 박쥐에게서 나온 단단한 뼈. 3구역·지하 수로"},
+	"cog_spring": {"name": "톱니 태엽", "zone": 4, "color": Color(0.85, 0.65, 0.3), "desc": "시계탑 자동인형의 태엽. 4구역"},
+	"arcane_dust": {"name": "마력 가루", "zone": 5, "color": Color(0.7, 0.5, 1.0), "desc": "마법사와 원령이 남긴 빛나는 가루. 5구역·지하 수로"},
+	"steel": {"name": "강철", "zone": 6, "color": Color(0.6, 0.72, 0.85), "desc": "간수와 흑기사의 갑옷을 녹인 강철. 6구역·병영"},
+	"dragon_scale": {"name": "용비늘", "zone": 7, "color": Color(0.95, 0.4, 0.25), "desc": "용의 둥지 괴물의 뜨거운 비늘. 7구역"},
+	"shadow_essence": {"name": "그림자 정수", "zone": 8, "color": Color(0.55, 0.35, 0.9), "desc": "그림자 유령의 정수. 8구역"},
+}
+const MAT_ORDER := ["iron_scrap", "bone_shard", "cog_spring", "arcane_dust", "steel", "dragon_scale", "shadow_essence"]
+# 몬스터 종류(enemy.gd KINDS) -> 떨어뜨리는 재료. 새 몬스터를 KINDS 에 넣으면 여기에도 추가
+const MAT_FROM := {"grunt": "iron_scrap", "archer": "iron_scrap", "soldier": "iron_scrap", "thief": "iron_scrap", "knifer": "iron_scrap",
+	"skeleton": "bone_shard", "ghoul": "bone_shard", "bonethrower": "bone_shard", "bat": "bone_shard",
+	"automaton": "cog_spring", "sentinel": "cog_spring", "turret": "cog_spring",
+	"spellblade": "arcane_dust", "acolyte": "arcane_dust", "mage": "arcane_dust", "specter": "arcane_dust",
+	"guard": "steel", "prisoner": "steel", "crossbow": "steel", "shieldbearer": "steel", "dread_knight": "steel",
+	"gargoyle": "dragon_scale", "imp": "dragon_scale", "firedrake": "dragon_scale",
+	"shade": "shadow_essence"}
+# 보스를 쓰러뜨리면 그 구역 재료를 BOSS_MATS 개 (구역 -> 재료)
+const ZONE_MAT := {1: "iron_scrap", 2: "iron_scrap", 3: "bone_shard", 4: "cog_spring", 5: "arcane_dust", 6: "steel", 7: "dragon_scale", 8: "shadow_essence"}
+const MAT_DROP_CHANCE := 0.25    # 일반 적 (행운 1당 +0.002)
+const MAT_DROP_ELITE := 2        # 정예는 꼭 2개
+const BOSS_MATS := 4
+const MAT_MAX := 99
+static var MATS: Dictionary = {}   # 재료 번호 -> 개수 (새 게임 때 reset_pouch 가 비운다)
+
+# 강화: +1 ~ +5. 한 단계마다 장비의 모든 능력치 +10% (주 능력치는 최소 +1)
+# 강화한 장비의 번호는 "원래번호+N" (예: iron_sword+3). ITEMS 에는 ensure_item 이 그때그때 넣는다
+const PLUS_MAX := 5
+const PLUS_RATE := 0.1
+const PLUS_STATS := ["atk", "mag", "def", "hp", "mp", "str", "con", "int", "mnd", "lck"]
+# +N 으로 올릴 때 드는 재료 (골드는 main.gd ForgeMenu.enhance_gold: 장비 값 x ENHANCE_GOLD_RATE)
+const PLUS_MATS := [
+	{"iron_scrap": 3},
+	{"iron_scrap": 2, "bone_shard": 3},
+	{"cog_spring": 3, "arcane_dust": 2},
+	{"steel": 4, "arcane_dust": 2},
+	{"dragon_scale": 3, "shadow_essence": 2},
+]
+
+# 제작: 바탕 장비 1개 + 재료 + 골드 -> 새 장비. 바탕 장비의 강화 수치는 새 장비로 이어진다
+# 골드는 main.gd ForgeMenu.craft_gold (새 장비 값 x CRAFT_GOLD_RATE). 방어구 단계 올리기는 recipes() 가 자동으로 만든다
+const RECIPES := [
+	# 검
+	{"out": "knight_blade", "in": "iron_sword", "mats": {"iron_scrap": 5}},
+	{"out": "silver_sword", "in": "knight_blade", "mats": {"bone_shard": 4, "cog_spring": 2}},
+	{"out": "arcane_blade", "in": "silver_sword", "mats": {"arcane_dust": 5}},
+	{"out": "royal_blade", "in": "silver_sword", "mats": {"steel": 5, "cog_spring": 2}},
+	{"out": "dragon_fang", "in": "royal_blade", "mats": {"dragon_scale": 5, "steel": 2}},
+	{"out": "abyssal_saber", "in": "runed_saber", "mats": {"dragon_scale": 4, "arcane_dust": 3}},
+	{"out": "sunbreaker", "in": "dragon_fang", "mats": {"shadow_essence": 4, "dragon_scale": 3}},
+	# 대검
+	{"out": "knight_greatsword", "in": "greatsword", "mats": {"bone_shard": 4, "cog_spring": 3}},
+	{"out": "nightfall_greatsword", "in": "knight_greatsword", "mats": {"dragon_scale": 5, "steel": 3}},
+	{"out": "titan_cleaver", "in": "dread_greatsword", "mats": {"shadow_essence": 5, "steel": 3}},
+	# 도끼
+	{"out": "hand_axe", "in": "rusty_axe", "mats": {"iron_scrap": 3}},
+	{"out": "battle_axe", "in": "hand_axe", "mats": {"bone_shard": 4, "cog_spring": 3}},
+	{"out": "executioner_axe", "in": "battle_axe", "mats": {"dragon_scale": 4, "steel": 3}},
+	# 둔기
+	{"out": "morning_star", "in": "iron_mace", "mats": {"bone_shard": 4}},
+	{"out": "war_hammer", "in": "morning_star", "mats": {"cog_spring": 4, "steel": 3}},
+	{"out": "abyssal_flail", "in": "femur_club", "mats": {"dragon_scale": 4, "steel": 2}},
+	{"out": "judgement_hammer", "in": "war_hammer", "mats": {"shadow_essence": 4, "steel": 4}},
+	# 단검
+	{"out": "iron_dagger", "in": "rusty_dagger", "mats": {"iron_scrap": 3}},
+	{"out": "steel_dagger", "in": "iron_dagger", "mats": {"bone_shard": 3, "iron_scrap": 3}},
+	{"out": "shadow_dagger", "in": "steel_dagger", "mats": {"arcane_dust": 4, "steel": 2}},
+	{"out": "nightfang", "in": "shadow_dagger", "mats": {"dragon_scale": 4, "arcane_dust": 2}},
+	{"out": "eclipse_fang", "in": "bloody_stiletto", "mats": {"shadow_essence": 4, "dragon_scale": 2}},
+	# 지팡이 / 완드
+	{"out": "crystal_staff", "in": "oak_staff", "mats": {"bone_shard": 3, "cog_spring": 2}},
+	{"out": "arcane_staff", "in": "crystal_staff", "mats": {"arcane_dust": 5}},
+	{"out": "void_staff", "in": "arcane_staff", "mats": {"dragon_scale": 3, "arcane_dust": 5}},
+	{"out": "starfall_staff", "in": "void_staff", "mats": {"shadow_essence": 5}},
+	{"out": "silver_wand", "in": "apprentice_wand", "mats": {"iron_scrap": 3}},
+	{"out": "rune_wand", "in": "silver_wand", "mats": {"arcane_dust": 4}},
+	{"out": "lich_wand", "in": "grimoire_wand", "mats": {"dragon_scale": 3, "arcane_dust": 4}},
+	# 방패
+	{"out": "iron_shield", "in": "wooden_shield", "mats": {"iron_scrap": 4}},
+	{"out": "knight_shield", "in": "iron_shield", "mats": {"bone_shard": 3, "cog_spring": 2}},
+	{"out": "tower_shield", "in": "knight_shield", "mats": {"steel": 5}},
+	{"out": "abyssal_shield", "in": "tower_shield", "mats": {"dragon_scale": 4, "steel": 3}},
+	{"out": "eclipse_aegis", "in": "bulwark_shield", "mats": {"shadow_essence": 4, "steel": 4}},
+	# 반지 / 귀걸이
+	{"out": "lightning_orb", "in": "power_band", "mats": {"cog_spring": 4}},
+	{"out": "frost_orb", "in": "mind_ring", "mats": {"arcane_dust": 4}},
+	{"out": "flame_orb", "in": "ruby_ring", "mats": {"dragon_scale": 3}},
+	{"out": "blood_moon_ring", "in": "broken_shackle", "mats": {"dragon_scale": 3, "steel": 2}},
+	{"out": "abyss_ring", "in": "scholar_ring", "mats": {"dragon_scale": 3, "arcane_dust": 4}},
+	{"out": "grave_charm", "in": "lucky_charm", "mats": {"bone_shard": 5}},
+	{"out": "phoenix_charm", "in": "vital_pendant", "mats": {"dragon_scale": 4, "steel": 2}},
+	{"out": "eclipse_earring", "in": "imp_horn", "mats": {"shadow_essence": 3, "dragon_scale": 3}},
+	{"out": "starlight_earring", "in": "turret_lens", "mats": {"shadow_essence": 3, "arcane_dust": 4}},
+]
+# 방어구 단계 올리기 (재질 4 x 부위 5): 1->2, 2->3, 3->4 단계에 드는 재료
+const ARMOR_STEP_MATS := [{"iron_scrap": 3, "bone_shard": 2}, {"cog_spring": 3, "arcane_dust": 2}, {"steel": 4, "dragon_scale": 2}]
+static var _recipe_cache: Array = []
+
+
+static func mat_count(id: String) -> int:
+	return int(MATS.get(id, 0))
+
+
+static func mat_add(id: String, n: int = 1) -> void:
+	if MATERIALS.has(id):
+		MATS[id] = mini(mat_count(id) + n, MAT_MAX)
+
+
+static func has_mats(cost: Dictionary) -> bool:
+	for k in cost.keys():
+		if mat_count(String(k)) < int(cost[k]):
+			return false
+	return true
+
+
+static func take_mats(cost: Dictionary) -> void:
+	for k in cost.keys():
+		MATS[String(k)] = maxi(mat_count(String(k)) - int(cost[k]), 0)
+
+
+# "재료 x개, ..." (가진 개수와 함께)
+static func mats_text(cost: Dictionary) -> String:
+	var parts := PackedStringArray()
+	for k in MAT_ORDER:
+		if cost.has(k):
+			parts.append("%s %d/%d" % [String(MATERIALS[k]["name"]), mat_count(String(k)), int(cost[k])])
+	return ", ".join(parts)
+
+
+static func base_id(id: String) -> String:
+	return id.get_slice("+", 0)
+
+
+static func plus_of(id: String) -> int:
+	return int(id.get_slice("+", 1)) if id.contains("+") else 0
+
+
+static func plus_id(base: String, n: int) -> String:
+	return base if n <= 0 else "%s+%d" % [base, n]
+
+
+# 이 번호의 아이템이 ITEMS 에 있게 한다 (강화품이면 원래 장비에서 만들어 넣는다). 쓸 수 있는 번호면 true
+static func ensure_item(id: String) -> bool:
+	if id == "":
+		return false
+	if ITEMS.has(id):
+		return true
+	var b: String = base_id(id)
+	var n: int = plus_of(id)
+	if not ITEMS.has(b) or n < 1 or n > PLUS_MAX or b.contains("+"):
+		return false
+	var src: Dictionary = ITEMS[b]
+	var it: Dictionary = src.duplicate()
+	it.erase("shop_zone")   # 한정 상품 표시(★) 없음
+	it.erase("monster")     # 고유 전리품 찾기에 걸리지 않게
+	it["drop"] = 0
+	it["base"] = b
+	it["plus"] = n
+	it["name"] = "%s +%d" % [String(src["name"]), n]
+	var main_stat := ""
+	for k in ["atk", "mag", "def"]:
+		if int(src.get(k, 0)) > 0:
+			main_stat = k
+			break
+	if main_stat == "":
+		var best := 0
+		for k in PLUS_STATS:
+			if int(src.get(k, 0)) > best:
+				best = int(src.get(k, 0))
+				main_stat = k
+	for k in PLUS_STATS:
+		var v: int = int(src.get(k, 0))
+		if v <= 0:
+			continue
+		var add: int = int(round(float(v) * PLUS_RATE * float(n)))
+		if k == main_stat:
+			add = maxi(add, n)
+		it[k] = v + add
+	ITEMS[id] = it
+	return true
+
+
+# 제작 목록 (RECIPES + 방어구 단계 올리기). 없는 장비 번호가 든 줄은 뺀다
+static func recipes() -> Array:
+	if not _recipe_cache.is_empty():
+		return _recipe_cache
+	var out: Array = []
+	for r in RECIPES:
+		if ITEMS.has(String(r["out"])) and ITEMS.has(String(r["in"])):
+			out.append(r)
+	for mat in ["cloth", "leather", "mail", "plate"]:
+		for part in ["helmet", "armor", "pants", "gloves", "boots"]:
+			for t in range(1, 4):
+				var a: String = "%s%d_%s" % [mat, t, part]
+				var b: String = "%s%d_%s" % [mat, t + 1, part]
+				if ITEMS.has(a) and ITEMS.has(b):
+					out.append({"out": b, "in": a, "mats": ARMOR_STEP_MATS[t - 1]})
+	_recipe_cache = out
+	return out
 
 
 # 지금 쓰는 원거리 공격의 번호: 장비에 "ranged"가 있으면 그것, 없으면 캐릭터 기본
@@ -428,6 +661,20 @@ static func item_score(id: String) -> float:
 
 static func is_two_handed(id: String) -> bool:
 	return id != "" and int(ITEMS[id].get("hands", 1)) == 2
+
+
+# 무기 종류 성질 (WEAPON_STYLES). 무기가 없으면 캐릭터가 처음 든 무기 종류
+static func weapon_style_of(wtype: String) -> Dictionary:
+	if WEAPON_STYLES.has(wtype):
+		return WEAPON_STYLES[wtype]
+	return WEAPON_STYLES["sword"]
+
+
+# 인벤토리 설명에 붙는 한 줄 (무기 종류의 리치·속도 성질)
+static func weapon_style_text(wtype: String) -> String:
+	if not WEAPON_STYLES.has(wtype):
+		return ""
+	return String(WEAPON_STYLES[wtype].get("desc", ""))
 
 
 # 이 캐릭터가 이 아이템을 쓸 수 있는가. 쓸 수 있으면 "", 아니면 이유.
@@ -600,7 +847,6 @@ static func rarity_color(id: String) -> Color:
 @export var jump_buffer_time: float = 0.12
 @export var base_hp: int = 100   # 1레벨 기본 체력
 @export var base_mp: int = 50    # 1레벨 기본 마나
-@export var max_energy: int = 100
 @export var body_color: Color = Color(0.85, 0.85, 0.9)
 
 # 플레이어별 키 설정 (3, 4번은 게임패드 전용)
@@ -612,11 +858,47 @@ const KEYS := {
 		"interact": KEY_ENTER, "up": KEY_UP, "down": KEY_DOWN, "dodge": KEY_SLASH, "skill": KEY_COMMA,
 		"switch": KEY_BRACKETRIGHT, "sub": KEY_SEMICOLON, "item": KEY_APOSTROPHE, "item_next": KEY_BACKSLASH},
 }
+# 설정 메뉴에서 바꾼 키 (플레이어 번호 -> {동작: 물리 키코드}). 없는 동작은 KEYS 기본값을 쓴다
+static var KEY_BINDS: Dictionary = {}
+const KEY_ACTIONS := ["left", "right", "up", "down", "jump", "attack", "skill", "sub", "dodge", "item", "item_next", "interact", "switch"]
+
+
+static func key_for(pid: int, act: String) -> int:
+	if KEY_BINDS.has(pid) and KEY_BINDS[pid].has(act):
+		return int(KEY_BINDS[pid][act])
+	if KEYS.has(pid):
+		return int(KEYS[pid].get(act, 0))
+	return 0
+
+
+# 키 하나를 바꾼다. 이미 등록된 동작이면 InputMap 의 키보드 입력만 바로 갈아 끼운다 (패드·마우스는 그대로)
+static func set_key(pid: int, act: String, keycode: int) -> void:
+	if not KEY_BINDS.has(pid):
+		KEY_BINDS[pid] = {}
+	KEY_BINDS[pid][act] = keycode
+	var action := StringName("p%d_%s" % [pid, act])
+	if not InputMap.has_action(action):
+		return   # 아직 등록 전: 등록할 때 key_for 로 이 값을 쓴다
+	for ev in InputMap.action_get_events(action):
+		if ev is InputEventKey:
+			InputMap.action_erase_event(action, ev)
+	var nev := InputEventKey.new()
+	nev.physical_keycode = keycode as Key
+	InputMap.action_add_event(action, nev)
+
+
+static func reset_keys() -> void:
+	for pid in KEYS.keys():
+		for act in KEY_ACTIONS:
+			set_key(int(pid), String(act), int(KEYS[pid][act]))
+	KEY_BINDS.clear()
+
+
 # 게임패드: 1번 = 패드 0, 2번 = 패드 1, 3번 = 패드 2, 4번 = 패드 3
 # A 점프, X 공격, B 회피, Y 특수기(K), RB 저장/상호작용, LB 캐릭터 교체, 십자키/왼쪽 스틱 이동 (위/아래 = W/S)
 
 # ---------------------------------------------------------------- 캐릭터 정의
-# basic: 기본 콤보, skills: uplift(위+공격) / thrust(방향+공격, 기력) / plunge(공중 아래+공격, 기력)
+# basic: 기본 콤보, skills: uplift(위+공격) / thrust(방향+공격, MP) / plunge(공중 아래+공격, MP)
 # sp: k / upk / downk 특수기 (MP 소모, cd: 재사용 대기)
 # 공격 데이터: active_start~active_end 사이에만 판정이 켜지고, cancel_from 이후에는 다음 공격으로 이어갈 수 있다.
 # armor: 공격 중에 맞아도 경직되지 않음, breaker: 부술 수 있는 벽을 부순다, proj: 기본 공격이 탄을 쏜다
@@ -709,7 +991,7 @@ const CHARS := {
 				"damage": 16, "knockback": 20.0, "launch": -400.0, "reach": 60.0, "extra_up": 70.0,
 				"lunge": 0.0, "lunge_time": 0.0, "hop": 0.0, "cost": 0},
 			"thrust": {"duration": 0.50, "active_start": 0.08, "active_end": 0.26, "cancel_from": 0.32,
-				"damage": 20, "knockback": 200.0, "launch": -80.0, "reach": 170.0, "extra_up": 0.0,
+				"damage": 20, "knockback": 200.0, "launch": -80.0, "reach": 170.0, "extra_up": 0.0, "spell": true,
 				"lunge": 0.0, "lunge_time": 0.0, "hop": 0.0, "cost": 25},
 			"plunge": {"type": "plunge", "duration": 1.2, "active_start": 0.0, "active_end": 0.0, "cancel_from": 9.0,
 				"damage": 18, "knockback": 200.0, "launch": -240.0, "reach": 0.0, "lunge": 0.0, "lunge_time": 0.0,
@@ -769,6 +1051,9 @@ const DASH_SPEED := 760.0           # 대시 능력을 얻으면 회피가 대�
 const DASH_DURATION := 0.30
 const DOUBLE_JUMP_POWER := 0.95     # 이단 점프의 힘 (첫 점프 대비)
 const MP_REGEN := 3.0               # 초당 MP 회복
+const SKILL_MP_RATE := 0.5          # 기술(돌진 찌르기·내려찍기) MP 소모 = 기술 표 "cost" x 이 값 (기력 바를 없애며 MP로 옮김)
+const HIT_MP := 1                   # 근접 공격이 맞을 때마다 차는 MP (콤보가 높으면 +1, +2)
+const PARRY_MP := 5                 # 받아치기에 성공하면 차는 MP
 const DODGE_DURATION := 0.28        # 회피(구르기) 지속 시간
 const DODGE_SPEED := 520.0          # 회피 속도 (약 145px 이동)
 const DODGE_COOLDOWN := 0.55        # 다시 회피할 수 있을 때까지 시간
@@ -798,7 +1083,6 @@ var stats: Dictionary = {}   # 힘/체질/지능/정신력/행운 등 최종 능
 var level: int = 1
 var level_gains: String = ""   # 마지막 레벨업에서 오른 능력치 (main 이 안내문에 붙인다)
 var xp: int = 0
-var energy: int = 0
 var mp: int = 50
 var combo_count: int = 0
 var _drop_time: float = 0.0   # 발판 아래로 내려가는 중 남은 시간
@@ -911,7 +1195,6 @@ func _ready() -> void:
 	recalc_stats()
 	hp = max_hp
 	mp = max_mp
-	energy = 0
 	spawn_point = global_position
 
 	var shape := CollisionShape2D.new()
@@ -923,7 +1206,6 @@ func _ready() -> void:
 	_body_rect = rect
 
 	hp_changed.emit(hp, max_hp)
-	energy_changed.emit(energy, max_energy)
 	mp_changed.emit(mp, max_mp)
 	combo_changed.emit(0)
 	_emit_xp()
@@ -952,7 +1234,9 @@ func _register_actions() -> void:
 	_reg_done[player_id] = true
 
 	if KEYS.has(player_id):
-		var keys: Dictionary = KEYS[player_id]
+		var keys: Dictionary = {}
+		for act in KEY_ACTIONS:
+			keys[act] = key_for(player_id, String(act))   # 설정에서 바꾼 키가 있으면 그것
 		_add_key_action(_act_left, keys["left"])
 		_add_key_action(_act_right, keys["right"])
 		_add_key_action(_act_jump, keys["jump"])
@@ -1456,15 +1740,16 @@ func _try_chain() -> bool:
 	return _start_by_kind(_buffered_kind, from_index)
 
 
-# kind: "basic" 또는 기술 이름. 기력이 모자라거나 조건이 안 맞으면 기본 공격으로 바꾼다.
+# kind: "basic" 또는 기술 이름. MP가 모자라거나 조건이 안 맞으면 기본 공격으로 바꾼다.
+# (예전 기력 바는 없앴다. 기술 값 "cost"에 SKILL_MP_RATE를 곱한 만큼 MP를 쓴다)
 func _start_by_kind(kind: String, from_index: int) -> bool:
 	var skills: Dictionary = _kit["skills"]
 	if skills.has(kind):
-		var cost: int = int(skills[kind].get("cost", 0))
+		var cost: int = int(ceil(float(skills[kind].get("cost", 0)) * SKILL_MP_RATE))
 		var air_ok: bool = kind != "plunge" or not is_on_floor()
-		if energy >= cost and air_ok:
+		if mp >= cost and air_ok:
 			if cost > 0:
-				_add_energy(-cost)
+				_add_mp(-cost)
 			_start_attack(kind, 0)
 			return true
 	var basic: Array = _kit["basic"]
@@ -1489,10 +1774,14 @@ func _play_swing_sfx() -> void:
 	RoomFx.sfx("swing", pitch)
 
 
-# 근접 공격 이펙트 (pixelfx 시트, room.gd FX_SHEETS). 기본 베기 / 콤보 마무리 / 올려베기 / 돌진 찌르기.
+# 근접 공격 이펙트 (pixelfx 시트, room.gd FX_SHEETS). 기본 공격은 무기 종류마다 다르다 (WEAPON_STYLES "fx"):
+# 검 slash, 대검 cleave(머리 위에서 바닥까지 내려찍는 불씨 궤적), 도끼 slash_ember, 둔기 smash(앞에서 내려치는 충격),
+# 단검 stab(짧은 찌르기, thrust 시트를 작게), 지팡이 돌진 기술 staff_sweep(낮고 넓게 휘두르기). 올려베기 / 돌진 찌르기는 공통.
 # 플레이어에게 붙여서 앞으로 내딛는 동안 같이 움직인다. 시트가 없으면 아무것도 하지 않고 _draw 의 궤적만 보인다
 func _spawn_melee_fx(data: Dictionary) -> void:
 	var reach: float = float(data.get("reach", 52.0))
+	var wt: String = _weapon_wtype()
+	var style_fx: String = String(weapon_style_of(wt).get("fx", "slash"))
 	var id: String = "slash"
 	var mul: float = clampf((reach + 10.0) / 112.0, 0.5, 0.85)
 	var pos: Vector2 = Vector2(0.0, 28.0)   # 발밑 (몸 높이 56)
@@ -1504,13 +1793,32 @@ func _spawn_melee_fx(data: Dictionary) -> void:
 			id = "thrust"
 			mul = clampf((reach + 30.0) / 300.0, 0.4, 0.6)
 			pos = Vector2(-facing * 10.0, 28.0)
+			if wt == "staff" and RoomFx.fx_frames("staff_sweep") != null:
+				id = "staff_sweep"   # 지팡이: 낮고 넓게 휘둘러 쓸어낸다
+				mul = clampf(reach / 140.0, 0.6, 1.2)
 		_:
 			var last: bool = atk_index >= (_kit["basic"] as Array).size()
-			if char_id == "borg":
-				id = "slash_ember"
+			match style_fx:
+				"cleave":
+					id = "cleave"
+					mul = clampf((reach + 10.0) / 112.0 * 1.1, 0.55, 0.95)
+				"smash":
+					id = "smash"
+					mul = clampf((reach + 10.0) / 112.0 * 0.9, 0.45, 0.8)
+				"stab":
+					id = "thrust"
+					mul = clampf(reach / 160.0, 0.24, 0.34)
+					pos = Vector2(-facing * 4.0, -2.0 + 42.0 * mul)   # 가슴 높이로 짧게 찌른다
+				"slash_ember":
+					id = "slash_ember"
+				_:
+					id = "slash"
 			if last:
-				id = "slash_gold" if char_id != "borg" else "slash_ember"
+				if id == "slash":
+					id = "slash_gold"
 				mul *= 1.15
+			if RoomFx.fx_frames(id) == null and id != "slash":
+				id = "slash"   # 새 시트가 아직 없으면 기본 베기
 	var spr: AnimatedSprite2D = RoomFx.fx_make(id, facing < 0, mul)
 	if spr == null:
 		return
@@ -1519,6 +1827,54 @@ func _spawn_melee_fx(data: Dictionary) -> void:
 	add_child(spr)
 	spr.play()
 	_melee_fx_on = true
+
+
+func _weapon_wtype() -> String:
+	var w: String = String(equipment.get("weapon", ""))
+	if w != "" and ITEMS.has(w) and ITEMS[w].has("wtype"):
+		return String(ITEMS[w]["wtype"])
+	return _home_wtype()
+
+
+# 캐릭터 공격 데이터가 기준으로 삼는 무기 종류 (CHARS 의 start weapon)
+func _home_wtype() -> String:
+	var start: Dictionary = _kit.get("start", {})
+	var w: String = String(start.get("weapon", ""))
+	if w != "" and ITEMS.has(w) and ITEMS[w].has("wtype"):
+		return String(ITEMS[w]["wtype"])
+	return "sword"
+
+
+# 공격 데이터를 지금 무기 종류에 맞게 바꾼 사본: 리치, 공격 시간, 피해, 밀어내기, 판정 높이, 탄
+func _styled_attack(raw: Dictionary, kind: String) -> Dictionary:
+	var d: Dictionary = raw.duplicate(true)
+	var st: Dictionary = weapon_style_of(_weapon_wtype())
+	var home: Dictionary = weapon_style_of(_home_wtype())
+	d["damage"] = int(round(float(d["damage"]) * float(st["dmg"]) / float(home["dmg"])))
+	d["knockback"] = float(d["knockback"]) * float(st["knock"]) / float(home["knock"])
+	if bool(st.get("breaker", false)):
+		d["breaker"] = true
+	if bool(st.get("armor", false)) and kind != "plunge":
+		d["armor"] = true
+	d["crit_add"] = float(st.get("crit", 0.0))
+	if kind == "plunge":
+		return d   # 내려찍기는 낙하 동작이라 시간과 범위는 그대로
+	var spd: float = float(st["speed"]) / float(home["speed"])
+	for k in ["duration", "active_start", "active_end", "cancel_from"]:
+		d[k] = float(d[k]) / spd
+	if d.has("lunge_time"):   # 내딛는 거리는 그대로 (시간이 길어진 만큼 천천히)
+		d["lunge_time"] = float(d["lunge_time"]) / spd
+		d["lunge"] = float(d.get("lunge", 0.0)) * spd
+	if float(d.get("reach", 0.0)) > 0.0 and not bool(d.get("spell", false)):
+		var rr: float = clampf(float(st["reach"]) / float(home["reach"]), STYLE_REACH_MIN, STYLE_REACH_MAX)
+		d["reach"] = float(d["reach"]) * rr
+		d["extra_up"] = maxf(float(d.get("extra_up", 0.0)) + float(st["up"]) - float(home["up"]), -16.0)
+	if d.has("proj"):
+		var pj: Dictionary = d["proj"]
+		pj["size"] = float(pj["size"]) * float(st.get("proj_size", 1.0)) / float(home.get("proj_size", 1.0))
+		pj["life"] = float(pj["life"]) * float(st.get("proj_life", 1.0)) / float(home.get("proj_life", 1.0))
+		pj["speed"] = float(pj["speed"]) * float(st.get("proj_speed", 1.0)) / float(home.get("proj_speed", 1.0))
+	return d
 
 
 func _start_attack(kind: String, index: int) -> void:
@@ -1535,10 +1891,10 @@ func _start_attack(kind: String, index: int) -> void:
 	atk_index = index
 	if kind == "basic":
 		var basic: Array = _kit["basic"]
-		atk_data = basic[index - 1]
+		atk_data = _styled_attack(basic[index - 1], kind)
 	else:
 		var skills: Dictionary = _kit["skills"]
-		atk_data = skills[kind]
+		atk_data = _styled_attack(skills[kind], kind)
 	var iframes: float = float(atk_data.get("iframes", 0.0))
 	if iframes > 0.0:
 		invincible = maxf(invincible, iframes)
@@ -1638,7 +1994,7 @@ func _hit_in_box(box: Rect2, base_dmg: int, knock: Vector2, breaker: bool, radia
 	# 콤보가 쌓일수록 피해가 최대 50%까지 늘어난다
 	var bonus := 1.0 + 0.05 * minf(float(combo_count), 10.0)
 	var dmg := int(round(float(base_dmg) * bonus))
-	var is_crit: bool = randf() < crit
+	var is_crit: bool = randf() < crit + float(atk_data.get("crit_add", 0.0))   # 단검은 치명타가 더 잘 터진다
 	if is_crit:
 		dmg = int(round(float(dmg) * 1.5))   # 치명타 (행운이 높을수록 잘 터진다)
 	for e in get_tree().get_nodes_in_group("enemies"):
@@ -1689,8 +2045,8 @@ func _weapon_status(e, dmg: int) -> void:
 func _on_hit_landed() -> void:
 	_set_combo(combo_count + 1)
 	_combo_timer = COMBO_TIMEOUT
-	# 콤보가 높을수록 기력이 더 많이 찬다 (6 ~ 16)
-	_add_energy(6 + mini(combo_count - 1, 5) * 2)
+	# 때리면 MP가 조금 찬다. 콤보가 높을수록 더 (1 ~ 3)
+	_add_mp(HIT_MP + int(float(mini(combo_count - 1, 4)) * 0.5))
 
 
 func _set_combo(n: int) -> void:
@@ -1698,9 +2054,9 @@ func _set_combo(n: int) -> void:
 	combo_changed.emit(n)
 
 
-func _add_energy(n: int) -> void:
-	energy = clampi(energy + n, 0, max_energy)
-	energy_changed.emit(energy, max_energy)
+func _add_mp(n: int) -> void:
+	mp = clampi(mp + n, 0, max_mp)
+	mp_changed.emit(mp, max_mp)
 
 
 # ---------------------------------------------------------------- 특수기 (K / W+K / S+K)
@@ -2291,7 +2647,7 @@ func _do_parry() -> void:
 	var box := Rect2(global_position + Vector2(-70.0 if facing < 0 else -10.0, -40.0), Vector2(80.0, 80.0))
 	_hit_list.clear()
 	_hit_in_box(box, _parry_damage + _power({}), Vector2(facing * 300.0, -250.0), false, 0.0)
-	_add_energy(10)
+	_add_mp(PARRY_MP)
 	queue_redraw()
 
 
@@ -2388,9 +2744,12 @@ const SPRITE_ROWS := 7
 func _update_sprite(delta: float) -> void:
 	_anim_t += delta
 	_shoot_pose = maxf(_shoot_pose - delta, 0.0)
-	if _spr_char != char_id:
-		_spr_char = char_id
-		var path := "res://assets/sprites/player_%s.png" % char_id
+	var spr_key: String = char_id + "_" + _weapon_wtype()   # 무기 종류마다 잡는 자세·공격 모션이 다른 시트
+	if _spr_char != spr_key:
+		_spr_char = spr_key
+		var path := "res://assets/sprites/player_%s.png" % spr_key
+		if not ResourceLoader.exists(path):
+			path = "res://assets/sprites/player_%s.png" % char_id
 		if ResourceLoader.exists(path):
 			if _spr == null:
 				_spr = Sprite2D.new()
@@ -2439,7 +2798,7 @@ func _update_sprite(delta: float) -> void:
 			col = 3
 	elif _shoot_pose > 0.0:
 		row = 6
-		col = 0 if _shoot_pose > 0.12 else 1
+		col = 0 if _shoot_pose > 0.17 else 1   # 0: 당긴 자세(짧게) 1: 놓은 자세
 	elif not is_on_floor():
 		row = 2
 		col = 0 if velocity.y < 0.0 else 1
@@ -2581,7 +2940,7 @@ class Wave extends Node2D:
 			return
 		match shape:
 			"arrow":
-				_fx = RoomFx.fx_attach(self, "proj_arrow")
+				_fx = RoomFx.fx_attach(self, "proj_arrow", 0.5)   # 아르덴 화살: 화면에서 약 60px (1.0이면 120px로 너무 큼)
 			"fire":
 				_fx = RoomFx.fx_attach(self, "proj_fire", clampf(radius / 8.0, 1.0, 1.6))
 			"ice":

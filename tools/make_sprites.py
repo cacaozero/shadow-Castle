@@ -79,12 +79,18 @@ def humanoid(spec, pose):
     tw = s['tw']
     tx = cx - tw // 2 + lean
 
-    # 뒤쪽 팔 (어둡게)
+    # 뒤쪽 팔 (어둡게). two: 양손 무기 — 뒤쪽 손도 앞 손 바로 뒤를 잡는다
     bsh = (tx + 1, sh_y + 2)
     bh = (bsh[0] + vec(pose.get('barm', -15), s['arm'])[0], bsh[1] + vec(pose.get('barm', -15), s['arm'])[1])
+    if pose.get('two'):
+        _fsh = (tx + tw - 2, sh_y + 2)
+        _av = vec(pose.get('arm', 20), s['arm'])
+        _gv = vec(pose.get('wpn', 0) + 180, 2)
+        bh = (_fsh[0] + _av[0] + _gv[0], _fsh[1] + _av[1] + _gv[1])
     lw = s.get('limb', 2)
-    line(d, bsh, bh, dark(s['sleeve'], 0.6), lw)
-    rect(d, bh[0] - 1, bh[1] - 1, lw, lw, dark(s['hand'], 0.7))
+    if not pose.get('archer'):
+        line(d, bsh, bh, dark(s['sleeve'], 0.6), lw)
+        rect(d, bh[0] - 1, bh[1] - 1, lw, lw, dark(s['hand'], 0.7))
     if 'back_fn' in s:
         s['back_fn'](d, s, (tx, sh_y, tw, hip_y, g, cx), pose)
 
@@ -147,12 +153,17 @@ def humanoid(spec, pose):
     hy = head_y + 1 + s.get('head_dy', 0)
     s['head_fn'](d, s, hx, hy, pose)
 
+    if pose.get('archer'):
+        archer_arms(d, s, pose, tx, tw, sh_y, hx, hy)
+        return outline(img)
+
     # 무기와 앞 팔
     fsh = (tx + tw - 2, sh_y + 2)
     av = vec(pose.get('arm', 20), s['arm'])
     hand = (fsh[0] + av[0], fsh[1] + av[1])
     if pose.get('weapon', True):
-        s['weapon_fn'](d, s, hand, pose.get('wpn', pose.get('arm', 20) + 50), pose)
+        wfn = pose.get('weapon_override', s['weapon_fn'])   # 원거리 자세에서 활처럼 다른 무기를 들 때
+        wfn(d, s, hand, pose.get('wpn', pose.get('arm', 20) + 50), pose)
     line(d, fsh, hand, s['sleeve'], lw)
     rect(d, hand[0] - 1, hand[1] - 1, lw, lw, s['hand'])
     if 'front_fn' in s:
@@ -302,6 +313,8 @@ RUN = [
 
 
 def player_frames(spec):
+    if 'grip' in spec:
+        return grip_frames(spec, spec['grip'])
     caster = spec.get('caster', False)
     rows = []
     idle_arm = 25 if not caster else 30
@@ -332,9 +345,173 @@ def player_frames(spec):
                  dict(lean=-1, arm=-10, barm=-40, wpn=70, legs=[(-3, 0), (2, 0)], cape=-1)])
     rows.append('dodge')
     shoot_wpn = 175 if caster else 70
-    rows.append([dict(arm=95, wpn=shoot_wpn if caster else 95, barm=-20, lean=1, glow=True, legs=[(-4, 0), (4, 0)], pull=0),
+    rows.append(shoot_row(spec) or [dict(arm=95, wpn=shoot_wpn if caster else 95, barm=-20, lean=1, glow=True, legs=[(-4, 0), (4, 0)], pull=0),
                  dict(arm=90, wpn=shoot_wpn if caster else 90, barm=-10, lean=2, glow=True, legs=[(-4, 0), (4, 0)])])
     return rows
+
+
+# 활 쏘는 자세 (옆모습): 활 팔은 어깨 높이로 곧게 앞으로 뻗고 키만 한 장궁을 세로로 세운다.
+# 당기는 팔은 팔꿈치를 어깨 높이로 뒤로 빼고 손은 턱 옆까지. pose archer: 'draw'(당김) / 'loose'(놓음)
+def archer_arms(d, s, pose, tx, tw, sh_y, hx, hy):
+    lw = s.get('limb', 2)
+    sh = (tx + tw - 2, sh_y + 2)                     # 어깨 (일직선)
+    grip = (sh[0] + s['arm'] + 2, sh[1] - 1)          # 활 손: 어깨 높이로 쭉
+    chin = (hx + 5, hy + 5)                            # 턱 옆 (시위를 당긴 손)
+    drawn = pose['archer'] == 'draw'
+    pull = chin if drawn else (hx - 1, hy + 5)         # 놓으면 손이 뒤로 살짝 빠진다
+    elbow = (tx - 4, sh_y + 1)
+    wood, dk = C('7a4a28'), C('4a2c18')
+    # 장궁 (세로로 키만 하게, 완만한 D자 곡선). 당기면 더 휜다
+    half = 16
+    bend = 4.0 if drawn else 3.0
+    pts = []
+    for yy in range(-half, half + 1):
+        t = abs(yy) / half
+        pts.append((grip[0] + bend * (1 - t * t), grip[1] + yy))
+    for i in range(len(pts) - 1):
+        line(d, pts[i], pts[i + 1], wood, 1)
+    rect(d, grip[0] + 1, grip[1] - 2, 2, 5, dk)        # 손잡이
+    top, bot = pts[0], pts[-1]
+    string = C('e0d8c0')
+    if drawn:
+        line(d, top, pull, string, 1)
+        line(d, pull, bot, string, 1)
+        line(d, pull, (grip[0] + 7, grip[1] - 1), C('c8b080'), 1)   # 화살
+        rect(d, grip[0] + 7, grip[1] - 2, 2, 3, C('b8c0cc'))          # 화살촉
+    else:
+        line(d, top, bot, string, 1)
+    # 활 팔 (곧게)
+    line(d, sh, grip, s['sleeve'], lw)
+    rect(d, grip[0] - 1, grip[1] - 1, lw + 1, lw + 1, s['hand'])
+    # 당기는 팔: 어깨 → 뒤로 뺀 팔꿈치 → 턱 옆 손
+    bsh = (tx + 1, sh_y + 2)
+    line(d, bsh, elbow, s['sleeve'], lw)
+    line(d, elbow, pull, s['sleeve'], lw)
+    rect(d, pull[0] - 1, pull[1] - 1, lw, lw, s['hand'])
+
+
+# 원거리 자세(시트 7번째 줄)를 따로 쓰는 캐릭터: 아르덴은 검 대신 활을 들고 당겼다(0) 놓는다(1)
+def shoot_row(spec):
+    if spec.get('shoot') == 'bow':
+        return [dict(archer='draw', lean=0, legs=[(-4, 0), (3, 0)], cape=0),
+                dict(archer='loose', lean=0, legs=[(-4, 0), (3, 0)], cape=1)]
+    return None
+
+
+# ------------------------------------------------------------------ 무기 종류별 잡는 자세와 공격 동작
+# 각 캐릭터가 쓸 수 있는 무기 종류마다 player_<캐릭터>_<무기종류>.png 를 따로 만든다 (시트 배치는 같다).
+# idle: (팔, 무기) 각도, run_wpn: 달릴 때 무기 각도 (None 이면 팔+60), atk: 공격 4프레임, two: 양손으로 잡기
+# 각도: 0 아래, 90 앞, 180 위, 270 뒤
+GRIPS = {
+    # 한손검: 머리 위에서 앞 아래로 비스듬히 베기 (예전 그림과 같은 동작)
+    'sword': dict(fn='wpn_sword', idle=(25, 50), run_wpn=None, two=False,
+                  atk=[dict(arm=170, wpn=200, barm=-40, lean=-1, legs=[(-3, 0), (3, 0)]),
+                       dict(arm=110, wpn=95, barm=-60, lean=2, legs=[(-5, 0), (5, 0)], crouch=1),
+                       dict(arm=50, wpn=40, barm=-70, lean=3, legs=[(-5, 0), (5, 0)], crouch=2),
+                       dict(arm=30, wpn=60, barm=-30, lean=1, legs=[(-4, 0), (4, 0)], crouch=1)]),
+    # 대검: 어깨에 메고 다니다가 두 손으로 머리 뒤까지 들어 올려 바닥까지 내려찍는다
+    'greatsword': dict(fn='wpn_sword', over=dict(wlen=17, ww=3), idle=(70, 205), run_wpn=210, two=True,
+                       atk=[dict(arm=175, wpn=225, lean=-2, crouch=1, legs=[(-4, 0), (3, 0)]),
+                            dict(arm=145, wpn=150, lean=1, legs=[(-4, 0), (4, 0)]),
+                            dict(arm=85, wpn=65, lean=4, crouch=3, legs=[(-6, 0), (6, 0)]),
+                            dict(arm=60, wpn=25, lean=4, crouch=4, legs=[(-6, 0), (6, 0)])]),
+    # 도끼: 몸 뒤로 크게 젖혔다가 옆으로 후려친다
+    'axe': dict(fn='wpn_axe', idle=(20, 35), run_wpn=None, two=False,
+                atk=[dict(arm=-70, wpn=-100, barm=40, lean=-2, crouch=1, legs=[(-4, 0), (3, 0)]),
+                     dict(arm=30, wpn=60, barm=-20, lean=1, legs=[(-5, 0), (5, 0)]),
+                     dict(arm=95, wpn=100, barm=-50, lean=3, legs=[(-5, 0), (5, 0)], crouch=1),
+                     dict(arm=110, wpn=150, barm=-40, lean=2, legs=[(-4, 0), (4, 0)])]),
+    # 둔기: 머리 위로 곧게 들어 바닥까지 내리친다 (늘어뜨려 들고 다닌다)
+    'mace': dict(fn='wpn_mace', over=dict(wlen=10, mace_r=3), idle=(15, 10), run_wpn=None, two=False,
+                 atk=[dict(arm=180, wpn=180, barm=-30, lean=-2, legs=[(-3, 0), (3, 0)]),
+                      dict(arm=170, wpn=170, barm=-35, lean=-1, bob=1, crouch=1, legs=[(-4, 0), (3, 0)]),
+                      dict(arm=95, wpn=70, barm=-60, lean=3, crouch=2, legs=[(-5, 0), (5, 0)]),
+                      dict(arm=55, wpn=5, barm=-60, lean=4, crouch=4, legs=[(-6, 0), (6, 0)])]),
+    # 단검: 거꾸로 쥐고 낮게 들고 다니다가 앞으로 빠르게 찌른다
+    'dagger': dict(fn='wpn_dagger', idle=(35, 340), run_wpn=330, two=False,
+                   atk=[dict(arm=30, wpn=330, barm=40, lean=-1, crouch=2, legs=[(-4, 0), (3, 0)]),
+                        dict(arm=95, wpn=92, barm=-40, lean=3, crouch=1, legs=[(-5, 0), (5, 0)]),
+                        dict(arm=92, wpn=90, barm=-50, lean=4, crouch=1, legs=[(-6, 0), (6, 0)]),
+                        dict(arm=50, wpn=340, barm=-10, lean=1, legs=[(-4, 0), (4, 0)])]),
+    # 지팡이: 두 손으로 세워 들고, 앞으로 길게 내뻗어 마법을 쏜다
+    'staff': dict(fn='wpn_staff', over=dict(wlen=14, wback=8, gem_size=4), idle=(40, 178), run_wpn=165, two=True, caster=True,
+                  atk=[dict(arm=150, wpn=185, lean=-1, glow=True),
+                       dict(arm=105, wpn=100, lean=2, glow=True, legs=[(-4, 0), (4, 0)]),
+                       dict(arm=95, wpn=92, lean=3, legs=[(-5, 0), (5, 0)], crouch=1),
+                       dict(arm=70, wpn=130, lean=1)]),
+    # 완드: 한 손으로 가볍게 쥐고 손목으로 튕기듯 휘두른다
+    'wand': dict(fn='wpn_staff', over=dict(wlen=6, wback=1, gem_size=2, ww=1), idle=(25, 70), run_wpn=None, two=False, caster=True,
+                 atk=[dict(arm=160, wpn=175, barm=-30, lean=-1, glow=True),
+                      dict(arm=120, wpn=110, barm=-40, lean=1, glow=True, legs=[(-4, 0), (4, 0)]),
+                      dict(arm=95, wpn=85, barm=-50, lean=2, legs=[(-4, 0), (4, 0)]),
+                      dict(arm=75, wpn=80, barm=-20, lean=1)]),
+}
+
+# 캐릭터마다 쓸 수 있는 무기 종류 (player.gd CHARS 의 "weapons" 와 같게)
+CHAR_WEAPONS = {'arden': ['sword', 'greatsword'], 'borg': ['greatsword', 'axe', 'mace'],
+                'lisel': ['staff', 'wand'], 'ian': ['dagger', 'sword']}
+# 대검 날 색 (캐릭터 쪽에 없으면)
+WEAPON_BLADE = {'greatsword': C('c8d0dc'), 'mace': C('9aa0aa')}
+
+
+def grip_frames(spec, g):
+    two = g.get('two', False)
+    caster = g.get('caster', False)
+    ia, iw = g['idle']
+    rows = []
+    rows.append([dict(bob=b, arm=ia + a, wpn=iw + a // 2, phase=i, cape=1 if i % 2 else 0, hem=0, two=two)
+                 for i, (b, a) in enumerate([(0, 0), (0, -3), (1, -5), (1, -3)])])
+    run = []
+    for p in RUN:
+        q = dict(p)
+        q['lean'] = 1
+        if two:
+            q['arm'] = ia + q['arm'] // 5
+        q['wpn'] = (q['arm'] + 60) if g.get('run_wpn') is None else g['run_wpn'] + (q['arm'] - ia) // 3
+        q['two'] = two
+        run.append(q)
+    rows.append(run)
+    if two:
+        rows.append([dict(legs=[(-3, 4), (2, 5)], arm=150, wpn=200, cape=5, hem=-1, hat_tip=-2, phase=2, two=True),
+                     dict(legs=[(-4, 0), (4, 2)], arm=100, wpn=150, cape=-3, hem=1, hat_tip=2, phase=4, two=True)])
+    else:
+        rows.append([dict(legs=[(-3, 4), (2, 5)], arm=150, barm=-150, wpn=170, cape=5, hem=-1, hat_tip=-2, phase=2),
+                     dict(legs=[(-4, 0), (4, 2)], arm=110, barm=-120, wpn=120, cape=-3, hem=1, hat_tip=2, phase=4)])
+    atk = []
+    for a in g['atk']:
+        a = dict(a)
+        a.setdefault('cape', 2)
+        a['two'] = two
+        atk.append(a)
+    rows.append(atk)
+    rows.append([dict(lean=-2, arm=-30, barm=-50, wpn=60, legs=[(-4, 0), (1, 1)], cape=-2, bob=1),
+                 dict(lean=-1, arm=-10, barm=-40, wpn=70, legs=[(-3, 0), (2, 0)], cape=-1)])
+    rows.append('dodge')
+    sw = 175 if caster else 95
+    rows.append(shoot_row(spec) or [dict(arm=95, wpn=sw, barm=-20, lean=1, glow=True, legs=[(-4, 0), (4, 0)], pull=0),
+                 dict(arm=90, wpn=sw if caster else 90, barm=-10, lean=2, glow=True, legs=[(-4, 0), (4, 0)])])
+    return rows
+
+
+def make_player_grips(out):
+    made = []
+    for cid, wtypes in CHAR_WEAPONS.items():
+        for wt in wtypes:
+            g = GRIPS[wt]
+            spec = dict(CHARS[cid])
+            spec['weapon_fn'] = globals()[g['fn']]
+            for k in ('wlen', 'ww', 'wback', 'gem_size', 'mace_r'):
+                spec.pop(k, None)
+            spec.update(g.get('over', {}))
+            if wt in WEAPON_BLADE:
+                spec['blade'] = WEAPON_BLADE[wt]
+            if 'gem' not in spec:
+                spec['gem'] = C('50e0ff')
+            spec['grip'] = g
+            path = os.path.join(out, 'player_%s_%s.png' % (cid, wt))
+            make_player(spec, path)
+            made.append(os.path.basename(path))
+    return made
 
 
 def dodge_frames(spec):
@@ -400,7 +577,7 @@ PLAYER = dict(ground=38, leg=10, torso=9, head=8, tw=8, arm=7)
 ENEMY = dict(ground=34, leg=8, torso=7, head=7, tw=8, arm=6)
 
 CHARS = {
-    'arden': dict(PLAYER, head_fn=head_knight, weapon_fn=wpn_sword,
+    'arden': dict(PLAYER, head_fn=head_knight, weapon_fn=wpn_sword, shoot='bow',
                   helm=C('b8c0cc'), plume=C('3a5bbf'), body=C('9aa4b4'), tabard=C('2e4a9a'), belt=C('5a3a22'),
                   legs=C('5a6070'), boots=C('4a3424'), sleeve=C('8890a0'), hand=C('7a6a5a'),
                   cape=C('24346e'), blade=C('d8e0ec'), guard=C('c8a040')),
@@ -428,6 +605,153 @@ ENEMIES = {
                    hood=C('2e5a3a'), eye=C('f0d070'), mask=C('243c2c'), body=C('4a6a40'), belt=C('3a2414'),
                    legs=C('3a3a30'), boots=C('2a2018'), sleeve=C('2e5a3a'), hand=C('7a6050'), cape=C('22442c')),
 }
+
+
+# ================================================================== 생존자 NPC (은신처)
+# 사용법: python3 tools/make_sprites.py assets/sprites npc   (NPC 시트만 다시 그린다)
+# NPC 시트: 48x48 프레임, 4열 x 3행 (서기 4, 말하기 4, 웅크림 2). 오른쪽을 보는 그림
+def head_nun(d, s, x, y, pose):
+    v = s['veil']
+    rect(d, x - 1, y, 8, 9, v)                                 # 뒤로 늘어진 베일
+    rect(d, x - 2, y + 3, 2, 7, dark(v, 0.8))
+    rect(d, x + 1, y + 2, 6, 5, s['skin'])
+    rect(d, x + 1, y + 1, 7, 1, s['band'])                     # 흰 머리띠
+    rect(d, x + 5, y + 4, 1, 1, (40, 30, 40, 255))
+    rect(d, x + 4, y + 6, 2, 1, dark(s['skin'], 0.7))
+
+
+def head_hair(d, s, x, y, pose):
+    k = s['skin']
+    rect(d, x, y + 1, 7, 6, k)
+    rect(d, x, y + 1, 1, 6, dark(k, 0.7))
+    rect(d, x + 5, y + 3, 1, 1, s.get('eye', (30, 20, 20, 255)))
+    h = s['hair']
+    style = s.get('style', 'short')
+    if style == 'bald':
+        rect(d, x + 1, y, 5, 1, k)
+        rect(d, x - 1, y + 2, 2, 3, h)                          # 옆머리만
+    elif style == 'messy':
+        rect(d, x - 1, y - 1, 8, 3, h)
+        rect(d, x - 1, y + 2, 2, 4, h)
+        rect(d, x + 1, y - 2, 1, 1, h)
+        rect(d, x + 4, y - 2, 1, 1, h)
+    else:
+        rect(d, x, y - 1, 7, 2, h)
+        rect(d, x - 1, y, 2, 5, h)
+    if 'beard' in s:
+        rect(d, x + 2, y + 5, 5, 3, s['beard'])
+        rect(d, x + 3, y + 8, 3, 1, dark(s['beard'], 0.8))
+    else:
+        rect(d, x + 4, y + 6, 2, 1, dark(k, 0.6))
+    if 'cap' in s:                                              # 병사 철모
+        c = s['cap']
+        rect(d, x - 1, y - 1, 9, 3, c)
+        rect(d, x - 1, y - 1, 9, 1, light(c, 0.4))
+        rect(d, x - 2, y + 1, 11, 1, dark(c, 0.75))
+    if 'hat' in s:                                              # 견습 마법사 뾰족 모자
+        hat = s['hat']
+        rect(d, x - 2, y, 11, 2, hat)
+        rect(d, x - 2, y + 1, 11, 1, s['trim'])
+        tip = pose.get('hat_tip', 0)
+        poly(d, [(x, y), (x + 6, y), (x - 2 - tip, y - 7)], hat)
+
+
+def wpn_empty(d, s, hand, ang, pose):
+    pass
+
+
+def wpn_hammer(d, s, hand, ang, pose):
+    v = vec(ang, 8)
+    tip = (hand[0] + v[0], hand[1] + v[1])
+    line(d, hand, tip, C('6b4a2c'), 2)
+    side = vec(ang + 90, 1)
+    head = s.get('blade', C('8a8e98'))
+    for k in range(-2, 3):
+        rect(d, tip[0] + side[0] * k - 1, tip[1] + side[1] * k - 1, 3, 3, head)
+
+
+def wpn_lantern(d, s, hand, ang, pose):
+    hy = hand[1] + 2
+    line(d, hand, (hand[0], hy), C('5a4632'), 1)
+    rect(d, hand[0] - 2, hy, 5, 5, C('ffc860'))
+    rect(d, hand[0] - 2, hy, 5, 1, C('4a3a2a'))
+    rect(d, hand[0] - 1, hy + 1, 3, 3, C('fff0b0'))
+
+
+def wpn_book(d, s, hand, ang, pose):
+    rect(d, hand[0] - 1, hand[1] - 3, 5, 6, s.get('book', C('7a2a2a')))
+    rect(d, hand[0] + 3, hand[1] - 3, 1, 6, C('e8dcc0'))
+
+
+def wpn_spear_npc(d, s, hand, ang, pose):
+    line(d, (hand[0], hand[1] + 8), (hand[0], hand[1] - 18), C('6b4a2c'), 1)
+    poly(d, [(hand[0] - 1, hand[1] - 18), (hand[0] + 1, hand[1] - 18), (hand[0], hand[1] - 23)], C('c4ccd6'))
+
+
+def torso_apron(d, s, box, pose):
+    tx, sh_y, tw, hip_y, g, cx = box
+    rect(d, tx + 2, sh_y + 2, tw - 3, hip_y - sh_y + 3, s['apron'])
+    rect(d, tx + 2, sh_y + 2, tw - 3, 1, dark(s['apron'], 0.7))
+
+
+def torso_cross(d, s, box, pose):
+    tx, sh_y, tw, hip_y, g, cx = box
+    mx = tx + tw // 2
+    rect(d, mx, sh_y + 2, 1, 5, s['band'])
+    rect(d, mx - 1, sh_y + 3, 3, 1, s['band'])
+
+
+NPC_BASE = dict(ground=38, leg=10, torso=9, head=8, tw=8, arm=7)
+NPC_KID = dict(ground=38, leg=7, torso=7, head=8, tw=7, arm=5)
+
+NPCS = {
+    # 수녀 마르타: 은신처를 지키는 사람
+    'marta': dict(NPC_BASE, head_fn=head_nun, weapon_fn=wpn_lantern, robe=True, torso_fn=torso_cross,
+                  veil=C('24202c'), band=C('e8e4dc'), skin=C('e4c4ac'), body=C('2e2a38'), trim=C('8a8270'),
+                  belt=C('4a3a2a'), legs=C('2e2a38'), boots=C('1e1a22'), sleeve=C('2e2a38'), hand=C('e4c4ac')),
+    # 대장장이 고드윈
+    'godwin': dict(NPC_BASE, tw=10, head_fn=head_hair, weapon_fn=wpn_hammer, torso_fn=torso_apron, style='bald',
+                   skin=C('c89474'), hair=C('5a4a40'), beard=C('8a5a30'), body=C('7a5a44'), apron=C('5a3a24'),
+                   belt=C('3a2414'), legs=C('4a3a30'), boots=C('2a2018'), sleeve=C('c89474'), hand=C('b07c5c'),
+                   blade=C('8a8e98')),
+    # 소년 핀
+    'finn': dict(NPC_KID, head_fn=head_hair, weapon_fn=wpn_empty, style='messy',
+                 skin=C('f0d0b4'), hair=C('c8843a'), body=C('6a7a4a'), belt=C('4a3420'), legs=C('5a4a3a'),
+                 boots=C('3a2a1e'), sleeve=C('6a7a4a'), hand=C('f0d0b4')),
+    # 견습 마법사 니나
+    'nina': dict(NPC_BASE, head_fn=head_hair, weapon_fn=wpn_book, robe=True, style='short',
+                 skin=C('f4dcc8'), hair=C('3a2a5a'), hat=C('2a4a8a'), trim=C('d4c060'), eye=C('3060c0'),
+                 body=C('3a5a9a'), belt=C('d4c060'), legs=C('3a5a9a'), boots=C('1e2a44'), sleeve=C('3a5a9a'),
+                 hand=C('f4dcc8'), book=C('8a2a4a')),
+    # 탈옥한 사냥꾼 레오
+    'leo': dict(NPC_BASE, tw=7, head_fn=head_hair, weapon_fn=wpn_empty, style='messy',
+                skin=C('d0a080'), hair=C('2a2420'), beard=C('3a3028'), body=C('6a6250'), belt=C('3a2a1a'),
+                legs=C('4a4438'), boots=C('2a2018'), sleeve=C('6a6250'), hand=C('c09070'), cape=C('4a3a2a')),
+    # 병사 하로
+    'haro': dict(NPC_BASE, head_fn=head_hair, weapon_fn=wpn_spear_npc, style='short',
+                 skin=C('dcb494'), hair=C('5a4030'), cap=C('7a7e88'), body=C('6a6e78'), tabard=C('8a6a2a'),
+                 belt=C('3a2414'), legs=C('4a4e58'), boots=C('2a2420'), sleeve=C('6a6e78'), hand=C('c8a080')),
+}
+
+
+def make_npc(spec, path):
+    idle = [dict(bob=b, arm=25 + a, barm=-10, phase=i, cape=i % 2, hem=0)
+            for i, (b, a) in enumerate([(0, 0), (0, -3), (1, -5), (1, -3)])]
+    talk = [dict(arm=70, barm=-15, lean=1, phase=0, hem=0), dict(arm=95, barm=-20, lean=1, bob=-1, phase=1, hem=1),
+            dict(arm=60, barm=-10, lean=0, phase=2, hem=0), dict(arm=100, barm=-25, lean=1, phase=3, hem=-1)]
+    cower = [dict(crouch=5, lean=-2, arm=150, barm=140, legs=[(-3, 0), (3, 0)], weapon=False, hem=1, bob=0),
+             dict(crouch=6, lean=-2, arm=145, barm=135, legs=[(-3, 0), (3, 0)], weapon=False, hem=1, bob=1)]
+    rows = [[humanoid(spec, p) for p in r] for r in (idle, talk, cower)]
+    build_sheet(rows, 4).save(path)
+
+
+if __name__ == '__main__' and len(sys.argv) > 2 and sys.argv[2] == 'npc':
+    _out = sys.argv[1]
+    os.makedirs(_out, exist_ok=True)
+    for _k, _s in NPCS.items():
+        make_npc(_s, os.path.join(_out, 'npc_%s.png' % _k))
+    print('ok', ['npc_%s.png' % k for k in NPCS])
+    sys.exit(0)
 
 
 # ================================================================== 2차: 나머지 적과 보스
@@ -1199,6 +1523,11 @@ NEW_ENEMIES = ['shieldbearer', 'bat', 'specter', 'dread_knight']
 if __name__ == '__main__':
     out = sys.argv[1] if len(sys.argv) > 1 else 'assets/sprites'
     os.makedirs(out, exist_ok=True)
+    if len(sys.argv) > 2 and sys.argv[2] == 'grips':   # 플레이어 시트(기본 + 무기 종류별)만 다시 그린다
+        for k, s in CHARS.items():
+            make_player(s, os.path.join(out, 'player_%s.png' % k))
+        print('ok', make_player_grips(out))
+        sys.exit(0)
     if len(sys.argv) > 2 and sys.argv[2] == 'new':   # 새로 추가한 적만 다시 그린다
         for k in NEW_ENEMIES:
             make_enemy(ENEMIES[k], os.path.join(out, 'enemy_%s.png' % k))
@@ -1208,6 +1537,7 @@ if __name__ == '__main__':
         sys.exit(0)
     for k, s in CHARS.items():
         make_player(s, os.path.join(out, 'player_%s.png' % k))
+    make_player_grips(out)
     for k, s in ENEMIES.items():
         make_enemy(s, os.path.join(out, 'enemy_%s.png' % k))
     for k, s in BOSSES.items():

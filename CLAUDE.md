@@ -24,10 +24,12 @@
   - 점프 높이 약 120px(3.75칸): 발판끼리 세로 3칸, 가로 4칸 이내로 배치. 보스방에는 발판을 넣지 않음
   - 계단(`/` `\`)은 쐐기 충돌에 걸려 길을 막아서 2026-12-10에 모든 방에서 뺐음. 새 방에도 계단 대신 `=`/`-` 얇은 발판(아래에서 뛰어 올라감)을 쓸 것. 언덕 아래 숨은 상자는 `f` 가짜 벽 두 줄로 감쌈(room1·wall2)
 - `scripts/player.gd`: 캐릭터 4종, 아이템/장비/능력치, 원거리(RANGED), 콤보와 방향 전환
+  - 무기 종류별 공격 `WEAPON_STYLES`(reach/speed/dmg/knock/up/fx/armor/breaker/crit/proj_*): 캐릭터 공격 데이터는 start 무기 종류 기준, 다른 종류는 비율로 바꿈(`_styled_attack`, 마법 기술은 `"spell": true`면 리치 고정). 스프라이트 `player_<캐릭터>_<무기종류>.png`(make_sprites.py `GRIPS`/`CHAR_WEAPONS`, 없으면 `player_<캐릭터>.png`). 이펙트 cleave(대검)/staff_sweep(지팡이)/smash(둔기)/thrust 작게(단검)
 - `scripts/enemy.gd`: 몬스터 종류(KINDS). `jumper: true`인 것만 점프 추격 (도적/구울/죄수/가고일)
   - 맵 확장 몬스터: shieldbearer(ai shield, 정면 공격 1/6 피해, 4번 막으면 방패가 튕겨 나감, 느리게 돌아섬), bat(ai bat, 천장에 매달렸다 내리꽂음, 시트 예고 행 = 매달림), specter(ai specter, 벽 통과·`_fade`로 흐려지면 무적), dread_knight(ai dread, 정예용, 내려찍기 + 땅 타는 충격파 `Bolt.ground`, 돌진). `sprite_scale` 키로 그림 크기. 이펙트 shield_block/dread_slam/dread_flame (pixelfx)
 - `scripts/boss.gd`: 보스 AI와 8가지 스타일. 상단 튜닝 상수 HP_MULT 1.9, COOLDOWN_MULT 0.7, RECOVER_MULT, PHASE_TEMPO, CHAIN_CHANCE. 첫 보스(`EASY_BOSSES` knight)를 뺀 보스는 강화 배율 HARD_HP 1.3·HARD_DMG 1.25·HARD_TEMPO 1.1·HARD_COOLDOWN 0.85·HARD_RECOVER 0.8·HARD_CHAIN +0.1 (`hard` 변수). 연출: 등장 컷인 `INTRO_TIME`, 2페이즈 포효 `RAGE_TIME`(state "rage", `phase_changed` 신호), 2페이즈 공용 탄 고리 `nova`. 보스 체력 바는 main.gd `_make_boss_bar`(화면 아래), 컷인 `_play_boss_cutin`, 흔들림 `_shake_camera`
 - `scripts/main.gd`: 게임 흐름, HUD, 지도(M), 상태창(Tab), 워프 메뉴, 인벤토리 UI(InvMenu/InvCanvas 내부 클래스)
+  - HUD: 체력·MP 바 두 줄 + 경험치(기력 바 없음). 이름 아래 고딕 사각 액자 `SubFrame` 내부 클래스(서브웨폰 아이콘 `assets/items/sub_<id>.png`, 밑에 하트 개수와 `assets/items/heart.png`, 파일 없으면 도형). 2~4번은 작은 액자. `_res_label`은 골드·물약·상태 이상만
   - 지도: MapPainter(큰 지도와 미니맵 공통 그리기), MiniMap(HUD 오른쪽 위), `_build_room_info`(방별 상자/숨은 상자/벽/능력 게이트 키), `DJ_GATE_ROOMS`(이단 점프 게이트 방 목록, 새 게이트 방을 만들면 추가), `ABILITY_GATE_ROOMS`(벽 타기/슬라이드 게이트 방 목록)
 
 ## 시스템 요약
@@ -44,6 +46,7 @@
 - 원거리(K): 아르덴 활, 보르크 투척 도끼, 리젤 마탄, 이안 단검. 오브 반지(lightning/flame/frost_orb) 착용 시 교체
 - 능력 게이트: 보스 보상 dash(boss2)→double_jump(boss3)→air_dash→seal_break→key→glide. rest2의 아래 문은 그림자 장막(Z) 안(대시 필요), rest3의 아래 문은 5칸 기둥 위(이단 점프 필요). tut2/tut3(이단 점프), hall1/loop0a(대시)에 재방문 숨은 상자. 높이 게이트는 5칸(160px): 일반 점프 최대 약 144px, 이단 점프 약 206px 이상
 - 탐색 능력(오브): 벽 타기 `wall_climb`(clock2 U, 모두 이안처럼 벽에 붙고 벽 점프), 슬라이드 `slide`(lib2 V, 땅에서 S+회피, 몸 높이 24px로 낮아져 1칸 높이 통로 통과, 일어설 자리가 없으면 기어감 `_crouched`/`_can_stand`). 게이트: tut1·rest1 천장 굴뚝(벽 타기), hall2·cata1 바닥 아래 통로(슬라이드), 모두 숨은 상자. 먼지 이펙트 `dust_kick`(pixelfx impacts/dust-kick, 벽 차기는 90도 돌려 씀). 새 숨은 상자 T는 기존 T보다 지도 뒤쪽(행 우선 순서)에 둬야 세이브 키가 안 밀림
+- 기력(energy)은 없앴음: 돌진 찌르기·내려찍기는 MP를 씀(기술 "cost" x `SKILL_MP_RATE` 0.5), 근접 타격마다 MP `HIT_MP`(+콤보 보너스), 받아치기 `PARRY_MP`
 - 공중 올려베기 점프는 체공 한 번에 한 번, 절반 힘(AIR_HOP_MULT). 올려베기 연타로 높이를 올리지 못하게
 - 콤보 중 방향 전환: 타격 구간 이후 방향키 + 공격 입력 시 회전 (`_buffered_face`, `can_turn`)
 - 근접 공격 이펙트(pixelfx 시트): 플레이어 player.gd `_spawn_melee_fx`(slash/slash_gold/slash_ember/slash_up/thrust, 착지 smash), 적 enemy.gd `_melee_fx_id`/`_melee_hit_fx`(claw/slash_blood), 보스 boss.gd `_melee_fx`(slash_shadow/thrust_blood/smash_dark). 기준점은 공격하는 쪽 발밑, 오른쪽 보기
@@ -55,6 +58,13 @@
   - aqboss (3,3), aq4 왼쪽 끝 → 거대어 `leviathan`(style "fish"). 가운데 22x6칸 물(`w`), 양쪽 둑과 물 위 발판 3개. 거대어는 `collision_mask = 0`, `_fish_move`/`_fish_clamp`로 room.gd `water_rect` 안만 헤엄침. 기술 breach(플레이어 아래로 가라앉았다 솟구침, 공중에 있는 동안이 공격 기회), fishdash, spit(수면 위로 머리를 내밀고 물방울 탄), pillar(물기둥 pixelfx `fish_geyser`, 예고 끝에 솟도록 GEYSER_ERUPT로 중간부터 재생), 2페이즈 rain. 몸 크기 `size` 키(가로로 긴 몸)
   - barboss (3,7), bar4 왼쪽 끝 → 흑기사 단장 `commander`(style "knight", 3페이즈). 새 기술 cleave(내려찍기 + 양옆으로 땅을 타는 그림자 불길 `Projectile.flame`, 2페이즈부터 두 겹), 3페이즈 summon은 방 키 `minion`(방패병)
 - 물(room.gd `_build_water`/`_check_water`/`_draw_water`, TrapNode kind "water", 거품 pixelfx `water_bubbles`): 몸 가운데가 물 칸이면 player.gd `touch_water` → 걷기 WATER_SLOW 0.55, 중력 0.3배·가라앉는 속도 최대 140, 점프 대신 헤엄(WATER_STROKE 0.75, 0.28초 간격, 연타로 수면까지 올라가 뛰어나옴). 높은 곳에서 떨어지면 물보라 `fish_splash`
+- 8구역 확장 왕좌 앞 회랑(2026-12-13): rest7 문 1 → throne1 (7,12) → royal1 맹세의 회랑 (8,12) → royal2 근위대의 결투장 (9,12) → royal3 그림자 예배당 (10,12) 문 1 → royal4 왕의 회랑 (10,13) → rest8 마지막 안식처 (9,13, 허브: 세이브·워프·상인) → boss8 왕좌의 방 (8,13, 오른쪽에서 들어옴, 오른쪽 끝 `g`). 정예: royal1·royal2·royal4 흑기사, royal3 마법 기사. 보상: royal1 이안 Y 금고 Eclipse Fang, royal2 상자 Eclipse Aegis, royal3 리젤 R 금고 Starlight Earring + 가짜 벽 hp_up, royal4 보르크 b 금고 Starfall Staff + 상자 mp_up
+- 결투장(방 키 `"arena": true`, room.gd `_update_arena`/`_arena_seal`): 파티가 가장자리에서 `ARENA_MARGIN` 6칸 안쪽으로 들어오면 양쪽 `g`/`G` 문이 닫히고 곡이 boss로, 그 방 적이 모두 쓰러지면 열림(`_arena_won`, 게임을 끌 때까지 기억). 닫힐 때 pixelfx `arena_seal`(arcane/magic-circle-cast 그림자 색, 36번 프레임부터), 열릴 때 `wall_crumble`. 안내는 main `_show_message`를 has_method로 부름. 워프 메뉴는 휴식처 이름이 "Save & Warp Room"이 아니면 이름을 덧붙임
+
+## 왕의 일기장 (수집)
+- main.gd `DIARY_PAGES` 12장(room, cell [칸x, 칸y], title, text 영어), 지도 문자 없이 방+칸으로 배치(`_spawn_diary_pages`, Pickup kind "diary"). 세이브 키 "diary", 변수 `_diary`
+- B 키 `DiaryView`(목록+읽기), 주우면 바로 열림. 12장 다 모으면 엔딩 뒤 `DIARY_ENDING`. 이펙트 diary_page/diary_collect (pixelfx)
+- 이야기 줄기: 회색 역병, 딸 마렌, 지하 우물의 목소리, 왕의 "영원"을 바친 계약, 그림자를 다섯 조각으로 찢음(그림자 조각과 이어짐). 새 장을 넣을 때 이 흐름에 맞출 것
 
 ## 하트·골드·장식
 - 서브웨폰 4종 `player.gd SUBWEAPONS`: dagger(1하트), axe(1, 포물선·관통·벽 통과), holy_water(2, 깨지면 푸른 불길 HolyFire), cross(3, 부메랑). 캐릭터마다 하나(`PlayerScript.SUBS`), 하트는 파티 공용(`PlayerScript.HEARTS`, 최대 99, 시작 5)
@@ -62,6 +72,8 @@
 - 부술 수 있는 장식(torch/candle/barrel/crate): room.gd `_place_props`가 지도 수정 없이 방 이름 시드로 자동 배치(보스방 제외), `Prop` 내부 클래스, 그룹 "props", 어떤 공격으로도 부서짐, `prop_broken` 신호 → main `_on_prop_broken`이 드롭. 방에 다시 들어오면 되살아남
 - 서브웨폰 고정 위치 `room.gd SUB_ROOMS` (tut2 단검, hall1 도끼, cata1 성수, clock1 십자가): 첫 장식이 금빛 횃불, 한 번 주우면 "방:sub" 키로 기억. 그 밖에 장식에서 4% 확률
 - 드롭: main `_spawn_drop`(튀어 올라 바닥에 내려앉음, 12초 뒤 사라짐), 적 처치/장식/상자/보스. 이펙트 시트(pixelfx): torch, candle, heart(크리스탈 하트 `pickups/crystal-heart`, pixelfx 저장소에 없는 새 효과), coin, obj_break, holy_flame
+- 서브웨폰 줍기: 닿아도 자동으로 바뀌지 않음. 바닥 서브웨폰(Pickup 그룹 "sub_pickups", 사라지지 않음)에 닿으면 금색 화살표와 안내문, 상호작용 키(E/Enter/RB)로 바꿔 듦(main.gd `_sub_pickup_near`/`_take_sub`). 들던 것은 그 자리에 드롭으로 떨어져 다시 바꿀 수 있음(방을 나가면 사라짐)
+- 드롭: main `_spawn_drop`(튀어 올라 바닥에 내려앉음, 12초 뒤 사라짐), 적 처치/장식/상자/보스. 이펙트 시트(pixelfx): torch, candle, heart, coin, obj_break, holy_flame
 
 ## 소모품·최대치 증가
 - 소모품 `player.gd CONSUMABLES`(potion/hi_potion/ether/antidote/elixir), 파티 공용 주머니 `PlayerScript.POUCH`(종류별 최대 9, 영약 3, 시작 회복 물약 2), 고른 것 `pouch_sel`(플레이어별). `use_selected_item`/`apply_consumable`, 안내는 `notice` 신호 → main `_show_message`
@@ -70,6 +82,12 @@
 - 얻는 곳: 상점 맨 위("use:" 번호, 주머니로 들어감), 적 처치 5%(`POTION_DROP_CHANCE`), 장식 3%, `_roll_potion`. 주머니가 가득이면 그 자리에서 마시거나 골드로
 - 생명/마나의 결정 `MAX_UP`(hp_up +20, mp_up +10, 파티 공용 `MAX_UPS`, `stats_for`에 더함). 지도 `secrets`/`chests` 목록에 "hp_up"/"mp_up"을 적으면 상자 대신 떠 있는 결정(room.gd `_chest_kind`, Pickup kind "maxup"). 지금: hp_up tut1·tut2·hall2·wall2, mp_up rest1·cata1·loop0a
 - 세이브 키 "pouch", "max_ups". 이펙트(pixelfx): item_* 물약 5색(pickups/potion), vessel_hp/mp(pickups/gem-spin), use_hp/mp/cure(holy/heal), revive(holy/resurrection)
+## 저주 구역 이벤트 (main.gd "저주 구역" 구역)
+- 플레이 시간 `CURSE_FIRST` 300초 뒤 첫 저주, 걷힌 뒤 `CURSE_EVERY` 420초마다. 들어가 본 구역 중 적이 사는 구역 하나(`_curse_candidates`)에 `CURSE_TIME` 240초. 휴식처·보스방 제외, 같은 구역 연달아 X
+- 적: enemy.gd `cursed`/`make_cursed()`(CURSE_HP 1.6, CURSE_DMG 1.35 몸통·탄 `_shot_mult`, CURSE_SPEED 1.12, CURSE_XP 1.5), 발밑 pixelfx `curse_aura`. main `_spawn_enemy`가 `_is_curse_room()`으로 정하고, 저주가 막 내리면 `_curse_on_enter`가 방 안 적에 make_cursed
+- 보상 `_on_curse_kill`(killed 신호에 적·종류·정예 bind): 골드 추가, 장비 +15%, 하트, 고유 전리품·대장간 재료(`_on_enemy_mat_drop`이 있으면) 한 번 더. `CURSE_PURGE` 12마리 → `_curse_purify` 큰 보상(`_drop_boss_mats`가 있으면 재료 묶음) + 저주 해제
+- 표시: `_curse_label`(화면 위 가운데, 45초 전 예고), 방 들어갈 때 `curse_fall`(방마다 한 번), 정화 `curse_purify`, 지도 `_map_state` "curse_zone"/"curse_text" → MapPainter 보랏빛 방. 세이브 키 "curse"
+
 ## 함정 (room.gd `_build_traps` 구역, `TrapNode`/`TrapPlatform` 내부 클래스)
 - `^` 가시: 바닥 위 칸. 닿으면 SPIKE_DMG+구역xSPIKE_DMG_ZONE 피해(방어력 무시, `_hazard_hit`)와 위로 튕김. 회피·무적 중엔 안 맞음
 - `K` 떨어지는 천장: 천장 바로 아래, 가로로 이어진 K가 한 덩어리. 아래에 오면 흔들림(CRUSH_SHAKE) → 낙하 → 바닥 쿵(pixelfx `crusher_dust`, 화면 흔들림) → 다시 올라감. 비고체, 떨어지는 동안만 피해
@@ -77,23 +95,56 @@
 - `~` 독 늪: 바닥 줄(`#`)을 한 칸 파서 넣음. 발이 잠기면 player.gd `touch_swamp` → 느려짐(SWAMP_SLOW 0.5, 점프 0.8), 0.5초마다 2 피해(`hazard_dot`, 경직 없음). 거품 pixelfx `swamp_bubble`. 상태 이상(독)이 생기면 그쪽으로 바꿀 자리
 - 배치: tut3·loop1a·pris1·pris2·wall1·throne1 가시, clock1·wall1·throne1 떨어지는 천장, clock2 가로 발판(가시 구덩이 위), clock1 세로 발판(오른쪽 끝, 위 난간으로), cata2·loop5a·loop5b 독 늪
 
+## 생존자·은신처·의뢰 (main.gd 끝 "생존자 · 은신처" 구역)
+- 은신처 방 `haven`(rooms_data 맨 끝, `"kind": "hub"` + `"haven": true` = 상인 노점 없음), rest0 문 1 ↔ haven 문 1
+- `NPCS`(이름, 처음 만나는 방/칸, 은신처 칸, shop 종류, quest), `QUESTS`(type rescue/kill/fetch/boss, reward gold/item/use/maxup/hearts), `BOSS_TAUNTS`(보스 깨어날 때 대사, `_seen`의 "taunt:<id>"로 한 번)
+- 구출 `_talk_npc`(웅크린 NPC → 구출), 은신처 메뉴 `NpcMenu` 내부 클래스, 그림 `Npc` 내부 클래스(시트 4열x3행: 서기/말하기/웅크림), 거래는 `_open_shop(p, _npc_stock(id))`
+- fetch 의뢰 물건은 Pickup kind "quest"(키 "quest:<item>", `_collected`). 처치 의뢰는 `_on_enemy_killed` → `_quest_on_kill`(구역 zone, 0이면 어디서나)
+- 세이브 키 "npc": {rescued, quests, quest_prog}
+## 업적·2회차 (main.gd "업적 / 2회차" 구역, `AchView` 내부 클래스)
+- 업적: `ACH_LIST` + 보스별 `BOSS_<보스 번호>`(`_ach_defs`가 BossScript.BOSSES에서 자동 생성, 새 보스도 자동). 세이브와 따로 `user://achievements.cfg`(새 게임·F9로 안 지워짐). 번호는 그대로 스팀 업적 API 이름: `_steam_unlock`이 Engine 싱글톤 "Steam"(GodotSteam)이 있으면 setAchievement/storeStats, 시작할 때 이미 푼 것도 다시 맞춤. 스팀웍스에 같은 이름으로 업적을 등록하면 됨
+- 풀기: 상태 업적은 `_ach_check()`(보스 처치, 줍기, 합류, 능력, 레벨업, 불러오기 뒤), 사건 업적은 `_ach_unlock(번호)`. 협동 금고 키 `VAULT_KEYS`(bar1:T0, throne1:T1, lib1:T1 — 금고 위치를 바꾸면 고칠 것). 수집률은 `_ach_collection_percent`(방·상자·조각·오브·숨은 상자·보스)
+- 알림: 화면 위 가운데 pixelfx `ach_unlock`(ui/achievement 핏빛 리본) + 한글 이름, 차례로. 목록: 타이틀 "업적", 게임 중 H 키, 상태창에 개수
+- 2회차: 왕 처치 → `_ach_on_ending`이 `user://ngplus.json`에 1번 플레이어 레벨·경험치·캐릭터, 장비(GEAR), 가방, 골드, 하트, 서브웨폰, 물약, 생명/마나의 결정, 동료 저장 → 타이틀 "N회차 시작"(`_pending_ng` → `_start_game`의 `_apply_ngplus_carry`). 지도·상자·능력·조각·보스는 처음부터. 세이브 키 "ng"(회차-1)
+- 2회차 세기: 적·보스 구역 +`NG_ZONE_SHIFT`(4)x회차(체력·공격·경험치 모두 구역 공식), 보스 체력 x(1+`NG_BOSS_HP` 0.5x회차), 장비 드롭 구역 +2x회차(최대 8, `_loot_zone`), 골드 x(1+0.5x회차). `NG_MAX` 5회차까지
+- 2회차 보스 특수 패턴: boss.gd `NG_SKILLS`(보스 → 기술), `boss.ng`(main `_spawn_boss`가 `_ng_level()`), 1페이즈부터 skill_list에 추가. 코드는 boss.gd "2회차 특수 패턴" 구역 `_ng_prepare`(예고: pixelfx `ng_omen` 저주 문양)/`_ng_start`/`_ng_active`. 기사 ng_blades(검기 낮게-높게-낮게), 도적 대장 ng_shadowstep(등 뒤 순간이동 베기 3연속), 묘지기 ng_gravefield(방 전체 망자의 손 2줄 엇갈려, pixelfx `ng_hands`), 시계탑 ng_timestop(모두 빙결 1.6초 + 톱니 양옆 2번, pixelfx `ng_timestop`), 사서 ng_tomestorm(두 갈래 나선 탄 48발), 간수장 ng_chainprison(모두 끌어당김 + 충격파 2번), 비룡 ng_meteor(불덩이 14개, 화상), 왕 ng_eclipse(방 가운데 순간이동, 탄 고리 3겹 + 유도탄), 거대어 ng_maelstrom(위쪽 반원 물방울 2번), 흑기사 단장 ng_legion(내려찍기 + 불길 3겹 + 양쪽 높은 검기, 2페이즈부터 방패병). 새 보스는 NG_SKILLS에 넣어야 특수 패턴이 생김
+
+## 대장간 (대장장이 고드윈: 강화 · 제작, 2026-12-13)
+- 규칙은 player.gd "대장간" 구역, 창은 main.gd 끝 `ForgeMenu` 내부 클래스. 은신처에서 고드윈(NPCS `"forge": true`)에게 E → "대장간 (강화 · 제작)"
+- 재료 7종 `MATERIALS`/`MAT_ORDER`: 쇳조각(1~2구역)·뼛조각(3, 박쥐)·톱니 태엽(4)·마력 가루(5, 원령)·강철(6·병영)·용비늘(7)·그림자 정수(8). 파티 공용 `PlayerScript.MATS`(최대 99, 세이브 키 "mats", `reset_pouch`가 비움). 몬스터 → 재료 `MAT_FROM`(새 몬스터를 KINDS에 넣으면 여기도), 일반 25%(+행운x0.002) 1개, 정예 2개, 보스 그 구역 재료(`ZONE_MAT`) 4개. 바닥 드롭 Pickup kind "mat"(value = 개수), 아이콘 `assets/items/mat_<번호>.png`(make_items.py `MATERIAL_ITEMS`). Tab 상태창에 재료 한 줄
+- 강화 +1~+5(`PLUS_MAX`): 단계마다 모든 능력치 +10%(주 능력치 atk/mag/def 또는 가장 큰 값은 최소 +1). 재료 `PLUS_MATS`(+1 쇳조각 … +5 용비늘·그림자 정수), 골드 `ForgeMenu.enhance_gold` = 원래 장비 값 x 0.25/0.4/0.6/0.85/1.2. 실패 없음
+- 강화품 번호는 `원래번호+N`(예 `iron_sword+3`). **ITEMS는 `static var`** 로 바뀌었고 강화품은 `PlayerScript.ensure_item(id)`가 그때 넣는다(세이브 불러올 때 장비·가방도 이걸로 확인). `base_id`/`plus_of`/`plus_id`. 강화품은 drop 0, shop_zone·monster 키 없음. 아이콘은 room.gd `item_icon`이 `+` 앞 번호로 찾음. ITEMS를 훑는 새 코드(수집률 등)는 `"plus"` 키가 있는 항목을 빼고 셀 것
+- 제작 `RECIPES`(바탕 장비 1개 + 재료 → 새 장비, 43줄) + 방어구 단계 올리기 자동 60줄(`ARMOR_STEP_MATS`, 1→2→3→4단계). 골드 `ForgeMenu.craft_gold` = 새 장비 값 x 0.4. 바탕은 가방 → 파티 장착 순으로 강화가 가장 높은 것, 강화 수치는 새 장비로 이어짐. 장착 중 한손 → 양손 무기가 되는데 방패를 들고 있으면 가방으로. 몬스터 고유 장비로 7·8구역 장비 만들기(흑기사 대검 → 타이탄 클리버 등)
+- 이펙트 `anvil_strike`(pixelfx 새 효과 impacts/anvil-strike, 원본 `tools/pixelfx/impacts/anvil-strike.js`), 창 안에서 재생(게임이 멈춰도 CanvasLayer가 ALWAYS)
+
 ## 조작
+- H 업적 목록 (게임 중)
 - P1: A/D 이동, Space 점프, J 공격, K 원거리(MP), L 서브웨폰(하트), R 물약 마시기, F 물약 고르기, Shift 회피, E 상호작용, Q 전환, W/S, I 인벤토리
 - P2: 방향키, Ctrl, `.`, `,`, `;` 서브웨폰, `'` 물약, `\` 물약 고르기, `/`, Enter, `]`, `[` 인벤토리
 - 패드: A 점프, X 공격, Y 특수, RT 서브웨폰, LT 물약, L3 물약 고르기, B 회피, RB 상호작용, LB 전환, R3 인벤토리, Start 지도
-- M 지도, Tab 상태창, F9 두 번 새 게임(세이브 삭제). 인벤토리: Q/E 캐릭터, Enter/J/A 착용, X/Del 버리기(두 번), T/Y 정렬
+- Esc(패드 1번 Back) 일시정지 메뉴(계속하기/설정/타이틀로/게임 종료). M 지도, Tab 상태창, F9 두 번 새 게임(세이브 삭제). 인벤토리: Q/E 캐릭터, Enter/J/A 착용, X/Del 버리기(두 번), T/Y 정렬
+
+## 도전 요소 (보스 재도전·타임어택·수집률)
+- 보스 재도전: 워프 석상 메뉴 맨 아래 "★ 보스 재도전"(id "@rematch", 보스를 하나라도 잡으면 보임) → `_rematch_menu`(WarpMenu 재사용, `set_title`). 한 보스 또는 "보스 연속 도전"(쓰러뜨린 보스 전부, 사이에 회복 없음). main.gd `_rematch` 사전, `_load_room`의 `cleared_now`(재도전 방이면 보스가 다시 나옴), `_rematch_defeated`(경험치 REMATCH_XP 0.5 + 골드, 아이템·능력·엔딩 없음, 출발한 방으로 돌아온 뒤 자동 저장). 전멸하면 `_party_wipe`가 재도전을 끝냄(잃는 것 없음). 다른 방에서 열려면 `_open_rematch_menu()`
+- 타임어택: `_boss_clock`(보스가 깨어날 때부터, INTRO_TIME 뺌, 멈춘 동안 안 셈) → `_record_boss_time`, 보스별 최고 기록 `_boss_times`, 연속 도전 최고 `_rush_best`. 세이브 키 "boss_times", "rush_best". 표시는 처치 메시지, 재도전 메뉴, 상태창(Tab)
+- 보스 러시·기록 랭킹(PR 37 위): 재도전 메뉴의 "보스 러시"(@rush)는 쓰러뜨린 보스 전부와 차례로(사이에 회복 없음). 진행 중 화면 위 가운데 시계 `_rush_label`(`_rush_clock_text`: "보스 러시 3 / 9  합계", 재도전은 이번 싸움 시간). 구간 기록 `_rematch["splits"]`. 랭킹은 세이브와 따로 `user://records.json`(`RECORDS_PATH`, `_records`: "rush" 10위까지 `RANK_RUSH`, "boss:<번호>" 5위까지 `RANK_BOSS`, 항목 t/n/party/lv/date/splits). 새 게임을 해도 남음. `_rank_add`(보스 러시는 보스 수 많은 쪽 → 빠른 쪽), 모든 보스 처치(첫 싸움 포함)가 보스별 랭킹에 들어감(`_record_boss_time`). 화면 `RecordBoard`(main.gd 내부 클래스, ←→ 쪽 넘기기): 재도전 메뉴 "◆ 기록 랭킹 보기"(@records)와 보스 러시 결과 화면(이번 구간 기록, 들어간 순위 줄 깜빡임). 이펙트 pixelfx `rush_clear`(ui/quest-complete "RUSH CLEAR"), `record_best`(ui/crit-number 금빛 "NEW BEST!", 1위 갱신 때, `_screen_fx`)
+- 수집률: `MapPainter.progress`가 방/상자·조각/숨은 상자/보스를 같은 무게로 세어 "percent". 지도(M) 오른쪽 위, 상태창, 엔딩 크레딧에 표시
 
 ## 미완료 / 다음 후보
 - 하트/서브웨폰/부술 수 있는 장식: 구현됨 (아래 "하트·골드·장식" 참고). 원거리 K는 MP, 서브웨폰은 하트
 - 상점: 휴식처 두 석상 사이 상인(main.gd `_place_merchant`, `ShopMenu`, `Merchant`). 판매 목록 `_shop_stock`(소모품 → 이 구역 한정 상품 → 공통 장비. 공통은 구역별 점수 상한, 한정 상품은 ITEMS의 `"shop_zone": 구역`(drop 0, 구역마다 3개, 목록에 ★, `ShopMenu.is_local`)), 값 `ShopMenu.price_of`, 되팔기 1/4. 골드 `gold`/`add_gold`
 - 파일 세이브: `user://savegame.json` (main.gd `_write_save_file`/`_read_save_file`), 세이브 지점에서 저장, F9 두 번 = 새 게임(타이틀 건너뜀). 플레이 시간 `play_time`도 저장
+- 설정 메뉴: main.gd `OptionsMenu`(타이틀 "설정"과 게임 중 Esc 공용). 배경 음악·효과음 0~10, 전체 화면, 창 크기 `WINDOW_SIZES`, 1P·2P 키 바꾸기(같은 플레이어 안에서 겹치면 서로 바꿈, 메뉴 키 `RESERVED` 금지). 바꾼 키는 player.gd `KEY_BINDS`/`key_for`/`set_key`(InputMap 키보드 입력만 교체, 패드 고정), settings.cfg [keys] p1_jump=물리 키코드
 - 타이틀 화면: main.gd `TitleScreen`(이어하기/새 게임/설정/종료, 밤하늘·횃불 pixelfx 시트 `title_sky`/`title_torch`). 설정은 `user://settings.cfg`(음악·효과음 0~10, 전체 화면), room.gd `bgm_user_db`/`sfx_user_db`로 적용
 - 엔딩: 왕 처치 → 엔딩 대화 → `EndScreen` 크레딧(main.gd `CREDITS` 상수, 보스 목록, 기록) → THE END + 불꽃놀이(`end_firework`) → 타이틀로
 - 벽·배경 도트: `tools/make_tiles.py`(PIL)로 `assets/tiles/zone<N>.png`(32px 칸 8열x2행: 벽 무늬 8 + 윗/아랫/왼/오른 테두리), `assets/bg/zone<N>_far.png`(하늘·달, 스크롤 0.1), `zone<N>_mid.png`(성 안쪽 벽, 창 투명, 스크롤 0.5) 생성. room.gd `draw_wall_tile`(진짜 벽·가짜 벽 덮개·부서지는 벽 공용, 새 벽 문자도 이걸로), `BgLayer` 내부 클래스(패럴랙스), 배경 촛대 불꽃 `BG_FLAMES`(make_tiles.py 출력과 맞출 것)·pixelfx `bg_wisp`/`bg_arcane`/`bg_brazier`/`candle`. 9구역 이상은 1~8구역 그림 재사용, 파일 없으면 옛 색 도형
 - 도트 스프라이트: `tools/make_sprites.py`(PIL)로 `assets/sprites/player_<id>.png`(6열x7행), `enemy_<variant>.png`(4열x4행, 48x48), `boss_<id>.png`(4열x4행 서기/걷기/예고/공격, 96x96, 2배x보스 scale) 생성. 오른쪽 보기+flip_h. player.gd/enemy.gd/boss.gd `_update_sprite`, 시트 없으면 옛 `_draw` 도형. 플레이어 4, 적 21, 보스 8 모두 있음
 - 아이템 아이콘 도트: `tools/make_items.py`(PIL, make_sprites.py 붓 재사용)로 `assets/items/<ITEMS 번호>.png`, `use_<소모품>.png`, `sub_<서브웨폰>.png`, HUD 하트 `heart.png`(20x20, 123장) 생성. room.gd `item_icon(id)`/`draw_item_icon(ci, id, 가운데, 정수 배, 색)`(없으면 false → 옛 도형). 인벤토리 2~3배, 상점 1배(설명 3배), 바닥 드롭·서브웨폰 2배. 새 아이템을 ITEMS에 넣으면 make_items.py에도 그림을 추가할 것
+- 휴식처 석상 도트: `tools/make_statues.py`(PIL)로 `assets/sprites/statue_save.png`(여신상 96x136), `statue_pillar.png`(기둥 32x48, 가운데 16줄 되풀이), `statue_warp.png`(아치 문 64x92), `statue_griffin.png`(40x56). room.gd `_draw_statue`/`_draw_statue_pillar`(2배), 빛은 `_place_hub_fx`의 pixelfx `save_orb`(arcane-orb 푸른 색)·`warp_portal`(arcane/portal). 그림이 없으면 옛 도형
+- 휴식처 석상 도트: `tools/make_statues.py`(PIL)로 `assets/sprites/statue_save.png`(여신상 96x136), `statue_pillar.png`(기둥 32x48, 가운데 16줄 되풀이), `statue_warp.png`(아치 문 64x92), `statue_griffin.png`(40x56). room.gd `_draw_statue`/`_draw_statue_pillar`(2배), 빛은 `_place_hub_fx`의 pixelfx `save_orb`(arcane-orb 푸른 색)·`warp_portal`(arcane/portal). 그림이 없으면 옛 도형
+- 아이템 아이콘 도트: `tools/make_items.py`(PIL, make_sprites.py 붓 재사용)로 `assets/items/<ITEMS 번호>.png`, `use_<소모품>.png`, `sub_<서브웨폰>.png`, HUD 하트 `heart.png`(20x20, 123장) 생성. room.gd `item_icon(id)`/`draw_item_icon(ci, id, 가운데, 정수 배, 색)`(없으면 false → 옛 도형). 인벤토리 2~3배, 상점 1배(설명 3배), 바닥 드롭·서브웨폰 2배. 새 아이템을 ITEMS에 넣으면 make_items.py에도 그림을 추가할 것
 - 온라인 코옵 미구현
 - 효과음: `assets/sfx/*.wav` 24종(합성, `tools/make_sfx.py`), 재생은 `RoomFx.sfx("이름", 음높이, dB)` (room.gd 맨 아래, 전체 볼륨 `SFX_VOLUME_DB`)
-- 배경 음악(zone1·zone2·zone3·zone7·zone8·boss·ruins2·fortress는 악마성·이스 풍 록/오케스트라로 새로 작곡, `Tune` 클래스에 음 이름으로 멜로디 작성, 배치는 make_bgm.py `TRACKS`, 방 데이터 "bgm" 키로 방별 곡 지정 가능): `assets/bgm/*.ogg` 11곡(zone1~8, hub, boss, boss_final, 합성, `tools/make_bgm.py`, numpy+scipy+ffmpeg), 재생은 `RoomScript.bgm("이름")` 크로스페이드(room.gd 맨 아래, `BGM_VOLUME_DB`). main.gd `_load_room` 끝에서 방에 맞는 곡, 보스전 시작/처치 때 전환
+- 배경 음악(zone1·zone2·zone3·zone7·zone8·boss·ruins2·fortress는 악마성·이스 풍 록/오케스트라로 새로 작곡, `Tune` 클래스에 음 이름으로 멜로디 작성, 배치는 make_bgm.py `TRACKS`, 방 데이터 "bgm" 키로 방별 곡 지정 가능): `assets/bgm/*.ogg` 11곡(zone1~8, hub, boss, boss_final, 합성, `tools/make_bgm.py`, numpy+scipy+ffmpeg), 재생은 `RoomScript.bgm("이름")` 크로스페이드(room.gd 맨 아래, `BGM_VOLUME_DB`). main.gd `_load_room` 끝에서 방에 맞는 곡, 보스전 시작/처치 때 전환. 보스 곡은 `boss_<boss_id>.ogg`(make_bgm.py `BOSS_TRACKS`, `boss_tune` 뼈대), 없으면 `boss.ogg`
 - 사용자 플레이 후 밸런스 조정 (보스 난이도, 드롭률 등)
 - 오류 보고 시 줄 번호와 함께 받아 수정
