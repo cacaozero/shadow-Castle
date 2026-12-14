@@ -1404,6 +1404,26 @@ func _curse_clock(sec: float) -> String:
 	return "%d:%02d" % [int(s / 60.0), s % 60]
 
 
+# 세이브에서 저주 상태를 읽는다 (옛 세이브에는 없다: 처음 상태 그대로)
+func _curse_load(cd) -> void:
+	_curse_zone = 0
+	_curse_left = 0.0
+	_curse_next = CURSE_FIRST
+	_curse_kills = 0
+	_curse_last = 0
+	_curse_room_seen = ""
+	if not (cd is Dictionary):
+		return
+	var z: int = int(cd.get("zone", 0))
+	var left: float = float(cd.get("left", 0.0))
+	if z >= 1 and z <= ZONE_NAMES.size() and left > 0.0:
+		_curse_zone = z
+		_curse_left = minf(left, CURSE_TIME)
+		_curse_kills = clampi(int(cd.get("kills", 0)), 0, CURSE_PURGE)
+	_curse_next = clampf(float(cd.get("next", CURSE_FIRST)), 0.0, maxf(CURSE_FIRST, CURSE_EVERY))
+	_curse_last = int(cd.get("last", 0))
+
+
 # 지금 방이 저주 구역인가 (휴식처와 보스방은 아니다)
 func _is_curse_room() -> bool:
 	if _curse_zone <= 0 or room == null:
