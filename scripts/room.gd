@@ -125,6 +125,15 @@ const SECRET_WALLS := {"b": "borg", "x": "any", "O": "arden", "R": "lisel", "Y":
 const SECRET_SENSE := 136.0    # 여는 캐릭터가 이만큼(px) 가까이 오면 표시가 보인다
 var _shard_count: int = 0
 
+# ---------------------------------------------------------------- 결투장 (방 데이터 "arena": true, 8구역 근위대의 결투장)
+# 파티가 방 안쪽(가장자리에서 ARENA_MARGIN 칸)으로 들어오면 양쪽 문(g, G)이 쇠창살로 닫히고,
+# 이 방의 적을 모두 쓰러뜨리면 다시 열린다. 한 번 이기면 게임을 끌 때까지 열린 채로 둔다 (적은 방에 다시 오면 되살아난다)
+const ARENA_MARGIN := 6
+static var _arena_won: Dictionary = {}
+var arena: bool = false
+var _arena_state: int = 0     # 0 기다림, 1 싸우는 중, 2 끝남
+var _arena_bgm: String = ""   # 싸움이 끝나면 돌아갈 방 곡
+
 # ---------------------------------------------------------------- 부술 수 있는 장식 (횃불·촛대·통·나무 상자)
 # 지도를 고치지 않고 방마다 자동으로 놓는다 (방 이름으로 정한 난수라서 매번 같은 자리).
 # 부수면 하트/골드가 떨어지고, 방에 다시 들어오면 되살아난다.
@@ -151,6 +160,9 @@ func setup(id: String, data: Dictionary, cleared: bool = false) -> void:
 	enemy_variant = data.get("enemy", "grunt")
 	_chest_items = data.get("chests", [])
 	_secret_items = data.get("secrets", [])
+	arena = bool(data.get("arena", false))
+	_arena_state = 2 if _arena_won.has(id) else 0
+	_arena_bgm = bgm_for_room(data)
 	var zinfo: Dictionary = ZONE_ENEMIES.get(zone, ZONE_ENEMIES[1])
 	var zpool: Array = zinfo["pool"]
 	enemy_variant = String(zpool[1]) if zpool.size() > 1 else String(zpool[0])   # 보스가 부르는 졸개
@@ -381,7 +393,7 @@ func _build_gates() -> void:
 		for t in gate_tiles[side]:
 			_gate_shapes[side].append(_make_gate_shape(t))
 	# 오른쪽 문은 보스를 쓰러뜨리기 전까지 닫혀 있다
-	var right_closed: bool = gate_tiles["right"].size() > 0 and not _boss_cleared
+	var right_closed: bool = gate_tiles["right"].size() > 0 and not _boss_cleared and not arena   # 결투장 문은 싸움이 시작될 때 닫힌다
 	set_gate("right", right_closed)
 	set_gate("left", false)
 	for ab in ["seal_break", "key"]:
@@ -423,6 +435,63 @@ func _build_veils() -> void:
 		shape.shape = box
 		body.add_child(shape)
 		add_child(body)
+
+
+# 결투장: 파티가 안쪽으로 들어오면 문을 닫고, 적이 모두 쓰러지면 연다
+func _update_arena() -> void:
+	if _arena_state == 0:
+		if _arena_foes() == 0:
+			return   # 적이 아직 생기기 전이면 기다린다
+		var lo: float = float(ARENA_MARGIN * TILE)
+		var hi: float = width_px - float(ARENA_MARGIN * TILE)
+		for p in get_tree().get_nodes_in_group("players"):
+			var lp: Vector2 = to_local((p as Node2D).global_position)
+			if lp.x > lo and lp.x < hi:
+				_arena_seal(true)
+				return
+	elif _arena_state == 1:
+		if _arena_foes() == 0:
+			_arena_seal(false)
+
+
+# 이 방에 남은 적 수 (쓰러져 사라지는 중인 적은 뺀다)
+func _arena_foes() -> int:
+	var n := 0
+	for e in get_tree().get_nodes_in_group("enemies"):
+		if e.get_parent() == self and not e.is_queued_for_deletion():
+			n += 1
+	return n
+
+
+func _arena_seal(closed: bool) -> void:
+	_arena_state = 1 if closed else 2
+	if not closed:
+		_arena_won[room_id] = true
+	for side in ["left", "right"]:
+		set_gate(side, closed)
+		var tiles: Array = gate_tiles[side]
+		if tiles.is_empty():
+			continue
+		var bottom: Vector2i = tiles[0]
+		for t in tiles:
+			if t.y > bottom.y:
+				bottom = t
+		var foot := Vector2(bottom.x * TILE + TILE / 2.0, (bottom.y + 1) * TILE)
+		if closed:
+			fx_spawn_at(self, "arena_seal", to_global(foot), false, 0.6)   # 문 앞에 그림자 마법진과 빛기둥 (pixelfx)
+		else:
+			fx_spawn_at(self, "wall_crumble", to_global(foot), false, 0.5)   # 쇠창살이 돌가루로 부서진다 (pixelfx)
+	var game = get_parent()
+	if closed:
+		sfx("boss_roar", 0.8)
+		bgm("boss", 0.6)
+		if game != null and game.has_method("_show_message"):
+			game._show_message("왕실 근위대가 길을 막는다! 모두 쓰러뜨려라!")
+	else:
+		sfx("wall_break")
+		bgm(_arena_bgm, 2.0)
+		if game != null and game.has_method("_show_message"):
+			game._show_message("결투장의 문이 열렸다")
 
 
 # 파티가 능력을 얻으면 해당 문이 열린다
@@ -1879,6 +1948,8 @@ func _process(delta: float) -> void:
 		_check_fake_walls()
 	if not _secret_walls.is_empty():
 		_update_secret_walls()
+	if arena and _arena_state < 2:
+		_update_arena()
 	if kind != "" or boss_id != "" or not door_stands.is_empty() or not veil_tiles.is_empty():
 		_t += delta
 		queue_redraw()
@@ -2227,6 +2298,7 @@ const FX_SHEETS := {
 	"ng_hands": [200, 116, 8, 94, 30, false, 100, 100],  # shadow/grasping-hands (2회차 묘지기: 바닥에서 솟는 망자의 손)
 	"ng_timestop": [196, 136, 9, 109, 45, false, 98, 118],  # arcane/time-stop 1.5배 빠르게 (2회차 시계탑 수호자: 시간 왜곡)
 	"wall_crumble": [224, 112, 7, 51, 30, false, 68, 90],  # ice/ice-shatter (돌 색, 부서지는 순간부터)
+	"arena_seal": [200, 220, 10, 82, 30, false, 100, 192],  # arcane/magic-circle-cast 그림자 색, 36번 프레임부터 (결투장 문이 닫힐 때)
 	"status_burn": [48, 56, 6, 29, 24, true, 24, 50],  # status/burn-overlay (화상: 몸에 붙는 불꽃)
 	"status_poison": [48, 56, 7, 38, 24, true, 24, 50],  # status/poison-overlay (독: 초록 거품)
 	"status_frost": [48, 56, 8, 48, 24, true, 24, 50],  # status/frost-overlay (빙결: 얼음 결정과 눈)

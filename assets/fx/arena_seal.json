@@ -1,0 +1,859 @@
+{
+ "frames": [
+  {
+   "filename": "arena_seal 0",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 200,
+    "h": 220
+   },
+   "duration": 33
+  },
+  {
+   "filename": "arena_seal 1",
+   "frame": {
+    "x": 200,
+    "y": 0,
+    "w": 200,
+    "h": 220
+   },
+   "duration": 33
+  },
+  {
+   "filename": "arena_seal 2",
+   "frame": {
+    "x": 400,
+    "y": 0,
+    "w": 200,
+    "h": 220
+   },
+   "duration": 33
+  },
+  {
+   "filename": "arena_seal 3",
+   "frame": {
+    "x": 600,
+    "y": 0,
+    "w": 200,
+    "h": 220
+   },
+   "duration": 33
+  },
+  {
+   "filename": "arena_seal 4",
+   "frame": {
+    "x": 800,
+    "y": 0,
+    "w": 200,
+    "h": 220
+   },
+   "duration": 33
+  },
+  {
+   "filename": "arena_seal 5",
+   "frame": {
+    "x": 1000,
+    "y": 0,
+    "w": 200,
+    "h": 220
+   },
+   "duration": 33
+  },
+  {
+   "filename": "arena_seal 6",
+   "frame": {
+    "x": 1200,
+    "y": 0,
+    "w": 200,
+    "h": 220
+   },
+   "duration": 33
+  },
+  {
+   "filename": "arena_seal 7",
+   "frame": {
+    "x": 1400,
+    "y": 0,
+    "w": 200,
+    "h": 220
+   },
+   "duration": 33
+  },
+  {
+   "filename": "arena_seal 8",
+   "frame": {
+    "x": 1600,
+    "y": 0,
+    "w": 200,
+    "h": 220
+   },
+   "duration": 33
+  },
+  {
+   "filename": "arena_seal 9",
+   "frame": {
+    "x": 1800,
+    "y": 0,
+    "w": 200,
+    "h": 220
+   },
+   "duration": 33
+  },
+  {
+   "filename": "arena_seal 10",
+   "frame": {
+    "x": 0,
+    "y": 220,
+    "w": 200,
+    "h": 220
+   },
+   "duration": 33
+  },
+  {
+   "filename": "arena_seal 11",
+   "frame": {
+    "x": 200,
+    "y": 220,
+    "w": 200,
+    "h": 220
+   },
+   "duration": 33
+  },
+  {
+   "filename": "arena_seal 12",
+   "frame": {
+    "x": 400,
+    "y": 220,
+    "w": 200,
+    "h": 220
+   },
+   "duration": 33
+  },
+  {
+   "filename": "arena_seal 13",
+   "frame": {
+    "x": 600,
+    "y": 220,
+    "w": 200,
+    "h": 220
+   },
+   "duration": 33
+  },
+  {
+   "filename": "arena_seal 14",
+   "frame": {
+    "x": 800,
+    "y": 220,
+    "w": 200,
+    "h": 220
+   },
+   "duration": 33
+  },
+  {
+   "filename": "arena_seal 15",
+   "frame": {
+    "x": 1000,
+    "y": 220,
+    "w": 200,
+    "h": 220
+   },
+   "duration": 33
+  },
+  {
+   "filename": "arena_seal 16",
+   "frame": {
+    "x": 1200,
+    "y": 220,
+    "w": 200,
+    "h": 220
+   },
+   "duration": 33
+  },
+  {
+   "filename": "arena_seal 17",
+   "frame": {
+    "x": 1400,
+    "y": 220,
+    "w": 200,
+    "h": 220
+   },
+   "duration": 33
+  },
+  {
+   "filename": "arena_seal 18",
+   "frame": {
+    "x": 1600,
+    "y": 220,
+    "w": 200,
+    "h": 220
+   },
+   "duration": 33
+  },
+  {
+   "filename": "arena_seal 19",
+   "frame": {
+    "x": 1800,
+    "y": 220,
+    "w": 200,
+    "h": 220
+   },
+   "duration": 33
+  },
+  {
+   "filename": "arena_seal 20",
+   "frame": {
+    "x": 0,
+    "y": 440,
+    "w": 200,
+    "h": 220
+   },
+   "duration": 33
+  },
+  {
+   "filename": "arena_seal 21",
+   "frame": {
+    "x": 200,
+    "y": 440,
+    "w": 200,
+    "h": 220
+   },
+   "duration": 33
+  },
+  {
+   "filename": "arena_seal 22",
+   "frame": {
+    "x": 400,
+    "y": 440,
+    "w": 200,
+    "h": 220
+   },
+   "duration": 33
+  },
+  {
+   "filename": "arena_seal 23",
+   "frame": {
+    "x": 600,
+    "y": 440,
+    "w": 200,
+    "h": 220
+   },
+   "duration": 33
+  },
+  {
+   "filename": "arena_seal 24",
+   "frame": {
+    "x": 800,
+    "y": 440,
+    "w": 200,
+    "h": 220
+   },
+   "duration": 33
+  },
+  {
+   "filename": "arena_seal 25",
+   "frame": {
+    "x": 1000,
+    "y": 440,
+    "w": 200,
+    "h": 220
+   },
+   "duration": 33
+  },
+  {
+   "filename": "arena_seal 26",
+   "frame": {
+    "x": 1200,
+    "y": 440,
+    "w": 200,
+    "h": 220
+   },
+   "duration": 33
+  },
+  {
+   "filename": "arena_seal 27",
+   "frame": {
+    "x": 1400,
+    "y": 440,
+    "w": 200,
+    "h": 220
+   },
+   "duration": 33
+  },
+  {
+   "filename": "arena_seal 28",
+   "frame": {
+    "x": 1600,
+    "y": 440,
+    "w": 200,
+    "h": 220
+   },
+   "duration": 33
+  },
+  {
+   "filename": "arena_seal 29",
+   "frame": {
+    "x": 1800,
+    "y": 440,
+    "w": 200,
+    "h": 220
+   },
+   "duration": 33
+  },
+  {
+   "filename": "arena_seal 30",
+   "frame": {
+    "x": 0,
+    "y": 660,
+    "w": 200,
+    "h": 220
+   },
+   "duration": 33
+  },
+  {
+   "filename": "arena_seal 31",
+   "frame": {
+    "x": 200,
+    "y": 660,
+    "w": 200,
+    "h": 220
+   },
+   "duration": 33
+  },
+  {
+   "filename": "arena_seal 32",
+   "frame": {
+    "x": 400,
+    "y": 660,
+    "w": 200,
+    "h": 220
+   },
+   "duration": 33
+  },
+  {
+   "filename": "arena_seal 33",
+   "frame": {
+    "x": 600,
+    "y": 660,
+    "w": 200,
+    "h": 220
+   },
+   "duration": 33
+  },
+  {
+   "filename": "arena_seal 34",
+   "frame": {
+    "x": 800,
+    "y": 660,
+    "w": 200,
+    "h": 220
+   },
+   "duration": 33
+  },
+  {
+   "filename": "arena_seal 35",
+   "frame": {
+    "x": 1000,
+    "y": 660,
+    "w": 200,
+    "h": 220
+   },
+   "duration": 33
+  },
+  {
+   "filename": "arena_seal 36",
+   "frame": {
+    "x": 1200,
+    "y": 660,
+    "w": 200,
+    "h": 220
+   },
+   "duration": 33
+  },
+  {
+   "filename": "arena_seal 37",
+   "frame": {
+    "x": 1400,
+    "y": 660,
+    "w": 200,
+    "h": 220
+   },
+   "duration": 33
+  },
+  {
+   "filename": "arena_seal 38",
+   "frame": {
+    "x": 1600,
+    "y": 660,
+    "w": 200,
+    "h": 220
+   },
+   "duration": 33
+  },
+  {
+   "filename": "arena_seal 39",
+   "frame": {
+    "x": 1800,
+    "y": 660,
+    "w": 200,
+    "h": 220
+   },
+   "duration": 33
+  },
+  {
+   "filename": "arena_seal 40",
+   "frame": {
+    "x": 0,
+    "y": 880,
+    "w": 200,
+    "h": 220
+   },
+   "duration": 33
+  },
+  {
+   "filename": "arena_seal 41",
+   "frame": {
+    "x": 200,
+    "y": 880,
+    "w": 200,
+    "h": 220
+   },
+   "duration": 33
+  },
+  {
+   "filename": "arena_seal 42",
+   "frame": {
+    "x": 400,
+    "y": 880,
+    "w": 200,
+    "h": 220
+   },
+   "duration": 33
+  },
+  {
+   "filename": "arena_seal 43",
+   "frame": {
+    "x": 600,
+    "y": 880,
+    "w": 200,
+    "h": 220
+   },
+   "duration": 33
+  },
+  {
+   "filename": "arena_seal 44",
+   "frame": {
+    "x": 800,
+    "y": 880,
+    "w": 200,
+    "h": 220
+   },
+   "duration": 33
+  },
+  {
+   "filename": "arena_seal 45",
+   "frame": {
+    "x": 1000,
+    "y": 880,
+    "w": 200,
+    "h": 220
+   },
+   "duration": 33
+  },
+  {
+   "filename": "arena_seal 46",
+   "frame": {
+    "x": 1200,
+    "y": 880,
+    "w": 200,
+    "h": 220
+   },
+   "duration": 33
+  },
+  {
+   "filename": "arena_seal 47",
+   "frame": {
+    "x": 1400,
+    "y": 880,
+    "w": 200,
+    "h": 220
+   },
+   "duration": 33
+  },
+  {
+   "filename": "arena_seal 48",
+   "frame": {
+    "x": 1600,
+    "y": 880,
+    "w": 200,
+    "h": 220
+   },
+   "duration": 33
+  },
+  {
+   "filename": "arena_seal 49",
+   "frame": {
+    "x": 1800,
+    "y": 880,
+    "w": 200,
+    "h": 220
+   },
+   "duration": 33
+  },
+  {
+   "filename": "arena_seal 50",
+   "frame": {
+    "x": 0,
+    "y": 1100,
+    "w": 200,
+    "h": 220
+   },
+   "duration": 33
+  },
+  {
+   "filename": "arena_seal 51",
+   "frame": {
+    "x": 200,
+    "y": 1100,
+    "w": 200,
+    "h": 220
+   },
+   "duration": 33
+  },
+  {
+   "filename": "arena_seal 52",
+   "frame": {
+    "x": 400,
+    "y": 1100,
+    "w": 200,
+    "h": 220
+   },
+   "duration": 33
+  },
+  {
+   "filename": "arena_seal 53",
+   "frame": {
+    "x": 600,
+    "y": 1100,
+    "w": 200,
+    "h": 220
+   },
+   "duration": 33
+  },
+  {
+   "filename": "arena_seal 54",
+   "frame": {
+    "x": 800,
+    "y": 1100,
+    "w": 200,
+    "h": 220
+   },
+   "duration": 33
+  },
+  {
+   "filename": "arena_seal 55",
+   "frame": {
+    "x": 1000,
+    "y": 1100,
+    "w": 200,
+    "h": 220
+   },
+   "duration": 33
+  },
+  {
+   "filename": "arena_seal 56",
+   "frame": {
+    "x": 1200,
+    "y": 1100,
+    "w": 200,
+    "h": 220
+   },
+   "duration": 33
+  },
+  {
+   "filename": "arena_seal 57",
+   "frame": {
+    "x": 1400,
+    "y": 1100,
+    "w": 200,
+    "h": 220
+   },
+   "duration": 33
+  },
+  {
+   "filename": "arena_seal 58",
+   "frame": {
+    "x": 1600,
+    "y": 1100,
+    "w": 200,
+    "h": 220
+   },
+   "duration": 33
+  },
+  {
+   "filename": "arena_seal 59",
+   "frame": {
+    "x": 1800,
+    "y": 1100,
+    "w": 200,
+    "h": 220
+   },
+   "duration": 33
+  },
+  {
+   "filename": "arena_seal 60",
+   "frame": {
+    "x": 0,
+    "y": 1320,
+    "w": 200,
+    "h": 220
+   },
+   "duration": 33
+  },
+  {
+   "filename": "arena_seal 61",
+   "frame": {
+    "x": 200,
+    "y": 1320,
+    "w": 200,
+    "h": 220
+   },
+   "duration": 33
+  },
+  {
+   "filename": "arena_seal 62",
+   "frame": {
+    "x": 400,
+    "y": 1320,
+    "w": 200,
+    "h": 220
+   },
+   "duration": 33
+  },
+  {
+   "filename": "arena_seal 63",
+   "frame": {
+    "x": 600,
+    "y": 1320,
+    "w": 200,
+    "h": 220
+   },
+   "duration": 33
+  },
+  {
+   "filename": "arena_seal 64",
+   "frame": {
+    "x": 800,
+    "y": 1320,
+    "w": 200,
+    "h": 220
+   },
+   "duration": 33
+  },
+  {
+   "filename": "arena_seal 65",
+   "frame": {
+    "x": 1000,
+    "y": 1320,
+    "w": 200,
+    "h": 220
+   },
+   "duration": 33
+  },
+  {
+   "filename": "arena_seal 66",
+   "frame": {
+    "x": 1200,
+    "y": 1320,
+    "w": 200,
+    "h": 220
+   },
+   "duration": 33
+  },
+  {
+   "filename": "arena_seal 67",
+   "frame": {
+    "x": 1400,
+    "y": 1320,
+    "w": 200,
+    "h": 220
+   },
+   "duration": 33
+  },
+  {
+   "filename": "arena_seal 68",
+   "frame": {
+    "x": 1600,
+    "y": 1320,
+    "w": 200,
+    "h": 220
+   },
+   "duration": 33
+  },
+  {
+   "filename": "arena_seal 69",
+   "frame": {
+    "x": 1800,
+    "y": 1320,
+    "w": 200,
+    "h": 220
+   },
+   "duration": 33
+  },
+  {
+   "filename": "arena_seal 70",
+   "frame": {
+    "x": 0,
+    "y": 1540,
+    "w": 200,
+    "h": 220
+   },
+   "duration": 33
+  },
+  {
+   "filename": "arena_seal 71",
+   "frame": {
+    "x": 200,
+    "y": 1540,
+    "w": 200,
+    "h": 220
+   },
+   "duration": 33
+  },
+  {
+   "filename": "arena_seal 72",
+   "frame": {
+    "x": 400,
+    "y": 1540,
+    "w": 200,
+    "h": 220
+   },
+   "duration": 33
+  },
+  {
+   "filename": "arena_seal 73",
+   "frame": {
+    "x": 600,
+    "y": 1540,
+    "w": 200,
+    "h": 220
+   },
+   "duration": 33
+  },
+  {
+   "filename": "arena_seal 74",
+   "frame": {
+    "x": 800,
+    "y": 1540,
+    "w": 200,
+    "h": 220
+   },
+   "duration": 33
+  },
+  {
+   "filename": "arena_seal 75",
+   "frame": {
+    "x": 1000,
+    "y": 1540,
+    "w": 200,
+    "h": 220
+   },
+   "duration": 33
+  },
+  {
+   "filename": "arena_seal 76",
+   "frame": {
+    "x": 1200,
+    "y": 1540,
+    "w": 200,
+    "h": 220
+   },
+   "duration": 33
+  },
+  {
+   "filename": "arena_seal 77",
+   "frame": {
+    "x": 1400,
+    "y": 1540,
+    "w": 200,
+    "h": 220
+   },
+   "duration": 33
+  },
+  {
+   "filename": "arena_seal 78",
+   "frame": {
+    "x": 1600,
+    "y": 1540,
+    "w": 200,
+    "h": 220
+   },
+   "duration": 33
+  },
+  {
+   "filename": "arena_seal 79",
+   "frame": {
+    "x": 1800,
+    "y": 1540,
+    "w": 200,
+    "h": 220
+   },
+   "duration": 33
+  },
+  {
+   "filename": "arena_seal 80",
+   "frame": {
+    "x": 0,
+    "y": 1760,
+    "w": 200,
+    "h": 220
+   },
+   "duration": 33
+  },
+  {
+   "filename": "arena_seal 81",
+   "frame": {
+    "x": 200,
+    "y": 1760,
+    "w": 200,
+    "h": 220
+   },
+   "duration": 33
+  }
+ ],
+ "meta": {
+  "app": "https://github.com/patch-gg/pixelfx",
+  "version": "1",
+  "image": "arena_seal.png",
+  "format": "RGBA8888",
+  "size": {
+   "w": 2000,
+   "h": 1980
+  },
+  "scale": "1",
+  "frameTags": [
+   {
+    "name": "magic-circle-cast",
+    "from": 0,
+    "to": 81,
+    "direction": "forward"
+   }
+  ],
+  "pixelfx": {
+   "id": "arcane/magic-circle-cast (shadow palette, frames 36-117)",
+   "name": "Magic circle cast",
+   "fps": 30,
+   "loop": false,
+   "frames": 82,
+   "frameSize": [
+    200,
+    220
+   ],
+   "pivot": [
+    100,
+    192
+   ],
+   "columns": 10
+  }
+ }
+}
