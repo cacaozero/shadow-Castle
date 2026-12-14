@@ -86,7 +86,7 @@
 - P1: A/D 이동, Space 점프, J 공격, K 원거리(MP), L 서브웨폰(하트), R 물약 마시기, F 물약 고르기, Shift 회피, E 상호작용, Q 전환, W/S, I 인벤토리
 - P2: 방향키, Ctrl, `.`, `,`, `;` 서브웨폰, `'` 물약, `\` 물약 고르기, `/`, Enter, `]`, `[` 인벤토리
 - 패드: A 점프, X 공격, Y 특수, RT 서브웨폰, LT 물약, L3 물약 고르기, B 회피, RB 상호작용, LB 전환, R3 인벤토리, Start 지도
-- M 지도, Tab 상태창, F9 두 번 새 게임(세이브 삭제). 인벤토리: Q/E 캐릭터, Enter/J/A 착용, X/Del 버리기(두 번), T/Y 정렬
+- Esc(패드 1번 Back) 일시정지 메뉴(계속하기/설정/타이틀로/게임 종료). M 지도, Tab 상태창, F9 두 번 새 게임(세이브 삭제). 인벤토리: Q/E 캐릭터, Enter/J/A 착용, X/Del 버리기(두 번), T/Y 정렬
 
 ## 도전 요소 (보스 재도전·타임어택·수집률)
 - 보스 재도전: 워프 석상 메뉴 맨 아래 "★ 보스 재도전"(id "@rematch", 보스를 하나라도 잡으면 보임) → `_rematch_menu`(WarpMenu 재사용, `set_title`). 한 보스 또는 "보스 연속 도전"(쓰러뜨린 보스 전부, 사이에 회복 없음). main.gd `_rematch` 사전, `_load_room`의 `cleared_now`(재도전 방이면 보스가 다시 나옴), `_rematch_defeated`(경험치 REMATCH_XP 0.5 + 골드, 아이템·능력·엔딩 없음, 출발한 방으로 돌아온 뒤 자동 저장). 전멸하면 `_party_wipe`가 재도전을 끝냄(잃는 것 없음). 다른 방에서 열려면 `_open_rematch_menu()`
@@ -97,6 +97,7 @@
 - 하트/서브웨폰/부술 수 있는 장식: 구현됨 (아래 "하트·골드·장식" 참고). 원거리 K는 MP, 서브웨폰은 하트
 - 상점: 휴식처 두 석상 사이 상인(main.gd `_place_merchant`, `ShopMenu`, `Merchant`). 판매 목록 `_shop_stock`(소모품 → 이 구역 한정 상품 → 공통 장비. 공통은 구역별 점수 상한, 한정 상품은 ITEMS의 `"shop_zone": 구역`(drop 0, 구역마다 3개, 목록에 ★, `ShopMenu.is_local`)), 값 `ShopMenu.price_of`, 되팔기 1/4. 골드 `gold`/`add_gold`
 - 파일 세이브: `user://savegame.json` (main.gd `_write_save_file`/`_read_save_file`), 세이브 지점에서 저장, F9 두 번 = 새 게임(타이틀 건너뜀). 플레이 시간 `play_time`도 저장
+- 설정 메뉴: main.gd `OptionsMenu`(타이틀 "설정"과 게임 중 Esc 공용). 배경 음악·효과음 0~10, 전체 화면, 창 크기 `WINDOW_SIZES`, 1P·2P 키 바꾸기(같은 플레이어 안에서 겹치면 서로 바꿈, 메뉴 키 `RESERVED` 금지). 바꾼 키는 player.gd `KEY_BINDS`/`key_for`/`set_key`(InputMap 키보드 입력만 교체, 패드 고정), settings.cfg [keys] p1_jump=물리 키코드
 - 타이틀 화면: main.gd `TitleScreen`(이어하기/새 게임/설정/종료, 밤하늘·횃불 pixelfx 시트 `title_sky`/`title_torch`). 설정은 `user://settings.cfg`(음악·효과음 0~10, 전체 화면), room.gd `bgm_user_db`/`sfx_user_db`로 적용
 - 엔딩: 왕 처치 → 엔딩 대화 → `EndScreen` 크레딧(main.gd `CREDITS` 상수, 보스 목록, 기록) → THE END + 불꽃놀이(`end_firework`) → 타이틀로
 - 벽·배경 도트: `tools/make_tiles.py`(PIL)로 `assets/tiles/zone<N>.png`(32px 칸 8열x2행: 벽 무늬 8 + 윗/아랫/왼/오른 테두리), `assets/bg/zone<N>_far.png`(하늘·달, 스크롤 0.1), `zone<N>_mid.png`(성 안쪽 벽, 창 투명, 스크롤 0.5) 생성. room.gd `draw_wall_tile`(진짜 벽·가짜 벽 덮개·부서지는 벽 공용, 새 벽 문자도 이걸로), `BgLayer` 내부 클래스(패럴랙스), 배경 촛대 불꽃 `BG_FLAMES`(make_tiles.py 출력과 맞출 것)·pixelfx `bg_wisp`/`bg_arcane`/`bg_brazier`/`candle`. 9구역 이상은 1~8구역 그림 재사용, 파일 없으면 옛 색 도형
