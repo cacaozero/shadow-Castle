@@ -245,31 +245,59 @@ def wpn_sword(d, s, hand, ang, pose, length=11, w=2):
         ev = vec(ang + 90, 1)
         line(d, (hand[0] + ev[0], hand[1] + ev[1]), (tip[0] + ev[0], tip[1] + ev[1]), light(s['blade'], 0.6), 1)
         fv = vec(ang, length * 0.7)
-        line(d, vec_add(hand, vec(ang, 3)), (hand[0] + fv[0], hand[1] + fv[1]), dark(s['blade'], 0.72), 1)
+        line(d, vec_add(hand, vec(ang, 3)), (hand[0] + fv[0], hand[1] + fv[1]), s.get('wl_fuller', dark(s['blade'], 0.72)), 1)
         tv = vec(ang, 2)
         line(d, tip, (tip[0] + tv[0], tip[1] + tv[1]), light(s['blade'], 0.4), 1)
     else:
         line(d, hand, tip, light(s['blade'], 0.6), 1)
+        if s.get('wl_fuller'):
+            fv = vec(ang, length - 3)
+            line(d, vec_add(hand, vec(ang, 2)), vec_add(hand, fv), s['wl_fuller'], 1)
+    if s.get('wl_glow'):
+        # 빛나는 칼날: 칼날을 따라 점점이 빛
+        for k in range(3, int(length), 3):
+            q = vec(ang, k)
+            rect(d, hand[0] + q[0], hand[1] + q[1], 1, 1, light(s['wl_glow'], 0.35))
+    if s.get('wl_gem'):
+        rect(d, hand[0], hand[1], 1, 1, s['wl_gem'])
     if s.get('blade_glow'):
         if pose.get('kind') in ('wind', 'atk') or pose.get('glow'):
             for k in range(2, int(length), 3):
                 q = vec(ang, k)
                 rect(d, hand[0] + q[0] + 1, hand[1] + q[1] - 1, 1, 1, light(s['blade'], 0.8))
     bv = vec(ang + 180, s.get('hilt', 2))
-    line(d, hand, (hand[0] + bv[0], hand[1] + bv[1]), C('5a3a22'), 1 if s.get('hilt', 2) < 4 else 2)
+    line(d, hand, (hand[0] + bv[0], hand[1] + bv[1]), s.get('wl_hilt', C('5a3a22')), 1 if s.get('hilt', 2) < 4 else 2)
     if s.get('hilt', 2) >= 4:
-        rect(d, hand[0] + bv[0] - 1, hand[1] + bv[1] - 1, 2, 2, s.get('guard', C('c8a040')))   # 칼자루 끝 장식
+        rect(d, hand[0] + bv[0] - 1, hand[1] + bv[1] - 1, 2, 2, s.get('wl_pommel', s.get('guard', C('c8a040'))))   # 칼자루 끝 장식
+    elif s.get('wl_pommel'):
+        rect(d, hand[0] + bv[0], hand[1] + bv[1], 1, 1, s['wl_pommel'])
+    if s.get('wl_drip'):
+        # 독·피 묻은 칼날: 날 끝 쪽에 방울
+        for k, dy in ((length - 2, 1), (length - 4, 2), (length // 2, 1)):
+            q = vec(ang, k)
+            rect(d, hand[0] + q[0], hand[1] + q[1] + dy, 1, 1, s['wl_drip'])
+    wl_sparkle(d, s, tip)
 
 
 def vec_add(p, v):
     return (p[0] + v[0], p[1] + v[1])
 
 
+def wl_sparkle(d, s, at):
+    # 전설 무기: 끝에 금빛 반짝임 (십자 모양 4점)
+    if not s.get('wl_sparkle'):
+        return
+    c = C('fff4b0')
+    for ox, oy in ((0, -3), (3, 0), (0, 3), (-3, 0)):
+        rect(d, at[0] + ox, at[1] + oy, 1, 1, c)
+    rect(d, at[0] - 4, at[1] - 4, 1, 1, light(c, 0.5))
+
+
 def wpn_axe(d, s, hand, ang, pose):
     v = vec(ang, s.get('wlen', 13))
     tip = (hand[0] + v[0], hand[1] + v[1])
     bv = vec(ang + 180, 3)
-    line(d, (hand[0] + bv[0], hand[1] + bv[1]), tip, C('6a4426'), 2)
+    line(d, (hand[0] + bv[0], hand[1] + bv[1]), tip, s.get('wl_haft', C('6a4426')), 2)
     # 도끼날: 자루 끝에서 앞쪽으로 반달
     side = vec(ang + 90, 1)
     hs = s.get('axe_head', 5)          # 도끼날 크기 (기본 5칸)
@@ -285,8 +313,20 @@ def wpn_axe(d, s, hand, ang, pose):
         poly(d, [at(0, 0), at(0, h * 0.4), at(-h + 2, h * 0.4), at(-h + 2, 0)], dark(s['blade'], 0.72))
         line(d, at(1, h), at(-h + 1, h), light(s['blade'], 0.7), 1)
         line(d, at(2, h * 0.5), at(1, h), light(s['blade'], 0.5), 1)
-        poly(d, [at(0, 0), at(-2, -3), at(-4, -3), at(-5, 0)], dark(s['blade'], 0.8))   # 뒤쪽 작은 뿔
-        line(d, at(2, 0), at(-h, 0), C('4a2e18'), 2)                                     # 날을 꿰뚫는 자루 끝
+        if s.get('wl_double'):
+            # 양날 도끼: 반대쪽에도 반달 날
+            poly(d, [at(1, 0), at(2, -h * 0.4), at(1, -h + 1), at(-h // 2, -h), at(-h + 2, -h + 1), at(-h + 1, -h * 0.4), at(-h + 2, 0)], s['blade'])
+            line(d, at(1, -h + 1), at(-h + 2, -h + 1), light(s['blade'], 0.6), 1)
+        else:
+            poly(d, [at(0, 0), at(-2, -3), at(-4, -3), at(-5, 0)], dark(s['blade'], 0.8))   # 뒤쪽 작은 뿔
+        if s.get('wl_rusty'):
+            for u, w in ((-2, h - 2), (-5, h * 0.6), (-1, h * 0.5), (-6, h - 1)):
+                rect(d, at(u, w)[0], at(u, w)[1], 1, 1, C('a0683a'))
+        line(d, at(2, 0), at(-h, 0), dark(s.get('wl_haft', C('6a4426')), 0.7), 2)       # 날을 꿰뚫는 자루 끝
+        if s.get('wl_band'):
+            line(d, at(-h - 1, -1), at(-h - 1, 1), s['wl_band'], 2)
+            line(d, at(-h - 3, -1), at(-h - 3, 1), s['wl_band'], 1)
+        wl_sparkle(d, s, at(1, h))
         return
     mid = hs // 2
     for k in range(hs):
@@ -302,9 +342,15 @@ def wpn_staff(d, s, hand, ang, pose):
     v = vec(ang, s.get('wlen', 12))
     bv = vec(ang + 180, s.get('wback', 6))
     tip = (hand[0] + v[0], hand[1] + v[1])
-    line(d, (hand[0] + bv[0], hand[1] + bv[1]), tip, C('6b4a2c'), s.get('ww', 2))
+    line(d, (hand[0] + bv[0], hand[1] + bv[1]), tip, s.get('wl_haft', C('6b4a2c')), s.get('ww', 2))
+    if s.get('wl_cap'):
+        rect(d, hand[0] + bv[0] - 1, hand[1] + bv[1] - 1, 2, 2, s['wl_cap'])     # 완드 끝 장식
     glow = s['gem']
     gs = s.get('gem_size', 4)
+    top = s.get('wl_top')
+    if top:
+        staff_head(d, s, hand, ang, tip, glow, top, pose)
+        return
     rect(d, tip[0] - gs // 2, tip[1] - gs // 2, gs, gs, glow)
     rect(d, tip[0] - gs // 4, tip[1] - gs // 4, max(2, gs // 2), max(2, gs // 2), light(glow, 0.7))
     if gs >= 6:
@@ -319,6 +365,97 @@ def wpn_staff(d, s, hand, ang, pose):
     if pose.get('glow'):
         for ox, oy in ((-3, 0), (3, 0), (0, -3), (0, 3)):
             rect(d, tip[0] + ox, tip[1] + oy, 1, 1, light(glow, 0.3))
+
+
+def staff_head(d, s, hand, ang, tip, glow, top, pose):
+    # 지팡이·완드 아이템마다 다른 머리 모양 (u: 지팡이 방향, w: 옆)
+    fw = vec(ang, 1)
+    sd = vec(ang + 90, 1)
+
+    def at(u, w):
+        return (tip[0] + fw[0] * u + sd[0] * w, tip[1] + fw[1] * u + sd[1] * w)
+    gold = C('d4aa40')
+    haft = s.get('wl_haft', C('6b4a2c'))
+    if top == 'oak':
+        # 비틀린 나무 끝이 구슬을 감싸고, 잎사귀 두 장
+        poly(d, [at(-2, -3), at(3, -3), at(4, -1), at(1, -2), at(-1, -2)], haft)
+        poly(d, [at(-2, 3), at(3, 3), at(4, 1), at(1, 2), at(-1, 2)], haft)
+        rect(d, tip[0] - 2, tip[1] - 2, 4, 4, glow)
+        rect(d, tip[0] - 1, tip[1] - 1, 2, 2, light(glow, 0.6))
+        poly(d, [at(-4, -2), at(-6, -6), at(-3, -4)], C('5a9a3a'))
+        poly(d, [at(-6, 2), at(-9, 5), at(-5, 4)], C('4a8a2e'))
+    elif top == 'crystal':
+        # 길쭉한 수정 조각
+        poly(d, [at(7, 0), at(2, -3), at(-3, -2), at(-5, 0), at(-3, 2), at(2, 3)], glow)
+        line(d, at(6, 0), at(-4, 0), light(glow, 0.6), 1)
+        line(d, at(2, -2), at(-2, -1), light(glow, 0.85), 1)
+        for u, w in ((-4, -3), (-4, 3), (-5, -2), (-5, 2)):
+            rect(d, at(u, w)[0], at(u, w)[1], 1, 1, C('8a9aaa'))
+    elif top == 'void':
+        # 검은 뿔 두 개 사이에 떠 있는 보랏빛 구슬
+        for sg in (-1, 1):
+            poly(d, [at(-4, sg * 2), at(-1, sg * 5), at(5, sg * 4), at(1, sg * 3)], C('3a2e52'))
+            line(d, at(-1, sg * 5), at(5, sg * 4), C('8a70c0'), 1)
+        rect(d, at(2, 0)[0] - 2, at(2, 0)[1] - 2, 5, 5, glow)
+        rect(d, at(2, 0)[0] - 1, at(2, 0)[1] - 1, 2, 2, light(glow, 0.7))
+        rect(d, at(2, 0)[0], at(2, 0)[1], 1, 1, C('140c1c'))
+    elif top == 'sage':
+        # 현자의 지팡이: 끝이 갈고리처럼 말리고 구슬이 매달림
+        pts = [at(0, 0), at(3, 0), at(5, -2), at(5, -5), at(3, -7), at(0, -7), at(-1, -5)]
+        for i in range(len(pts) - 1):
+            line(d, pts[i], pts[i + 1], haft, 2)
+        rect(d, at(-2, -6)[0] - 1, at(-2, -6)[1] - 1, 3, 3, glow)
+        rect(d, at(-2, -6)[0], at(-2, -6)[1] - 1, 1, 1, light(glow, 0.7))
+        rect(d, at(1, 0)[0], at(1, 0)[1], 2, 1, gold)
+    elif top == 'star':
+        # 별똥별 지팡이: 금빛 다섯 갈래 별
+        c = at(3, 0)
+        pts = []
+        for k in range(10):
+            rr = 6 if k % 2 == 0 else 2.5
+            a = ang + k * 36
+            q = vec(a, rr)
+            pts.append((c[0] + q[0], c[1] + q[1]))
+        poly(d, pts, C('f0c840'))
+        rect(d, c[0] - 1, c[1] - 1, 3, 3, glow)
+        rect(d, c[0], c[1], 1, 1, C('ffffff'))
+        line(d, at(-2, -2), at(-2, 2), gold, 1)
+    elif top == 'rune':
+        # 룬 완드: 작은 보석 둘레로 떠 있는 룬 점
+        rect(d, tip[0] - 1, tip[1] - 1, 3, 3, glow)
+        rect(d, tip[0], tip[1], 1, 1, light(glow, 0.8))
+        for u, w in ((2, -3), (-3, 3), (3, 2), (-2, -3)):
+            rect(d, at(u, w)[0], at(u, w)[1], 1, 1, light(glow, 0.5))
+    elif top == 'scepter':
+        # 왕관 홀: 끝에 작은 왕관과 보석
+        line(d, at(-1, -3), at(-1, 3), gold, 1)
+        for w in (-3, 0, 3):
+            line(d, at(-1, w), at(3, w), gold, 1)
+        rect(d, at(1, 0)[0] - 1, at(1, 0)[1] - 1, 3, 3, glow)
+    elif top == 'skull':
+        # 리치 완드: 작은 해골과 초록 눈빛
+        c = at(1, 0)
+        rect(d, c[0] - 2, c[1] - 2, 5, 5, C('e0d6bc'))
+        rect(d, c[0] - 1, c[1], 1, 1, glow)
+        rect(d, c[0] + 1, c[1], 1, 1, glow)
+        rect(d, c[0] - 1, c[1] + 2, 3, 1, C('b0a690'))
+    elif top == 'book':
+        # 마도서 완드: 끝에 작은 펼친 책 모양 날개와 보석
+        for sg in (-1, 1):
+            poly(d, [at(-2, 0), at(2, sg * 1), at(1, sg * 4), at(-3, sg * 4)], C('3a2a5a'))
+            line(d, at(1, sg * 1), at(0, sg * 3), C('e0d8c0'), 1)
+        rect(d, tip[0] - 1, tip[1] - 1, 2, 2, glow)
+    else:   # 'arcane': 금빛 고리 안의 보석, 'orb' 기본 구슬
+        gs = s.get('gem_size', 4)
+        if top == 'arcane':
+            rr = gs // 2 + 2
+            d.ellipse([round(tip[0] - rr), round(tip[1] - rr), round(tip[0] + rr), round(tip[1] + rr)], outline=gold)
+        rect(d, tip[0] - gs // 2, tip[1] - gs // 2, gs, gs, glow)
+        rect(d, tip[0] - gs // 4, tip[1] - gs // 4, max(2, gs // 2), max(2, gs // 2), light(glow, 0.7))
+    if pose.get('glow'):
+        for ox, oy in ((-4, 0), (4, 0), (0, -4), (0, 4)):
+            rect(d, tip[0] + ox, tip[1] + oy, 1, 1, light(glow, 0.3))
+    wl_sparkle(d, s, tip)
 
 
 def wpn_dagger(d, s, hand, ang, pose):
@@ -498,6 +635,85 @@ GRIP_F = 96
 WEAPON_BLADE = {'greatsword': C('c8d0dc'), 'mace': C('9aa0aa')}
 
 
+# ------------------------------------------------------------------ 무기 아이템마다 다른 그림
+# player_<캐릭터>_<아이템 번호>.png. 색과 모양은 아이템 아이콘(make_items.py WEAPONS 등)과 맞춘다.
+# 키: blade 날/머리 색, guard 가드, wl_hilt 손잡이, wl_pommel 칼자루 끝, wl_fuller 가운데 홈, wl_glow 빛나는 날,
+#     wl_gem 가드 보석, wl_drip 독·피 방울, wl_haft 자루, wl_double 양날 도끼, wl_band 쇠띠, wl_rusty 녹,
+#     wl_kind 둔기 모양(mace/star/hammer/bone), wl_top 지팡이·완드 머리, gem 보석 색, wl_cap 완드 끝,
+#     wl_sparkle 전설 반짝임, dl 길이 더하기(칸)
+_GOLD = C('e8c050')
+_GOLD_D = C('a07828')
+_IRON = C('9aa0aa')
+_STEEL = C('c8ccd6')
+_SILVER = C('e4ecf4')
+_BONE = C('e0d6bc')
+_VOID = C('9a5aff')
+_SUN = C('ffd060')
+WEAPON_LOOKS = {
+    # 검
+    'wanderer_sword': ('sword', dict(blade=C('a8aab0'), guard=C('8a6a3a'), dl=-1)),
+    'iron_sword': ('sword', dict(blade=_IRON, guard=C('7a7a80'))),
+    'knight_blade': ('sword', dict(blade=_STEEL, guard=_GOLD, wl_fuller=C('8a90a0'))),
+    'silver_sword': ('sword', dict(blade=_SILVER, guard=C('b0c0d8'), wl_fuller=C('a8b8d0'), wl_pommel=C('4a80e0'))),
+    'arcane_blade': ('sword', dict(blade=C('a08ae8'), guard=C('6a4aa0'), wl_glow=C('d0b8ff'), wl_pommel=C('e070ff'), wl_gem=C('e070ff'))),
+    'royal_blade': ('sword', dict(blade=_SILVER, guard=_GOLD, wl_hilt=C('7a1e2a'), wl_pommel=C('e03040'), wl_fuller=_GOLD_D, dl=1, guard_w=4)),
+    'dragon_fang': ('sword', dict(blade=C('e8dcc0'), guard=C('a02a20'), wl_hilt=C('3a1a1a'), wl_glow=C('ff7030'), wl_pommel=C('ff6020'), dl=1, ww=3)),
+    'gatekeeper_sword': ('sword', dict(blade=C('b8bcc4'), guard=C('6a2a8a'), wl_hilt=C('3a2a4a'), wl_pommel=C('a060d0'), wl_fuller=C('8a8e98'))),
+    'abyssal_saber': ('sword', dict(blade=C('6a5a8a'), guard=C('2a1a40'), wl_hilt=C('1a1020'), wl_glow=_VOID, wl_fuller=C('3a2a5a'), wl_pommel=_VOID, dl=1)),
+    'sunbreaker': ('sword', dict(blade=C('fff0c0'), guard=_GOLD, wl_hilt=C('8a1e1e'), wl_glow=C('ff9030'), wl_fuller=_SUN, wl_pommel=C('ff6020'), wl_gem=C('ff6020'), dl=2, ww=3, guard_w=5, wl_sparkle=True)),
+    'raider_saber': ('sword', dict(blade=C('c8ccd6'), guard=C('8a2a40'), wl_hilt=C('3a1a22'), wl_pommel=C('c03050'))),
+    'runed_saber': ('sword', dict(blade=C('7a8ae8'), guard=C('3a4aa0'), wl_glow=C('b0c0ff'), wl_pommel=C('6080ff'), wl_fuller=C('4a5ac0'))),
+    # 대검
+    'greatsword': ('greatsword', dict(blade=_IRON, guard=C('7a7a80'))),
+    'knight_greatsword': ('greatsword', dict(blade=_STEEL, guard=_GOLD, wl_fuller=C('8a90a0'), wl_hilt=C('2a3a6a'))),
+    'doom_greatsword': ('greatsword', dict(blade=C('4a3a5a'), guard=C('2a1a30'), wl_glow=C('c040ff'), wl_hilt=C('1a1020'), wl_pommel=C('c040ff'), wl_fuller=C('8a30c0'))),
+    'rampart_greatsword': ('greatsword', dict(blade=C('d8e4f0'), guard=C('4a6aa0'), wl_hilt=C('2a3a5a'), wl_glow=C('a0d0ff'), wl_fuller=C('8aa0c0'), wl_pommel=C('a0d0ff'))),
+    'nightfall_greatsword': ('greatsword', dict(blade=C('3a3a5a'), guard=C('8a50d0'), wl_hilt=C('1a1020'), wl_glow=C('7080ff'), wl_fuller=C('1e1e3a'), wl_pommel=C('7080ff'), dl=2)),
+    'titan_cleaver': ('greatsword', dict(blade=C('c8ccd6'), guard=C('a02a20'), wl_hilt=C('3a1a1a'), wl_glow=C('ff7030'), wl_fuller=C('ff9030'), wl_pommel=_SUN, dl=3, ww=5, wl_sparkle=True)),
+    'dread_greatsword': ('greatsword', dict(blade=C('2a2236'), guard=C('6a1a2a'), wl_hilt=C('1a1020'), wl_glow=C('ff5030'), wl_fuller=C('8a2020'), wl_pommel=C('ff5030'), dl=2)),
+    # 도끼
+    'rusty_axe': ('axe', dict(blade=C('8a7a6a'), wl_rusty=True, dl=-1, axe_head=8)),
+    'hand_axe': ('axe', dict(blade=_IRON, axe_head=8)),
+    'battle_axe': ('axe', dict(blade=_STEEL, wl_double=True, wl_band=_GOLD, wl_haft=C('5a3a24'))),
+    'clockwork_axe': ('axe', dict(blade=C('d0a050'), wl_band=C('8a5a2a'), wl_haft=C('5a4a3a'))),
+    'executioner_axe': ('axe', dict(blade=C('5a5260'), wl_double=True, wl_band=C('a02030'), wl_haft=C('2a1a1e'), dl=1, axe_head=10)),
+    # 둔기
+    'iron_mace': ('mace', dict(blade=_IRON)),
+    'morning_star': ('mace', dict(blade=C('8a8e98'), wl_kind='star', wl_haft=C('5a4a3a'))),
+    'war_hammer': ('mace', dict(blade=C('a0a6b2'), wl_kind='hammer', wl_haft=C('4a3424'), dl=1)),
+    'grave_shovel': ('mace', dict(blade=C('6a7a6a'), wl_kind='hammer', wl_haft=C('4a3a2a'), wl_band=C('6a7a6a'))),
+    'jailer_flail': ('mace', dict(blade=C('6a6a72'), wl_kind='star', wl_haft=C('3a3a40'))),
+    'abyssal_flail': ('mace', dict(blade=C('4a3a6a'), wl_kind='star', wl_haft=C('2a2030'), dl=1)),
+    'judgement_hammer': ('mace', dict(blade=C('f0e0a8'), wl_kind='hammer', wl_haft=C('6a4a2a'), dl=2, mace_r=5, wl_sparkle=True)),
+    'femur_club': ('mace', dict(blade=_BONE, wl_kind='bone', wl_haft=C('c8bea0'))),
+    # 단검
+    'rusty_dagger': ('dagger', dict(blade=C('9a8070'), guard=C('8a6a3a'))),
+    'iron_dagger': ('dagger', dict(blade=_IRON, guard=C('8a6a3a'))),
+    'steel_dagger': ('dagger', dict(blade=_STEEL, guard=C('6a6a70'), wl_drip=C('70e040'))),
+    'shadow_dagger': ('dagger', dict(blade=C('5a4a70'), guard=C('2a2030'), wl_hilt=C('1a1420'), wl_drip=C('a0ff50'), wl_pommel=C('8a40c0'))),
+    'feast_knife': ('dagger', dict(blade=_SILVER, guard=_GOLD, wl_hilt=C('8a1e2a'), wl_pommel=C('e03040'))),
+    'ink_dagger': ('dagger', dict(blade=C('2a2a3a'), guard=C('6a5a8a'), wl_hilt=C('1a1420'), wl_drip=C('4060ff'), wl_pommel=C('4060ff'))),
+    'nightfang': ('dagger', dict(blade=C('3a2a4a'), guard=C('8a50d0'), wl_hilt=C('1a1020'), wl_drip=C('c060ff'), wl_pommel=_VOID, dl=1)),
+    'eclipse_fang': ('dagger', dict(blade=C('1e1a28'), guard=_GOLD, wl_hilt=C('3a1020'), wl_drip=C('ff9030'), wl_pommel=C('ff6020'), dl=1, wl_sparkle=True)),
+    'bloody_stiletto': ('dagger', dict(blade=C('d0d4dc'), guard=C('6a1a22'), wl_hilt=C('3a1a1a'), wl_drip=C('d02030'), dl=1)),
+    # 지팡이
+    'oak_staff': ('staff', dict(gem=C('70c050'), wl_haft=C('7a5232'), wl_top='oak')),
+    'crystal_staff': ('staff', dict(gem=C('90e0ff'), wl_haft=C('5a6a7a'), wl_top='crystal')),
+    'arcane_staff': ('staff', dict(gem=C('c070ff'), wl_haft=C('3a2a4a'), wl_top='arcane')),
+    'sage_staff': ('staff', dict(gem=C('60a0ff'), wl_haft=C('5a3a6a'), wl_top='sage')),
+    'void_staff': ('staff', dict(gem=C('a060ff'), wl_haft=C('2a1e3a'), wl_top='void', dl=1)),
+    'starfall_staff': ('staff', dict(gem=C('fff0a0'), wl_haft=C('2a3a6a'), wl_top='star', dl=2, wl_sparkle=True)),
+    # 완드
+    'apprentice_wand': ('wand', dict(gem=C('f0e0a0'), wl_haft=C('5a3a2a'), wl_cap=C('8a6a3a'), wl_top='orb')),
+    'silver_wand': ('wand', dict(gem=C('80c0ff'), wl_haft=C('b0b8c8'), wl_cap=_SILVER, wl_top='orb', gem_size=4)),
+    'rune_wand': ('wand', dict(gem=C('b070ff'), wl_haft=C('2a1e3a'), wl_cap=_GOLD, wl_top='rune')),
+    'ghostlight_wand': ('wand', dict(gem=C('70ffc0'), wl_haft=C('d8d0b8'), wl_cap=C('5a6a5a'), wl_top='rune')),
+    'crown_scepter': ('wand', dict(gem=C('ffd040'), wl_haft=_GOLD_D, wl_cap=C('8a1e2a'), wl_top='scepter', dl=1)),
+    'lich_wand': ('wand', dict(gem=C('80ffe0'), wl_haft=_BONE, wl_cap=C('3a4a3a'), wl_top='skull')),
+    'grimoire_wand': ('wand', dict(gem=C('a0e0ff'), wl_haft=C('3a2a5a'), wl_cap=C('8a50d0'), wl_top='book')),
+}
+
+
 def grip_frames(spec, g):
     two = g.get('two', False)
     caster = g.get('caster', False)
@@ -537,7 +753,7 @@ def grip_frames(spec, g):
     return rows
 
 
-def make_player_grips(out):
+def make_player_grips(out, only=None):
     made = []
     for cid, wtypes in CHAR_WEAPONS.items():
         for wt in wtypes:
@@ -558,6 +774,19 @@ def make_player_grips(out):
             path = os.path.join(out, 'player_%s_%s.png' % (cid, wt))
             make_player(spec, path)
             made.append(os.path.basename(path))
+            # 같은 종류의 무기 아이템마다 따로 (아이템 번호가 종류 이름과 같으면 종류 시트를 그 그림으로 덮어씀)
+            for iid, (iwt, look) in WEAPON_LOOKS.items():
+                if iwt != wt or (only and iid not in only):
+                    continue
+                ispec = dict(spec)
+                look = dict(look)
+                dl = look.pop('dl', 0)
+                ispec.update(look)
+                ispec['wlen'] = spec.get('wlen', 11) + dl * (2 if wt in ('greatsword', 'staff') else 1)
+                ipath = os.path.join(out, 'player_%s_%s.png' % (cid, iid))
+                make_player(ispec, ipath)
+                if os.path.basename(ipath) not in made:
+                    made.append(os.path.basename(ipath))
     return made
 
 
@@ -817,8 +1046,31 @@ def wpn_mace(d, s, hand, ang, pose):
     ln = s.get('wlen', 9)
     v = vec(ang, ln)
     tip = (hand[0] + v[0], hand[1] + v[1])
-    line(d, hand, tip, C('5a4632'), s.get('ww', 2))
+    line(d, hand, tip, s.get('wl_haft', C('5a4632')), s.get('ww', 2))
     r = s.get('mace_r', 2)
+    kind = s.get('wl_kind', 'mace')
+    if kind == 'hammer':
+        # 망치: 자루와 수직인 네모 머리 (한쪽은 납작, 한쪽은 뾰족)
+        fw = vec(ang, 1)
+        sd = vec(ang + 90, 1)
+
+        def at(u, w):
+            return (tip[0] + fw[0] * u + sd[0] * w, tip[1] + fw[1] * u + sd[1] * w)
+        poly(d, [at(-r + 1, -r - 1), at(r, -r - 1), at(r, r + 2), at(-r + 1, r + 2)], s['blade'])
+        poly(d, [at(-r + 2, -r - 1), at(0, -r - 1), at(0, r + 1), at(-r + 2, r + 1)], light(s['blade'], 0.4))
+        poly(d, [at(-1, -r - 1), at(1, -r - 1), at(0, -r - 4)], dark(s['blade'], 0.75))
+        line(d, at(r, -r), at(r, r + 1), dark(s['blade'], 0.6), 1)
+        rect(d, at(0, r + 2)[0], at(0, r + 2)[1], 1, 1, s.get('wl_band', C('c8a040')))
+        wl_sparkle(d, s, at(0, r + 3))
+        return
+    if kind == 'bone':
+        # 넓적다리뼈 몽둥이: 끝이 두 갈래로 둥근 뼈
+        sd = vec(ang + 90, 1)
+        for sg in (-1, 1):
+            c = (tip[0] + sd[0] * sg * 2, tip[1] + sd[1] * sg * 2)
+            rect(d, c[0] - 2, c[1] - 2, 4, 4, s['blade'])
+        rect(d, tip[0] - 1, tip[1] - 1, 2, 2, light(s['blade'], 0.5))
+        return
     rect(d, tip[0] - r, tip[1] - r, r * 2 + 1, r * 2 + 1, s['blade'])
     rect(d, tip[0] - r, tip[1] - r, r, r, light(s['blade'], 0.5))
     sp = 1 if r < 4 else 2             # 큰 둔기는 가시가 길다
@@ -827,6 +1079,11 @@ def wpn_mace(d, s, hand, ang, pose):
     if r >= 4:
         for ox, oy in ((-r, -r), (r, -r), (-r, r), (r, r)):
             rect(d, tip[0] + ox, tip[1] + oy, 1, 1, dark(s['blade'], 0.6))
+    if kind == 'star':
+        # 모닝스타: 대각선으로도 긴 가시
+        for ox, oy in ((-r - 1, -r - 1), (r + 1, -r - 1), (-r - 1, r + 1), (r + 1, r + 1)):
+            rect(d, tip[0] + ox, tip[1] + oy, 2, 2, light(s['blade'], 0.3))
+    wl_sparkle(d, s, tip)
 
 
 def wpn_bone(d, s, hand, ang, pose):
