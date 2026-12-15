@@ -1103,6 +1103,7 @@ var invincible: float = 0.0
 var is_down: bool = false   # 쓰러진 상태 (코옵에서 동료가 살아 있으면 잠시 뒤 부활)
 var dodge_time: float = 0.0
 var dodge_cooldown: float = 0.0
+var _dodge_inv: float = 0.0   # 회피 무적이 남은 시간: 이동안 적 투사체가 사라지지 않고 몸을 통과한다 (dodges_shots)
 var parry_time: float = 0.0
 var guard_time: float = 0.0
 var guard_mult: float = 1.0
@@ -1424,6 +1425,7 @@ func _physics_process(delta: float) -> void:
 
 	# 회피(구르기) / 대시: 짧은 시간 무적. 공격 후딜 중에도 사용할 수 있다
 	dodge_cooldown = maxf(dodge_cooldown - delta, 0.0)
+	_dodge_inv = maxf(_dodge_inv - delta, 0.0)
 	# 슬라이드: 땅에서 S(아래) + 회피. 몸을 낮춰 한 칸 높이 통로로 미끄러져 들어간다
 	if has_input and not _crouched and bool(abilities.get("slide", false)) and is_on_floor() and not attacking \
 			and Input.is_action_just_pressed(_act_dodge) and Input.is_action_pressed(_act_down) \
@@ -1581,6 +1583,7 @@ func _start_dodge(dir: float) -> void:
 		_dodge_speed = DODGE_SPEED
 	dodge_cooldown = DODGE_COOLDOWN
 	invincible = maxf(invincible, DODGE_INVINCIBLE)
+	_dodge_inv = DODGE_INVINCIBLE
 	_update_veil_mask()
 	queue_redraw()
 
@@ -2546,6 +2549,11 @@ func hurt_rect() -> Rect2:
 
 
 # status / status_time: 맞으면 함께 걸리는 상태 이상 (적·보스의 탄과 몸통 박치기가 넘겨 준다). 받아치기·무적이면 걸리지 않는다
+# 회피(구르기/대시) 무적 중이면 true: 적·보스 투사체가 맞지 않고 그대로 통과해 날아간다
+func dodges_shots() -> bool:
+	return hp > 0 and _dodge_inv > 0.0 and invincible > 0.0
+
+
 func take_damage(amount: int, knock: Vector2, magic: bool = false, status: String = "", status_time: float = 0.0) -> void:
 	if god_mode or invincible > 0.0 or hp <= 0:
 		return

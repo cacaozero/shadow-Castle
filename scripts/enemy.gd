@@ -1104,6 +1104,8 @@ class Bolt extends Node2D:
 			box = Rect2(global_position + Vector2(-14.0, -44.0), Vector2(28.0, 44.0))
 		for p in get_tree().get_nodes_in_group("players"):
 			if box.intersects(p.hurt_rect()):
+				if p.has_method("dodges_shots") and p.dodges_shots():
+					continue   # 회피 중: 사라지지 않고 몸을 통과해 계속 날아간다
 				p.take_damage(damage, Vector2(signf(velocity.x) * 200.0, -150.0), radius > 0.0 and gravity <= 0.0, status, status_time)  # 구슬 모양 마법탄은 마법 피해
 				queue_free()
 				return
