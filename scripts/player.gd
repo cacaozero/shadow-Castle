@@ -2746,10 +2746,15 @@ const SPRITE_ROWS := 7
 func _update_sprite(delta: float) -> void:
 	_anim_t += delta
 	_shoot_pose = maxf(_shoot_pose - delta, 0.0)
-	var spr_key: String = char_id + "_" + _weapon_wtype()   # 무기 종류마다 잡는 자세·공격 모션이 다른 시트
+	var wtype_key: String = char_id + "_" + _weapon_wtype()   # 무기 종류마다 잡는 자세·공격 모션이 다른 시트
+	var item_id: String = base_id(String(equipment.get("weapon", "")))   # 강화품(+N)은 원래 무기 그림
+	var spr_key: String = wtype_key + "|" + item_id
 	if _spr_char != spr_key:
 		_spr_char = spr_key
-		var path := "res://assets/sprites/player_%s.png" % spr_key
+		# 무기 아이템마다 다른 그림(player_<캐릭터>_<아이템 번호>.png) → 무기 종류 시트 → 캐릭터 기본 시트
+		var path := "res://assets/sprites/player_%s_%s.png" % [char_id, item_id]
+		if item_id == "" or not ResourceLoader.exists(path):
+			path = "res://assets/sprites/player_%s.png" % wtype_key
 		if not ResourceLoader.exists(path):
 			path = "res://assets/sprites/player_%s.png" % char_id
 		if ResourceLoader.exists(path):
