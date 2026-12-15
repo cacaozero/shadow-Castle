@@ -9,6 +9,7 @@ signal defeated(pos: Vector2)
 signal hp_changed(current: int, maximum: int)
 signal summon(positions: Array)
 signal phase_changed(new_phase: int)   # 체력이 기준 아래로 내려가 페이즈가 올랐다 (main.gd: 화면 흔들림, 체력 바 색)
+signal weak_struck(kind: String)   # 약점 공격에 맞았다 (main.gd 몬스터 도감)
 
 const BASE_SIZE := Vector2(44, 72)
 const RoomFx := preload("res://scripts/room.gd")   # pixelfx 이펙트 재생 (fx_ 로 시작하는 함수)
@@ -74,7 +75,8 @@ const EASY_BOSSES := ["knight"]
 const HARD_HP := 1.3            # 체력 배율
 const HARD_DMG := 1.25          # 공격력 배율
 const HARD_TEMPO := 1.1         # 움직임·패턴 속도 배율
-const HARD_COOLDOWN := 0.85     # 기술 재사용 대기 배율 (작을수록 자주 쓴다)
+const HARD_COOLDOWN := 1.02     # 기술 재사용 대기 배율 (작을수록 자주 쓴다). 2026-12-15: 0.85 → 1.02 (+20%, 2번째 보스부터 너무 어려움)
+const HARD_IDLE := 1.2          # 기술과 기술 사이 쉬는 시간 배율 (2026-12-15 추가, +20%)
 const HARD_RECOVER := 0.8       # 공격 후 빈틈 배율
 const HARD_CHAIN := 0.1         # 연속 공격 확률에 더하는 값
 # 보스 연출
@@ -347,6 +349,8 @@ func _state_idle() -> void:
 	var delay := 0.32 if phase == 1 else 0.14
 	if style == "rogue":
 		delay *= 0.6
+	if hard:
+		delay *= HARD_IDLE
 	if state_time >= delay:
 		_choose_skill()
 
@@ -1297,6 +1301,27 @@ func _update_status(delta: float) -> void:
 		take_dot(total)
 
 
+# 약점 (몬스터 도감에 표시): 이 종류의 공격에 맞으면 피해 x WEAK_MULT. 이름과 설명은 enemy.gd WEAK_NAMES / WEAK_HINTS
+# 새 보스를 BOSSES 에 넣으면 여기에도 추가
+const WEAK_MULT := 1.2
+const BOSS_WEAKNESS := {"knight": "heavy", "captain": "frost", "gravekeeper": "holy", "clockwarden": "magic", "librarian": "heavy",
+	"warden": "magic", "wyrm": "frost", "king": "holy", "leviathan": "magic", "commander": "fire"}
+var _weak_fx_cd: int = 0
+
+
+# 플레이어가 때리기 직전에 부른다 (player.gd). 공격 태그에 약점이 있으면 배율
+func weak_mult(tags: Array) -> float:
+	var w: String = String(BOSS_WEAKNESS.get(boss_id, ""))
+	if w == "" or not tags.has(w) or state == "intro" or state == "rage" or state == "dead":
+		return 1.0
+	weak_struck.emit(w)
+	var now: int = Time.get_ticks_msec()
+	if now > _weak_fx_cd:
+		_weak_fx_cd = now + 1200
+		RoomFx.fx_spawn_at(get_parent(), "weak_hit", global_position + Vector2(0.0, -body_size.y * 0.5 - 50.0), false, 0.55)
+	return WEAK_MULT
+
+
 func take_damage(amount: int, _knock: Vector2) -> void:
 	if state == "intro" or state == "rage" or state == "dead":
 		return
@@ -2041,6 +2066,8 @@ class Projectile extends Node2D:
 		var box := Rect2(global_position - Vector2(radius, radius), Vector2(radius * 2.0, radius * 2.0))
 		for p in get_tree().get_nodes_in_group("players"):
 			if box.intersects(p.hurt_rect()):
+				if p.has_method("dodges_shots") and p.dodges_shots():
+					continue   # 회피 중: 사라지지 않고 몸을 통과해 계속 날아간다
 				p.take_damage(damage, Vector2(signf(velocity.x) * 300.0, -250.0), not ground and not gear, status, status_time)  # 충격파/톱니바퀴가 아니면 마법 피해
 				queue_free()
 				return

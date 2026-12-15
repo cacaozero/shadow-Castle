@@ -24,10 +24,10 @@
   - 점프 높이 약 120px(3.75칸): 발판끼리 세로 3칸, 가로 4칸 이내로 배치. 보스방에는 발판을 넣지 않음
   - 계단(`/` `\`)은 쐐기 충돌에 걸려 길을 막아서 2026-12-10에 모든 방에서 뺐음. 새 방에도 계단 대신 `=`/`-` 얇은 발판(아래에서 뛰어 올라감)을 쓸 것. 언덕 아래 숨은 상자는 `f` 가짜 벽 두 줄로 감쌈(room1·wall2)
 - `scripts/player.gd`: 캐릭터 4종, 아이템/장비/능력치, 원거리(RANGED), 콤보와 방향 전환
-  - 무기 종류별 공격 `WEAPON_STYLES`(reach/speed/dmg/knock/up/fx/armor/breaker/crit/proj_*): 캐릭터 공격 데이터는 start 무기 종류 기준, 다른 종류는 비율로 바꿈(`_styled_attack`, 마법 기술은 `"spell": true`면 리치 고정). 스프라이트 `player_<캐릭터>_<무기종류>.png`(make_sprites.py `GRIPS`/`CHAR_WEAPONS`, 없으면 `player_<캐릭터>.png`). 무기 종류별 시트는 프레임 96x96(`GRIP_F`, 큰 무기가 안 잘리게, 가운데 정렬이라 코드는 그대로), 무기 크기는 리치 순서에 맞춤(GRIPS `over`의 wlen 등: 단검 7·완드 8·검 13·둔기 14·도끼 19·지팡이 22·대검 26, 2026-12-14). 무기 아이템마다 다른 그림 `player_<캐릭터>_<아이템 번호>.png`(make_sprites.py `WEAPON_LOOKS`: 색·모양은 make_items.py 아이콘과 맞춤, 강화품 +N은 원래 번호 그림). player.gd `_update_sprite`가 아이템 시트 → 무기 종류 시트 → 캐릭터 시트 순으로 찾음. 새 무기를 ITEMS에 넣으면 WEAPON_LOOKS에도 추가. 이펙트 cleave(대검)/staff_sweep(지팡이)/smash(둔기)/thrust 작게(단검)
+  - 무기 종류별 공격 `WEAPON_STYLES`(reach/speed/dmg/knock/up/fx/armor/breaker/crit/proj_*): 캐릭터 공격 데이터는 start 무기 종류 기준, 다른 종류는 비율로 바꿈. 피해 배율은 기술 피해와 공격력 둘 다에 곱함(`style_mult`/`_styled_power`, 2026-12-15)(`_styled_attack`, 마법 기술은 `"spell": true`면 리치 고정). 스프라이트 `player_<캐릭터>_<무기종류>.png`(make_sprites.py `GRIPS`/`CHAR_WEAPONS`, 없으면 `player_<캐릭터>.png`). 무기 종류별 시트는 프레임 96x96(`GRIP_F`, 큰 무기가 안 잘리게, 가운데 정렬이라 코드는 그대로), 무기 크기는 리치 순서에 맞춤(GRIPS `over`의 wlen 등: 단검 7·완드 8·검 13·둔기 14·도끼 19·지팡이 22·대검 26, 2026-12-14). 무기 아이템마다 다른 그림 `player_<캐릭터>_<아이템 번호>.png`(make_sprites.py `WEAPON_LOOKS`: 색·모양은 make_items.py 아이콘과 맞춤, 강화품 +N은 원래 번호 그림). player.gd `_update_sprite`가 아이템 시트 → 무기 종류 시트 → 캐릭터 시트 순으로 찾음. 새 무기를 ITEMS에 넣으면 WEAPON_LOOKS에도 추가. 이펙트 cleave(대검)/staff_sweep(지팡이)/smash(둔기)/thrust 작게(단검)
 - `scripts/enemy.gd`: 몬스터 종류(KINDS). `jumper: true`인 것만 점프 추격 (도적/구울/죄수/가고일)
   - 맵 확장 몬스터: shieldbearer(ai shield, 정면 공격 1/6 피해, 4번 막으면 방패가 튕겨 나감, 느리게 돌아섬), bat(ai bat, 천장에 매달렸다 내리꽂음, 시트 예고 행 = 매달림), specter(ai specter, 벽 통과·`_fade`로 흐려지면 무적), dread_knight(ai dread, 정예용, 내려찍기 + 땅 타는 충격파 `Bolt.ground`, 돌진). `sprite_scale` 키로 그림 크기. 이펙트 shield_block/dread_slam/dread_flame (pixelfx)
-- `scripts/boss.gd`: 보스 AI와 8가지 스타일. 상단 튜닝 상수 HP_MULT 1.9, COOLDOWN_MULT 0.7, RECOVER_MULT, PHASE_TEMPO, CHAIN_CHANCE. 첫 보스(`EASY_BOSSES` knight)를 뺀 보스는 강화 배율 HARD_HP 1.3·HARD_DMG 1.25·HARD_TEMPO 1.1·HARD_COOLDOWN 0.85·HARD_RECOVER 0.8·HARD_CHAIN +0.1 (`hard` 변수). 연출: 등장 컷인 `INTRO_TIME`, 2페이즈 포효 `RAGE_TIME`(state "rage", `phase_changed` 신호), 2페이즈 공용 탄 고리 `nova`. 보스 체력 바는 main.gd `_make_boss_bar`(화면 아래), 컷인 `_play_boss_cutin`, 흔들림 `_shake_camera`
+- `scripts/boss.gd`: 보스 AI와 8가지 스타일. 상단 튜닝 상수 HP_MULT 1.9, COOLDOWN_MULT 0.7, RECOVER_MULT, PHASE_TEMPO, CHAIN_CHANCE. 첫 보스(`EASY_BOSSES` knight)를 뺀 보스는 강화 배율 HARD_HP 1.3·HARD_DMG 1.25·HARD_TEMPO 1.1·HARD_COOLDOWN 1.02(2026-12-15 0.85에서 늘림)·HARD_IDLE 1.2(기술 사이 쉬는 시간)·HARD_RECOVER 0.8·HARD_CHAIN +0.1 (`hard` 변수). 연출: 등장 컷인 `INTRO_TIME`, 2페이즈 포효 `RAGE_TIME`(state "rage", `phase_changed` 신호), 2페이즈 공용 탄 고리 `nova`. 보스 체력 바는 main.gd `_make_boss_bar`(화면 아래), 컷인 `_play_boss_cutin`, 흔들림 `_shake_camera`
 - `scripts/main.gd`: 게임 흐름, HUD, 지도(M), 상태창(Tab), 워프 메뉴, 인벤토리 UI(InvMenu/InvCanvas 내부 클래스)
   - HUD: 체력·MP 바 두 줄 + 경험치(기력 바 없음). 이름 아래 고딕 사각 액자 `SubFrame` 내부 클래스(서브웨폰 아이콘 `assets/items/sub_<id>.png`, 밑에 하트 개수와 `assets/items/heart.png`, 파일 없으면 도형). 2~4번은 작은 액자. `_res_label`은 골드·물약·상태 이상만
   - 지도: MapPainter(큰 지도와 미니맵 공통 그리기), MiniMap(HUD 오른쪽 위), `_build_room_info`(방별 상자/숨은 상자/벽/능력 게이트 키), `DJ_GATE_ROOMS`(이단 점프 게이트 방 목록, 새 게이트 방을 만들면 추가), `ABILITY_GATE_ROOMS`(벽 타기/슬라이드 게이트 방 목록)
@@ -35,7 +35,7 @@
 ## 시스템 요약
 - 직업: 아르덴=기사(검/대검, 가죽/사슬, 방패 O), 보르크=전사(대검/도끼/둔기, 사슬/판금, 방패 O), 리젤=마법사(지팡이/완드, 천, 방패 X), 이안=도적(단검/검, 천/가죽, 방패 X)
 - 레벨업 성장: player.gd CHARS의 "grow"(레벨당), "key"(직업 중요 능력치). 기사 힘·체질 2.0, 전사 힘·체질 2.5, 마법사 지능 2.5·정신력 2.0, 도적 힘 1.8·행운 2.0. 오른 수치는 `level_gains` → main `_on_level_up` 안내문
-- 레벨·구역 밸런스(2026-12-12): MAX_LEVEL 30, xp_needed = 40 + 30n + 1.5n²(n = 레벨-1), 한 번 훑으면 구역 1~8 들어갈 때 Lv 약 1·5·8·10·15·17·21·23. 적 enemy.gd 상단 ZONE_HP_GROWTH 0.5·CONTACT 12+10zf·SHOT 8+6zf·XP_GROWTH 0.5, 보스 기술 피해 x(1+0.2zf)(boss.gd ZONE_DMG, main이 boss.zone 지정), 플레이어가 받는 피해 최소 25%(player.gd MIN_DAMAGE_RATE). 2026-12-13: 받는 피해 = 피해x80/(80+방어)(`DEF_SCALE`), 장비 방어 1/3이 MDEF에(`ARMOR_MDEF_RATE`), 2단계 드롭 2구역·3단계 4구역부터(`drop_zone_min`), 골드 구역 배율 1.0(`GOLD_PER_ZONE`), 값 점수² 0.25(`PRICE_CURVE`), 리젤 hp 0.85
+- 레벨·구역 밸런스(2026-12-12): MAX_LEVEL 30, xp_needed = 40 + 30n + 1.5n²(n = 레벨-1), 한 번 훑으면 구역 1~8 들어갈 때 Lv 약 1·5·8·10·15·17·21·23. 적 enemy.gd 상단 ZONE_HP_GROWTH 0.5·CONTACT 12+10zf·SHOT 8+6zf·XP_GROWTH 0.5, 보스 기술 피해 x(1+0.2zf)(boss.gd ZONE_DMG, main이 boss.zone 지정), 플레이어가 받는 피해 최소 25%(player.gd MIN_DAMAGE_RATE). 2026-12-13: 받는 피해 = 피해x80/(80+방어)(`DEF_SCALE`), 장비 방어 1/3이 MDEF에(`ARMOR_MDEF_RATE`), 2단계 드롭 2구역·3단계 4구역부터(`drop_zone_min`), 골드 구역 배율 1.0(`GOLD_PER_ZONE`), 값 점수² 0.25(`PRICE_CURVE`), 리젤 hp 0.85. 2026-12-15: 코옵 인원당 보스 체력 +80%(main `BOSS_HP_PER_EXTRA` 0.8), 5·7구역 본편 방에 적 8마리 추가(lib2·loop3a·loop3b·wall2·loop5a·loop5b)
 - 능력치: STR/CON/INT/MND/LCK. ATK=STR/2+무기, MAG=INT/2+무기, DEF=CON/2+직업+방어구, MDEF=MND/2+장비 방어x0.34, 치명타=min(0.3, LCK*0.004) 피해 x1.5, 드롭 확률=0.15+운*0.005
 - 장비 11칸: helmet, armor, pants, gloves, boots, ear1, ear2, ring1, ring2, weapon, shield. 양손 무기(hands=2)는 방패 칸 차단
 - 아이템 108종+ (`ITEMS`), 방어구는 재질 4 x 부위 5 x 3단계 자동 생성 (`cloth1_helmet`, `plate3_armor` ...)
@@ -60,6 +60,14 @@
 - 물(room.gd `_build_water`/`_check_water`/`_draw_water`, TrapNode kind "water", 거품 pixelfx `water_bubbles`): 몸 가운데가 물 칸이면 player.gd `touch_water` → 걷기 WATER_SLOW 0.55, 중력 0.3배·가라앉는 속도 최대 140, 점프 대신 헤엄(WATER_STROKE 0.75, 0.28초 간격, 연타로 수면까지 올라가 뛰어나옴). 높은 곳에서 떨어지면 물보라 `fish_splash`
 - 8구역 확장 왕좌 앞 회랑(2026-12-13): rest7 문 1 → throne1 (7,12) → royal1 맹세의 회랑 (8,12) → royal2 근위대의 결투장 (9,12) → royal3 그림자 예배당 (10,12) 문 1 → royal4 왕의 회랑 (10,13) → rest8 마지막 안식처 (9,13, 허브: 세이브·워프·상인) → boss8 왕좌의 방 (8,13, 오른쪽에서 들어옴, 오른쪽 끝 `g`). 정예: royal1·royal2·royal4 흑기사, royal3 마법 기사. 보상: royal1 이안 Y 금고 Eclipse Fang, royal2 상자 Eclipse Aegis, royal3 리젤 R 금고 Starlight Earring + 가짜 벽 hp_up, royal4 보르크 b 금고 Starfall Staff + 상자 mp_up
 - 결투장(방 키 `"arena": true`, room.gd `_update_arena`/`_arena_seal`): 파티가 가장자리에서 `ARENA_MARGIN` 6칸 안쪽으로 들어오면 양쪽 `g`/`G` 문이 닫히고 곡이 boss로, 그 방 적이 모두 쓰러지면 열림(`_arena_won`, 게임을 끌 때까지 기억). 닫힐 때 pixelfx `arena_seal`(arcane/magic-circle-cast 그림자 색, 36번 프레임부터), 열릴 때 `wall_crumble`. 안내는 main `_show_message`를 has_method로 부름. 워프 메뉴는 휴식처 이름이 "Save & Warp Room"이 아니면 이름을 덧붙임
+
+## 몬스터 도감 (N 키, 2026-12-15)
+- main.gd "몬스터 도감" 구역 + `DexView`/`DexIcon` 내부 클래스. 몬스터 종류(enemy.gd KINDS 순서) 다음 보스("boss:<번호>")
+- 기록 `_dex` = {kills, weak, loot, mats}, 세이브 키 "bestiary", 2회차 파일에도 이어짐. 옛 세이브는 가진 장비·가방·재료로 전리품/재료 발견을 채움(`_dex_load`)
+- 처치 수: `_spawn_enemy`/`_spawn_boss`가 killed/defeated에 `_dex_on_kill`/`_dex_on_boss_kill` 연결. 처음 잡으면 pixelfx `dex_toast`(ui/achievement 양피지 "BESTIARY NEW ENTRY") 알림
+- 약점(실제 피해 배율): enemy.gd `WEAKNESS`/`WEAK_MULT` 1.3/`WEAK_NAMES`/`WEAK_HINTS`, boss.gd `BOSS_WEAKNESS`/`WEAK_MULT` 1.2. 종류 heavy·ranged·magic·fire·frost·holy. player.gd가 때리기 전에 `e.weak_mult(태그)`를 부름(근접 `_attack_tags`, 탄 `Wave.tags()`, 성수 불길 holy+fire). 들어가면 pixelfx `weak_hit`(ui/crit-number 청록 "WEAK! x1.3") + `weak_struck` 신호 → `_dex_on_weak`. 약점은 약점으로 때리거나 `DEX_REVEAL_KILLS` 5마리(보스 1번) 잡으면 도감에 밝혀짐. **새 몬스터·보스를 넣으면 WEAKNESS/BOSS_WEAKNESS에도 추가**
+- 전리품: ITEMS "monster"(몬스터), BOSSES "drop"(보스)을 주우면 `_dex_on_item`. 재료: `_collect_mat` → `_dex_on_mat`(MAT_FROM / 보스는 ZONE_MAT)
+- 수집률: `MapPainter.progress`와 `_ach_collection_percent`에 몬스터 종류(한 번이라도 잡은 KINDS)도 같은 무게로 셈(`_map_state` "dex_kills"/"dex_kinds"). 업적 DEX_HALF·DEX_ALL·DEX_WEAK_ALL·DEX_COMPLETE(`_dex_check_ach`)
 
 ## 왕의 일기장 (수집)
 - main.gd `DIARY_PAGES` 12장(room, cell [칸x, 칸y], title, text 영어), 지도 문자 없이 방+칸으로 배치(`_spawn_diary_pages`, Pickup kind "diary"). 세이브 키 "diary", 변수 `_diary`
@@ -112,13 +120,17 @@
 ## 대장간 (대장장이 고드윈: 강화 · 제작, 2026-12-13)
 - 규칙은 player.gd "대장간" 구역, 창은 main.gd 끝 `ForgeMenu` 내부 클래스. 은신처에서 고드윈(NPCS `"forge": true`)에게 E → "대장간 (강화 · 제작)"
 - 재료 7종 `MATERIALS`/`MAT_ORDER`: 쇳조각(1~2구역)·뼛조각(3, 박쥐)·톱니 태엽(4)·마력 가루(5, 원령)·강철(6·병영)·용비늘(7)·그림자 정수(8). 파티 공용 `PlayerScript.MATS`(최대 99, 세이브 키 "mats", `reset_pouch`가 비움). 몬스터 → 재료 `MAT_FROM`(새 몬스터를 KINDS에 넣으면 여기도), 일반 25%(+행운x0.002) 1개, 정예 2개, 보스 그 구역 재료(`ZONE_MAT`) 4개. 바닥 드롭 Pickup kind "mat"(value = 개수), 아이콘 `assets/items/mat_<번호>.png`(make_items.py `MATERIAL_ITEMS`). Tab 상태창에 재료 한 줄
-- 강화 +1~+5(`PLUS_MAX`): 단계마다 모든 능력치 +10%(주 능력치 atk/mag/def 또는 가장 큰 값은 최소 +1). 재료 `PLUS_MATS`(+1 쇳조각 … +5 용비늘·그림자 정수), 골드 `ForgeMenu.enhance_gold` = 원래 장비 값 x 0.25/0.4/0.6/0.85/1.2. 실패 없음
+- 강화 +1~+5(`PLUS_MAX`): 단계마다 모든 능력치 +10%(주 능력치 atk/mag/def 또는 가장 큰 값은 최소 +1). 재료 `PLUS_MATS`(+1 쇳조각 … +5 용비늘·그림자 정수), 골드 `ForgeMenu.enhance_gold` = 원래 장비 값 x 0.15/0.25/0.4/0.6/0.8(2026-12-15 낮춤). 실패 없음
 - 강화품 번호는 `원래번호+N`(예 `iron_sword+3`). **ITEMS는 `static var`** 로 바뀌었고 강화품은 `PlayerScript.ensure_item(id)`가 그때 넣는다(세이브 불러올 때 장비·가방도 이걸로 확인). `base_id`/`plus_of`/`plus_id`. 강화품은 drop 0, shop_zone·monster 키 없음. 아이콘은 room.gd `item_icon`이 `+` 앞 번호로 찾음. ITEMS를 훑는 새 코드(수집률 등)는 `"plus"` 키가 있는 항목을 빼고 셀 것
 - 제작 `RECIPES`(바탕 장비 1개 + 재료 → 새 장비, 43줄) + 방어구 단계 올리기 자동 60줄(`ARMOR_STEP_MATS`, 1→2→3→4단계). 골드 `ForgeMenu.craft_gold` = 새 장비 값 x 0.4. 바탕은 가방 → 파티 장착 순으로 강화가 가장 높은 것, 강화 수치는 새 장비로 이어짐. 장착 중 한손 → 양손 무기가 되는데 방패를 들고 있으면 가방으로. 몬스터 고유 장비로 7·8구역 장비 만들기(흑기사 대검 → 타이탄 클리버 등)
 - 이펙트 `anvil_strike`(pixelfx 새 효과 impacts/anvil-strike, 원본 `tools/pixelfx/impacts/anvil-strike.js`), 창 안에서 재생(게임이 멈춰도 CanvasLayer가 ALWAYS)
 
+## 방어구 세트 효과 · 난이도 (2026-12-15)
+- 세트: player.gd "방어구 세트 효과" 구역 `ARMOR_SETS`(cloth 현자/leather 그림자 사냥꾼/mail 기사단/plate 철벽, p3·p5). 같은 재질·같은 단계(`cloth1_helmet`~`plate4_boots`, 강화품 포함) 3부위/5부위. 능력치 보너스 x 단계, 특수(`SET_SPECIAL`: crit, mp_cost, atk_rate, dmg_cut)는 단계 무관. `set_piece`/`armor_set_of`/`set_bonus`가 `stats_for`에 더해짐, stats에 `set_mat/set_tier/set_count/dmg_cut/mp_cost_rate`. 플레이어 `set_dmg_cut`(take_damage), `set_mp_rate`(기술·K MP), 켜지면 `notice` 안내. 이름은 `armor_set_name`(Node.set_name과 겹치지 않게). 인벤토리 능력치 아래에 세트 줄, 설명 칸에 세트 이름. 상점·몬스터 고유 방어구는 세트 아님
+- 난이도: player.gd `DIFFICULTIES`(쉬움 taken 0.6·enemy_hp 0.75·boss_hp 0.75 / 보통 1 / 어려움 1.4·1.3·1.3·xp 1.2), `static var DIFFICULTY`, `diff(key)`, `diff_name`. 적용: take_damage·hazard_dot(받는 피해), gain_xp, main `_spawn_enemy`/`_spawn_boss`의 hp_scale에 곱함(다른 배율 위에 얹기). 타이틀 새 게임/N회차 → `TitleScreen` "difficulty" 단계, 설정 메뉴 "난이도" 줄(게임 중 바꾸면 바로, 적 체력은 다음 방부터). 저장: 세이브 키 "difficulty", settings.cfg [game] difficulty(`_opt_diff`, 새 게임 기본값)
+
 ## 조작
-- H 업적 목록 (게임 중)
+- H 업적 목록 (게임 중), N 몬스터 도감
 - P1: A/D 이동, Space 점프, J 공격, K 원거리(MP), L 서브웨폰(하트), R 물약 마시기, F 물약 고르기, Shift 회피, E 상호작용, Q 전환, W/S, I 인벤토리
 - P2: 방향키, Ctrl, `.`, `,`, `;` 서브웨폰, `'` 물약, `\` 물약 고르기, `/`, Enter, `]`, `[` 인벤토리
 - 패드: A 점프, X 공격, Y 특수, RT 서브웨폰, LT 물약, L3 물약 고르기, B 회피, RB 상호작용, LB 전환, R3 인벤토리, Start 지도

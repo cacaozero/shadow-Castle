@@ -750,6 +750,10 @@ static func stats_for(char_id: String, level: int, gear: Dictionary) -> Dictiona
 			continue
 		for k in tot.keys():
 			tot[k] += item_stat(id, String(k))
+	var sb: Dictionary = set_bonus(gear)   # 방어구 세트 효과 (같은 재질·단계 3부위/5부위)
+	for k in sb.keys():
+		if tot.has(k):
+			tot[k] += int(sb[k])
 	var s := {}
 	for k in BASE_STAT_KEYS:
 		var ks: String = String(k)
@@ -767,8 +771,137 @@ static func stats_for(char_id: String, level: int, gear: Dictionary) -> Dictiona
 	out["max_hp"] = int(out["max_hp"]) + max_up_bonus("hp")   # 생명/마나의 결정
 	out["max_mp"] = int(out["max_mp"]) + max_up_bonus("mp")
 	out["luck"] = int(s["lck"])
-	out["crit"] = minf(0.3, float(s["lck"]) * 0.004)
+	out["crit"] = minf(0.3, float(s["lck"]) * 0.004) + float(sb.get("crit", 0.0))
+	out["mdef"] = int(out["mdef"]) + int(sb.get("mdef", 0))
+	if sb.has("atk_rate"):
+		out["atk"] = int(round(float(out["atk"]) * (1.0 + float(sb["atk_rate"]))))
+	out["dmg_cut"] = float(sb.get("dmg_cut", 0.0))       # 받는 피해 줄이기 (판금 5부위)
+	out["mp_cost_rate"] = 1.0 - float(sb.get("mp_cost", 0.0))   # MP 소모 배율 (천 5부위)
+	var set_now: Dictionary = armor_set_of(gear)
+	out["set_mat"] = String(set_now["mat"])
+	out["set_tier"] = int(set_now["tier"])
+	out["set_count"] = int(set_now["count"])
 	return out
+
+
+# ---------------------------------------------------------------- 방어구 세트 효과 (2026-12-15)
+# 같은 재질 · 같은 단계 방어구(cloth1_helmet ~ plate4_boots, 강화품 +N 포함)를 3부위 / 5부위 입으면 보너스.
+# 능력치 보너스는 단계(1~4)를 곱한다. 특수 효과(치명타, MP 소모, 공격력 %, 받는 피해 %)는 단계와 상관없다.
+# 상점 한정·몬스터 고유 방어구처럼 번호가 "재질+단계_부위" 꼴이 아닌 것은 세트에 들지 않는다.
+const SET_SLOTS := ["helmet", "armor", "pants", "gloves", "boots"]
+const ARMOR_SETS := {
+	"cloth": {"name": "현자", "p3": {"int": 2, "mp": 6}, "p5": {"mag": 3, "mdef": 2, "mp_cost": 0.25}},
+	"leather": {"name": "그림자 사냥꾼", "p3": {"lck": 2, "str": 1}, "p5": {"atk": 2, "crit": 0.06}},
+	"mail": {"name": "기사단", "p3": {"str": 1, "con": 1, "hp": 6}, "p5": {"def": 2, "atk_rate": 0.1}},
+	"plate": {"name": "철벽", "p3": {"con": 2, "hp": 10}, "p5": {"def": 3, "dmg_cut": 0.12}},
+}
+const SET_SPECIAL := ["crit", "mp_cost", "atk_rate", "dmg_cut"]   # 단계를 곱하지 않는 값 (비율)
+const SET_LABELS := {"str": "힘", "con": "체질", "int": "지능", "mnd": "정신", "lck": "행운", "atk": "공격", "mag": "마법",
+	"def": "방어", "mdef": "마방", "hp": "HP", "mp": "MP", "crit": "치명타", "mp_cost": "MP 소모", "atk_rate": "공격력", "dmg_cut": "받는 피해"}
+
+
+# 세트 방어구면 {"mat": 재질, "tier": 단계}, 아니면 빈 사전
+static func set_piece(id: String) -> Dictionary:
+	var b: String = base_id(id)
+	if b == "" or not b.contains("_"):
+		return {}
+	var head: String = b.get_slice("_", 0)
+	var slot: String = b.get_slice("_", 1)
+	if not (slot in SET_SLOTS) or head.length() < 2:
+		return {}
+	var mat: String = head.left(head.length() - 1)
+	var tier: int = head.right(1).to_int()
+	if not ARMOR_SETS.has(mat) or tier < 1 or tier > 4:
+		return {}
+	return {"mat": mat, "tier": tier}
+
+
+# 지금 장비에서 가장 많이 맞춘 세트: {"mat", "tier", "count"} (없으면 count 0)
+static func armor_set_of(gear: Dictionary) -> Dictionary:
+	var counts := {}
+	for slot in SET_SLOTS:
+		var sp: Dictionary = set_piece(String(gear.get(slot, "")))
+		if sp.is_empty():
+			continue
+		var k: String = "%s%d" % [String(sp["mat"]), int(sp["tier"])]
+		counts[k] = int(counts.get(k, 0)) + 1
+	var best := {"mat": "", "tier": 0, "count": 0}
+	for k in counts.keys():
+		var ks: String = String(k)
+		var n: int = int(counts[k])
+		var t: int = ks.right(1).to_int()
+		if n > int(best["count"]) or (n == int(best["count"]) and t > int(best["tier"])):
+			best = {"mat": ks.left(ks.length() - 1), "tier": t, "count": n}
+	return best
+
+
+# 세트 보너스 합계 (3부위면 p3, 5부위면 p3 + p5)
+static func set_bonus(gear: Dictionary) -> Dictionary:
+	var out := {}
+	var st: Dictionary = armor_set_of(gear)
+	var n: int = int(st["count"])
+	if n < 3:
+		return out
+	var tier: int = int(st["tier"])
+	var parts: Array = ["p3"]
+	if n >= 5:
+		parts.append("p5")
+	for p in parts:
+		var b: Dictionary = ARMOR_SETS[String(st["mat"])][String(p)]
+		for k in b.keys():
+			var ks: String = String(k)
+			if ks in SET_SPECIAL:
+				out[ks] = float(out.get(ks, 0.0)) + float(b[k])
+			else:
+				out[ks] = int(out.get(ks, 0)) + int(b[k]) * tier
+	return out
+
+
+# "현자 세트 (천 2단계)" 같은 이름
+static func armor_set_name(mat: String, tier: int) -> String:
+	return "%s 세트 (%s %d단계)" % [String(ARMOR_SETS[mat]["name"]), String(ATYPE_LABELS.get(mat, mat)), tier]
+
+
+# 3부위 / 5부위 효과 한 줄 ("지능 +4  MP +12")
+static func set_effect_text(mat: String, tier: int, part: String) -> String:
+	var b: Dictionary = ARMOR_SETS[mat][part]
+	var bits := PackedStringArray()
+	for k in b.keys():
+		var ks: String = String(k)
+		var label: String = String(SET_LABELS.get(ks, ks))
+		if ks in ["mp_cost", "dmg_cut"]:
+			bits.append("%s -%d%%" % [label, int(round(float(b[k]) * 100.0))])
+		elif ks in SET_SPECIAL:
+			bits.append("%s +%d%%" % [label, int(round(float(b[k]) * 100.0))])
+		else:
+			bits.append("%s +%d" % [label, int(b[k]) * tier])
+	return "  ".join(bits)
+
+
+# ---------------------------------------------------------------- 난이도 (2026-12-15)
+# 0 쉬움 / 1 보통 / 2 어려움. 새 게임(타이틀)과 설정에서 고른다. 세이브 키 "difficulty", 설정 [game] difficulty(다음 새 게임 기본값)
+# 다른 밸런스(코옵 보스 체력, 방어 공식 등) 위에 배율만 얹는다:
+#   taken 플레이어가 받는 피해, enemy_hp 적 체력, boss_hp 보스 체력, xp 얻는 경험치
+const DIFFICULTIES := [
+	{"name": "쉬움", "taken": 0.6, "enemy_hp": 0.75, "boss_hp": 0.75, "xp": 1.0,
+		"desc": "받는 피해 -40%, 적·보스 체력 -25%. 함께 가볍게 즐기는 코옵에 알맞아요"},
+	{"name": "보통", "taken": 1.0, "enemy_hp": 1.0, "boss_hp": 1.0, "xp": 1.0,
+		"desc": "기본 난이도"},
+	{"name": "어려움", "taken": 1.4, "enemy_hp": 1.3, "boss_hp": 1.3, "xp": 1.2,
+		"desc": "받는 피해 +40%, 적·보스 체력 +30%, 경험치 +20%"},
+]
+static var DIFFICULTY: int = 1
+
+
+static func diff(key: String) -> float:
+	var d: Dictionary = DIFFICULTIES[clampi(DIFFICULTY, 0, DIFFICULTIES.size() - 1)]
+	return float(d.get(key, 1.0))
+
+
+static func diff_name(level: int = -1) -> String:
+	var i: int = DIFFICULTY if level < 0 else level
+	return String(DIFFICULTIES[clampi(i, 0, DIFFICULTIES.size() - 1)]["name"])
+
 
 
 # 이 아이템이 적에게서 떨어지기 시작하는 구역 (2026-12-13 밸런스).
@@ -1081,6 +1214,9 @@ var defense: int = 0
 var mdef: int = 0        # 마법 방어력 (정신력 기반)
 var luck: int = 0        # 행운 LCK
 var crit: float = 0.0    # 치명타 확률
+var set_dmg_cut: float = 0.0    # 방어구 세트: 받는 피해 줄이기 (0.12 = -12%)
+var set_mp_rate: float = 1.0    # 방어구 세트: MP 소모 배율
+var _set_shown: String = ""     # 마지막으로 알려 준 세트 효과 (바뀔 때만 안내)
 var stats: Dictionary = {}   # 힘/체질/지능/정신력/행운 등 최종 능력치
 var level: int = 1
 var level_gains: String = ""   # 마지막 레벨업에서 오른 능력치 (main 이 안내문에 붙인다)
@@ -1103,6 +1239,7 @@ var invincible: float = 0.0
 var is_down: bool = false   # 쓰러진 상태 (코옵에서 동료가 살아 있으면 잠시 뒤 부활)
 var dodge_time: float = 0.0
 var dodge_cooldown: float = 0.0
+var _dodge_inv: float = 0.0   # 회피 무적이 남은 시간: 이동안 적 투사체가 사라지지 않고 몸을 통과한다 (dodges_shots)
 var parry_time: float = 0.0
 var guard_time: float = 0.0
 var guard_mult: float = 1.0
@@ -1424,6 +1561,7 @@ func _physics_process(delta: float) -> void:
 
 	# 회피(구르기) / 대시: 짧은 시간 무적. 공격 후딜 중에도 사용할 수 있다
 	dodge_cooldown = maxf(dodge_cooldown - delta, 0.0)
+	_dodge_inv = maxf(_dodge_inv - delta, 0.0)
 	# 슬라이드: 땅에서 S(아래) + 회피. 몸을 낮춰 한 칸 높이 통로로 미끄러져 들어간다
 	if has_input and not _crouched and bool(abilities.get("slide", false)) and is_on_floor() and not attacking \
 			and Input.is_action_just_pressed(_act_dodge) and Input.is_action_pressed(_act_down) \
@@ -1581,6 +1719,7 @@ func _start_dodge(dir: float) -> void:
 		_dodge_speed = DODGE_SPEED
 	dodge_cooldown = DODGE_COOLDOWN
 	invincible = maxf(invincible, DODGE_INVINCIBLE)
+	_dodge_inv = DODGE_INVINCIBLE
 	_update_veil_mask()
 	queue_redraw()
 
@@ -1716,7 +1855,7 @@ func _update_attack(delta: float) -> void:
 					_air_hop_used = true
 					velocity.y = minf(velocity.y, hop * AIR_HOP_MULT)
 			if data.has("proj"):
-				_spawn_proj(data["proj"], int(data["damage"]) + _power(data), false)
+				_spawn_proj(data["proj"], int(data["damage"]) + _styled_power(data), false)
 			elif float(data.get("reach", 0.0)) > 0.0:
 				_spawn_melee_fx(data)   # 베기 궤적 (pixelfx)
 
@@ -1747,7 +1886,7 @@ func _try_chain() -> bool:
 func _start_by_kind(kind: String, from_index: int) -> bool:
 	var skills: Dictionary = _kit["skills"]
 	if skills.has(kind):
-		var cost: int = int(ceil(float(skills[kind].get("cost", 0)) * SKILL_MP_RATE))
+		var cost: int = int(ceil(float(skills[kind].get("cost", 0)) * SKILL_MP_RATE * set_mp_rate))   # 천 세트 5부위면 덜 든다
 		var air_ok: bool = kind != "plunge" or not is_on_floor()
 		if mp >= cost and air_ok:
 			if cost > 0:
@@ -1853,6 +1992,7 @@ func _styled_attack(raw: Dictionary, kind: String) -> Dictionary:
 	var st: Dictionary = weapon_style_of(_weapon_wtype())
 	var home: Dictionary = weapon_style_of(_home_wtype())
 	d["damage"] = int(round(float(d["damage"]) * float(st["dmg"]) / float(home["dmg"])))
+	d["style_mult"] = float(st["dmg"]) / float(home["dmg"])   # 무기 종류 피해 배율: 공격력(atk/mag)에도 곱한다 (2026-12-15 밸런스, _styled_power)
 	d["knockback"] = float(d["knockback"]) * float(st["knock"]) / float(home["knock"])
 	if bool(st.get("breaker", false)):
 		d["breaker"] = true
@@ -1917,7 +2057,7 @@ func _update_plunge() -> void:
 	velocity.y = maxf(velocity.y, 900.0)
 	var data: Dictionary = atk_data
 	var gp := global_position
-	var dmg := int(data["damage"]) + _power(data)
+	var dmg := int(data["damage"]) + _styled_power(data)
 
 	var fall_box := Rect2(gp + Vector2(-26.0, 10.0), Vector2(52.0, 56.0))
 	_hit_in_box(fall_box, dmg, Vector2(0.0, float(data["launch"])), bool(data.get("breaker", false)), 0.0)
@@ -1987,7 +2127,7 @@ func _hitbox_local(reach: float, extra_up: float) -> Rect2:
 func _check_hits(data: Dictionary) -> void:
 	var local := _hitbox_local(float(data["reach"]), float(data.get("extra_up", 0.0)))
 	var box := Rect2(global_position + local.position, local.size)
-	var dmg := int(data["damage"]) + _power(data)
+	var dmg := int(data["damage"]) + _styled_power(data)
 	_hit_in_box(box, dmg, Vector2(facing * float(data["knockback"]), float(data["launch"])), bool(data.get("breaker", false)), 0.0)
 
 
@@ -2007,8 +2147,11 @@ func _hit_in_box(box: Rect2, base_dmg: int, knock: Vector2, breaker: bool, radia
 			var k := knock
 			if radial_knock != 0.0:
 				k.x = signf(e.global_position.x - global_position.x) * radial_knock
-			e.take_damage(dmg, k)
-			_weapon_status(e, dmg)
+			var edmg: int = dmg
+			if e.has_method("weak_mult"):
+				edmg = int(round(float(dmg) * float(e.weak_mult(_attack_tags(breaker)))))   # 약점 (enemy.gd WEAKNESS)
+			e.take_damage(edmg, k)
+			_weapon_status(e, edmg)
 			if is_crit:
 				RoomFx.sfx("crit")   # 효과음 (치명타)
 			_on_hit_landed()
@@ -2027,6 +2170,23 @@ func _hit_in_box(box: Rect2, base_dmg: int, knock: Vector2, breaker: bool, radia
 			_hit_list.append(b)
 			if b.hit_by(self, breaker, false):
 				RoomFx.sfx("hit", 0.6, -3.0)   # 효과음 (벽을 치는 둔탁한 소리)
+
+
+# 근접 공격의 약점 태그 (enemy.gd WEAKNESS): heavy 무거운 무기·부수기, magic 마법 기술, 무기 상태 이상 불/얼음
+const HEAVY_WTYPES := ["greatsword", "axe", "mace"]
+const STATUS_WEAK_TAG := {"burn": "fire", "freeze": "frost"}
+func _attack_tags(breaker: bool) -> Array:
+	var tags: Array = ["melee"]
+	var w: String = String(equipment.get("weapon", ""))
+	var it: Dictionary = ITEMS.get(w, {})
+	if breaker or bool(atk_data.get("breaker", false)) or HEAVY_WTYPES.has(String(it.get("wtype", ""))):
+		tags.append("heavy")
+	if bool(atk_data.get("spell", false)):
+		tags.append("magic")
+	var st: String = String(STATUS_WEAK_TAG.get(String(it.get("status", "")), ""))
+	if st != "":
+		tags.append(st)
+	return tags
 
 
 # 무기에 붙은 상태 이상 (ITEMS "status")을 확률로 건다
@@ -2071,7 +2231,7 @@ func _try_special(which: String) -> void:
 		sp = RANGED[ranged_id_for(char_id, equipment)]   # 캐릭터 기본 원거리 또는 장비가 바꾼 원거리
 	if stun > 0.0 or dodge_time > 0.0 or float(_sp_cd.get(which, 0.0)) > 0.0:
 		return
-	var mp_cost: int = int(sp.get("mp", 0))
+	var mp_cost: int = int(ceil(float(sp.get("mp", 0)) * set_mp_rate))   # 천 세트 5부위면 덜 든다
 	if mp < mp_cost:
 		return
 	mp -= mp_cost
@@ -2366,6 +2526,9 @@ func recalc_stats() -> void:
 	mdef = int(stats["mdef"])
 	luck = int(stats["luck"])
 	crit = float(stats["crit"])
+	set_dmg_cut = float(stats.get("dmg_cut", 0.0))
+	set_mp_rate = float(stats.get("mp_cost_rate", 1.0))
+	_notice_set()
 	hp = mini(hp, max_hp)
 	mp = mini(mp, max_mp)
 	hp_changed.emit(hp, max_hp)
@@ -2373,7 +2536,28 @@ func recalc_stats() -> void:
 	stats_changed.emit()
 
 
+# 세트 효과가 새로 켜지면(3부위 / 5부위) 화면에 한 번 알린다
+func _notice_set() -> void:
+	var n: int = int(stats.get("set_count", 0))
+	var key: String = ""
+	if n >= 3:
+		key = "%s%d:%d" % [String(stats["set_mat"]), int(stats["set_tier"]), 5 if n >= 5 else 3]
+	if key == _set_shown:
+		return
+	var first: bool = _set_shown == "" and key != "" and not is_inside_tree()
+	_set_shown = key
+	if key == "" or first:
+		return
+	notice.emit("%s  %d부위 효과!" % [armor_set_name(String(stats["set_mat"]), int(stats["set_tier"])), 5 if n >= 5 else 3])
+
+
 # 공격에 더해지는 능력치: 마법사는 마법력, 나머지는 공격력
+# 무기 종류 피해 배율(WEAPON_STYLES "dmg", 처음 든 무기 종류 기준)을 곱한 공격력.
+# 예전에는 기술 기본 피해에만 배율이 붙어서 후반(공격력이 큼)에는 빠른 무기가 늘 셌다 (2026-12-15 밸런스)
+func _styled_power(data: Dictionary) -> int:
+	return int(round(float(_power(data)) * float(data.get("style_mult", 1.0))))
+
+
 func _power(_data: Dictionary) -> int:
 	if _data.has("magic"):
 		return mag if bool(_data["magic"]) else atk
@@ -2391,6 +2575,7 @@ func xp_needed() -> int:
 func gain_xp(amount: int) -> void:
 	if level >= MAX_LEVEL:
 		return
+	amount = int(round(float(amount) * diff("xp")))   # 난이도 (어려움 +20%)
 	xp += amount
 	var leveled := false
 	var old_level: int = level
@@ -2546,6 +2731,11 @@ func hurt_rect() -> Rect2:
 
 
 # status / status_time: 맞으면 함께 걸리는 상태 이상 (적·보스의 탄과 몸통 박치기가 넘겨 준다). 받아치기·무적이면 걸리지 않는다
+# 회피(구르기/대시) 무적 중이면 true: 적·보스 투사체가 맞지 않고 그대로 통과해 날아간다
+func dodges_shots() -> bool:
+	return hp > 0 and _dodge_inv > 0.0 and invincible > 0.0
+
+
 func take_damage(amount: int, knock: Vector2, magic: bool = false, status: String = "", status_time: float = 0.0) -> void:
 	if god_mode or invincible > 0.0 or hp <= 0:
 		return
@@ -2557,6 +2747,8 @@ func take_damage(amount: int, knock: Vector2, magic: bool = false, status: Strin
 		_do_parry()
 		return
 
+	# 난이도(쉬움 0.6 / 어려움 1.4)와 판금 세트 5부위(-12%)
+	amount = maxi(int(round(float(amount) * diff("taken") * (1.0 - set_dmg_cut))), 1)
 	# 보호막: 받는 피해가 줄어든다
 	if guard_time > 0.0:
 		amount = int(ceil(float(amount) * guard_mult))
@@ -2636,6 +2828,7 @@ func in_water() -> bool:
 func hazard_dot(amount: int) -> void:
 	if god_mode or hp <= 0 or is_down:
 		return
+	amount = maxi(int(round(float(amount) * diff("taken"))), 1)   # 난이도
 	hp = maxi(hp - amount, 0)
 	RoomFx.sfx("hurt", 1.5, -12.0)
 	hp_changed.emit(hp, max_hp)
@@ -2942,6 +3135,21 @@ class Wave extends Node2D:
 	var _rot: float = 0.0
 	var _fx = null   # pixelfx 탄 그림 (시트가 없으면 null 이고 아래 _draw 로 그린다)
 
+	# 약점 태그 (enemy.gd WEAKNESS): 모든 탄은 ranged, 모양과 상태 이상으로 마법·불·얼음·성스러움·무거운 무기
+	func tags() -> Array:
+		var t: Array = ["ranged"]
+		if shape in ["orb", "lightning", "fire", "ice"]:
+			t.append("magic")
+		if shape == "fire" or status == "burn":
+			t.append("fire")
+		if shape == "ice" or status == "freeze":
+			t.append("frost")
+		if flask or shape == "cross":
+			t.append("holy")
+		if shape == "axe":
+			t.append("heavy")
+		return t
+
 	func _ready() -> void:
 		if ground:
 			return
@@ -3010,7 +3218,10 @@ class Wave extends Node2D:
 				continue
 			if box.intersects(e.hurt_rect()):
 				_hit.append(e)
-				e.take_damage(damage, Vector2(signf(velocity.x) * 120.0, -60.0))
+				var edmg: int = damage
+				if e.has_method("weak_mult"):
+					edmg = int(round(float(damage) * float(e.weak_mult(tags()))))   # 약점 (enemy.gd WEAKNESS)
+				e.take_damage(edmg, Vector2(signf(velocity.x) * 120.0, -60.0))
 				if status != "" and e.has_method("apply_status"):
 					e.apply_status(status, status_time, maxi(int(round(float(damage) * float(STATUS_POWER.get(status, 0.1)))), 1))
 				if stun_hit > 0.0 and e.has_method("apply_stun"):
@@ -3182,7 +3393,10 @@ class HolyFire extends Node2D:
 			var box := Rect2(global_position - Vector2(HALF_W, 56.0), Vector2(HALF_W * 2.0, 58.0))
 			for e in get_tree().get_nodes_in_group("enemies"):
 				if box.intersects(e.hurt_rect()):
-					e.take_damage(damage, Vector2(0.0, -20.0))
+					var edmg: int = damage
+					if e.has_method("weak_mult"):
+						edmg = int(round(float(damage) * float(e.weak_mult(["holy", "fire"]))))   # 성수 불길 (약점)
+					e.take_damage(edmg, Vector2(0.0, -20.0))
 			for pr in get_tree().get_nodes_in_group("props"):
 				if box.intersects(pr.rect()):
 					pr.hit()
