@@ -116,6 +116,7 @@ var _opt_bgm: int = 10    # 배경 음악 크기 0~10 (10 = 기본 크기, 0 = �
 var _opt_sfx: int = 10    # 효과음 크기 0~10
 var _opt_full: bool = false
 var _opt_win: int = 0     # 창 크기 (WINDOW_SIZES 번호). 전체 화면이 아닐 때 쓴다
+var _opt_diff: int = 1    # 난이도 기본값 (0 쉬움 / 1 보통 / 2 어려움). 새 게임에 쓰고, 게임 중 설정에서 바꾸면 지금 게임에도 바로 적용
 const WINDOW_SIZES := [Vector2i(1152, 648), Vector2i(1280, 720), Vector2i(1600, 900), Vector2i(1920, 1080)]
 static var _applied_win: int = -1   # 마지막으로 맞춘 창 크기 (장면을 다시 불러도 창을 또 옮기지 않게)
 var _options = null       # 설정 / 일시정지 메뉴 (OptionsMenu)
@@ -217,6 +218,7 @@ func _show_title() -> void:
 	_title.option_changed.connect(_on_title_option)
 	_title.settings_requested.connect(_open_options_from_title)
 	_title.ng_cycle = _ngplus_cycle()   # 엔딩을 봤으면 "N회차 시작"
+	_title.diff = _opt_diff   # 새 게임 난이도 고르기의 처음 자리
 	_title.ach_requested.connect(_on_title_achievements)
 	_title.build(_font, FileAccess.file_exists(SAVE_PATH), _save_summary(), _opt_bgm, _opt_sfx, _opt_full)
 	var action: String = await _title.chosen
@@ -252,12 +254,17 @@ func _on_title_option(key: String, value: int) -> void:
 			_opt_full = value != 0
 		"win":
 			_opt_win = clampi(value, 0, WINDOW_SIZES.size() - 1)
+		"diff":
+			# 난이도: 다음 새 게임 기본값이자, 게임 중이면 지금 게임에도 바로 (적 체력은 다음 방부터)
+			_opt_diff = clampi(value, 0, PlayerScript.DIFFICULTIES.size() - 1)
+			PlayerScript.DIFFICULTY = _opt_diff
 	_apply_settings()
 	_save_settings()
 
 
 # ---------------------------------------------------------------- 설정 / 일시정지 메뉴
 func _open_options_from_title() -> void:
+	_options.diff = _opt_diff
 	_options.open(false, _opt_bgm, _opt_sfx, _opt_full, _opt_win)
 
 
@@ -265,6 +272,7 @@ func _open_options_from_title() -> void:
 func _open_pause() -> void:
 	if _transitioning or room == null or _title != null or get_tree().paused:
 		return
+	_options.diff = PlayerScript.DIFFICULTY   # 지금 게임의 난이도
 	_options.open(true, _opt_bgm, _opt_sfx, _opt_full, _opt_win)
 
 
@@ -293,6 +301,7 @@ func _start_game(want_continue: bool) -> void:
 	PlayerScript.SUBS.clear()
 	PlayerScript.HEARTS = PlayerScript.HEART_START
 	PlayerScript.reset_pouch()   # 물약 주머니, 생명/마나의 결정
+	PlayerScript.DIFFICULTY = _opt_diff   # 새 게임 난이도 (이어하기면 세이브 값으로 바뀐다)
 	var continued := false
 	if want_continue:
 		continued = _read_save_file()
@@ -749,6 +758,7 @@ func _spawn_enemy(data: Dictionary) -> void:
 	# 인원이 많을수록 적 체력이 늘어난다
 	var extra := float(maxi(_actives().size() - 1, 0))
 	enemy.hp_scale = 1.0 + ENEMY_HP_PER_EXTRA * extra
+	enemy.hp_scale *= PlayerScript.diff("enemy_hp")   # 난이도 (쉬움 0.75 / 어려움 1.3)
 	enemy.killed.connect(_on_enemy_killed)
 	enemy.killed.connect(_on_enemy_unique_drop.bind(String(data["variant"]), bool(data["elite"])))   # 몬스터 고유 전리품
 	enemy.killed.connect(_on_enemy_mat_drop.bind(String(data["variant"]), bool(data["elite"])))   # 대장간 재료
@@ -764,6 +774,7 @@ func _spawn_boss(pos: Vector2) -> void:
 	boss.position = pos
 	var extra := float(maxi(_actives().size() - 1, 0))
 	boss.hp_scale = (1.0 + BOSS_HP_PER_EXTRA * extra) * (1.0 + NG_BOSS_HP * float(_ng_level()))
+	boss.hp_scale *= PlayerScript.diff("boss_hp")   # 난이도 (쉬움 0.75 / 어려움 1.3)
 	boss.ng = _ng_level()   # 2회차면 보스마다 특수 패턴 (boss.gd NG_SKILLS)
 	boss.fight_started.connect(_on_boss_fight_started)
 	boss.defeated.connect(_on_boss_defeated)
@@ -2122,6 +2133,7 @@ func _write_save_file() -> bool:
 		"boss_times": _boss_times.duplicate(),
 		"rush_best": _rush_best,
 		"ng": _ng,   # 회차 - 1
+		"difficulty": PlayerScript.DIFFICULTY,   # 난이도 (0 쉬움 / 1 보통 / 2 어려움)
 		"curse": {"zone": _curse_zone, "left": _curse_left, "next": _curse_next, "kills": _curse_kills, "last": _curse_last},
 	}
 	var f := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
@@ -2212,6 +2224,7 @@ func _read_save_file() -> bool:
 			if PlayerScript.CHARS.has(String(cid)) and PlayerScript.SUBWEAPONS.has(sid):
 				PlayerScript.SUBS[String(cid)] = sid
 	_play_time = maxf(float(d.get("play_time", 0.0)), 0.0)
+	PlayerScript.DIFFICULTY = clampi(int(d.get("difficulty", _opt_diff)), 0, PlayerScript.DIFFICULTIES.size() - 1)   # 옛 세이브는 설정의 기본값
 	_boss_times.clear()
 	var btd = d.get("boss_times", {})
 	if btd is Dictionary:
@@ -2502,6 +2515,7 @@ func _load_settings() -> void:
 		_opt_sfx = clampi(int(cf.get_value("audio", "sfx", 10)), 0, 10)
 		_opt_full = bool(cf.get_value("video", "fullscreen", false))
 		_opt_win = clampi(int(cf.get_value("video", "window_size", 0)), 0, WINDOW_SIZES.size() - 1)
+		_opt_diff = clampi(int(cf.get_value("game", "difficulty", 1)), 0, PlayerScript.DIFFICULTIES.size() - 1)
 		# 바꾼 키 (예: p1_jump = 물리 키코드)
 		for pid in [1, 2]:
 			for act in PlayerScript.KEY_ACTIONS:
@@ -2519,6 +2533,7 @@ func _save_settings() -> void:
 	cf.set_value("audio", "sfx", _opt_sfx)
 	cf.set_value("video", "fullscreen", _opt_full)
 	cf.set_value("video", "window_size", _opt_win)
+	cf.set_value("game", "difficulty", _opt_diff)
 	for pid in PlayerScript.KEY_BINDS.keys():
 		var binds: Dictionary = PlayerScript.KEY_BINDS[pid]
 		for act in binds.keys():
@@ -2585,6 +2600,8 @@ func _save_summary() -> String:
 	var ng_txt: String = ""
 	if int(d.get("ng", 0)) > 0:
 		ng_txt = "    %d회차" % (int(d.get("ng", 0)) + 1)
+	if d.has("difficulty"):
+		ng_txt += "    " + PlayerScript.diff_name(int(d["difficulty"]))
 	return "Lv %d    %s    %s    조각 %d/%d%s" % [lv, zone_txt, _fmt_time(float(d.get("play_time", 0.0))), int(d.get("shards", 0)), SHARD_TOTAL, ng_txt]
 
 
@@ -3894,6 +3911,17 @@ class InvMenu extends CanvasLayer:
 		var shield_txt := "방패  " + ("사용 불가 (양손 무기)" if two else ("사용 가능" if bool(kit["shield"]) else "사용 불가 (직업)"))
 		c.draw_string(font, Vector2(sx, iy + 44.0), shield_txt, HORIZONTAL_ALIGNMENT_LEFT, 200.0,
 			14, Color(1, 0.5, 0.5) if (two or not bool(kit["shield"])) else Color(0.6, 1, 0.65))
+		# 방어구 세트 효과 (같은 재질·단계 3부위 / 5부위)
+		var set_n: int = int(st.get("set_count", 0))
+		if set_n >= 2:
+			var smat: String = String(st["set_mat"])
+			var stier: int = int(st["set_tier"])
+			c.draw_string(font, Vector2(sx, iy + 92.0), "%s  %d/5" % [PS.armor_set_name(smat, stier), set_n], HORIZONTAL_ALIGNMENT_LEFT, -1, 14,
+				Color(0.55, 1.0, 0.8) if set_n >= 3 else Color(0.7, 0.7, 0.8))
+			c.draw_string(font, Vector2(sx, iy + 112.0), "3부위  " + PS.set_effect_text(smat, stier, "p3"), HORIZONTAL_ALIGNMENT_LEFT, -1, 13,
+				Color(0.55, 1.0, 0.8) if set_n >= 3 else Color(1, 1, 1, 0.4))
+			c.draw_string(font, Vector2(sx, iy + 130.0), "5부위  " + PS.set_effect_text(smat, stier, "p5"), HORIZONTAL_ALIGNMENT_LEFT, -1, 13,
+				Color(0.55, 1.0, 0.8) if set_n >= 5 else Color(1, 1, 1, 0.4))
 
 		# 가방
 		c.draw_string(font, ORIGIN + BAG_POS + Vector2(0, -12), "가방  %d / %d" % [_bag.size(), _bag_max], HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color(0.8, 0.75, 1.0))
@@ -3964,11 +3992,18 @@ class InvMenu extends CanvasLayer:
 				var my: float = ty + 48.0 + 3.0 * 21.0 + (24.0 if it.has("ranged") or it.has("status") else 6.0)
 				c.draw_string(font, Vector2(tx, my), "고유 전리품 · %s만 떨어뜨림" % String(PS.MONSTER_NAMES.get(String(it["monster"]), "몬스터")),
 					HORIZONTAL_ALIGNMENT_LEFT, 372.0, 14, Color(0.5, 0.95, 0.9))
+			var piece: Dictionary = PS.set_piece(sel)
 			if it.has("zone_min"):
 				var zm: int = int(it["zone_min"])
 				var zy: float = ty + 48.0 + 3.0 * 21.0 + (24.0 if it.has("ranged") or it.has("status") else 6.0)
-				c.draw_string(font, Vector2(tx, zy), ("전설 · " if zm >= 8 else "") + "%d구역부터 나오는 후반 전리품" % zm,
-					HORIZONTAL_ALIGNMENT_LEFT, 372.0, 14, PS.rarity_color(sel))
+				var ztxt: String = ("전설 · " if zm >= 8 else "") + "%d구역부터 나오는 후반 전리품" % zm
+				if not piece.is_empty():
+					ztxt = "%d구역 전리품 · %s" % [zm, PS.armor_set_name(String(piece["mat"]), int(piece["tier"]))]   # 세트 방어구는 세트 이름을 함께
+				c.draw_string(font, Vector2(tx, zy), ztxt, HORIZONTAL_ALIGNMENT_LEFT, 372.0, 14, PS.rarity_color(sel))
+			elif not piece.is_empty():
+				# 세트 방어구: 세트 이름 (3부위 / 5부위 효과는 왼쪽 능력치 아래에)
+				c.draw_string(font, Vector2(tx, ty + 48.0 + 3.0 * 21.0 + 6.0), PS.armor_set_name(String(piece["mat"]), int(piece["tier"])) + "  (3·5부위 효과)",
+					HORIZONTAL_ALIGNMENT_LEFT, 372.0, 14, Color(0.55, 1.0, 0.8))
 			var by: float = dbox.end.y - 14.0
 			if usable != "":
 				c.draw_string(font, Vector2(tx, by), usable, HORIZONTAL_ALIGNMENT_LEFT, 372.0, 14, Color(1, 0.5, 0.5))
@@ -4967,6 +5002,7 @@ class RecordBoard extends CanvasLayer:
 # 조작: W/S·방향키·패드 십자/스틱 이동, Enter/Space/J/패드 A 결정, Esc/K/패드 B 뒤로, 설정에서는 좌우로 값 바꾸기
 class TitleScreen extends CanvasLayer:
 	const RS := preload("res://scripts/room.gd")   # 이펙트 시트, 효과음
+	const PS := preload("res://scripts/player.gd")  # 난이도 목록
 	signal chosen(action: String)                   # "continue", "new", "ngplus", "quit"
 	signal option_changed(key: String, value: int)  # "bgm" / "sfx" (0~10), "full" (0/1)
 	signal settings_requested                       # 설정은 공용 설정 메뉴(OptionsMenu)에서 연다
@@ -4993,6 +5029,8 @@ class TitleScreen extends CanvasLayer:
 	var _t: float = 0.0
 	var ng_cycle: int = 0                 # 0 이 아니면 "N회차 시작" 메뉴 (build 전에 main 이 넣는다)
 	var _confirm_action: String = "new"   # 확인 창에서 "예"를 고르면 할 일 (new / ngplus)
+	var diff: int = 1                     # 난이도 (새 게임을 고르면 쉬움 / 보통 / 어려움을 먼저 묻는다)
+	var _diff_desc: Label
 
 	func _init() -> void:
 		layer = 45
@@ -5100,6 +5138,11 @@ class TitleScreen extends CanvasLayer:
 				_rows.append(["full", ""])
 				_rows.append(["back", "돌아가기"])
 				_prompt.text = ""
+			"difficulty":
+				for i in range(PS.DIFFICULTIES.size()):
+					_rows.append(["d%d" % i, String(PS.DIFFICULTIES[i]["name"])])
+				_prompt.text = "난이도를 고르세요  (설정에서 언제든 바꿀 수 있어요)"
+				sel = diff
 			"confirm":
 				_rows.append(["no", "아니오"])
 				_rows.append(["yes", "예, 지우고 새로 시작"])
@@ -5121,6 +5164,18 @@ class TitleScreen extends CanvasLayer:
 			lb.add_theme_constant_override("outline_size", 8)
 			_menu.add_child(lb)
 			_labels.append(lb)
+		if mode == "difficulty":
+			_diff_desc = Label.new()
+			_diff_desc.position = Vector2(0, MENU_Y + float(_rows.size()) * ROW_H + 8.0)
+			_diff_desc.size = Vector2(1152, 24)
+			_diff_desc.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			_diff_desc.add_theme_font_override("font", _font)
+			_diff_desc.add_theme_font_size_override("font_size", 16)
+			_diff_desc.add_theme_color_override("font_outline_color", Color(0.02, 0.01, 0.05))
+			_diff_desc.add_theme_constant_override("outline_size", 5)
+			_diff_desc.modulate = Color(0.85, 0.85, 1.0, 0.85)
+			_menu.add_child(_diff_desc)
+			_labels.append(_diff_desc)
 		# 이어하기 아래에 세이브 요약 (레벨, 구역, 시간, 조각)
 		if mode == "main" and _has_save and _summary != "":
 			var info := Label.new()
@@ -5164,6 +5219,8 @@ class TitleScreen extends CanvasLayer:
 			else:
 				lb.text = txt
 				lb.modulate = ROW_COLOR
+		if _mode == "difficulty" and _diff_desc != null and is_instance_valid(_diff_desc):
+			_diff_desc.text = String(PS.DIFFICULTIES[clampi(_sel, 0, PS.DIFFICULTIES.size() - 1)]["desc"])
 
 	func _process(delta: float) -> void:
 		_t += delta
@@ -5276,11 +5333,8 @@ class TitleScreen extends CanvasLayer:
 						_finish("continue")
 					"new", "ngplus":
 						_confirm_action = key
-						if _has_save:
-							RS.sfx("ui_ok")
-							_set_mode("confirm", 0)
-						else:
-							_finish(key)
+						RS.sfx("ui_ok")
+						_set_mode("difficulty", diff)   # 먼저 난이도를 고른다
 					"achievements":
 						RS.sfx("ui_ok")
 						_active = false
@@ -5291,6 +5345,14 @@ class TitleScreen extends CanvasLayer:
 						settings_requested.emit()
 					"quit":
 						_finish("quit")
+			"difficulty":
+				diff = clampi(_sel, 0, PS.DIFFICULTIES.size() - 1)
+				option_changed.emit("diff", diff)   # main 이 설정에 저장하고 새 게임에 쓴다
+				if _has_save:
+					RS.sfx("ui_ok")
+					_set_mode("confirm", 0)
+				else:
+					_finish(_confirm_action)
 			"settings":
 				if key == "back":
 					_back()
@@ -5309,8 +5371,9 @@ class TitleScreen extends CanvasLayer:
 		RS.sfx("ui_move")
 		_set_mode("main", 0)
 		# 돌아온 자리에 커서를 둔다
+		var back_to: String = "settings" if from == "settings" else _confirm_action
 		for i in range(_rows.size()):
-			if String(_rows[i][0]) == ("settings" if from == "settings" else "new"):
+			if String(_rows[i][0]) == back_to:
 				_sel = i
 		_refresh()
 
@@ -5376,6 +5439,7 @@ class OptionsMenu extends CanvasLayer:
 	var _waiting: bool = false   # 새 키를 기다리는 중
 	var _confirm_what: String = ""
 	var _opt: Dictionary = {"bgm": 10, "sfx": 10, "full": 0, "win": 0}
+	var diff: int = 1   # 난이도 (main 이 open 전에 넣는다)
 	var _paused_by_me: bool = false
 	var _opened_at: int = 0
 	var _stick_latch: Dictionary = {}
@@ -5467,6 +5531,7 @@ class OptionsMenu extends CanvasLayer:
 				_rows.append(["sfx", "효과음"])
 				_rows.append(["full", "전체 화면"])
 				_rows.append(["win", "창 크기"])
+				_rows.append(["diff", "난이도"])
 				_rows.append(["keys1", "1P 키 설정"])
 				_rows.append(["keys2", "2P 키 설정"])
 				_rows.append(["back", "돌아가기"])
@@ -5520,6 +5585,8 @@ class OptionsMenu extends CanvasLayer:
 			"win":
 				var w: String = "< %s >" % WIN_NAMES[clampi(int(_opt["win"]), 0, WIN_NAMES.size() - 1)]
 				return w + ("  (전체 화면 중)" if int(_opt["full"]) == 1 else "")
+			"diff":
+				return "< %s >" % PS.diff_name(diff)
 		if key.begins_with("k:"):
 			if _waiting and _rows[_sel][0] == key:
 				return "[ 새 키를 누르세요 ]"
@@ -5659,6 +5726,10 @@ class OptionsMenu extends CanvasLayer:
 			"win":
 				_opt["win"] = wrapi(int(_opt["win"]) + d, 0, WIN_NAMES.size())
 				option_changed.emit("win", int(_opt["win"]))
+			"diff":
+				diff = wrapi(diff + d, 0, PS.DIFFICULTIES.size())
+				option_changed.emit("diff", diff)
+				_show_msg(String(PS.DIFFICULTIES[diff]["desc"]), 4000)
 			_:
 				return
 		RS.sfx("ui_move")   # 효과음 크기를 바꾸면 바뀐 크기로 들린다
@@ -5680,7 +5751,7 @@ class OptionsMenu extends CanvasLayer:
 						_set_page("confirm", 0)
 			"settings":
 				match key:
-					"full", "win":
+					"full", "win", "diff":
 						_adjust(1)
 					"keys1", "keys2":
 						RS.sfx("ui_ok")
@@ -5717,7 +5788,7 @@ class OptionsMenu extends CanvasLayer:
 		RS.sfx("ui_move")
 		match _page:
 			"keys":
-				_set_page("settings", 4 if _key_pid == 1 else 5)
+				_set_page("settings", 5 if _key_pid == 1 else 6)
 			"settings":
 				if _in_game:
 					_set_page("pause", 1)
