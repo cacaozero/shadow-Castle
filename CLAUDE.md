@@ -61,6 +61,14 @@
 - 8구역 확장 왕좌 앞 회랑(2026-12-13): rest7 문 1 → throne1 (7,12) → royal1 맹세의 회랑 (8,12) → royal2 근위대의 결투장 (9,12) → royal3 그림자 예배당 (10,12) 문 1 → royal4 왕의 회랑 (10,13) → rest8 마지막 안식처 (9,13, 허브: 세이브·워프·상인) → boss8 왕좌의 방 (8,13, 오른쪽에서 들어옴, 오른쪽 끝 `g`). 정예: royal1·royal2·royal4 흑기사, royal3 마법 기사. 보상: royal1 이안 Y 금고 Eclipse Fang, royal2 상자 Eclipse Aegis, royal3 리젤 R 금고 Starlight Earring + 가짜 벽 hp_up, royal4 보르크 b 금고 Starfall Staff + 상자 mp_up
 - 결투장(방 키 `"arena": true`, room.gd `_update_arena`/`_arena_seal`): 파티가 가장자리에서 `ARENA_MARGIN` 6칸 안쪽으로 들어오면 양쪽 `g`/`G` 문이 닫히고 곡이 boss로, 그 방 적이 모두 쓰러지면 열림(`_arena_won`, 게임을 끌 때까지 기억). 닫힐 때 pixelfx `arena_seal`(arcane/magic-circle-cast 그림자 색, 36번 프레임부터), 열릴 때 `wall_crumble`. 안내는 main `_show_message`를 has_method로 부름. 워프 메뉴는 휴식처 이름이 "Save & Warp Room"이 아니면 이름을 덧붙임
 
+## 몬스터 도감 (N 키, 2026-12-15)
+- main.gd "몬스터 도감" 구역 + `DexView`/`DexIcon` 내부 클래스. 몬스터 종류(enemy.gd KINDS 순서) 다음 보스("boss:<번호>")
+- 기록 `_dex` = {kills, weak, loot, mats}, 세이브 키 "bestiary", 2회차 파일에도 이어짐. 옛 세이브는 가진 장비·가방·재료로 전리품/재료 발견을 채움(`_dex_load`)
+- 처치 수: `_spawn_enemy`/`_spawn_boss`가 killed/defeated에 `_dex_on_kill`/`_dex_on_boss_kill` 연결. 처음 잡으면 pixelfx `dex_toast`(ui/achievement 양피지 "BESTIARY NEW ENTRY") 알림
+- 약점(실제 피해 배율): enemy.gd `WEAKNESS`/`WEAK_MULT` 1.3/`WEAK_NAMES`/`WEAK_HINTS`, boss.gd `BOSS_WEAKNESS`/`WEAK_MULT` 1.2. 종류 heavy·ranged·magic·fire·frost·holy. player.gd가 때리기 전에 `e.weak_mult(태그)`를 부름(근접 `_attack_tags`, 탄 `Wave.tags()`, 성수 불길 holy+fire). 들어가면 pixelfx `weak_hit`(ui/crit-number 청록 "WEAK! x1.3") + `weak_struck` 신호 → `_dex_on_weak`. 약점은 약점으로 때리거나 `DEX_REVEAL_KILLS` 5마리(보스 1번) 잡으면 도감에 밝혀짐. **새 몬스터·보스를 넣으면 WEAKNESS/BOSS_WEAKNESS에도 추가**
+- 전리품: ITEMS "monster"(몬스터), BOSSES "drop"(보스)을 주우면 `_dex_on_item`. 재료: `_collect_mat` → `_dex_on_mat`(MAT_FROM / 보스는 ZONE_MAT)
+- 수집률: `MapPainter.progress`와 `_ach_collection_percent`에 몬스터 종류(한 번이라도 잡은 KINDS)도 같은 무게로 셈(`_map_state` "dex_kills"/"dex_kinds"). 업적 DEX_HALF·DEX_ALL·DEX_WEAK_ALL·DEX_COMPLETE(`_dex_check_ach`)
+
 ## 왕의 일기장 (수집)
 - main.gd `DIARY_PAGES` 12장(room, cell [칸x, 칸y], title, text 영어), 지도 문자 없이 방+칸으로 배치(`_spawn_diary_pages`, Pickup kind "diary"). 세이브 키 "diary", 변수 `_diary`
 - B 키 `DiaryView`(목록+읽기), 주우면 바로 열림. 12장 다 모으면 엔딩 뒤 `DIARY_ENDING`. 이펙트 diary_page/diary_collect (pixelfx)
@@ -122,7 +130,7 @@
 - 난이도: player.gd `DIFFICULTIES`(쉬움 taken 0.6·enemy_hp 0.75·boss_hp 0.75 / 보통 1 / 어려움 1.4·1.3·1.3·xp 1.2), `static var DIFFICULTY`, `diff(key)`, `diff_name`. 적용: take_damage·hazard_dot(받는 피해), gain_xp, main `_spawn_enemy`/`_spawn_boss`의 hp_scale에 곱함(다른 배율 위에 얹기). 타이틀 새 게임/N회차 → `TitleScreen` "difficulty" 단계, 설정 메뉴 "난이도" 줄(게임 중 바꾸면 바로, 적 체력은 다음 방부터). 저장: 세이브 키 "difficulty", settings.cfg [game] difficulty(`_opt_diff`, 새 게임 기본값)
 
 ## 조작
-- H 업적 목록 (게임 중)
+- H 업적 목록 (게임 중), N 몬스터 도감
 - P1: A/D 이동, Space 점프, J 공격, K 원거리(MP), L 서브웨폰(하트), R 물약 마시기, F 물약 고르기, Shift 회피, E 상호작용, Q 전환, W/S, I 인벤토리
 - P2: 방향키, Ctrl, `.`, `,`, `;` 서브웨폰, `'` 물약, `\` 물약 고르기, `/`, Enter, `]`, `[` 인벤토리
 - 패드: A 점프, X 공격, Y 특수, RT 서브웨폰, LT 물약, L3 물약 고르기, B 회피, RB 상호작용, LB 전환, R3 인벤토리, Start 지도

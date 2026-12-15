@@ -9,6 +9,7 @@ signal defeated(pos: Vector2)
 signal hp_changed(current: int, maximum: int)
 signal summon(positions: Array)
 signal phase_changed(new_phase: int)   # 체력이 기준 아래로 내려가 페이즈가 올랐다 (main.gd: 화면 흔들림, 체력 바 색)
+signal weak_struck(kind: String)   # 약점 공격에 맞았다 (main.gd 몬스터 도감)
 
 const BASE_SIZE := Vector2(44, 72)
 const RoomFx := preload("res://scripts/room.gd")   # pixelfx 이펙트 재생 (fx_ 로 시작하는 함수)
@@ -1295,6 +1296,27 @@ func _update_status(delta: float) -> void:
 		total += int(dots[kind])
 	if total > 0 and state != "dead":
 		take_dot(total)
+
+
+# 약점 (몬스터 도감에 표시): 이 종류의 공격에 맞으면 피해 x WEAK_MULT. 이름과 설명은 enemy.gd WEAK_NAMES / WEAK_HINTS
+# 새 보스를 BOSSES 에 넣으면 여기에도 추가
+const WEAK_MULT := 1.2
+const BOSS_WEAKNESS := {"knight": "heavy", "captain": "frost", "gravekeeper": "holy", "clockwarden": "magic", "librarian": "heavy",
+	"warden": "magic", "wyrm": "frost", "king": "holy", "leviathan": "magic", "commander": "fire"}
+var _weak_fx_cd: int = 0
+
+
+# 플레이어가 때리기 직전에 부른다 (player.gd). 공격 태그에 약점이 있으면 배율
+func weak_mult(tags: Array) -> float:
+	var w: String = String(BOSS_WEAKNESS.get(boss_id, ""))
+	if w == "" or not tags.has(w) or state == "intro" or state == "rage" or state == "dead":
+		return 1.0
+	weak_struck.emit(w)
+	var now: int = Time.get_ticks_msec()
+	if now > _weak_fx_cd:
+		_weak_fx_cd = now + 1200
+		RoomFx.fx_spawn_at(get_parent(), "weak_hit", global_position + Vector2(0.0, -body_size.y * 0.5 - 50.0), false, 0.55)
+	return WEAK_MULT
 
 
 func take_damage(amount: int, _knock: Vector2) -> void:

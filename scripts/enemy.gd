@@ -7,6 +7,7 @@ extends CharacterBody2D
 
 signal died(spawn_position: Vector2)
 signal killed(pos: Vector2, xp: int)
+signal weak_struck(kind: String)   # 약점 공격에 맞았다 (main.gd 몬스터 도감이 약점을 밝힌다)
 
 const SIZE := Vector2(28, 40)
 const RoomFx := preload("res://scripts/room.gd")   # pixelfx 이펙트 재생 (fx_ 로 시작하는 함수)
@@ -80,6 +81,19 @@ const KINDS := {
 		"sprite_scale": 2.6,
 		"shot": {"speed": 300.0, "cd": 3.0, "burst": 1, "dmg": 1.3, "color": Color(0.7, 0.45, 1.0), "radius": 12.0}},
 }
+# 약점 (몬스터 도감에 표시): 이 종류의 공격에 맞으면 피해 x WEAK_MULT.
+# heavy 무거운 무기(대검·도끼·둔기·부수기 기술·투척 도끼), ranged 원거리(활·투척·서브웨폰·마탄), magic 마법(마탄·마법 기술),
+# fire 불(화상 무기·파이어볼·성수 불길), frost 얼음(빙결 무기·얼음 파편), holy 성스러움(성수·십자가)
+# 공격 쪽 태그는 player.gd _attack_tags / Wave.tags. 새 몬스터를 KINDS 에 넣으면 여기에도 추가
+const WEAK_MULT := 1.3
+const WEAKNESS := {"grunt": "heavy", "archer": "fire", "soldier": "ranged", "thief": "frost", "knifer": "heavy",
+	"skeleton": "heavy", "ghoul": "fire", "bonethrower": "holy", "automaton": "magic", "sentinel": "heavy", "turret": "heavy",
+	"spellblade": "heavy", "acolyte": "ranged", "mage": "ranged", "guard": "magic", "prisoner": "frost", "crossbow": "heavy",
+	"gargoyle": "heavy", "imp": "frost", "firedrake": "frost", "shade": "holy",
+	"shieldbearer": "magic", "bat": "ranged", "specter": "holy", "dread_knight": "holy"}
+const WEAK_NAMES := {"heavy": "무거운 무기", "ranged": "원거리", "magic": "마법", "fire": "불", "frost": "얼음", "holy": "성스러움"}
+const WEAK_HINTS := {"heavy": "대검·도끼·둔기, 부수기 기술, 투척 도끼", "ranged": "활·투척 무기·서브웨폰·마탄 (K, L)",
+	"magic": "마탄과 마법 기술 (리젤)", "fire": "화상 무기, 파이어볼, 성수 불길", "frost": "빙결 무기, 얼음 파편", "holy": "성수, 십자가 (서브웨폰)"}
 const FLOATERS := ["flyer", "bat", "specter"]   # 중력을 받지 않는 종류
 const SHIELD_BREAK_HITS := 4      # 방패병이 이만큼 막으면 방패가 튕겨 나가 잠깐 무방비
 
@@ -754,6 +768,22 @@ func _shield_blocks(knock: Vector2) -> bool:
 	if ai != "shield" or _guard_open > 0.0 or _dash_t > 0.0 or stun > 0.0 or absf(knock.x) < 1.0:
 		return false
 	return signf(knock.x) == -float(facing)
+
+
+# 플레이어가 때리기 직전에 부른다 (player.gd). 공격 태그에 약점이 있으면 배율을 돌려주고 "WEAK!" 표시
+var _weak_fx_cd: int = 0
+func weak_mult(tags: Array) -> float:
+	var w: String = String(WEAKNESS.get(variant, ""))
+	if w == "" or not tags.has(w):
+		return 1.0
+	if ai == "specter" and _fade < 0.35:
+		return 1.0   # 흐려진 원령은 맞지 않는다
+	weak_struck.emit(w)
+	var now: int = Time.get_ticks_msec()
+	if now > _weak_fx_cd:
+		_weak_fx_cd = now + 900   # 연타해도 글씨가 겹치지 않게
+		RoomFx.fx_spawn_at(get_parent(), "weak_hit", global_position + Vector2(0.0, -SIZE.y * 0.5 - 40.0), false, 0.45)
+	return WEAK_MULT
 
 
 func take_damage(amount: int, knock: Vector2) -> void:
