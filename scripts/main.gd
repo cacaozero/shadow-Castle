@@ -13,7 +13,7 @@ const SAVE_VERSION := 1
 const MAX_PLAYERS := 4
 const REVIVE_TIME := 3.0          # 쓰러진 동료가 되살아나기까지 시간
 const ENEMY_HP_PER_EXTRA := 0.5   # 인원이 1명 늘 때마다 적 체력이 늘어나는 비율
-const BOSS_HP_PER_EXTRA := 0.6    # 인원이 1명 늘 때마다 보스 체력이 늘어나는 비율
+const BOSS_HP_PER_EXTRA := 0.8    # 인원이 1명 늘 때마다 보스 체력이 늘어나는 비율 (2026-12-15 밸런스 0.6 -> 0.8, 4명이면 3.4배)
 const SHARD_TOTAL := 5            # 그림자 조각 개수 (모두 모으면 진 엔딩)
 const DJ_GATE_ROOMS := ["rest3", "tut2", "tut3"]   # 지도에 "이단 점프 필요" 표시를 할 방 (높은 기둥/천장 구멍은 지도 문자로 알 수 없어서 직접 적는다)
 # 벽 타기(높은 굴뚝)와 슬라이드(바닥 아래 낮은 통로)가 필요한 방도 지도 문자로 알 수 없어서 직접 적는다
@@ -7662,7 +7662,7 @@ class ForgeMenu extends CanvasLayer:
 	const PANEL_SIZE := Vector2(900, 540)
 	const ROWS := 11
 	const ROW_H := 34.0
-	const ENHANCE_GOLD_RATE := [0.25, 0.4, 0.6, 0.85, 1.2]   # +1 ~ +5: 장비 값(상점 값) x 이 비율
+	const ENHANCE_GOLD_RATE := [0.15, 0.25, 0.4, 0.6, 0.8]   # +1 ~ +5: 장비 값(상점 값) x 이 비율 (2026-12-15 밸런스: 합계 3.3배 -> 2.2배)
 	const ENHANCE_GOLD_MIN := 30
 	const CRAFT_GOLD_RATE := 0.4    # 제작: 새 장비 값 x 이 비율
 	const STAT_NAMES := {"atk": "공격력", "mag": "마법력", "def": "방어력", "hp": "체력", "mp": "마나",

@@ -1719,7 +1719,7 @@ func _update_attack(delta: float) -> void:
 					_air_hop_used = true
 					velocity.y = minf(velocity.y, hop * AIR_HOP_MULT)
 			if data.has("proj"):
-				_spawn_proj(data["proj"], int(data["damage"]) + _power(data), false)
+				_spawn_proj(data["proj"], int(data["damage"]) + _styled_power(data), false)
 			elif float(data.get("reach", 0.0)) > 0.0:
 				_spawn_melee_fx(data)   # 베기 궤적 (pixelfx)
 
@@ -1856,6 +1856,7 @@ func _styled_attack(raw: Dictionary, kind: String) -> Dictionary:
 	var st: Dictionary = weapon_style_of(_weapon_wtype())
 	var home: Dictionary = weapon_style_of(_home_wtype())
 	d["damage"] = int(round(float(d["damage"]) * float(st["dmg"]) / float(home["dmg"])))
+	d["style_mult"] = float(st["dmg"]) / float(home["dmg"])   # 무기 종류 피해 배율: 공격력(atk/mag)에도 곱한다 (2026-12-15 밸런스, _styled_power)
 	d["knockback"] = float(d["knockback"]) * float(st["knock"]) / float(home["knock"])
 	if bool(st.get("breaker", false)):
 		d["breaker"] = true
@@ -1920,7 +1921,7 @@ func _update_plunge() -> void:
 	velocity.y = maxf(velocity.y, 900.0)
 	var data: Dictionary = atk_data
 	var gp := global_position
-	var dmg := int(data["damage"]) + _power(data)
+	var dmg := int(data["damage"]) + _styled_power(data)
 
 	var fall_box := Rect2(gp + Vector2(-26.0, 10.0), Vector2(52.0, 56.0))
 	_hit_in_box(fall_box, dmg, Vector2(0.0, float(data["launch"])), bool(data.get("breaker", false)), 0.0)
@@ -1990,7 +1991,7 @@ func _hitbox_local(reach: float, extra_up: float) -> Rect2:
 func _check_hits(data: Dictionary) -> void:
 	var local := _hitbox_local(float(data["reach"]), float(data.get("extra_up", 0.0)))
 	var box := Rect2(global_position + local.position, local.size)
-	var dmg := int(data["damage"]) + _power(data)
+	var dmg := int(data["damage"]) + _styled_power(data)
 	_hit_in_box(box, dmg, Vector2(facing * float(data["knockback"]), float(data["launch"])), bool(data.get("breaker", false)), 0.0)
 
 
@@ -2377,6 +2378,12 @@ func recalc_stats() -> void:
 
 
 # 공격에 더해지는 능력치: 마법사는 마법력, 나머지는 공격력
+# 무기 종류 피해 배율(WEAPON_STYLES "dmg", 처음 든 무기 종류 기준)을 곱한 공격력.
+# 예전에는 기술 기본 피해에만 배율이 붙어서 후반(공격력이 큼)에는 빠른 무기가 늘 셌다 (2026-12-15 밸런스)
+func _styled_power(data: Dictionary) -> int:
+	return int(round(float(_power(data)) * float(data.get("style_mult", 1.0))))
+
+
 func _power(_data: Dictionary) -> int:
 	if _data.has("magic"):
 		return mag if bool(_data["magic"]) else atk
