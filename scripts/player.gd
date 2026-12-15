@@ -2007,8 +2007,11 @@ func _hit_in_box(box: Rect2, base_dmg: int, knock: Vector2, breaker: bool, radia
 			var k := knock
 			if radial_knock != 0.0:
 				k.x = signf(e.global_position.x - global_position.x) * radial_knock
-			e.take_damage(dmg, k)
-			_weapon_status(e, dmg)
+			var edmg: int = dmg
+			if e.has_method("weak_mult"):
+				edmg = int(round(float(dmg) * float(e.weak_mult(_attack_tags(breaker)))))   # 약점 (enemy.gd WEAKNESS)
+			e.take_damage(edmg, k)
+			_weapon_status(e, edmg)
 			if is_crit:
 				RoomFx.sfx("crit")   # 효과음 (치명타)
 			_on_hit_landed()
@@ -2027,6 +2030,23 @@ func _hit_in_box(box: Rect2, base_dmg: int, knock: Vector2, breaker: bool, radia
 			_hit_list.append(b)
 			if b.hit_by(self, breaker, false):
 				RoomFx.sfx("hit", 0.6, -3.0)   # 효과음 (벽을 치는 둔탁한 소리)
+
+
+# 근접 공격의 약점 태그 (enemy.gd WEAKNESS): heavy 무거운 무기·부수기, magic 마법 기술, 무기 상태 이상 불/얼음
+const HEAVY_WTYPES := ["greatsword", "axe", "mace"]
+const STATUS_WEAK_TAG := {"burn": "fire", "freeze": "frost"}
+func _attack_tags(breaker: bool) -> Array:
+	var tags: Array = ["melee"]
+	var w: String = String(equipment.get("weapon", ""))
+	var it: Dictionary = ITEMS.get(w, {})
+	if breaker or bool(atk_data.get("breaker", false)) or HEAVY_WTYPES.has(String(it.get("wtype", ""))):
+		tags.append("heavy")
+	if bool(atk_data.get("spell", false)):
+		tags.append("magic")
+	var st: String = String(STATUS_WEAK_TAG.get(String(it.get("status", "")), ""))
+	if st != "":
+		tags.append(st)
+	return tags
 
 
 # 무기에 붙은 상태 이상 (ITEMS "status")을 확률로 건다
@@ -2942,6 +2962,21 @@ class Wave extends Node2D:
 	var _rot: float = 0.0
 	var _fx = null   # pixelfx 탄 그림 (시트가 없으면 null 이고 아래 _draw 로 그린다)
 
+	# 약점 태그 (enemy.gd WEAKNESS): 모든 탄은 ranged, 모양과 상태 이상으로 마법·불·얼음·성스러움·무거운 무기
+	func tags() -> Array:
+		var t: Array = ["ranged"]
+		if shape in ["orb", "lightning", "fire", "ice"]:
+			t.append("magic")
+		if shape == "fire" or status == "burn":
+			t.append("fire")
+		if shape == "ice" or status == "freeze":
+			t.append("frost")
+		if flask or shape == "cross":
+			t.append("holy")
+		if shape == "axe":
+			t.append("heavy")
+		return t
+
 	func _ready() -> void:
 		if ground:
 			return
@@ -3010,7 +3045,10 @@ class Wave extends Node2D:
 				continue
 			if box.intersects(e.hurt_rect()):
 				_hit.append(e)
-				e.take_damage(damage, Vector2(signf(velocity.x) * 120.0, -60.0))
+				var edmg: int = damage
+				if e.has_method("weak_mult"):
+					edmg = int(round(float(damage) * float(e.weak_mult(tags()))))   # 약점 (enemy.gd WEAKNESS)
+				e.take_damage(edmg, Vector2(signf(velocity.x) * 120.0, -60.0))
 				if status != "" and e.has_method("apply_status"):
 					e.apply_status(status, status_time, maxi(int(round(float(damage) * float(STATUS_POWER.get(status, 0.1)))), 1))
 				if stun_hit > 0.0 and e.has_method("apply_stun"):
@@ -3182,7 +3220,10 @@ class HolyFire extends Node2D:
 			var box := Rect2(global_position - Vector2(HALF_W, 56.0), Vector2(HALF_W * 2.0, 58.0))
 			for e in get_tree().get_nodes_in_group("enemies"):
 				if box.intersects(e.hurt_rect()):
-					e.take_damage(damage, Vector2(0.0, -20.0))
+					var edmg: int = damage
+					if e.has_method("weak_mult"):
+						edmg = int(round(float(damage) * float(e.weak_mult(["holy", "fire"]))))   # 성수 불길 (약점)
+					e.take_damage(edmg, Vector2(0.0, -20.0))
 			for pr in get_tree().get_nodes_in_group("props"):
 				if box.intersects(pr.rect()):
 					pr.hit()

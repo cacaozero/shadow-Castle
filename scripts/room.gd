@@ -2302,6 +2302,8 @@ const FX_SHEETS := {
 	"end_firework": [240, 248, 9, 73, 20, false, 120, 100],  # explosions/firework-burst (엔딩 불꽃놀이)
 	"ach_unlock": [220, 72, 5, 73, 30, false, 110, 36],  # ui/achievement 핏빛 리본 (업적 달성 알림, 화면 위 가운데)
 	"ngplus_toast": [220, 72, 5, 73, 30, false, 110, 36],  # ui/achievement 보라 리본 "NEW GAME+ BEGINS" (2회차 시작)
+	"dex_toast": [220, 72, 5, 73, 30, false, 110, 36],  # ui/achievement 양피지·갈색 리본 "BESTIARY NEW ENTRY" (몬스터 도감에 새로 기록)
+	"weak_hit": [152, 120, 7, 46, 30, false, 76, 60],  # ui/crit-number 청록 "WEAK! x1.3" (약점 공격이 들어갔을 때)
 	"ng_omen": [168, 128, 10, 127, 75, false, 84, 112],  # shadow/hex-sigil 2.5배 빠르게 (2회차 보스 특수 패턴 예고: 머리 위 저주 문양)
 	"ng_hands": [200, 116, 8, 94, 30, false, 100, 100],  # shadow/grasping-hands (2회차 묘지기: 바닥에서 솟는 망자의 손)
 	"ng_timestop": [196, 136, 9, 109, 45, false, 98, 118],  # arcane/time-stop 1.5배 빠르게 (2회차 시계탑 수호자: 시간 왜곡)
