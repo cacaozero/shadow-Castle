@@ -31,6 +31,10 @@ const BG_ART_DIR := "res://assets/bg/"
 const STATUE_DIR := "res://assets/sprites/"   # 휴식처 석상 도트 (tools/make_statues.py). 없으면 옛 도형
 const STATUE_PIXEL := 2.0   # 석상 그림 1픽셀 = 화면 2픽셀
 const ART_ZONES := 8
+# 문 도트 아틀라스 (tools/make_tiles.py doors). 1배 그림 좌표 x STATUE_PIXEL(2배)로 그린다
+# 방 사이 문 28x40, 보스·결투장 문 닫힘/열림, 마법 봉인 M, 잠긴 문 L, 능력 문이 열린 뒤 틀 (모두 16x64 = 칸 4개 높이)
+const DOOR_ART := {"door": Rect2(0, 0, 28, 40), "gate": 28, "gate_open": 44, "seal_break": 60, "key": 76, "frame_open": 92}
+const GATE_ART_H := 64
 const WALL_PICK := [0, 1, 2, 3, 4, 0, 1, 2, 3, 4, 0, 1, 5, 6, 7, 2]   # 벽 무늬 고르기 (5~7 특별 무늬는 가끔)
 const WALL_DEEP_MOD := Color(0.78, 0.78, 0.84)   # 사방이 벽인 깊은 칸은 조금 어둡게 (테두리 벽이 도드라지게)
 const BG_FAR_SCROLL := 0.1    # 먼 배경이 카메라를 따라 움직이는 정도 (0 = 화면에 붙음, 1 = 벽과 같이 움직임)
@@ -52,6 +56,8 @@ const BG_FLAME_SIZE := {"candle": 0.35, "bg_arcane": 0.35, "bg_wisp": 0.3, "bg_b
 const BG_FLAME_GLOW := {"candle": Color(1.0, 0.7, 0.35), "bg_arcane": Color(0.7, 0.45, 1.0), "bg_wisp": Color(0.45, 1.0, 0.55), "bg_brazier": Color(1.0, 0.55, 0.2)}
 static var _art_cache: Dictionary = {}
 var _wall_tex: Texture2D = null
+var _door_tex: Texture2D = null    # 구역별 문 도트 (assets/tiles/door_zone<N>.png). 없으면 옛 도형
+var _gates_ready: bool = false     # 방을 처음 만들 때 문을 닫는 건 이펙트 없이
 var _wall_art: Dictionary = {}     # 칸 -> [무늬, 윗면, 아랫면, 왼쪽, 오른쪽, 깊은 칸] (벽이 부서지거나 드러나면 비운다)
 var _bg_ready: bool = false
 
@@ -399,6 +405,7 @@ func _build_gates() -> void:
 	for ab in ["seal_break", "key"]:
 		for t in ability_tiles[ab]:
 			_ability_shapes[ab].append(_make_gate_shape(t))
+	_gates_ready = true
 
 
 func _make_gate_shape(t: Vector2i) -> CollisionShape2D:
@@ -415,10 +422,59 @@ func _make_gate_shape(t: Vector2i) -> CollisionShape2D:
 
 
 func set_gate(side: String, closed: bool) -> void:
+	var was: bool = bool(gate_closed.get(side, false))
 	gate_closed[side] = closed
+	if _gates_ready and was != closed:
+		_gate_fx(side, closed)
 	for s in _gate_shapes[side]:
 		s.set_deferred("disabled", not closed)
 	queue_redraw()
+
+
+# 보스·결투장 문이 닫히거나 열릴 때: 쇠창살이 쾅 내려오는 먼지와 불똥 / 걷히며 떨어지는 돌가루 (pixelfx impacts/gate-slam)
+func _gate_fx(side: String, closed: bool) -> void:
+	var tiles: Array = gate_tiles.get(side, [])
+	if tiles.is_empty() or not is_inside_tree():
+		return
+	var bottom: Vector2i = tiles[0]
+	for t in tiles:
+		if t.y > bottom.y:
+			bottom = t
+	var foot := Vector2(bottom.x * TILE + TILE / 2.0, (bottom.y + 1) * TILE)
+	fx_spawn_at(self, "gate_slam" if closed else "gate_rise", to_global(foot), false, 1.0)
+	sfx("door", 0.6 if closed else 0.8, -2.0)
+
+
+# 문 칸들을 세로 줄로 묶는다: [[위 칸, ..., 아래 칸], ...]
+func _gate_columns(tiles: Array) -> Array:
+	var set_: Dictionary = {}
+	for t in tiles:
+		set_[t] = true
+	var cols: Array = []
+	for t in tiles:
+		if set_.has(Vector2i(t.x, t.y - 1)):
+			continue   # 맨 위 칸에서만 줄을 시작한다
+		var col: Array = []
+		var cur: Vector2i = t
+		while set_.has(cur):
+			col.append(cur)
+			cur = Vector2i(cur.x, cur.y + 1)
+		cols.append(col)
+	return cols
+
+
+# 문 도트 한 줄(세로로 이어진 칸들)을 그린다. 4칸이면 그림 그대로, 아니면 위·가운데(되풀이)·아래로 잘라 붙인다
+func _draw_gate_art(col: Array, src_x: int, mod: Color) -> void:
+	var n: int = col.size()
+	for i in range(n):
+		var t: Vector2i = col[i]
+		var sy: int = 16 + ((i - 1) % 2) * 16
+		if i == 0:
+			sy = 0
+		elif i == n - 1:
+			sy = GATE_ART_H - 16
+		var src := Rect2(float(src_x) * STATUE_PIXEL, float(sy) * STATUE_PIXEL, TILE, TILE)
+		draw_texture_rect_region(_door_tex, Rect2(t.x * TILE, t.y * TILE, TILE, TILE), src, mod)
 
 
 # 그림자 장막: 따로 된 충돌 층(VEIL_LAYER)에 둔다. 플레이어는 대시하는 동안 이 층을 빼서 지나가고, 적은 늘 막힌다
@@ -479,8 +535,7 @@ func _arena_seal(closed: bool) -> void:
 		var foot := Vector2(bottom.x * TILE + TILE / 2.0, (bottom.y + 1) * TILE)
 		if closed:
 			fx_spawn_at(self, "arena_seal", to_global(foot), false, 0.6)   # 문 앞에 그림자 마법진과 빛기둥 (pixelfx)
-		else:
-			fx_spawn_at(self, "wall_crumble", to_global(foot), false, 0.5)   # 쇠창살이 돌가루로 부서진다 (pixelfx)
+		# 열릴 때는 set_gate 가 창살이 걷히는 이펙트(gate_rise)를 띄운다
 	var game = get_parent()
 	if closed:
 		sfx("boss_roar", 0.8)
@@ -797,6 +852,7 @@ func _setup_art() -> void:
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST   # 도트가 번지지 않게 (방의 자식도 따른다)
 	var z: int = art_zone()
 	_wall_tex = _art_tex(TILE_ART_DIR + "zone%d.png" % z)
+	_door_tex = _art_tex(TILE_ART_DIR + "door_zone%d.png" % z)
 	var far_tex: Texture2D = _art_tex(BG_ART_DIR + "zone%d_far.png" % z)
 	var mid_tex: Texture2D = _art_tex(BG_ART_DIR + "zone%d_mid.png" % z)
 	if far_tex == null or mid_tex == null:
@@ -1017,8 +1073,12 @@ func _draw() -> void:
 	_draw_platforms(pal)
 	_draw_stairs(pal)
 
-	# 보스 문 (닫히면 쇠창살, 열리면 희미한 윤곽)
+	# 보스 문 (닫히면 쇠창살, 열리면 희미한 윤곽). 문 도트가 있으면 구역에 맞는 창살 그림
+	if _door_tex != null:
+		_draw_gate_doors()
 	for side in ["left", "right"]:
+		if _door_tex != null:
+			break
 		for t in gate_tiles[side]:
 			var grect := Rect2(t.x * TILE, t.y * TILE, TILE, TILE)
 			if gate_closed[side]:
@@ -1030,6 +1090,8 @@ func _draw() -> void:
 
 	# 능력 문: 마법 봉인(보라색)과 잠긴 문(금색). 해당 능력이 있으면 열린다.
 	for ab in ["seal_break", "key"]:
+		if _door_tex != null:
+			break
 		var base: Color = Color(0.6, 0.3, 0.9) if ab == "seal_break" else Color(0.9, 0.75, 0.3)
 		for t in ability_tiles[ab]:
 			var arect := Rect2(t.x * TILE, t.y * TILE, TILE, TILE)
@@ -2107,6 +2169,27 @@ func _draw_warp_decor() -> void:
 	draw_string(ThemeDB.fallback_font, Vector2(s.x - 60.0, floor_y - 284.0), "WARP", HORIZONTAL_ALIGNMENT_CENTER, 120.0, 20, Color(0.8, 0.7, 1.0, 0.9))
 
 
+# 보스·결투장 문과 능력 문(M 봉인, L 자물쇠)을 구역 문 도트로 그린다
+func _draw_gate_doors() -> void:
+	for side in ["left", "right"]:
+		var closed: bool = bool(gate_closed[side])
+		for col in _gate_columns(gate_tiles[side]):
+			_draw_gate_art(col, int(DOOR_ART["gate"] if closed else DOOR_ART["gate_open"]), Color(1, 1, 1, 1.0 if closed else 0.85))
+	var glow := 0.85 + 0.15 * sin(_t * 3.0)
+	for ab in ["seal_break", "key"]:
+		var open: bool = bool(ability_open[ab])
+		for col in _gate_columns(ability_tiles[ab]):
+			if open:
+				_draw_gate_art(col, int(DOOR_ART["frame_open"]), Color(1, 1, 1, 0.8))
+			elif ab == "seal_break":
+				_draw_gate_art(col, int(DOOR_ART[ab]), Color(glow, glow * 0.95, 1.0))   # 봉인은 숨 쉬듯 일렁인다
+				var top: Vector2i = col[0]
+				var h: float = float(col.size()) * TILE
+				draw_rect(Rect2(top.x * TILE - 4.0, top.y * TILE, TILE + 8.0, h), Color(0.6, 0.3, 0.95, 0.06 + 0.05 * sin(_t * 3.0)))
+			else:
+				_draw_gate_art(col, int(DOOR_ART[ab]), Color(1, 1, 1))
+
+
 # 문: 서 있는 자리에서 E를 누르면 다른 방으로 이동한다 (화살표는 위/아래 방향)
 func _draw_doors() -> void:
 	for d in door_stands.keys():
@@ -2115,6 +2198,23 @@ func _draw_doors() -> void:
 		var info: Dictionary = door_dest.get(d, {})
 		var up: bool = String(info.get("dir", "down")) == "up"
 		var pulse := 0.5 + 0.5 * sin(_t * 2.5)
+		if _door_tex != null:
+			# 구역 문 도트 (아래 가운데가 바닥). 문틈으로 새는 빛과 문 위에 떠 있는 화살표
+			var dr: Rect2 = DOOR_ART["door"]
+			var dw: float = dr.size.x * STATUE_PIXEL
+			var dh: float = dr.size.y * STATUE_PIXEL
+			draw_texture_rect_region(_door_tex, Rect2(s.x - dw / 2.0, fy - dh, dw, dh),
+				Rect2(dr.position * STATUE_PIXEL, dr.size * STATUE_PIXEL))
+			draw_rect(Rect2(s.x - 16.0, fy - 6.0, 32.0, 2.0), Color(0.8, 0.7, 1.0, 0.25 + 0.35 * pulse))
+			var ay := fy - dh - 14.0 + sin(_t * 3.0) * 3.0
+			var sg := -1.0 if up else 1.0
+			draw_colored_polygon(PackedVector2Array([
+				Vector2(s.x, ay + sg * 9.0), Vector2(s.x - 10.0, ay - sg * 7.0), Vector2(s.x + 10.0, ay - sg * 7.0)]),
+				Color(0.1, 0.06, 0.16, 0.8))
+			draw_colored_polygon(PackedVector2Array([
+				Vector2(s.x, ay + sg * 6.0), Vector2(s.x - 7.0, ay - sg * 5.0), Vector2(s.x + 7.0, ay - sg * 5.0)]),
+				Color(0.85, 0.8, 1.0, 0.65 + 0.3 * pulse))
+			continue
 		draw_rect(Rect2(s.x - 22.0, fy - 72.0, 44.0, 72.0), Color(0.06, 0.05, 0.11))
 		draw_rect(Rect2(s.x - 22.0, fy - 72.0, 44.0, 72.0), Color(0.55, 0.5, 0.82), false, 3.0)
 		draw_rect(Rect2(s.x - 15.0, fy - 65.0, 30.0, 65.0), Color(0.35, 0.3, 0.75, 0.2 + 0.2 * pulse))
@@ -2320,7 +2420,9 @@ const FX_SHEETS := {
 	"ng_omen": [168, 128, 10, 127, 75, false, 84, 112],  # shadow/hex-sigil 2.5배 빠르게 (2회차 보스 특수 패턴 예고: 머리 위 저주 문양)
 	"ng_hands": [200, 116, 8, 94, 30, false, 100, 100],  # shadow/grasping-hands (2회차 묘지기: 바닥에서 솟는 망자의 손)
 	"ng_timestop": [196, 136, 9, 109, 45, false, 98, 118],  # arcane/time-stop 1.5배 빠르게 (2회차 시계탑 수호자: 시간 왜곡)
-	"wall_crumble": [224, 112, 7, 51, 30, false, 68, 90],  # ice/ice-shatter (돌 색, 부서지는 순간부터)
+	"wall_crumble": [224, 112, 7, 51, 30, false, 68, 90],
+	"gate_slam": [128, 96, 6, 43, 30, false, 64, 84],  # impacts/gate-slam (pixelfx 새 효과, 보스·결투장 쇠창살이 쾅 내려올 때)
+	"gate_rise": [128, 96, 6, 43, 30, false, 64, 84],  # impacts/gate-slam mode rise (창살이 걷히며 돌가루가 떨어질 때)  # ice/ice-shatter (돌 색, 부서지는 순간부터)
 	"arena_seal": [200, 220, 10, 82, 30, false, 100, 192],  # arcane/magic-circle-cast 그림자 색, 36번 프레임부터 (결투장 문이 닫힐 때)
 	"anvil_strike": [264, 136, 5, 43, 30, false, 132, 104],  # impacts/anvil-strike (새 효과, 대장간 강화·제작. 원본 tools/pixelfx/impacts/)
 	"status_burn": [48, 56, 6, 29, 24, true, 24, 50],  # status/burn-overlay (화상: 몸에 붙는 불꽃)
