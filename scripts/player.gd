@@ -301,8 +301,9 @@ const ATYPE_LABELS := {"cloth": "천", "leather": "가죽", "mail": "사슬", "p
 const RANGED := {
 	"arrow": {"label": "화살", "type": "proj", "mp": 8, "cd": 0.5, "damage": 14, "speed": 800.0, "life": 0.9,
 		"pierce": false, "size": 7.0, "shape": "arrow", "magic": false, "color": Color(0.92, 0.86, 0.68)},
+	# 투척 도끼: 포물선 없이 앞으로 곧게 날아간다 (사거리 약 520px)
 	"throwing_axe": {"label": "투척 도끼", "type": "proj", "mp": 10, "cd": 0.7, "damage": 20, "speed": 430.0, "life": 1.2,
-		"pierce": false, "size": 11.0, "shape": "axe", "magic": false, "gravity": 650.0, "vy": -250.0, "color": Color(0.78, 0.8, 0.85)},
+		"pierce": false, "size": 11.0, "shape": "axe", "magic": false, "color": Color(0.78, 0.8, 0.85)},
 	"magic_bolt": {"label": "마탄", "type": "proj", "mp": 8, "cd": 0.35, "damage": 11, "speed": 640.0, "life": 1.0,
 		"pierce": false, "homing": true, "size": 8.0, "shape": "orb", "magic": true, "color": Color(0.8, 0.5, 1.0)},
 	"dagger": {"label": "단검 투척", "type": "proj", "mp": 5, "cd": 0.25, "damage": 9, "speed": 840.0, "life": 0.6,
@@ -330,8 +331,9 @@ const STATUS_LABELS := {"poison": "독", "burn": "화상", "freeze": "빙결"}
 const SUBWEAPONS := {
 	"dagger": {"label": "Dagger", "hearts": 1, "cd": 0.22, "damage": 10, "power": 0.5, "speed": 900.0, "life": 0.7,
 		"pierce": false, "size": 7.0, "shape": "dagger", "color": Color(0.9, 0.92, 0.95)},
-	"axe": {"label": "Axe", "hearts": 1, "cd": 0.55, "damage": 22, "power": 0.8, "speed": 300.0, "life": 1.4,
-		"pierce": true, "size": 12.0, "shape": "axe", "gravity": 1300.0, "vy": -720.0, "walls": false, "color": Color(0.78, 0.8, 0.85)},
+	# 도끼: 포물선 없이 앞으로 곧게 날아간다 (관통·벽 통과, 사거리 약 460px)
+	"axe": {"label": "Axe", "hearts": 1, "cd": 0.55, "damage": 22, "power": 0.8, "speed": 460.0, "life": 1.0,
+		"pierce": true, "size": 12.0, "shape": "axe", "walls": false, "color": Color(0.78, 0.8, 0.85)},
 	"holy_water": {"label": "Holy Water", "hearts": 2, "cd": 0.7, "damage": 6, "power": 0.3, "speed": 330.0, "life": 1.6,
 		"pierce": false, "size": 7.0, "shape": "flask", "gravity": 1200.0, "vy": -300.0, "flask": true, "color": Color(0.55, 0.75, 1.0)},
 	"cross": {"label": "Cross", "hearts": 3, "cd": 0.9, "damage": 16, "power": 0.6, "speed": 620.0, "life": 2.2,
