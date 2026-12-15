@@ -74,7 +74,8 @@ const EASY_BOSSES := ["knight"]
 const HARD_HP := 1.3            # 체력 배율
 const HARD_DMG := 1.25          # 공격력 배율
 const HARD_TEMPO := 1.1         # 움직임·패턴 속도 배율
-const HARD_COOLDOWN := 0.85     # 기술 재사용 대기 배율 (작을수록 자주 쓴다)
+const HARD_COOLDOWN := 1.02     # 기술 재사용 대기 배율 (작을수록 자주 쓴다). 2026-12-15: 0.85 → 1.02 (+20%, 2번째 보스부터 너무 어려움)
+const HARD_IDLE := 1.2          # 기술과 기술 사이 쉬는 시간 배율 (2026-12-15 추가, +20%)
 const HARD_RECOVER := 0.8       # 공격 후 빈틈 배율
 const HARD_CHAIN := 0.1         # 연속 공격 확률에 더하는 값
 # 보스 연출
@@ -347,6 +348,8 @@ func _state_idle() -> void:
 	var delay := 0.32 if phase == 1 else 0.14
 	if style == "rogue":
 		delay *= 0.6
+	if hard:
+		delay *= HARD_IDLE
 	if state_time >= delay:
 		_choose_skill()
 
