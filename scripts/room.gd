@@ -2213,6 +2213,19 @@ func _draw_boss_decor(pal: Dictionary) -> void:
 			for i in range(10):
 				var ph2 := fposmod(_t * 0.15 + float(i) * 0.1, 1.0)
 				draw_circle(Vector2(w * (0.05 + 0.09 * float(i)), floor_y - ph2 * 500.0), 3.0, Color(0.7, 0.4, 1.0, sin(ph2 * PI) * 0.7))
+		"tempest":   # 폭풍의 여왕: 부서진 둥지, 비스듬한 비, 가끔 번쩍이는 하늘
+			var flash_k: float = maxf(sin(_t * 0.9) - 0.96, 0.0) * 25.0
+			if flash_k > 0.0:
+				draw_rect(Rect2(0, 0, w, floor_y), Color(0.7, 0.85, 1.0, flash_k * 0.12))
+			for i in range(3):
+				var nx := w * (0.15 + 0.35 * float(i))
+				for k in range(9):
+					var a := PI + float(k) * PI / 8.0
+					draw_line(Vector2(nx, floor_y - 8.0), Vector2(nx, floor_y - 8.0) + Vector2.from_angle(a) * (90.0 + float(k % 3) * 14.0), Color(0.32, 0.26, 0.2, 0.8), 6.0)
+			for i in range(40):
+				var rx := fposmod(float(i) * 61.3 + _t * 260.0, w + 200.0) - 100.0
+				var ry := fposmod(float(i) * 97.1 + _t * 520.0, floor_y)
+				draw_line(Vector2(rx, ry), Vector2(rx - 10.0, ry + 26.0), Color(0.6, 0.75, 1.0, 0.25), 1.5)
 
 
 # 그림자 장막: 검보라색 막 위로 흔들리는 빛줄기와 떠오르는 알갱이
@@ -2326,6 +2339,9 @@ const FX_SHEETS := {
 	"fish_splash": [176, 100, 7, 76, 30, false, 88, 78],  # water/splash (물에 들어가거나 거대어가 솟구칠 때 물보라)
 	"fish_geyser": [184, 168, 12, 151, 30, false, 92, 146],  # water/geyser (거대어의 물기둥, 1.15초에 솟는다)
 	"water_bubbles": [104, 112, 12, 120, 30, true, 52, 104],  # water/bubbles (물 바닥에서 올라오는 거품)
+	"storm_strike": [240, 264, 11, 91, 30, false, 120, 228],  # lightning/lightning-strike (폭풍의 여왕 낙뢰: 바닥 문양이 차오르다 0.76초에 번개가 내리꽂힌다)
+	"storm_cyclone": [196, 168, 8, 60, 30, true, 98, 152],  # nature/tornado height 96 (폭풍의 여왕이 보내는 회오리, 바닥을 따라 간다)
+	"harpy_feathers": [160, 160, 10, 91, 30, false, 80, 60],  # holy/feather-burst 잿빛 푸른 깃털 (하피가 쓰러질 때, 여왕의 날갯짓)
 	# 근접 공격 (melee/*). 기준점은 공격하는 쪽 발밑, 오른쪽을 본다
 	"slash": [136, 104, 8, 24, 40, false, 44, 92],  # melee/sword-slash (기본 베기, 강철 푸른빛)
 	"slash_gold": [136, 104, 8, 24, 40, false, 44, 92],  # melee/sword-slash 금빛 (콤보 마무리)

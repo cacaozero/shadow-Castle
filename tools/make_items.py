@@ -891,6 +891,9 @@ MONSTER_ITEMS = {
     'batwing_boots': lambda: _armor_icon('boots', 'leather', dict(main=C('3a2a46'), trim=C('8a6aa0'))),
     'spectral_veil': lambda: _armor_icon('helmet', 'cloth', dict(main=C('6ab0c0'), trim=C('d0f0ff'), gem=C('ffffff'))),
     'dread_greatsword': lambda: w_greatsword(dict(blade=C('2a2236'), guard=C('6a1a2a'), grip=C('1a1020'), glow=C('ff5030'), fuller=C('8a2020'), pommel=C('ff5030'), len=12)),
+    'harpy_talons': lambda: _armor_icon('gloves', 'leather', dict(main=C('5a5c74'), trim=C('c8a040'), gem=C('ffe060'))),
+    # 폭풍의 여왕(7구역 곁가지 보스)이 떨어뜨리는 귀걸이
+    'tempest_plume': lambda: sparkle(earring(dict(kind='feather', col=C('6a9ae0'), metal=C('f0d060'))), C('c0f4ff'), [(4, 4), (16, 6), (15, 16)]),
 }
 
 

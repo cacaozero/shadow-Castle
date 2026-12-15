@@ -69,6 +69,12 @@
 - 전리품: ITEMS "monster"(몬스터), BOSSES "drop"(보스)을 주우면 `_dex_on_item`. 재료: `_collect_mat` → `_dex_on_mat`(MAT_FROM / 보스는 ZONE_MAT)
 - 수집률: `MapPainter.progress`와 `_ach_collection_percent`에 몬스터 종류(한 번이라도 잡은 KINDS)도 같은 무게로 셈(`_map_state` "dex_kills"/"dex_kinds"). 업적 DEX_HALF·DEX_ALL·DEX_WEAK_ALL·DEX_COMPLETE(`_dex_check_ach`)
 
+## 7구역 곁가지: 폭풍 둥지 (선택 구역·선택 보스, 2026-12-15)
+- 종탑(wall2) 바닥 문 2 → sky1 문 1 (8,11) → 왼쪽으로 sky2 (7,11) · sky3 (6,11) · sky4 (5,11) → skyboss (4,11, 오른쪽에서 들어옴, 오른쪽 끝 `g`). 모두 구역 7, 방 키 pool [harpy, gargoyle, harpy, imp], ranged harpy, elite gargoyle, 적 27마리(7구역 레벨 보충)
+- 상자: sky1 lich_wand(숨은 nightfang, 가짜 벽), sky2 executioner_axe(숨은 mp_up, 그림자 장막 Z = 대시), sky3 abyssal_shield(숨은 abyss_ring, x 벽 · 가시 구덩이 위 가로 발판), sky4 void_staff(숨은 hp_up, 가짜 벽 · 떨어지는 천장 K)
+- 새 적 `harpy`(enemy.gd ai "harpy", FLOATERS): 플레이어 비스듬히 위(`HARPY_HOVER`)에 떠서 조준 깃털 3발(shot "aim": true), 가까우면 내리꽂기(`HARPY_DIVE`). 약점 ranged, 재료 용비늘, 고유 전리품 Harpy Talons(장갑), 쓰러질 때 pixelfx `harpy_feathers`
+- 선택 보스 `tempest` 폭풍의 여왕(boss.gd, style mage, hover 44): swoop(땅까지 활강 후 잠깐 머묾, `_dive_drop`), thunder(플레이어 발밑 낙뢰, pixelfx `storm_strike`, `STORM_BOLT` 0.76초에 맞춰 중간부터 재생), gust(밀어내기 + 깃털 부채), cyclone(바닥을 가는 회오리 Projectile `cyclone`, pixelfx `storm_cyclone`, 2페이즈 양쪽), 2페이즈 rain·teleport. 2회차 ng_tempest(방 전체 낙뢰 2줄 + 양쪽 회오리). 약점 ranged. 드롭 Tempest Plume(귀걸이), 능력 보상 없음. 곡 `boss_tempest.ogg`(make_bgm.py), 배경 room.gd `_draw_boss_decor` "tempest", 스프라이트 make_sprites.py `body_harpy`(`python3 tools/make_sprites.py assets/sprites storm`)
+
 ## 왕의 일기장 (수집)
 - main.gd `DIARY_PAGES` 12장(room, cell [칸x, 칸y], title, text 영어), 지도 문자 없이 방+칸으로 배치(`_spawn_diary_pages`, Pickup kind "diary"). 세이브 키 "diary", 변수 `_diary`
 - B 키 `DiaryView`(목록+읽기), 주우면 바로 열림. 12장 다 모으면 엔딩 뒤 `DIARY_ENDING`. 이펙트 diary_page/diary_collect (pixelfx)

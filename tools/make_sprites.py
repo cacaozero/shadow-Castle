@@ -1828,6 +1828,116 @@ ENEMIES.update({
 NEW_ENEMIES = ['shieldbearer', 'bat', 'specter', 'dread_knight']
 
 
+# ================================================================== 5차: 7구역 곁가지 (폭풍 둥지): 하피, 폭풍의 여왕
+# 하피: 사람 상반신에 큰 날개와 새 다리. 땅에 서지 않고 떠 있다. u = 크기 배수 (적 1, 보스 2)
+def body_harpy(d, s, pose):
+    u = s.get('u', 1)
+    F2 = s.get('F', F)
+    cx = F2 // 2
+    i = pose.get('i', 0)
+    kind = pose.get('kind', 'walk')
+    bob = [0, -1, -2, -1][i % 4] if kind in ('walk', 'idle') else (1 if kind == 'hurt' else 0)
+    cy = (int(F2 * 0.42) if u == 1 else 34) + bob * u   # 보스는 발이 시트 바닥선(66) 근처에 오게
+    if kind == 'walk':
+        flap = [-7, -2, 5, 1][i % 4]
+    elif kind == 'idle':
+        flap = [-4, -1, 3, 0][i % 4]
+    elif kind == 'wind':
+        flap = -9 - i            # 날개를 한껏 치켜든다
+    elif kind == 'atk':
+        flap = 7 if i == 0 else 4   # 날개를 내리치며 발톱을 뻗는다
+    else:
+        flap = 2
+    skin = s['skin']
+    feather = s['feather']
+    wing = s['wing']
+    hair = s['hair']
+    talon = s['talon']
+    # 날개 두 장 (뒤쪽은 어둡게, 조금 뒤로)
+    for back, col in ((1, dark(wing, 0.62)), (0, wing)):
+        ox = -2 * u * back
+        sx, sy = cx - 1 * u + ox, cy - 3 * u
+        tip = (cx - 17 * u + ox, cy - 9 * u + flap * u)
+        pts = [(sx, sy), (cx - 8 * u + ox, cy - 8 * u + (flap * u) // 2), tip,
+               (cx - 16 * u + ox, cy - 4 * u + flap * u), (cx - 13 * u + ox, cy - 1 * u + (flap * u) // 2),
+               (cx - 14 * u + ox, cy + 2 * u + (flap * u) // 2), (cx - 9 * u + ox, cy + 3 * u + (flap * u) // 3),
+               (cx - 9 * u + ox, cy + 6 * u), (cx - 4 * u + ox, cy + 4 * u)]
+        poly(d, pts, col)
+        line(d, (sx, sy), tip, light(col, 0.3), u)
+        for k in range(3):   # 깃털 결
+            a = (cx - (7 + k * 3) * u + ox, cy - (5 - k) * u + (flap * u) // 2)
+            line(d, a, (a[0] - 2 * u, a[1] + 4 * u), dark(col, 0.75), 1)
+    # 꽁지깃
+    poly(d, [(cx - 3 * u, cy + 6 * u), (cx - 11 * u, cy + 11 * u), (cx - 8 * u, cy + 12 * u), (cx - 2 * u, cy + 9 * u)], dark(feather, 0.8))
+    # 깃털 덮인 허벅지
+    d.ellipse([cx - 4 * u, cy + 3 * u, cx + 3 * u, cy + 10 * u], fill=feather)
+    rect(d, cx - 3 * u, cy + 4 * u, 4 * u, u, light(feather, 0.25))
+    # 새 다리와 발톱 (공격 때는 앞으로 뻗는다)
+    reach = (7 if i == 0 else 5) if kind == 'atk' else (2 if kind == 'wind' else 0)
+    for k, col in ((0, dark(talon, 0.7)), (1, talon)):
+        hip = (cx - u + k * 2 * u, cy + 9 * u)
+        foot = (cx - 2 * u + k * 3 * u + reach * u, cy + 15 * u - (reach * u) // 2)
+        line(d, hip, foot, col, u)
+        for t in (-1, 0, 1):
+            v = vec(70 - reach * 6 + t * 30, 3 * u)
+            line(d, foot, (foot[0] + v[0], foot[1] + v[1]), s['claw'], 1)
+    # 몸통 (깃털 가슴)
+    rect(d, cx - 3 * u, cy - 4 * u, 6 * u, 9 * u, skin)
+    rect(d, cx - 3 * u, cy - 4 * u, u, 9 * u, dark(skin, 0.7))
+    poly(d, [(cx - 3 * u, cy + 1 * u), (cx + 3 * u, cy - 1 * u), (cx + 3 * u, cy + 5 * u), (cx - 3 * u, cy + 5 * u)], feather)
+    rect(d, cx - 2 * u, cy + 2 * u, 4 * u, u, light(feather, 0.3))
+    # 머리: 길게 흩날리는 머리칼
+    hx, hy = cx - 2 * u, cy - 11 * u
+    wave = [0, 1, 2, 1][i % 4]
+    poly(d, [(hx, hy), (hx + 5 * u, hy - u), (hx - 2 * u, hy + 4 * u), (hx - 7 * u, hy + 7 * u + wave * u), (hx - 4 * u, hy + 9 * u)], hair)
+    rect(d, hx, hy + u, 6 * u, 6 * u, skin)
+    rect(d, hx, hy + u, u, 6 * u, dark(skin, 0.7))
+    rect(d, hx - u, hy, 6 * u, 2 * u, hair)
+    rect(d, hx - u, hy + 2 * u, 2 * u, 5 * u, hair)
+    eye = s['eye'] if kind != 'hurt' else light(s['eye'], 0.5)
+    rect(d, hx + 4 * u, hy + 3 * u, u, u, eye)
+    if kind in ('wind', 'atk'):
+        rect(d, hx + 3 * u, hy + 5 * u, 2 * u, u, (40, 10, 20, 255))   # 비명
+    if 'crown' in s:
+        cr = s['crown']
+        for k in range(4):
+            poly(d, [(hx - u + k * 2 * u, hy), (hx + k * 2 * u, hy - (4 + (k % 2) * 2) * u), (hx + u + k * 2 * u, hy)], cr)
+        rect(d, hx - u, hy, 8 * u, u, light(cr, 0.3))
+    # 팔: 날개 끝처럼 깃털이 달린 팔 (공격 때 앞으로)
+    arm = {'walk': 40, 'idle': 50, 'wind': 160, 'atk': 95, 'hurt': -40}[kind]   # 0 아래, 90 앞, 180 위
+    sh = (cx + 2 * u, cy - 3 * u)
+    v = vec(arm, 6 * u)
+    hand = (sh[0] + v[0], sh[1] + v[1])
+    line(d, sh, hand, skin, u + 1 if u > 1 else 1)
+    wpn_claw(d, s, hand, arm, pose)
+    if kind == 'wind' and 'spark' in s:   # 폭풍의 여왕: 손끝에 번개
+        sp = s['spark']
+        for k in range(3):
+            a = (hand[0] + (k - 1) * 3 * u, hand[1] - 2 * u)
+            line(d, a, (a[0] + u * (1 if k % 2 else -1), a[1] - 3 * u), sp, 1)
+
+
+def make_harpy_boss(spec, path):
+    rows = []
+    for kind, n in (('idle', 4), ('walk', 4), ('wind', 2), ('atk', 2)):
+        rows.append([humanoid(spec, dict(kind=kind, i=i)) for i in range(n)])
+    build_sheet(rows, 4).save(path)
+
+
+ENEMIES.update({
+    # 하피: 공중에서 깃털을 부채꼴로 던지고, 가끔 발톱으로 내리꽂는다
+    'harpy': dict(ENEMY, body_fn=body_harpy, skin=C('c8a890'), feather=C('7a7a8e'), wing=C('5a5c74'), hair=C('3a3450'),
+                  talon=C('c8a040'), claw=C('f0ead8'), eye=C('ffe060')),
+})
+BOSSES.update({
+    # 폭풍의 여왕: 큰 하피. 번개 왕관과 푸른 깃털
+    'tempest': dict(BOSS, body_fn=body_harpy, u=2, skin=C('d8c0b0'), feather=C('4e6a9a'), wing=C('34507e'), hair=C('dce4f4'),
+                    talon=C('e0b850'), claw=C('f4f0e0'), eye=C('80f0ff'), crown=C('f0d060'), spark=C('c0f4ff')),
+})
+STORM_ENEMIES = ['harpy']
+STORM_BOSSES = ['tempest']
+
+
 if __name__ == '__main__':
     out = sys.argv[1] if len(sys.argv) > 1 else 'assets/sprites'
     os.makedirs(out, exist_ok=True)
@@ -1835,6 +1945,13 @@ if __name__ == '__main__':
         for k, s in CHARS.items():
             make_player(s, os.path.join(out, 'player_%s.png' % k))
         print('ok', make_player_grips(out))
+        sys.exit(0)
+    if len(sys.argv) > 2 and sys.argv[2] == 'storm':   # 7구역 곁가지(폭풍 둥지)의 하피와 폭풍의 여왕만 다시 그린다
+        for k in STORM_ENEMIES:
+            make_enemy(ENEMIES[k], os.path.join(out, 'enemy_%s.png' % k))
+        for k in STORM_BOSSES:
+            make_harpy_boss(BOSSES[k], os.path.join(out, 'boss_%s.png' % k))
+        print('ok', STORM_ENEMIES + STORM_BOSSES)
         sys.exit(0)
     if len(sys.argv) > 2 and sys.argv[2] == 'new':   # 새로 추가한 적만 다시 그린다
         for k in NEW_ENEMIES:
@@ -1849,5 +1966,8 @@ if __name__ == '__main__':
     for k, s in ENEMIES.items():
         make_enemy(s, os.path.join(out, 'enemy_%s.png' % k))
     for k, s in BOSSES.items():
-        make_boss(s, os.path.join(out, 'boss_%s.png' % k))
+        if k in STORM_BOSSES:
+            make_harpy_boss(s, os.path.join(out, 'boss_%s.png' % k))
+        else:
+            make_boss(s, os.path.join(out, 'boss_%s.png' % k))
     print('ok', sorted(os.listdir(out)))

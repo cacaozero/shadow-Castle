@@ -248,6 +248,9 @@ static var ITEMS: Dictionary = {
 	"batwing_boots": {"name": "Batwing Boots", "slot": "boots", "atype": "leather", "def": 2, "hp": 5, "str": 2, "lck": 4, "drop": 0, "monster": "bat"},
 	"spectral_veil": {"name": "Spectral Veil", "slot": "helmet", "atype": "cloth", "def": 2, "mp": 14, "int": 4, "mnd": 5, "drop": 0, "monster": "specter"},
 	"dread_greatsword": {"name": "Dread Greatsword", "slot": "weapon", "wtype": "greatsword", "atk": 24, "str": 5, "con": 2, "drop": 0, "hands": 2, "monster": "dread_knight", "status": "burn"},
+	"harpy_talons": {"name": "Harpy Talons", "slot": "gloves", "atype": "leather", "def": 5, "hp": 10, "str": 3, "lck": 5, "drop": 0, "monster": "harpy"},
+	# 폭풍의 여왕(7구역 곁가지 보스 tempest)이 떨어뜨리는 귀걸이. drop 0 이라 다른 데서는 나오지 않는다
+	"tempest_plume": {"name": "Tempest Plume", "slot": "earring", "hp": 30, "mp": 20, "str": 3, "int": 3, "lck": 6, "drop": 0},
 }
 
 # 몬스터 고유 전리품 설명에 쓰는 몬스터 이름 (enemy.gd KINDS 키)
@@ -255,7 +258,7 @@ const MONSTER_NAMES := {"grunt": "성문 병사", "archer": "궁수", "soldier":
 	"skeleton": "해골 검사", "ghoul": "구울", "bonethrower": "뼈 투척자", "automaton": "톱니 자동인형", "sentinel": "큰 파수꾼",
 	"turret": "포탑", "spellblade": "마검사", "acolyte": "신도", "mage": "마법사", "guard": "간수", "prisoner": "죄수",
 	"crossbow": "석궁병", "gargoyle": "가고일", "imp": "임프", "firedrake": "화룡", "shade": "그림자 유령",
-	"shieldbearer": "방패병", "bat": "박쥐", "specter": "원령", "dread_knight": "흑기사"}
+	"shieldbearer": "방패병", "bat": "박쥐", "specter": "원령", "dread_knight": "흑기사", "harpy": "하피"}
 # 고유 전리품 확률 (일반 / 정예). 행운이 높으면 조금 더
 const UNIQUE_DROP_CHANCE := 0.03
 const UNIQUE_DROP_ELITE := 0.25
@@ -427,7 +430,7 @@ const MAT_FROM := {"grunt": "iron_scrap", "archer": "iron_scrap", "soldier": "ir
 	"automaton": "cog_spring", "sentinel": "cog_spring", "turret": "cog_spring",
 	"spellblade": "arcane_dust", "acolyte": "arcane_dust", "mage": "arcane_dust", "specter": "arcane_dust",
 	"guard": "steel", "prisoner": "steel", "crossbow": "steel", "shieldbearer": "steel", "dread_knight": "steel",
-	"gargoyle": "dragon_scale", "imp": "dragon_scale", "firedrake": "dragon_scale",
+	"gargoyle": "dragon_scale", "imp": "dragon_scale", "firedrake": "dragon_scale", "harpy": "dragon_scale",
 	"shade": "shadow_essence"}
 # 보스를 쓰러뜨리면 그 구역 재료를 BOSS_MATS 개 (구역 -> 재료)
 const ZONE_MAT := {1: "iron_scrap", 2: "iron_scrap", 3: "bone_shard", 4: "cog_spring", 5: "arcane_dust", 6: "steel", 7: "dragon_scale", 8: "shadow_essence"}
