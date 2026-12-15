@@ -117,6 +117,10 @@
 - 제작 `RECIPES`(바탕 장비 1개 + 재료 → 새 장비, 43줄) + 방어구 단계 올리기 자동 60줄(`ARMOR_STEP_MATS`, 1→2→3→4단계). 골드 `ForgeMenu.craft_gold` = 새 장비 값 x 0.4. 바탕은 가방 → 파티 장착 순으로 강화가 가장 높은 것, 강화 수치는 새 장비로 이어짐. 장착 중 한손 → 양손 무기가 되는데 방패를 들고 있으면 가방으로. 몬스터 고유 장비로 7·8구역 장비 만들기(흑기사 대검 → 타이탄 클리버 등)
 - 이펙트 `anvil_strike`(pixelfx 새 효과 impacts/anvil-strike, 원본 `tools/pixelfx/impacts/anvil-strike.js`), 창 안에서 재생(게임이 멈춰도 CanvasLayer가 ALWAYS)
 
+## 방어구 세트 효과 · 난이도 (2026-12-15)
+- 세트: player.gd "방어구 세트 효과" 구역 `ARMOR_SETS`(cloth 현자/leather 그림자 사냥꾼/mail 기사단/plate 철벽, p3·p5). 같은 재질·같은 단계(`cloth1_helmet`~`plate4_boots`, 강화품 포함) 3부위/5부위. 능력치 보너스 x 단계, 특수(`SET_SPECIAL`: crit, mp_cost, atk_rate, dmg_cut)는 단계 무관. `set_piece`/`armor_set_of`/`set_bonus`가 `stats_for`에 더해짐, stats에 `set_mat/set_tier/set_count/dmg_cut/mp_cost_rate`. 플레이어 `set_dmg_cut`(take_damage), `set_mp_rate`(기술·K MP), 켜지면 `notice` 안내. 이름은 `armor_set_name`(Node.set_name과 겹치지 않게). 인벤토리 능력치 아래에 세트 줄, 설명 칸에 세트 이름. 상점·몬스터 고유 방어구는 세트 아님
+- 난이도: player.gd `DIFFICULTIES`(쉬움 taken 0.6·enemy_hp 0.75·boss_hp 0.75 / 보통 1 / 어려움 1.4·1.3·1.3·xp 1.2), `static var DIFFICULTY`, `diff(key)`, `diff_name`. 적용: take_damage·hazard_dot(받는 피해), gain_xp, main `_spawn_enemy`/`_spawn_boss`의 hp_scale에 곱함(다른 배율 위에 얹기). 타이틀 새 게임/N회차 → `TitleScreen` "difficulty" 단계, 설정 메뉴 "난이도" 줄(게임 중 바꾸면 바로, 적 체력은 다음 방부터). 저장: 세이브 키 "difficulty", settings.cfg [game] difficulty(`_opt_diff`, 새 게임 기본값)
+
 ## 조작
 - H 업적 목록 (게임 중)
 - P1: A/D 이동, Space 점프, J 공격, K 원거리(MP), L 서브웨폰(하트), R 물약 마시기, F 물약 고르기, Shift 회피, E 상호작용, Q 전환, W/S, I 인벤토리
