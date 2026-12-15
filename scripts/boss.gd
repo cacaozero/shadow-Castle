@@ -44,6 +44,11 @@ const SKILL_DEFS := {
 	"fishdash": {"base": 26.0, "cooldown": 5.0, "windup": 0.7},     # 물속을 가로질러 돌진
 	"spit": {"base": 26.0, "cooldown": 4.5, "windup": 0.6},         # 수면 위로 머리를 내밀고 물방울 탄을 뱉는다
 	"cleave": {"base": 30.0, "cooldown": 6.0, "windup": 0.9},       # 대검 내려찍기 + 양옆으로 땅을 타는 그림자 불길
+	# --- 폭풍의 여왕 (7구역 곁가지 선택 보스) ---
+	"thunder": {"base": 30.0, "cooldown": 6.5, "windup": 1.0},      # 낙뢰: 플레이어 발밑에 문양이 차오르고 번개가 내리꽂힌다 (pixelfx storm_strike)
+	"gust": {"base": 24.0, "cooldown": 7.0, "windup": 0.7},         # 날갯짓 돌풍: 모두를 멀리 밀어내고 깃털 부채 탄
+	"cyclone": {"base": 26.0, "cooldown": 8.0, "windup": 0.8},      # 회오리: 바닥을 따라 천천히 가는 회오리 (닿으면 위로 튕겨 오른다)
+	"swoop": {"base": 28.0, "cooldown": 5.0, "windup": 0.6},        # 활강 습격: 땅으로 내려와 발톱으로 훑고, 잠깐 땅에 머문다 (공격 기회)
 	# --- 2페이즈 공용 ---
 	"nova": {"base": 24.0, "cooldown": 10.0, "windup": 1.0},        # 사방으로 터지는 탄 고리 2겹 (모든 보스가 2페이즈부터)
 	# --- 2회차 전용 특수 패턴 (NG_SKILLS, 보스마다 하나. 예고 때 공중에 저주 문양 pixelfx ng_omen) ---
@@ -57,11 +62,12 @@ const SKILL_DEFS := {
 	"ng_eclipse": {"base": 30.0, "cooldown": 14.0, "windup": 1.2},     # 왕: 방 가운데로 순간이동, 엇갈린 탄 고리 3겹 + 유도탄
 	"ng_maelstrom": {"base": 30.0, "cooldown": 12.0, "windup": 1.0},   # 거대어: 수면 위로 솟아 물방울 부채를 위로 두 번 흩뿌린다
 	"ng_legion": {"base": 30.0, "cooldown": 13.0, "windup": 1.1},      # 흑기사 단장: 내려찍기 + 속도가 다른 불길 3겹 + 양쪽 검기
+	"ng_tempest": {"base": 30.0, "cooldown": 13.0, "windup": 1.1},     # 폭풍의 여왕: 방 전체에 낙뢰 두 줄(엇갈려) + 양쪽 회오리
 }
 # 2회차(main.gd _ng > 0)에서만 보스가 쓰는 특수 패턴. 1페이즈부터 쓴다. 새 보스는 여기에 넣지 않으면 특수 패턴 없음
 const NG_SKILLS := {"knight": "ng_blades", "captain": "ng_shadowstep", "gravekeeper": "ng_gravefield", "clockwarden": "ng_timestop",
 	"librarian": "ng_tomestorm", "warden": "ng_chainprison", "wyrm": "ng_meteor", "king": "ng_eclipse",
-	"leviathan": "ng_maelstrom", "commander": "ng_legion"}
+	"leviathan": "ng_maelstrom", "commander": "ng_legion", "tempest": "ng_tempest"}
 
 # 보스 정의. skills: [기술, 쓸 수 있는 최소 페이즈], phases: 체력 비율이 이 값 이하로 내려가면 다음 페이즈
 # 보스 체력 배율 / 박진감: 체력을 늘리고, 쉬는 시간을 줄이고, 2페이즈부터는 더 빠르고 연속으로 공격한다
@@ -139,7 +145,15 @@ const BOSSES := {
 		"color": Color(0.20, 0.18, 0.28), "rage": Color(0.5, 0.15, 0.6), "orb": Color(0.7, 0.45, 1.0), "phases": [0.6, 0.3],
 		"skills": [["charge", 1], ["smash", 1], ["cleave", 1], ["counter", 1], ["leap", 1], ["wave", 2], ["frenzy", 2], ["summon", 3]],
 		"drop": "doom_greatsword", "reward": ""},
+	# 폭풍의 여왕 (7구역 곁가지 "폭풍 둥지"의 선택 보스, skyboss 방): 큰 하피. 떠 있다가 활강해 내려오고, 낙뢰와 회오리를 부른다
+	# 본편 길이 아니라서 능력 보상은 없고, 전용 귀걸이(tempest_plume)와 경험치·재료를 준다
+	"tempest": {"name": "Tempest Queen", "style": "mage", "hp": 880, "tempo": 1.55, "scale": 1.3, "dmg": 1.6, "xp": 900, "walk": 130.0,
+		"approach": 300.0, "retreat": 170.0, "hover": 44.0,
+		"color": Color(0.30, 0.42, 0.62), "rage": Color(0.45, 0.75, 1.0), "orb": Color(0.75, 0.9, 1.0), "phases": [0.5],
+		"skills": [["swoop", 1], ["thunder", 1], ["gust", 1], ["fan", 1], ["cyclone", 1], ["rain", 2], ["teleport", 2]],
+		"drop": "tempest_plume", "reward": ""},
 }
+const STORM_BOLT := 0.76        # storm_strike 시트에서 번개가 내리꽂히는 시각 (초). 예고가 끝나는 순간에 맞춰 중간부터 재생한다
 const GEYSER_ERUPT := 1.15      # fish_geyser 시트에서 물기둥이 솟는 시각 (초). 예고가 끝나는 순간에 맞춰 중간부터 재생한다
 
 @export var boss_id: String = "knight"
@@ -192,6 +206,7 @@ var _pillar_ys: Array = []       # 거대어: 물기둥이 솟는 바닥 높이 
 var _fish_air: bool = false      # 거대어: 물 밖으로 솟구쳐 공중에 있는지
 var ng: int = 0                  # 2회차 단계 (main 이 정한다. 0 = 1회차). 0 보다 크면 NG_SKILLS 특수 패턴을 쓴다
 var _ng_xs: Array = []           # 묘지기 특수 패턴: 두 줄의 손이 솟을 자리 [[첫 줄], [둘째 줄]]
+var _dive_drop: float = 0.0      # 폭풍의 여왕: 활강 습격으로 떠 있던 높이에서 내려온 만큼 (idle 로 돌아가면 다시 떠오른다)
 var _ng_mark: int = -1           # 특수 패턴 안에서 한 번만 할 일을 기억 (이펙트·소리)
 
 
@@ -258,7 +273,7 @@ func _physics_process(delta: float) -> void:
 		_fish_move(delta)
 	elif hover > 0.0 and state != "dead":
 		# 마법사는 바닥에서 떠서 둥실거린다
-		var target_y := _home_y - hover + sin(_anim * 2.4) * 5.0
+		var target_y := _home_y - hover + _dive_drop + sin(_anim * 2.4) * 5.0
 		velocity.y = clampf((target_y - global_position.y) * 6.0, -220.0, 220.0)
 	elif not is_on_floor():
 		velocity.y += gravity * tempo * tempo * delta
@@ -437,6 +452,28 @@ func _on_active_start() -> void:
 			_spawn_flames(330.0)
 			if phase >= 2:
 				_spawn_flames(210.0)   # 2페이즈부터 느린 불길이 한 겹 더
+		"thunder":
+			RoomFx.sfx("magic", 0.45, -2.0)
+		"gust":
+			RoomFx.fx_spawn_centered(get_parent(), "harpy_feathers", global_position, false, 1.1)   # 깃털이 흩날린다 (pixelfx)
+			RoomFx.sfx("dodge", 0.45)
+			_shock_timer = 0.3
+			for pl in get_tree().get_nodes_in_group("players"):
+				var off: float = pl.global_position.x - global_position.x
+				if absf(off) < 640.0:
+					var gd: float = signf(off) if off != 0.0 else float(facing)
+					pl.take_damage(_d(6), Vector2(gd * 760.0, -240.0))   # 돌풍에 멀리 밀려난다
+			_spawn_fan()
+		"cyclone":
+			RoomFx.sfx("dodge", 0.35, -2.0)
+			_spawn_cyclone(float(facing))
+			if phase >= 2:
+				_spawn_cyclone(-float(facing))   # 2페이즈: 양쪽으로
+		"swoop":
+			_dive_drop = hover   # 땅까지 내려온다
+			velocity.x = facing * 600.0 * tempo
+			_melee_fx("claw", true, 1.3)
+			RoomFx.sfx("dodge", 1.2)
 		_:
 			if skill.begins_with("ng_"):
 				_ng_start()
@@ -626,6 +663,31 @@ func _state_active() -> void:
 				_try_hit(120.0 * s, 100.0 * s, _d(22), Vector2(facing * 320.0, -320.0))
 			if state_time >= 0.4:
 				_to_recover(0.8)
+		"thunder":
+			velocity.x = 0.0
+			if state_time <= 0.2 and not _hit_done:
+				for ti in range(_pillar_xs.size()):
+					var tx: float = float(_pillar_xs[ti])
+					var tbox := Rect2(tx - 28.0, _pillar_base(ti) - 320.0, 56.0, 320.0)
+					for pl in get_tree().get_nodes_in_group("players"):
+						if tbox.intersects(pl.hurt_rect()):
+							pl.take_damage(_d(18), Vector2(signf(pl.global_position.x - tx) * 240.0, -360.0), true)   # 마법 피해
+							_hit_done = true
+				if state_time > 0.05:
+					_shock_timer = 0.2
+			if state_time >= 0.5:
+				_to_recover(0.9)
+		"gust", "cyclone":
+			velocity.x = 0.0
+			if state_time >= 0.3:
+				_to_recover(0.8)
+		"swoop":
+			velocity.x = facing * 600.0 * tempo
+			if not _hit_done:
+				_try_hit(40.0 * s, body_size.y, _d(18), Vector2(facing * 340.0, -300.0))
+			if state_time >= 0.55 or (state_time > 0.1 and is_on_wall()):
+				velocity.x = 0.0
+				_to_recover(1.1)   # 땅에 내려앉은 채 숨을 고른다 (공격 기회)
 		_:
 			if skill.begins_with("ng_"):
 				_ng_active()
@@ -653,6 +715,7 @@ func _melee_fx(id: String, follow: bool, size_k: float = 1.0, ahead: float = -1.
 
 
 func _to_idle() -> void:
+	_dive_drop = 0.0   # 폭풍의 여왕: 다시 떠오른다
 	state = "idle"
 	state_time = 0.0
 	skill = ""
@@ -838,6 +901,24 @@ func _score(skill_name: String, dx: float, dy: float) -> float:
 				s += 5.0
 			else:
 				s -= 25.0
+		"thunder":  # 땅에 있을 때, 여럿일 때
+			if not airborne:
+				s += 20.0
+			if get_tree().get_nodes_in_group("players").size() > 1:
+				s += 10.0
+		"gust":  # 가까이 붙었을 때 밀어낸다
+			if adx < 200.0:
+				s += 35.0
+			elif adx > 360.0:
+				s -= 15.0
+		"cyclone":  # 멀리 있고 땅에 있을 때
+			if adx > 180.0 and not airborne:
+				s += 25.0
+		"swoop":  # 중거리
+			if adx > 140.0 and adx < 420.0:
+				s += 30.0
+			else:
+				s -= 10.0
 		"nova":  # 가까이 있거나 여럿이 둘러쌀 때
 			if adx < 260.0:
 				s += 15.0
@@ -877,6 +958,16 @@ func _start_skill(skill_name: String) -> void:
 		_pillar_ys = []
 		for pxv in _pillar_xs:
 			_pillar_ys.append(_ground_under(float(pxv)))
+	if skill_name == "thunder":
+		_pillar_xs = []
+		for pl in get_tree().get_nodes_in_group("players"):
+			_pillar_xs.append(pl.global_position.x)
+		if phase >= 2 and _player != null:
+			_pillar_xs.append(_player.global_position.x - 170.0)
+			_pillar_xs.append(_player.global_position.x + 170.0)
+		_pillar_ys = []
+		for pxv in _pillar_xs:
+			_pillar_ys.append(_ground_under(float(pxv)))
 	last_skills.append(skill_name)
 	if last_skills.size() > 3:
 		last_skills.pop_front()
@@ -893,6 +984,11 @@ func _start_skill(skill_name: String) -> void:
 			var gsp: AnimatedSprite2D = RoomFx.fx_spawn_at(get_parent(), "fish_geyser", Vector2(float(_pillar_xs[gi]), _pillar_base(gi)), false, 1.4)
 			if gsp != null:
 				gsp.frame = clampi(int((GEYSER_ERUPT - lead) * 30.0), 0, 60)
+	if skill_name == "thunder":
+		# 낙뢰 (pixelfx lightning/lightning-strike): 문양이 차오르다 예고가 끝나는 순간 번개가 내리꽂히도록 중간부터 재생
+		var tlead: float = _windup_dur / maxf(tempo, 0.1)
+		for ti in range(_pillar_xs.size()):
+			_storm_strike_fx(float(_pillar_xs[ti]), _pillar_base(ti), tlead)
 	if skill_name.begins_with("ng_"):
 		_ng_prepare(skill_name)   # 2회차 특수 패턴: 저주 문양 예고, 묘지기 손 자리
 
@@ -1305,7 +1401,7 @@ func _update_status(delta: float) -> void:
 # 새 보스를 BOSSES 에 넣으면 여기에도 추가
 const WEAK_MULT := 1.2
 const BOSS_WEAKNESS := {"knight": "heavy", "captain": "frost", "gravekeeper": "holy", "clockwarden": "magic", "librarian": "heavy",
-	"warden": "magic", "wyrm": "frost", "king": "holy", "leviathan": "magic", "commander": "fire"}
+	"warden": "magic", "wyrm": "frost", "king": "holy", "leviathan": "magic", "commander": "fire", "tempest": "ranged"}
 var _weak_fx_cd: int = 0
 
 
@@ -1466,6 +1562,21 @@ func _draw() -> void:
 					var fy: float = _pillar_base(pi) - global_position.y
 					draw_rect(Rect2(lx - 30.0, fy - 300.0, 60.0, 300.0), Color(1.0, 0.2, 0.2, pulse * 0.5))
 					draw_rect(Rect2(lx - 34.0, fy - 8.0, 68.0, 8.0), Color(1.0, 0.3, 0.3, pulse + 0.35))
+			"thunder":
+				for ti in range(_pillar_xs.size()):
+					var tlx: float = float(_pillar_xs[ti]) - global_position.x
+					var tfy: float = _pillar_base(ti) - global_position.y
+					draw_rect(Rect2(tlx - 28.0, tfy - 320.0, 56.0, 320.0), Color(0.6, 0.85, 1.0, pulse * 0.35))
+					draw_rect(Rect2(tlx - 32.0, tfy - 8.0, 64.0, 8.0), Color(0.6, 0.9, 1.0, pulse + 0.35))
+			"gust":
+				draw_arc(Vector2.ZERO, 80.0 * _s() + 40.0 * sin(state_time * 12.0), 0.0, TAU, 28, Color(0.75, 0.9, 1.0, pulse + 0.2), 4.0)
+			"cyclone":
+				var cfy: float = body_size.y / 2.0 + _hover_gap()
+				draw_rect(Rect2(0.0 if facing > 0 else -360.0, cfy - 12.0, 360.0, 12.0), Color(1.0, 0.2, 0.2, pulse))
+			"swoop":
+				draw_rect(_local_front(340.0, body_size.y), Color(1.0, 0.2, 0.2, pulse))
+			"ng_tempest":
+				_draw_ng_columns(0, Color(0.6, 0.85, 1.0, pulse * 0.6))
 			"chain":
 				draw_rect(_local_front(380.0, 44.0), Color(1.0, 0.2, 0.2, pulse))
 			"ng_blades":
@@ -1524,6 +1635,8 @@ func _draw() -> void:
 		if state == "windup":
 			var np := 0.35 + 0.25 * sin(state_time * 18.0)
 			draw_arc(Vector2.ZERO, (40.0 + 90.0 * (1.0 - clampf(state_time / maxf(_windup_dur, 0.01), 0.0, 1.0))) * _s(), 0.0, TAU, 32, Color(0.75, 0.3, 1.0, np), 5.0)
+		elif state == "active" and skill == "ng_tempest" and state_time < 1.0:
+			_draw_ng_columns(1, Color(0.6, 0.85, 1.0, 0.3 + 0.25 * sin(state_time * 24.0)))
 		elif state == "active" and skill == "ng_gravefield" and state_time < 0.95:
 			_draw_ng_columns(1, Color(0.8, 0.3, 1.0, 0.3 + 0.25 * sin(state_time * 24.0)))
 		if _chain_time > 0.0 and skill == "ng_chainprison":
@@ -1559,6 +1672,49 @@ func _ng_prepare(skill_name: String) -> void:
 		_ng_xs = [row_a, row_b]
 		# 손이 솟는 이펙트: 예고가 끝나는 순간 손이 다 올라와 있도록 중간부터 재생
 		_ng_hands(row_a, _windup_dur / maxf(tempo, 0.1))
+	elif skill_name == "ng_tempest":
+		# 방 전체에 200px 간격으로 첫 줄 낙뢰, 그 사이사이에 둘째 줄
+		var tw: float = _room_width()
+		var tbase: float = _player.global_position.x if _player != null else global_position.x
+		var ta: Array = []
+		var tb: Array = []
+		var tx: float = fposmod(tbase, 200.0)
+		while tx < tw:
+			if tx > 40.0 and tx < tw - 40.0:
+				ta.append(tx)
+			if tx + 100.0 > 40.0 and tx + 100.0 < tw - 40.0:
+				tb.append(tx + 100.0)
+			tx += 200.0
+		_ng_xs = [ta, tb]
+		var tl: float = _windup_dur / maxf(tempo, 0.1)
+		for x in ta:
+			_storm_strike_fx(float(x), _floor_y(), tl)
+
+
+# 낙뢰 이펙트 하나 (pixelfx storm_strike). lead: 지금부터 번개가 내리꽂힐 때까지 실제 초
+func _storm_strike_fx(x: float, floor_y: float, lead: float) -> void:
+	var sp: AnimatedSprite2D = RoomFx.fx_spawn_at(get_parent(), "storm_strike", Vector2(x, floor_y), randf() < 0.5, 0.75)
+	if sp != null:
+		sp.frame = clampi(int((STORM_BOLT - lead) * 30.0), 0, 22)
+
+
+# 떠 있는 보스의 몸 아래 끝에서 바닥까지 (그리기용)
+func _hover_gap() -> float:
+	return maxf(_floor_y() - (global_position.y + body_size.y / 2.0), 0.0)
+
+
+# 회오리 (pixelfx storm_cyclone): 바닥을 따라 dir 쪽으로 천천히 간다
+func _spawn_cyclone(dir: float) -> void:
+	var p := Projectile.new()
+	p.position = Vector2(global_position.x + dir * (body_size.x / 2.0 + 30.0), _floor_y() - 14.0)
+	p.velocity = Vector2(dir * 190.0 * tempo, 0.0)
+	p.damage = _d(13)
+	p.radius = 30.0
+	p.ground = true
+	p.cyclone = true
+	p.color = cfg["orb"]
+	p.life = 5.0
+	get_parent().add_child(p)
 
 
 func _room_width() -> float:
@@ -1733,6 +1889,24 @@ func _ng_active() -> void:
 				_stage += 1
 			if _stage >= 2 and state_time >= 1.0:
 				_to_recover(0.9)
+		"ng_tempest":
+			if _ng_mark < 0:
+				_ng_mark = 0
+				_shock_timer = 0.25
+				RoomFx.sfx("magic", 0.4, -2.0)
+			if state_time <= 0.3:
+				_ng_column_hit(0)
+			if _ng_mark == 0 and state_time >= 0.35:
+				_ng_mark = 1
+				var lead2: float = (1.1 - 0.35) / maxf(tempo, 0.1)
+				for x in (_ng_xs[1] if _ng_xs.size() > 1 else []):
+					_storm_strike_fx(float(x), _floor_y(), lead2)
+				_spawn_cyclone(-1.0)
+				_spawn_cyclone(1.0)
+			if state_time >= 1.1 and state_time <= 1.4:
+				_ng_column_hit(1)
+			if state_time >= 1.55:
+				_to_recover(1.0)
 		"ng_legion":
 			if state_time <= 0.18 and not _hit_done:
 				_try_hit(130.0 * s, 100.0 * s, _d(22), Vector2(facing * 340.0, -320.0))
@@ -2013,6 +2187,8 @@ class Projectile extends Node2D:
 	var ground: bool = false   # 땅을 따라 가는 낮은 충격파
 	var gear: bool = false     # 구르는 톱니바퀴 모양
 	var flame: bool = false    # 그림자 불길 모양 (흑기사 단장). ground 와 함께 쓴다
+	var cyclone: bool = false  # 회오리 (폭풍의 여왕). ground 와 함께 쓴다. 맞혀도 사라지지 않고 지나가며 위로 튕겨 올린다
+	var _hit_cd: Dictionary = {}   # 회오리: 플레이어마다 다시 맞힐 때까지 남은 시간
 	var homing: float = 0.0    # 이 시간(초) 동안 가장 가까운 플레이어를 쫓아간다
 	var status: String = ""    # 맞은 플레이어에게 거는 상태 이상 (poison/burn/freeze)
 	var status_time: float = 0.0
@@ -2020,6 +2196,11 @@ class Projectile extends Node2D:
 	var _fx = null             # pixelfx 탄 그림 (구슬 탄만. 시트가 없으면 null 이고 _draw 로 그린다)
 
 	func _ready() -> void:
+		if cyclone:
+			_fx = RoomFx.fx_attach(self, "storm_cyclone", 0.6)   # pixelfx nature/tornado
+			if _fx != null:
+				_fx.position = Vector2(0.0, 14.0)   # 회오리 밑동을 바닥에
+			return
 		if flame:
 			_fx = RoomFx.fx_attach(self, "dread_flame", 0.42)   # pixelfx shadow/shadow-flames
 			if _fx != null:
@@ -2063,6 +2244,20 @@ class Projectile extends Node2D:
 
 		global_position = next_pos
 
+		if cyclone:
+			# 회오리: 키가 커서 점프로는 넘기 어렵다. 맞으면 위로 튕겨 오르고, 회오리는 계속 간다
+			var cbox := Rect2(global_position + Vector2(-radius, -110.0), Vector2(radius * 2.0, 124.0))
+			for k in _hit_cd.keys():
+				_hit_cd[k] = float(_hit_cd[k]) - delta
+			for p in get_tree().get_nodes_in_group("players"):
+				var pid: int = p.get_instance_id()
+				if float(_hit_cd.get(pid, 0.0)) > 0.0:
+					continue
+				if cbox.intersects(p.hurt_rect()):
+					_hit_cd[pid] = 0.8
+					p.take_damage(damage, Vector2(signf(velocity.x) * 160.0, -620.0), false, status, status_time)
+			queue_redraw()
+			return
 		var box := Rect2(global_position - Vector2(radius, radius), Vector2(radius * 2.0, radius * 2.0))
 		for p in get_tree().get_nodes_in_group("players"):
 			if box.intersects(p.hurt_rect()):
@@ -2078,6 +2273,11 @@ class Projectile extends Node2D:
 
 	func _draw() -> void:
 		if _fx != null:
+			return
+		if cyclone:
+			for i in range(5):
+				var cw: float = radius * (0.5 + 0.18 * float(i))
+				draw_arc(Vector2(sin(_spin + float(i)) * 6.0, 10.0 - float(i) * 24.0), cw, 0.0, TAU, 16, Color(color.r, color.g, color.b, 0.6), 4.0)
 			return
 		if gear:
 			draw_circle(Vector2.ZERO, radius * 0.8, Color(color.r, color.g, color.b, 0.95))

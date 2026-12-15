@@ -80,6 +80,10 @@ const KINDS := {
 	"dread_knight": {"tint": Color(0.25, 0.20, 0.35), "hp": 1.8, "spd": 0.8, "dmg": 1.3, "ai": "dread", "shape": "knight", "dash": 520.0, "xp": 2.5,
 		"sprite_scale": 2.6,
 		"shot": {"speed": 300.0, "cd": 3.0, "burst": 1, "dmg": 1.3, "color": Color(0.7, 0.45, 1.0), "radius": 12.0}},
+	# ---- 7구역 곁가지 (폭풍 둥지)
+	# 하피: 플레이어 비스듬히 위에 떠서 깃털 3개를 부채꼴로 조준해 던지고, 가까우면 발톱으로 내리꽂았다가 다시 떠오른다
+	"harpy": {"tint": Color(0.45, 0.46, 0.60), "hp": 0.75, "spd": 1.25, "dmg": 1.0, "ai": "harpy", "shape": "imp", "detect": 440.0, "xp": 1.2,
+		"shot": {"speed": 330.0, "cd": 2.6, "burst": 3, "dmg": 0.8, "color": Color(0.80, 0.84, 0.98), "radius": 7.0, "spread": 0.22, "aim": true}},
 }
 # 약점 (몬스터 도감에 표시): 이 종류의 공격에 맞으면 피해 x WEAK_MULT.
 # heavy 무거운 무기(대검·도끼·둔기·부수기 기술·투척 도끼), ranged 원거리(활·투척·서브웨폰·마탄), magic 마법(마탄·마법 기술),
@@ -90,11 +94,13 @@ const WEAKNESS := {"grunt": "heavy", "archer": "fire", "soldier": "ranged", "thi
 	"skeleton": "heavy", "ghoul": "fire", "bonethrower": "holy", "automaton": "magic", "sentinel": "heavy", "turret": "heavy",
 	"spellblade": "heavy", "acolyte": "ranged", "mage": "ranged", "guard": "magic", "prisoner": "frost", "crossbow": "heavy",
 	"gargoyle": "heavy", "imp": "frost", "firedrake": "frost", "shade": "holy",
-	"shieldbearer": "magic", "bat": "ranged", "specter": "holy", "dread_knight": "holy"}
+	"shieldbearer": "magic", "bat": "ranged", "specter": "holy", "dread_knight": "holy", "harpy": "ranged"}
 const WEAK_NAMES := {"heavy": "무거운 무기", "ranged": "원거리", "magic": "마법", "fire": "불", "frost": "얼음", "holy": "성스러움"}
 const WEAK_HINTS := {"heavy": "대검·도끼·둔기, 부수기 기술, 투척 도끼", "ranged": "활·투척 무기·서브웨폰·마탄 (K, L)",
 	"magic": "마탄과 마법 기술 (리젤)", "fire": "화상 무기, 파이어볼, 성수 불길", "frost": "빙결 무기, 얼음 파편", "holy": "성수, 십자가 (서브웨폰)"}
-const FLOATERS := ["flyer", "bat", "specter"]   # 중력을 받지 않는 종류
+const FLOATERS := ["flyer", "bat", "specter", "harpy"]   # 중력을 받지 않는 종류
+const HARPY_HOVER := Vector2(150.0, -130.0)   # 하피가 머무는 자리 (플레이어에게서 옆으로, 위로)
+const HARPY_DIVE := 0.55          # 하피 내리꽂기 시간 (초)
 const SHIELD_BREAK_HITS := 4      # 방패병이 이만큼 막으면 방패가 튕겨 나가 잠깐 무방비
 
 
@@ -257,6 +263,8 @@ func _physics_process(delta: float) -> void:
 			_bat(player, delta)
 		elif ai == "specter":
 			_specter(player, delta)
+		elif ai == "harpy":
+			_harpy(player, delta)
 		else:
 			var dir := _decide_direction(player, delta)
 			var speed := move_speed if _chasing else patrol_speed
@@ -576,6 +584,50 @@ func _specter(player, _delta: float) -> void:
 		facing = 1 if velocity.x > 0.0 else -1
 
 
+# 하피: 플레이어 비스듬히 위에 떠서 깃털을 조준해 던진다. 가까우면 발톱으로 내리꽂았다가 다시 떠오른다
+func _harpy(player, delta: float) -> void:
+	_chasing = false
+	if _dash_t > 0.0:
+		# 내리꽂기: 정한 자리로 빠르게 (돌진 중에는 몸통 피해 1.5배)
+		_dash_t -= delta
+		_chasing = true
+		var dv := _dive_to - global_position
+		velocity = dv.normalized() * move_speed * 3.4 if dv.length() > 10.0 else Vector2.ZERO
+		if is_on_floor() or is_on_wall():
+			_dash_t = 0.0
+		return
+	if _wind > 0.0:
+		# 내리꽂기 예고: 날개를 치켜들고 잠깐 멈칫 (살짝 떠오른다)
+		_wind -= delta
+		velocity = Vector2(0.0, -40.0)
+		if _wind <= 0.0:
+			_dash_t = HARPY_DIVE
+			RoomFx.sfx("dodge", 1.4, -6.0)
+		return
+	var target := Vector2(_patrol_origin_x + sin(_t * 0.7) * patrol_range, _home_y - 70.0 + sin(_t * 1.9) * 12.0)
+	var speed := patrol_speed
+	if player != null:
+		var d: Vector2 = player.global_position - global_position
+		if absf(d.x) < detect_range and absf(d.y) < 320.0:
+			_chasing = true
+			var side: float = -signf(d.x) if d.x != 0.0 else 1.0
+			target = player.global_position + Vector2(side * HARPY_HOVER.x + sin(_t * 1.3) * 30.0, HARPY_HOVER.y + sin(_t * 2.6) * 14.0)
+			speed = move_speed
+			facing = 1 if d.x > 0.0 else -1
+			if _shoot_cd <= 0.0 and _burst_left <= 0 and d.length() < detect_range:
+				_start_shot()
+				_shoot_cd = float(cfg["shot"].get("cd", 2.6)) + randf() * 0.6
+			elif _cd <= 0.0 and absf(d.x) < 230.0 and d.y > 30.0:
+				_wind = 0.35
+				_dive_to = player.global_position + Vector2(signf(d.x) * 40.0, 10.0)
+				_cd = 3.2 + randf()
+				return
+	var v := target - global_position
+	velocity = v.normalized() * minf(speed, v.length() * 4.0)
+	if not _chasing and absf(velocity.x) > 5.0:
+		facing = 1 if velocity.x > 0.0 else -1
+
+
 # 근접 공격 이펙트 (pixelfx). 짐승 모양은 할퀴기, 나머지는 핏빛 베기
 func _melee_fx_id() -> String:
 	if shape_kind in ["ghoul", "gargoyle", "imp", "shade"]:
@@ -661,6 +713,10 @@ func _fire_one() -> void:
 	b.position = global_position + Vector2(facing * 18.0, -4.0)
 	var spd: float = float(sh.get("speed", 360.0))
 	var dir := Vector2(float(facing), 0.0)
+	if bool(sh.get("aim", false)):
+		var tp = _find_player()   # 하피 깃털: 가장 가까운 플레이어를 노린다
+		if tp != null and tp.global_position.distance_to(b.position) > 1.0:
+			dir = (tp.global_position - b.position).normalized()
 	var count: int = int(sh.get("burst", 1))
 	var spread: float = float(sh.get("spread", 0.0))
 	if spread > 0.0:
@@ -833,6 +889,8 @@ func _die() -> void:
 	died.emit(spawn_position)
 	killed.emit(global_position, xp_reward)
 	RoomFx.fx_spawn_at(get_parent(), "enemy_death", global_position + Vector2(0.0, SIZE.y / 2.0))   # 보랏빛 연기로 사라짐 (pixelfx)
+	if variant == "harpy":
+		RoomFx.fx_spawn_centered(get_parent(), "harpy_feathers", global_position, false, 0.5)   # 깃털이 흩날린다 (pixelfx holy/feather-burst)
 	RoomFx.sfx("enemy_die")   # 효과음
 	queue_free()
 

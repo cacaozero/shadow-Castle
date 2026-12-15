@@ -23,7 +23,7 @@ const ROSTER := ["arden", "borg", "lisel", "ian"]
 const BOSS_TITLES := {"knight": "성문을 지키는 기사", "captain": "진홍의 그림자 대장", "gravekeeper": "망자의 묘지기",
 	"clockwarden": "시계탑의 파수꾼", "librarian": "금서고의 사서", "warden": "지하 감옥의 간수",
 	"wyrm": "그림자 비룡", "king": "그림자 성의 주인",
-	"leviathan": "수로에 잠든 거대어", "commander": "흑기사단의 단장"}
+	"leviathan": "수로에 잠든 거대어", "commander": "흑기사단의 단장", "tempest": "폭풍 둥지의 여왕"}
 const BOSS_BAR_W := 640.0   # 화면 아래 보스 체력 바 너비
 const ZONE_NAMES := ["Castle Entrance", "Great Hall", "Catacombs", "Clock Tower", "Grand Library", "Prison", "Ramparts", "Throne Approach"]
 
@@ -3398,7 +3398,8 @@ const DEX_REVEAL_KILLS := 5
 const DEX_AI_DESC := {"melee": "다가와서 벤다", "shooter": "거리를 두고 쏜다", "lunger": "몸을 날려 덮친다", "lobber": "포물선으로 던진다",
 	"heavy": "느리지만 묵직하다. 잘 밀리지 않는다", "spellblade": "검과 마법을 함께 쓴다", "caster": "떠다니며 따라오는 마탄을 쏜다",
 	"flyer": "날아다니며 덮친다", "shield": "정면 공격을 방패로 막는다. 위나 뒤를 노리자", "bat": "천장에 매달렸다가 내리꽂는다",
-	"specter": "벽을 뚫고 온다. 흐려진 동안은 맞지 않는다", "dread": "내려찍기 충격파와 먼 거리 돌진"}
+	"specter": "벽을 뚫고 온다. 흐려진 동안은 맞지 않는다", "dread": "내려찍기 충격파와 먼 거리 돌진",
+	"harpy": "높이 떠서 깃털을 던지고, 발톱으로 내리꽂는다"}
 var _dex: Dictionary = {"kills": {}, "weak": {}, "loot": {}, "mats": {}}
 var _dex_view = null
 
@@ -7281,6 +7282,7 @@ const BOSS_TAUNTS := {
 	"librarian": [["대서고의 사서", "책을 함부로 펼치는 자에게는 벌이 따르지. 너희 이야기의 마지막 장은 내가 쓰겠다."]],
 	"warden": [["감옥의 간수장", "새 죄수들이군. 쇠사슬이 마침 남아돈다. 평생 묶여 지내라!"]],
 	"wyrm": [["그림자 비룡", "…작은 것들이 성벽 끝까지 기어 올라왔구나. 왕께 바칠 마지막 제물로 삼아 주마."]],
+	"tempest": [["폭풍의 여왕", "비룡도 왕도 내 하늘을 다스리지 못했다. 이 둥지에선 바람이 곧 법이다!"]],
 	"king": [["그림자 왕", "잘 왔다, 기사여. 내 성, 내 백성, 내 그림자… 모두 네 발자국을 지켜보았다."],
 		["그림자 왕", "이 왕좌에 앉아 본 자만이 안다. 빛보다 어둠이 얼마나 정직한지."],
 		["아르덴", "그 왕관을 벗겨 드리지. 성을 돌려받으러 왔다."]],

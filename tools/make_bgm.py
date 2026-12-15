@@ -1403,9 +1403,18 @@ def boss_commander():   # 흑기사단 단장: C단조 174bpm, 말발굽 갤럽,
 		flavors=("stabs", "choir"), intro="march")
 
 
+def boss_tempest():   # 폭풍의 여왕(7구역 곁가지 선택 보스): E단조 172bpm, 질주하는 바이올린과 기타, 하프시코드·합창, 번개 같은 심벌
+	return boss_tune(172, "Em Em C B  Em C Am B Em C D B  C D Em Em C D B B  Em C Am B Em C D B  Am B C B", 910, E_MINOR,
+		"E5:.5 G5:.5 B5:1 A5:.5 G5:.5 E6:1  D#6:1.5 B5:.5 F#5:2  G5:.5 B5:.5 E6:1 D6:1 C6:1  B5:2 A5:1 F#5:1  "
+		"G5:1.5 A5:.5 B5:1 E6:1  F#6:1 E6:.5 D#6:.5 B5:2  C6:.5 B5:.5 A5:.5 G5:.5 F#5:1 A5:1  B5:.25 A5:.25 G5:.25 F#5:.25 E5:.25 D#5:.25 E5:.5 B4:1 E5:1",
+		"B5:3 G5:1  A5:3 C6:1  B5:2 G5:1 E5:1  F#5:3 r:1  E6:2 D6:1 B5:1  C6:2 A5:1 F#5:1  D#5:1 F#5:1 B5:1 D#6:1  E6:3 r:1",
+		leadA="violin", leadB="guitar", riff=[0, None, 0, 0, 7, None, 0, 0, 0, None, 0, 0, 10, None, 7, 3], home="Em",
+		drums="gallop", flavors=("harpsi", "celesta", "choir"), intro="hits")
+
+
 BOSS_TRACKS = dict(boss_captain=boss_captain, boss_gravekeeper=boss_gravekeeper, boss_clockwarden=boss_clockwarden,
 	boss_librarian=boss_librarian, boss_warden=boss_warden, boss_wyrm=boss_wyrm, boss_king=boss_king,
-	boss_leviathan=boss_leviathan, boss_commander=boss_commander)
+	boss_leviathan=boss_leviathan, boss_commander=boss_commander, boss_tempest=boss_tempest)
 
 
 # 구역 곡 배치: 성 입구=푸른 쇠의 맹세, 대연회장=서약의 기사, 지하 묘지=잠든 유적, 성벽=무너진 성벽 위에서, 옥좌로 가는 길=성문을 넘어
