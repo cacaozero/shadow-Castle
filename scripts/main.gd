@@ -25,6 +25,8 @@ const BOSS_TITLES := {"knight": "성문을 지키는 기사", "captain": "진홍
 	"wyrm": "그림자 비룡", "king": "그림자 성의 주인",
 	"leviathan": "수로에 잠든 거대어", "commander": "흑기사단의 단장"}
 const BOSS_BAR_W := 640.0   # 화면 아래 보스 체력 바 너비
+# 페이즈마다 체력 바 한 줄씩 색이 다르다 (1페이즈 빨강, 2페이즈 보라, 3페이즈 파랑). 한 줄이 다 닳으면 다음 색 줄이 드러난다
+const BOSS_PHASE_COLORS := [Color(0.85, 0.15, 0.2), Color(0.62, 0.2, 0.9), Color(0.2, 0.45, 1.0)]
 const ZONE_NAMES := ["Castle Entrance", "Great Hall", "Catacombs", "Clock Tower", "Grand Library", "Prison", "Ramparts", "Throne Approach"]
 
 const PROLOGUE := [
@@ -801,7 +803,6 @@ func _on_boss_fight_started() -> void:
 		return
 	_boss_bar["label"].text = bname
 	_boss_bar["phase"].text = ""
-	_boss_bar["fill"].color = Color(0.7, 0.2, 0.25)
 	_place_boss_ticks(BossScript.BOSSES[room.boss_id]["phases"])
 	_prompt_label.visible = false
 	var boss_song: String = "boss_" + String(room.boss_id)   # 보스마다 전용 곡 (assets/bgm/boss_<id>.ogg)
@@ -905,26 +906,67 @@ func _show_boss_bar() -> void:
 	_boss_fill_tw.tween_property(_boss_bar["trail"], "size:x", full, 0.7).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 
 
-# 페이즈 표시 눈금 (체력 바에서 다음 페이즈가 시작되는 자리)
+# 페이즈별 체력 바 준비: 페이즈 수만큼 줄을 겹쳐 쌓는다. 바 아래 오른쪽 작은 칸(ticks)은 남은 줄 수와 색
 func _place_boss_ticks(phases: Array) -> void:
 	for t in _boss_bar["ticks"]:
 		t.queue_free()
 	_boss_bar["ticks"] = []
+	var ths: Array = []
 	for th in phases:
-		var tick := ColorRect.new()
-		tick.color = Color(1.0, 0.85, 0.5, 0.9)
-		tick.position = Vector2(BOSS_BAR_W * float(th) - 1.0, -3.0)
-		tick.size = Vector2(3.0, 22.0)
-		tick.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		_boss_bar["bg"].add_child(tick)
-		_boss_bar["ticks"].append(tick)
+		ths.append(float(th))
+	ths.sort()
+	ths.reverse()   # 큰 값부터: [0.66, 0.33]
+	_boss_bar["phases"] = ths
+	_boss_bar["seg"] = 0
+	var n: int = ths.size() + 1
+	if n > 1:
+		for i in range(n):
+			var pip := ColorRect.new()
+			pip.color = _boss_phase_color(i)
+			pip.position = Vector2(BOSS_BAR_W - float(n - i) * 30.0 + 4.0, 22.0)
+			pip.size = Vector2(26.0, 6.0)
+			pip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			_boss_bar["bg"].add_child(pip)
+			_boss_bar["ticks"].append(pip)
+	_paint_boss_seg(0)
+	_boss_bar["fill"].size.x = BOSS_BAR_W
+	_boss_bar["trail"].size.x = BOSS_BAR_W
+
+
+func _boss_phase_color(i: int) -> Color:
+	return BOSS_PHASE_COLORS[clampi(i, 0, BOSS_PHASE_COLORS.size() - 1)]
+
+
+# 체력 비율 -> [몇 번째 줄(0부터), 그 줄 안에서 남은 비율]. 줄 경계는 boss.gd phases 값 그대로 (페이즈 전환과 같은 자리)
+func _boss_seg_of(ratio: float) -> Array:
+	var ths: Array = _boss_bar.get("phases", [])
+	var idx: int = 0
+	for th in ths:
+		if ratio <= float(th):
+			idx += 1
+	var high: float = 1.0 if idx == 0 else float(ths[idx - 1])
+	var low: float = 0.0 if idx >= ths.size() else float(ths[idx])
+	var local: float = clampf((ratio - low) / maxf(high - low, 0.001), 0.0, 1.0)
+	return [idx, local]
+
+
+# 지금 줄 색, 그 아래 깔린 다음 줄 색, 다 쓴 줄 칸은 어둡게
+func _paint_boss_seg(idx: int) -> void:
+	var n: int = _boss_bar.get("phases", []).size() + 1
+	_boss_bar["seg"] = idx
+	_boss_bar["fill"].color = _boss_phase_color(idx)
+	_boss_bar["next"].visible = idx < n - 1
+	_boss_bar["next"].color = _boss_phase_color(idx + 1).darkened(0.25)
+	var ticks: Array = _boss_bar["ticks"]
+	for i in range(ticks.size()):
+		ticks[i].modulate.a = 0.25 if i < idx else 1.0
 
 
 # 보스가 분노해 다음 페이즈로 넘어갔다: 화면이 흔들리고 붉게 번쩍이며 체력 바 색이 바뀐다
 func _on_boss_phase_changed(new_phase: int) -> void:
 	_shake_camera(12.0, 0.8)
-	_boss_bar["fill"].color = Color(0.95, 0.15, 0.2) if new_phase == 2 else Color(0.75, 0.15, 0.85)
 	_boss_bar["phase"].text = "PHASE %d" % new_phase
+	_boss_bar["phase"].modulate = _boss_phase_color(new_phase - 1).lightened(0.35)
 	var flash := ColorRect.new()
 	flash.color = Color(0.9, 0.05, 0.1, 0.35)
 	flash.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -1014,10 +1056,20 @@ func _grant_ability(id: String) -> void:
 
 
 func _on_boss_hp_changed(current: int, maximum: int) -> void:
-	var w: float = _boss_bar["width"] * float(current) / float(maxi(maximum, 1))
+	var seg: Array = _boss_seg_of(float(current) / float(maxi(maximum, 1)))
+	var w: float = _boss_bar["width"] * float(seg[1])
 	if _boss_fill_tw != null and _boss_fill_tw.is_valid():
 		_boss_fill_tw.kill()   # 차오르는 중에 맞으면 바로 실제 체력으로
 		_boss_root.modulate.a = 1.0
+	if int(seg[0]) != int(_boss_bar.get("seg", 0)):
+		# 한 줄이 다 닳았다: 다음 색 줄로 바꾸고, 바 왼쪽 끝에서 깨지는 불꽃 (pixelfx hit_spark)
+		if int(seg[0]) > int(_boss_bar.get("seg", 0)) and _boss_root.visible:
+			var bgr: ColorRect = _boss_bar["bg"]
+			_screen_fx("hit_spark", bgr.global_position + Vector2(0.0, 8.0))
+		_paint_boss_seg(int(seg[0]))
+		if _boss_trail_tw != null and _boss_trail_tw.is_valid():
+			_boss_trail_tw.kill()
+		_boss_bar["trail"].size.x = w
 	_boss_bar["fill"].size.x = w
 	# 깎인 만큼은 밝은 꼬리로 잠깐 남았다가 따라 줄어든다
 	if _boss_trail_tw != null and _boss_trail_tw.is_valid():
@@ -2759,13 +2811,19 @@ func _make_boss_bar(parent: Control) -> Dictionary:
 	bg.size = Vector2(BOSS_BAR_W, 16.0)
 	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	parent.add_child(bg)
+	var nxt := ColorRect.new()   # 지금 줄 아래 깔린 다음 페이즈 줄 (다음 색)
+	nxt.color = BOSS_PHASE_COLORS[1]
+	nxt.size = Vector2(BOSS_BAR_W, 16.0)
+	nxt.visible = false
+	nxt.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	bg.add_child(nxt)
 	var trail := ColorRect.new()
 	trail.color = Color(1.0, 0.85, 0.6)
 	trail.size = Vector2(BOSS_BAR_W, 16.0)
 	trail.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	bg.add_child(trail)
 	var fill := ColorRect.new()
-	fill.color = Color(0.7, 0.2, 0.25)
+	fill.color = BOSS_PHASE_COLORS[0]
 	fill.size = Vector2(BOSS_BAR_W, 16.0)
 	fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	bg.add_child(fill)
@@ -2785,7 +2843,8 @@ func _make_boss_bar(parent: Control) -> Dictionary:
 	ph.add_theme_constant_override("outline_size", 5)
 	ph.modulate = Color(1.0, 0.45, 0.4)
 	bg.add_child(ph)
-	return {"bg": bg, "fill": fill, "trail": trail, "label": lab, "phase": ph, "ticks": [], "width": BOSS_BAR_W}
+	return {"bg": bg, "next": nxt, "fill": fill, "trail": trail, "label": lab, "phase": ph, "ticks": [], "width": BOSS_BAR_W,
+		"phases": [], "seg": 0}
 
 
 func _make_compact_hud(layer: CanvasLayer, title: String, pos: Vector2, color: Color) -> Dictionary:
