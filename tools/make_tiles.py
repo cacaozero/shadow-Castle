@@ -794,13 +794,460 @@ def mid_layer(z):
 MID_DIM = {1: 0.95, 2: 0.82, 3: 0.9, 4: 0.68, 5: 0.62, 6: 0.95, 7: 0.95, 8: 0.72}
 
 
+# ---------------------------------------------------------------- 문 도트 (구역마다 그 맵에 맞는 문)
+# 사용법: python3 tools/make_tiles.py doors   (문 그림만 다시 만든다. 벽·배경은 그대로)
+# 결과: assets/tiles/door_zone<N>.png  1배 108x64 를 2배로 키운 216x128. room.gd DOOR_ATLAS 와 같은 자리:
+#   (0,0) 28x40  방 사이 문 (숫자 1~9 칸). 아래 가운데가 바닥
+#   (28,0) 16x64 보스·결투장 문 닫힘 (내려온 쇠창살, g/G 칸 4개 높이. 칸 수가 다르면 위·가운데·아래로 잘라 쓴다)
+#   (44,0) 16x64 보스·결투장 문 열림 (위로 걷힌 창살 끝과 홈)
+#   (60,0) 16x64 마법 봉인 M (닫힘)
+#   (76,0) 16x64 잠긴 문 L (닫힘)
+#   (92,0) 16x64 능력 문이 열린 뒤 남는 틀
+DOOR_W, DOOR_H = 28, 40
+GATE_H = 64
+# 구역별 문 재질: leaf 문짝 색 4단계(어두움→밝음), band 쇠붙이 색 3단계, bar 창살 색 3단계, deco 장식 종류
+DOOR_THEMES = {
+    1: dict(leaf=['#2a1810', '#3e2416', '#55331f', '#6e452a'], band=['#1e1c24', '#3c3a46', '#6a6878'],
+            bar=['#24222c', '#4a4858', '#7c7a8e'], deco='planks'),
+    2: dict(leaf=['#3a0c12', '#56141c', '#741f28', '#963038'], band=['#5a3a12', '#9a6e28', '#e0b44e'],
+            bar=['#3e2410', '#7a5222', '#c08a3c'], deco='lacquer'),
+    3: dict(leaf=['#1c2420', '#2c3832', '#3e4c44', '#56665c'], band=['#6e6852', '#a8a088', '#d8d0b4'],
+            bar=['#5a5444', '#a49c84', '#e2dac0'], deco='crypt'),
+    4: dict(leaf=['#3a2a10', '#5e4418', '#8a6626', '#b48c3a'], band=['#3a2418', '#6e3e22', '#a8642e'],
+            bar=['#3e3418', '#7a6630', '#c8aa58'], deco='gear'),
+    5: dict(leaf=['#1e1028', '#2e1a3e', '#422658', '#5a3676'], band=['#3a2c52', '#6a58a0', '#b6a2ff'],
+            bar=['#262036', '#4c4268', '#8a7cc0'], deco='rune'),
+    6: dict(leaf=['#181b22', '#262a34', '#363c4a', '#4c5466'], band=['#14161c', '#3a3e4a', '#7a8294'],
+            bar=['#3a2a22', '#6a4a36', '#9a7254'], deco='cell'),
+    7: dict(leaf=['#1a2430', '#263446', '#34465e', '#465c78'], band=['#2a3442', '#5a6e86', '#cfe0f0'],
+            bar=['#2a3444', '#56708e', '#dceaf8'], deco='frost'),
+    8: dict(leaf=['#1c0e2a', '#2c1640', '#40205a', '#582c78'], band=['#6a4a12', '#b08428', '#f0cc5a'],
+            bar=['#6a4a12', '#b08428', '#f4d670'], deco='royal'),
+}
+
+
+def _arch_inside(x, y, w, top, r):
+    # (x, y) 가 둥근 아치 안쪽인지. 아치 아래는 네모. 가운데 x = w/2
+    cx = (w - 1) / 2.0
+    if y >= top + r:
+        return True
+    dy = (top + r) - y - 0.5
+    dx = x - cx
+    return dx * dx + dy * dy <= r * r
+
+
+def door_art(z):
+    cfg = ZONES[z]
+    th = DOOR_THEMES[z]
+    mortar, lo, base, mid, hi = [C(h) for h in cfg['ramp']]
+    cap0 = C(cfg['cap'][0])
+    acc = C(cfg['accent'])
+    L = [C(h) for h in th['leaf']]
+    Bd = [C(h) for h in th['band']]
+    W, Hh = DOOR_W, DOOR_H
+    im = Img(W, Hh)
+    R_OUT = 13.5
+    R_IN = 10.5
+    # 돌 아치 틀
+    for y in range(Hh):
+        for x in range(W):
+            if not _arch_inside(x, y, W, 0, R_OUT):
+                continue
+            inner = _arch_inside(x - 3, y - 3, W - 6, 0, R_IN) and 3 <= x < W - 3 and y >= 3
+            if inner:
+                continue
+            # 돌 조각: 줄눈을 6줄마다, 아치 위는 쐐기돌 느낌
+            c = base
+            if (y + (x // 4)) % 6 == 0:
+                c = mortar
+            elif x <= 1 or y <= 1:
+                c = hi
+            elif x >= W - 2:
+                c = lo
+            elif (x + y) % 5 == 0:
+                c = mid
+            im.set(x, y, c)
+    # 쐐기돌
+    for y in range(0, 4):
+        for x in range(12, 16):
+            im.set(x, y, cap0 if y == 0 else (acc if 1 <= y <= 2 and 13 <= x <= 14 else mid))
+    # 문턱
+    for x in range(1, W - 1):
+        im.set(x, Hh - 1, lo)
+        im.set(x, Hh - 2, mid if x % 3 else hi)
+    # 문짝 영역
+    leaf = [(x, y) for y in range(3, Hh - 2) for x in range(3, W - 3) if _arch_inside(x - 3, y - 3, W - 6, 0, R_IN)]
+    lw = W - 6
+    deco = th['deco']
+    for (x, y) in leaf:
+        lx = x - 3
+        c = L[1]
+        if deco in ('planks', 'frost'):
+            # 세로 널빤지 (4칸 폭), 왼쪽이 밝다
+            k = lx % 4
+            c = L[0] if k == 3 else (L[2] if k == 0 else L[1])
+            if (y * 7 + lx // 4 * 3) % 11 == 0:
+                c = L[0]
+        elif deco in ('lacquer', 'royal', 'rune'):
+            # 양쪽 문짝 + 판넬
+            half = lx if lx < lw // 2 else lx - lw // 2
+            c = L[1]
+            if lx == lw // 2 - 1:
+                c = L[0]
+            elif lx == lw // 2:
+                c = L[2]
+            elif 2 <= half <= lw // 2 - 3 and (8 <= y <= 18 or 22 <= y <= 34):
+                edge = half == 2 or half == lw // 2 - 3 or y in (8, 18, 22, 34)
+                c = L[2] if edge and (half == 2 or y in (8, 22)) else (L[0] if edge else L[1])
+        elif deco == 'crypt':
+            # 큰 돌판: 가로 줄눈 몇 개와 금
+            c = L[2] if lx < 2 else L[1]
+            if y in (16, 27):
+                c = L[0]
+        elif deco == 'gear':
+            # 놋쇠 판: 가장자리가 밝고 판 사이 줄
+            c = L[2]
+            if y in (14, 26) or lx in (0, lw - 1):
+                c = L[1]
+            if lx == 1 or y in (15, 27):
+                c = L[3]
+        elif deco == 'cell':
+            # 쇠판에 리벳 격자
+            c = L[2] if (lx // 5 + y // 6) % 2 == 0 else L[1]
+            if lx % 5 == 0 or y % 6 == 0:
+                c = L[0]
+        im.set(x, y, c)
+    # 아치 안쪽 그늘 (문짝 맨 위 한 줄)
+    for (x, y) in leaf:
+        if not _arch_inside(x - 3, y - 4, W - 6, 0, R_IN):
+            im.set(x, y, L[0])
+    # 재질별 장식
+    if deco in ('planks', 'frost'):
+        for by in (12, 29):
+            for x in range(3, W - 3):
+                if _arch_inside(x - 3, by - 3, W - 6, 0, R_IN):
+                    im.set(x, by, Bd[1])
+                    im.set(x, by + 1, Bd[0])
+                    if x % 5 == 1:
+                        im.set(x, by, Bd[2])
+        # 쇠 고리 손잡이
+        im.set(19, 21, Bd[2]); im.set(20, 22, Bd[1]); im.set(19, 23, Bd[1]); im.set(18, 22, Bd[2])
+        im.set(19, 20, Bd[1])
+        if deco == 'frost':
+            # 아치에 쌓인 눈과 고드름
+            for x in range(W):
+                for y in range(Hh):
+                    if _arch_inside(x, y, W, 0, R_OUT):
+                        im.set(x, y, C('#eef6ff'))
+                        if y + 1 < Hh:
+                            im.set(x, y + 1, C('#cfe0f0'))
+                        break
+            for x, ln in ((6, 3), (9, 2), (18, 4), (21, 2)):
+                for y in range(4, 4 + ln):
+                    im.set(x, y, C('#dceaf8') if y < 4 + ln - 1 else C('#9fb8d4'))
+            for x in range(3, W - 3):
+                if x % 3 == 0:
+                    im.set(x, 13, C('#cfe0f0'))
+                    im.set(x, 30, C('#cfe0f0'))
+    elif deco in ('lacquer', 'royal'):
+        # 금 테두리와 문고리 두 개
+        for (x, y) in leaf:
+            lx = x - 3
+            if lx in (0, lw - 1) or not _arch_inside(x - 3, y - 5, W - 6, 0, R_IN):
+                im.set(x, y, Bd[1] if (x + y) % 3 else Bd[2])
+        for kx in (11, 16):
+            im.set(kx, 21, Bd[2]); im.set(kx - 1, 22, Bd[1]); im.set(kx + 1, 22, Bd[1]); im.set(kx, 23, Bd[1])
+            im.set(kx, 22, L[0])
+        if deco == 'royal':
+            # 왕관 문장
+            crown = ["X.X.X", "XXXXX", "XoXoX", ".XXX."]
+            for yy, row in enumerate(crown):
+                for xx, ch in enumerate(row):
+                    if ch == 'X':
+                        im.set(12 + xx - 1, 9 + yy, Bd[2] if yy < 2 else Bd[1])
+                    elif ch == 'o':
+                        im.set(12 + xx - 1, 9 + yy, C('#c02040'))
+            # 바닥 쪽 금 띠
+            for x in range(4, W - 4):
+                im.set(x, 35, Bd[1])
+    elif deco == 'rune':
+        # 아치 머리에 빛나는 룬과 문고리
+        rune = [".XXX.", "X.X.X", ".XXX.", "..X..", ".X.X."]
+        for yy, row in enumerate(rune):
+            for xx, ch in enumerate(row):
+                if ch == 'X':
+                    im.set(12 + xx - 1, 5 + yy, Bd[2] if (xx + yy) % 2 else Bd[1])
+        for kx in (11, 16):
+            im.set(kx, 24, Bd[2]); im.set(kx, 25, Bd[1])
+        # 책 모양 판넬 장식 (판넬 안 세로 줄)
+        for x in (7, 9, 18, 20):
+            for y in range(24, 33):
+                if y % 3:
+                    im.set(x, y, L[3] if x in (7, 18) else L[2])
+    elif deco == 'crypt':
+        # 해골 문장과 금, 이끼
+        sk = ["..XXX..", ".XXXXX.", ".XoXoX.", ".XXXXX.", "..X.X.."]
+        for yy, row in enumerate(sk):
+            for xx, ch in enumerate(row):
+                if ch == 'X':
+                    im.set(10 + xx, 8 + yy, Bd[2] if yy < 2 else Bd[1])
+                elif ch == 'o':
+                    im.set(10 + xx, 8 + yy, C('#0a0d0b'))
+        # 엇갈린 뼈
+        for i in range(5):
+            im.set(10 + i + 1, 14 + i // 2 + 1, Bd[1])
+            im.set(16 - i - 1, 14 + i // 2 + 1, Bd[1])
+        x, y = 8, 19
+        for i in range(10):
+            im.set(x, y, L[0])
+            x += (1 if i % 3 else 0)
+            y += 1
+        for x2 in (4, 5, 22, 23):
+            for y2 in range(30, 37):
+                if (x2 * 3 + y2) % 4 == 0:
+                    im.set(x2, y2, C('#3d5a46'))
+        # 돌 문고리 대신 홈
+        im.set(20, 24, L[0]); im.set(20, 25, L[0]); im.set(20, 26, L[0])
+    elif deco == 'gear':
+        # 가운데 큰 톱니바퀴 문장과 리벳
+        cx, cy = 13.5, 21.0
+        for y in range(14, 29):
+            for x in range(6, 22):
+                d = math.hypot(x - cx, y - cy)
+                ang = math.atan2(y - cy, x - cx)
+                tooth = 5.0 + (1.5 if math.cos(ang * 8) > 0.2 else 0.0)
+                if d <= tooth:
+                    c = Bd[1]
+                    if d < 2.0:
+                        c = L[0]
+                    elif d < 3.0:
+                        c = Bd[2]
+                    elif x < cx and y < cy:
+                        c = Bd[2]
+                    im.set(x, y, c)
+        for (x, y) in leaf:
+            lx = x - 3
+            if (lx in (1, lw - 2)) and y % 4 == 0:
+                im.set(x, y, C('#e8d08a'))
+        # 녹물
+        for y in range(29, 36):
+            im.set(9, y, Bd[1] if y % 2 else Bd[0])
+            im.set(18, y + 1 if y < 35 else y, Bd[0])
+    elif deco == 'cell':
+        # 위쪽 창살 창과 빗장
+        for y in range(8, 15):
+            for x in range(9, 19):
+                im.set(x, y, C('#06070a'))
+        for x in (10, 13, 16):
+            for y in range(8, 15):
+                im.set(x, y, Bd[2] if y == 8 else Bd[1])
+        for x in range(8, 20):
+            im.set(x, 7, Bd[1]); im.set(x, 15, Bd[1])
+        for x in range(4, 24):
+            im.set(x, 24, Bd[1]); im.set(x, 25, Bd[0])
+        im.set(19, 24, Bd[2]); im.set(19, 26, Bd[2]); im.set(19, 27, Bd[1])
+        # 녹물
+        for y in range(16, 22):
+            im.set(11, y, C('#6a4a36') if y % 2 else C('#4a3428'))
+    return im
+
+
+def _frame_cols(z, im, x0):
+    # 능력 문 양옆 돌기둥 (2칸 폭)
+    mortar, lo, base, mid, hi = [C(h) for h in ZONES[z]['ramp']]
+    for y in range(GATE_H):
+        seam = y % 8 == 7
+        im.set(x0 + 0, y, mortar if seam else hi)
+        im.set(x0 + 1, y, mortar if seam else mid)
+        im.set(x0 + 14, y, mortar if seam else base)
+        im.set(x0 + 15, y, mortar if seam else lo)
+
+
+def gate_closed(z, im, x0):
+    th = DOOR_THEMES[z]
+    b0, b1, b2 = [C(h) for h in th['bar']]
+    mortar = C(ZONES[z]['ramp'][0])
+    bone = z == 3
+    # 맨 위 들보
+    for x in range(16):
+        im.set(x0 + x, 0, b2)
+        im.set(x0 + x, 1, b1)
+        im.set(x0 + x, 2, b0)
+    for x in (1, 14):
+        im.set(x0 + x, 1, mortar)
+    # 세로 창살 3개 (2칸 폭, 왼쪽이 밝다), 끝은 뾰족
+    for bx in (1, 7, 13):
+        for y in range(3, GATE_H):
+            tip = y >= GATE_H - 3
+            if tip:
+                k = GATE_H - 1 - y
+                if y == GATE_H - 1:
+                    im.set(x0 + bx, y, b1)
+                    continue
+                im.set(x0 + bx, y, b2)
+                im.set(x0 + bx + 1, y, b0)
+                continue
+            im.set(x0 + bx, y, b2)
+            im.set(x0 + bx + 1, y, b1 if y % 9 else b0)
+            if bone and y % 10 == 4:
+                # 뼈마디 혹
+                im.set(x0 + bx - 1, y, b1)
+                im.set(x0 + bx + 2, y, b0)
+    # 가로 살 (12칸마다)
+    for cy in range(9, GATE_H - 6, 12):
+        for x in range(16):
+            if x in (1, 2, 7, 8, 13, 14):
+                im.set(x0 + x, cy, b2)
+                im.set(x0 + x, cy + 1, b1)
+            else:
+                im.set(x0 + x, cy, b1)
+                im.set(x0 + x, cy + 1, b0)
+        # 구역별 장식
+        if z == 4:
+            # 이음새 톱니 리벳
+            for x in (2, 8, 14):
+                im.set(x0 + x - 1, cy, C('#e8d08a'))
+        elif z == 5:
+            im.set(x0 + 4, cy, C('#b6a2ff'))
+            im.set(x0 + 11, cy, C('#b6a2ff'))
+        elif z == 7:
+            # 고드름
+            for x in (4, 10):
+                im.set(x0 + x, cy + 2, C('#dceaf8'))
+                im.set(x0 + x, cy + 3, C('#9fb8d4'))
+        elif z == 8:
+            for x in (4, 11):
+                im.set(x0 + x, cy, C('#fff0b0'))
+        elif z == 6:
+            im.set(x0 + 5, cy + 2, C('#9a7254'))
+            im.set(x0 + 5, cy + 3, C('#6a4a36'))
+        elif z == 3:
+            im.set(x0 + 4, cy - 1, b2)
+            im.set(x0 + 10, cy - 1, b2)
+        elif z == 2:
+            for x in (4, 10):
+                im.set(x0 + x, cy, C('#e0b44e'))
+
+
+def gate_open(z, im, x0):
+    th = DOOR_THEMES[z]
+    b0, b1, b2 = [C(h) for h in th['bar']]
+    mortar, lo, base, mid, hi = [C(h) for h in ZONES[z]['ramp']]
+    # 양옆 홈 (창살이 미끄러지는 자리)
+    for y in range(GATE_H):
+        im.set(x0 + 0, y, lo if y % 6 else mortar)
+        im.set(x0 + 15, y, lo if y % 6 else mortar)
+    # 위 들보와 걷힌 창살 끝
+    for x in range(16):
+        im.set(x0 + x, 0, b2)
+        im.set(x0 + x, 1, b1)
+        im.set(x0 + x, 2, b0)
+    for bx in (1, 7, 13):
+        for y in range(3, 7):
+            im.set(x0 + bx, y, b2 if y < 6 else b1)
+            if y < 6:
+                im.set(x0 + bx + 1, y, b0)
+
+
+def seal_closed(z, im, x0):
+    _frame_cols(z, im, x0)
+    dark = C('#1a0e2a')
+    v1 = C('#4a2480')
+    v2 = C('#8a4ae0')
+    v3 = C('#e0c0ff')
+    for y in range(GATE_H):
+        for x in range(2, 14):
+            # 일렁이는 보랏빛 막 (세로 물결)
+            k = (math.sin(y * 0.45 + x * 0.9) + 1) * 0.5
+            im.set(x0 + x, y, v1 if dith(x, y, 0.25 + 0.3 * k) else dark)
+    # 위·아래 끝 쇠사슬 고정쇠
+    for x in range(2, 14):
+        im.set(x0 + x, 0, C(ZONES[z]['cap'][0]))
+        im.set(x0 + x, GATE_H - 1, C(ZONES[z]['ramp'][1]))
+    # 가운데 봉인 문양 (원 + 별) 두 개
+    for cy in (18, 46):
+        for y in range(cy - 6, cy + 7):
+            for x in range(2, 14):
+                d = math.hypot(x - 7.5, y - cy)
+                if 4.6 <= d <= 5.8:
+                    im.set(x0 + x, y, v2 if (x + y) % 2 else v3)
+        for (dx, dy) in ((0, -4), (0, 4), (-3, 2), (3, 2), (-3, -2), (3, -2)):
+            im.set(x0 + int(7.5 + dx), cy + dy, v3)
+        im.set(x0 + 7, cy, v3); im.set(x0 + 8, cy, v3)
+        im.set(x0 + 7, cy - 1, v2); im.set(x0 + 8, cy + 1, v2)
+    # 문양 사이 룬 글자
+    for y, row in ((30, "X.X"), (31, ".X."), (32, "X.X"), (34, "XXX")):
+        for i, ch in enumerate(row):
+            if ch == 'X':
+                im.set(x0 + 6 + i, y, v2)
+
+
+def lock_closed(z, im, x0):
+    _frame_cols(z, im, x0)
+    th = DOOR_THEMES[z]
+    L = [C(h) for h in th['leaf']]
+    gold0, gold1, gold2 = C('#6a4a12'), C('#c8962c'), C('#f6d870')
+    for y in range(GATE_H):
+        for x in range(2, 14):
+            k = (x - 2) % 4
+            c = L[0] if k == 3 else (L[2] if k == 0 else L[1])
+            im.set(x0 + x, y, c)
+    # 금 띠 세 줄
+    for by in (6, 31, 56):
+        for x in range(2, 14):
+            im.set(x0 + x, by, gold1 if x % 4 else gold2)
+            im.set(x0 + x, by + 1, gold0)
+    # 가운데 자물쇠
+    for y in range(22, 30):
+        for x in range(4, 12):
+            c = gold1
+            if y == 22 or x == 4:
+                c = gold2
+            if y == 29 or x == 11:
+                c = gold0
+            im.set(x0 + x, y, c)
+    for x in range(5, 11):
+        if x in (5, 10):
+            for y in range(17, 22):
+                im.set(x0 + x, y, gold2 if x == 5 else gold1)
+    for x in range(6, 10):
+        im.set(x0 + x, 17, gold2)
+    im.set(x0 + 7, 25, C('#100808')); im.set(x0 + 8, 25, C('#100808'))
+    im.set(x0 + 7, 26, C('#100808')); im.set(x0 + 7, 27, C('#100808'))
+
+
+def frame_open(z, im, x0):
+    _frame_cols(z, im, x0)
+    lo = C(ZONES[z]['ramp'][1])
+    for x in range(2, 14):
+        im.set(x0 + x, 0, lo)
+        im.set(x0 + x, GATE_H - 1, lo)
+
+
+def make_doors(z, out_dir):
+    im = Img(108, 64)
+    im.im.paste(door_art(z).im, (0, 0))
+    gate_closed(z, im, 28)
+    gate_open(z, im, 44)
+    seal_closed(z, im, 60)
+    lock_closed(z, im, 76)
+    frame_open(z, im, 92)
+    out = im.im.resize((im.w * 2, im.h * 2), Image.NEAREST)
+    out.save(os.path.join(out_dir, 'door_zone%d.png' % z), optimize=True)
+
+
 def main():
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     tdir = os.path.join(root, 'assets', 'tiles')
     bdir = os.path.join(root, 'assets', 'bg')
     os.makedirs(tdir, exist_ok=True)
     os.makedirs(bdir, exist_ok=True)
+    if len(sys.argv) > 1 and sys.argv[1] == 'doors':
+        for z in ZONES:
+            make_doors(z, tdir)
+        return
     for z in ZONES:
+        make_doors(z, tdir)
         make_atlas(z, tdir)
         far_layer(z).im.save(os.path.join(bdir, 'zone%d_far.png' % z), optimize=True)
         mid_layer(z).im.save(os.path.join(bdir, 'zone%d_mid.png' % z), optimize=True)
