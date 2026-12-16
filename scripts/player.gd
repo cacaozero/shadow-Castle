@@ -372,8 +372,34 @@ const CONSUMABLES := {
 		"desc": "독을 치료합니다"},
 	"elixir": {"name": "부활의 영약", "revive": 0.5, "price": 600, "max": 3, "fx": "revive", "icon": "item_elixir",
 		"desc": "쓰러지는 순간 저절로 쓰여 체력 50%로 되살아납니다"},
+	# 2026-12-16 물약 종류 늘리기. "zone": 상점에 나오고 적·장식에서 떨어지기 시작하는 구역 (없으면 1)
+	# party: 파티 모두 회복, cure "all": 상태 이상 모두, buff: 시간제 강화(BUFFS), recall: 마지막 세이브 지점으로 (main use_return_scroll)
+	"mega_potion": {"name": "최상급 회복 물약", "hp": 1.0, "hp_min": 200, "price": 420, "max": 5, "zone": 5, "fx": "use_hp", "icon": "item_mega_potion",
+		"desc": "체력을 모두 회복합니다"},
+	"hi_ether": {"name": "고급 마나 물약", "mp": 1.0, "mp_min": 60, "price": 200, "max": 9, "zone": 4, "fx": "use_mp", "icon": "item_hi_ether",
+		"desc": "마나를 모두 회복합니다"},
+	"party_heal": {"name": "생명의 향수", "hp": 0.5, "hp_min": 60, "party": true, "price": 260, "max": 5, "zone": 4, "fx": "use_hp", "icon": "item_party_heal",
+		"desc": "파티 모두의 체력을 50% 회복합니다 (최소 60)"},
+	"panacea": {"name": "만병통치약", "cure": "all", "price": 90, "max": 9, "zone": 3, "fx": "use_cure", "icon": "item_panacea",
+		"desc": "독·화상·빙결을 모두 치료합니다"},
+	"might": {"name": "힘의 물약", "buff": "might", "price": 140, "max": 5, "zone": 2, "fx": "use_might", "icon": "item_might",
+		"desc": "60초 동안 공격력·마력이 25% 오릅니다"},
+	"ironskin": {"name": "강철 피부 물약", "buff": "ironskin", "price": 140, "max": 5, "zone": 2, "fx": "use_ironskin", "icon": "item_ironskin",
+		"desc": "60초 동안 받는 피해가 30% 줄어듭니다"},
+	"haste": {"name": "신속의 물약", "buff": "haste", "price": 110, "max": 5, "zone": 3, "fx": "use_haste", "icon": "item_haste",
+		"desc": "45초 동안 이동 속도가 25% 빨라집니다"},
+	"return_scroll": {"name": "귀환 두루마리", "recall": true, "price": 120, "max": 3, "fx": "recall_out", "icon": "item_return_scroll",
+		"desc": "마지막으로 저장한 휴식처로 돌아갑니다 (보스전·결투장 안에서는 못 씀)"},
 }
-const POUCH_ORDER := ["potion", "hi_potion", "ether", "antidote", "elixir"]
+const POUCH_ORDER := ["potion", "hi_potion", "mega_potion", "ether", "hi_ether", "party_heal", "antidote", "panacea",
+	"might", "ironskin", "haste", "return_scroll", "elixir"]
+# 시간제 강화 (힘/강철 피부/신속의 물약). 같은 것을 또 마시면 시간이 처음부터 다시 간다. 쓰러지면 사라진다
+# value: might 공격력·마력 배율 +, ironskin 받는 피해 -, haste 이동 속도 +.  fx: 도는 동안 발밑 이펙트 (pixelfx status/buff-aura)
+const BUFFS := {
+	"might": {"label": "힘", "time": 60.0, "value": 0.25, "fx": "buff_might"},
+	"ironskin": {"label": "강철", "time": 60.0, "value": 0.3, "fx": "buff_ironskin"},
+	"haste": {"label": "신속", "time": 45.0, "value": 0.25, "fx": "buff_haste"},
+}
 const POUCH_START := {"potion": 2}
 const ITEM_USE_CD := 0.6            # 물약을 연달아 마실 수 없게
 static var POUCH: Dictionary = POUCH_START.duplicate()   # 소모품 번호 -> 개수 (새 게임 때 main 이 reset_pouch 로 되돌린다)
@@ -388,6 +414,11 @@ static func reset_pouch() -> void:
 	POUCH = POUCH_START.duplicate()
 	MAX_UPS = {"hp": 0, "mp": 0}
 	MATS = {}
+
+
+# 이 구역의 상점·드롭에 나오는 소모품인가 (CONSUMABLES "zone")
+static func consumable_open(id: String, zone: int) -> bool:
+	return CONSUMABLES.has(id) and zone >= int(CONSUMABLES[id].get("zone", 1))
 
 
 static func pouch_count(id: String) -> int:
@@ -1278,6 +1309,8 @@ var _mp_acc: float = 0.0
 var _spr: Sprite2D = null        # 도트 스프라이트 (시트가 있으면 도형 대신 사용)
 var _spr_char: String = ""
 var _anim_t: float = 0.0
+var buffs: Dictionary = {}       # 물약 강화 (BUFFS 이름 -> 남은 초)
+var _buff_fx: Dictionary = {}    # 강화 이름 -> 발밑 이펙트 노드
 var statuses: Dictionary = {}    # 걸린 상태 이상 (room.gd STATUS_INFO). apply_status / clear_status / has_status
 var _status_fx: Dictionary = {}  # 상태 이상 이펙트 노드
 var _shoot_pose: float = 0.0     # 원거리 발사 자세를 보여 줄 남은 시간
@@ -1470,6 +1503,8 @@ func _physics_process(delta: float) -> void:
 		_sp_cd[k] = maxf(_sp_cd[k] - delta, 0.0)
 	_sub_cd = maxf(_sub_cd - delta, 0.0)
 	_item_cd = maxf(_item_cd - delta, 0.0)
+	if not buffs.is_empty():
+		_update_buffs(delta)
 
 	if dodge_time > 0.0:
 		modulate.a = 0.45
@@ -1664,6 +1699,8 @@ func _physics_process(delta: float) -> void:
 		speed *= SWAMP_SLOW   # 독 늪 안에서는 느리게 걷는다
 	if _water_time > 0.0:
 		speed *= WATER_SLOW   # 물속에서는 물살을 헤치느라 느리다
+	if buffs.has("haste"):
+		speed *= 1.0 + float(BUFFS["haste"]["value"])   # 신속의 물약
 	if _wall_lock > 0.0:
 		pass  # 벽 점프 직후에는 잠깐 입력을 무시하고 튕겨 나간다
 	elif attacking and atk_kind != "plunge":
@@ -2340,7 +2377,42 @@ func apply_consumable(id: String) -> bool:
 		return false
 	var c: Dictionary = CONSUMABLES[id]
 	var cname: String = String(c["name"])
-	if c.has("hp"):
+	if c.has("recall"):
+		# 귀환 두루마리: main 이 막을 이유가 없으면 화면을 어둡게 하고 세이브 지점으로 옮긴다 (이펙트·안내도 main 이)
+		var game = get_parent()
+		if game == null or not game.has_method("use_return_scroll"):
+			return false
+		return bool(game.call("use_return_scroll", self))
+	if c.has("buff"):
+		var bk: String = String(c["buff"])
+		var again: bool = buffs.has(bk)
+		buffs[bk] = float(BUFFS[bk]["time"])
+		if bk == "might":
+			recalc_stats()
+		if not _buff_fx.has(bk) or not is_instance_valid(_buff_fx[bk]):
+			var bf: AnimatedSprite2D = RoomFx.fx_attach(self, String(BUFFS[bk]["fx"]), 1.0)
+			if bf != null:
+				bf.position = Vector2(0.0, 28.0)
+				bf.z_index = -1
+				bf.modulate.a = 0.8
+				_buff_fx[bk] = bf
+		notice.emit("%s  %s" % [cname, "시간이 처음부터 다시 갑니다" if again else String(c["desc"])])
+	elif c.has("hp") and bool(c.get("party", false)):
+		# 생명의 향수: 파티 모두. 아무도 다치지 않았으면 쓰지 않는다
+		var hurt: Array = []
+		for p in get_tree().get_nodes_in_group("players"):
+			if not p.is_down and p.hp < p.max_hp:
+				hurt.append(p)
+		if hurt.is_empty():
+			notice.emit("모두 체력이 가득 찼습니다")
+			return false
+		for p in hurt:
+			var pa: int = maxi(int(round(float(p.max_hp) * float(c["hp"]))), int(c.get("hp_min", 0)))
+			p.heal(pa)
+			if p != self:
+				RoomFx.fx_spawn_at(p.get_parent(), String(c["fx"]), p.global_position + Vector2(0.0, 28.0))
+		notice.emit("%s  파티 %d명 회복" % [cname, hurt.size()])
+	elif c.has("hp"):
 		if hp >= max_hp:
 			notice.emit("체력이 가득 찼습니다")
 			return false
@@ -2355,6 +2427,12 @@ func apply_consumable(id: String) -> bool:
 		mp = mini(mp + amt2, max_mp)
 		mp_changed.emit(mp, max_mp)
 		notice.emit("%s  MP +%d" % [cname, amt2])
+	elif c.has("cure") and String(c["cure"]) == "all":
+		if statuses.is_empty():
+			notice.emit("지금은 상태 이상이 없습니다")
+			return false
+		clear_status()
+		notice.emit("%s  몸이 개운해졌다" % cname)
 	elif c.has("cure"):
 		# 상태 이상 훅: 상태 이상 기능이 has_status(종류) -> bool, clear_status(종류) 를 만들면 그대로 이어진다
 		var kind: String = String(c["cure"])
@@ -2525,6 +2603,9 @@ func recalc_stats() -> void:
 	max_mp = int(stats["max_mp"])
 	atk = int(stats["atk"])
 	mag = int(stats["mag"])
+	if buffs.has("might"):   # 힘의 물약
+		atk = int(round(float(atk) * (1.0 + float(BUFFS["might"]["value"]))))
+		mag = int(round(float(mag) * (1.0 + float(BUFFS["might"]["value"]))))
 	defense = int(stats["def"])
 	mdef = int(stats["mdef"])
 	luck = int(stats["luck"])
@@ -2708,6 +2789,40 @@ func has_status(kind: String) -> bool:
 	return statuses.has(kind)
 
 
+# 물약 강화: 시간이 다 되면 끝나고 이펙트를 거둔다
+func _update_buffs(delta: float) -> void:
+	for k in buffs.keys():
+		var left: float = float(buffs[k]) - delta
+		if left > 0.0:
+			buffs[k] = left
+			continue
+		_end_buff(String(k))
+		notice.emit("%s 물약의 효과가 끝났다" % String(BUFFS[String(k)]["label"]))
+
+
+func _end_buff(k: String) -> void:
+	buffs.erase(k)
+	if _buff_fx.has(k):
+		if is_instance_valid(_buff_fx[k]):
+			_buff_fx[k].queue_free()
+		_buff_fx.erase(k)
+	if k == "might":
+		recalc_stats()
+
+
+func clear_buffs() -> void:
+	for k in buffs.keys():
+		_end_buff(String(k))
+
+
+# HUD 용 한 줄: "힘 42 · 신속 10"
+func buff_text() -> String:
+	var parts := PackedStringArray()
+	for k in buffs.keys():
+		parts.append("%s %d" % [String(BUFFS[String(k)]["label"]), int(ceil(float(buffs[k])))])
+	return " · ".join(parts)
+
+
 func _update_status(delta: float) -> void:
 	var dots: Dictionary = RoomFx.status_tick(statuses, delta)
 	RoomFx.status_fx_sync(self, statuses, _status_fx, Vector2(0.0, 28.0), 1.0)
@@ -2752,6 +2867,8 @@ func take_damage(amount: int, knock: Vector2, magic: bool = false, status: Strin
 
 	# 난이도(쉬움 0.6 / 어려움 1.4)와 판금 세트 5부위(-12%)
 	amount = maxi(int(round(float(amount) * diff("taken") * (1.0 - set_dmg_cut))), 1)
+	if buffs.has("ironskin"):   # 강철 피부 물약
+		amount = maxi(int(round(float(amount) * (1.0 - float(BUFFS["ironskin"]["value"])))), 1)
 	# 보호막: 받는 피해가 줄어든다
 	if guard_time > 0.0:
 		amount = int(ceil(float(amount) * guard_mult))
@@ -2862,6 +2979,7 @@ func _die() -> void:
 		notice.emit("부활의 영약!  다시 일어섰다  (남은 %d)" % pouch_count("elixir"))
 		return
 	RoomFx.sfx("player_die")   # 효과음
+	clear_buffs()   # 쓰러지면 물약 강화도 사라진다
 	# 부활 처리는 메인(마지막 세이브 위치)에서 한다
 	died.emit()
 
