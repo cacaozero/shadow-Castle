@@ -61,6 +61,11 @@
 - 8구역 확장 왕좌 앞 회랑(2026-12-13): rest7 문 1 → throne1 (7,12) → royal1 맹세의 회랑 (8,12) → royal2 근위대의 결투장 (9,12) → royal3 그림자 예배당 (10,12) 문 1 → royal4 왕의 회랑 (10,13) → rest8 마지막 안식처 (9,13, 허브: 세이브·워프·상인) → boss8 왕좌의 방 (8,13, 오른쪽에서 들어옴, 오른쪽 끝 `g`). 정예: royal1·royal2·royal4 흑기사, royal3 마법 기사. 보상: royal1 이안 Y 금고 Eclipse Fang, royal2 상자 Eclipse Aegis, royal3 리젤 R 금고 Starlight Earring + 가짜 벽 hp_up, royal4 보르크 b 금고 Starfall Staff + 상자 mp_up
 - 결투장(방 키 `"arena": true`, room.gd `_update_arena`/`_arena_seal`): 파티가 가장자리에서 `ARENA_MARGIN` 6칸 안쪽으로 들어오면 양쪽 `g`/`G` 문이 닫히고 곡이 boss로, 그 방 적이 모두 쓰러지면 열림(`_arena_won`, 게임을 끌 때까지 기억). 닫힐 때 pixelfx `arena_seal`(arcane/magic-circle-cast 그림자 색, 36번 프레임부터), 열릴 때 `wall_crumble`. 안내는 main `_show_message`를 has_method로 부름. 워프 메뉴는 휴식처 이름이 "Save & Warp Room"이 아니면 이름을 덧붙임
 
+## 어두운 방 · 등불 (2026-12-16)
+- 방 키 `"dark": true`(cata2·loop1b·aq4·loop4a): room.gd "어두운 방" 구역. `DarkVeil` 노드(z `DARK_Z` 40)가 방 전체를 셰이더 `DARK_SHADER`로 덮고, 불빛 반경 안만 뚫음(2px 도트 단위, 밝기 5단계 + 바이어 디더). 불빛: 캐릭터(`DARK_BASE` 120px + 등불 단계 x `DARK_STEP` 60), 벽 횃불 110·촛대 70(부수면 꺼짐), 최대 16개
+- 등불 = 귀걸이 칸 장신구, ITEMS 키 `"light"` 1~3: lantern_charm 1(1구역 상점), old_lantern 2(3구역 상점), sunstone_lantern 3(6구역부터 드롭). player.gd `lantern_level()`. 등불을 단 캐릭터 손에 pixelfx `lantern`(새 효과 pickups/hand-lantern, 원본 tools/pixelfx/pickups/hand-lantern.js)
+- 아이콘 make_items.py EARRINGS kind 'lantern'
+
 ## 몬스터 도감 (N 키, 2026-12-15)
 - main.gd "몬스터 도감" 구역 + `DexView`/`DexIcon` 내부 클래스. 몬스터 종류(enemy.gd KINDS 순서) 다음 보스("boss:<번호>")
 - 기록 `_dex` = {kills, weak, loot, mats}, 세이브 키 "bestiary", 2회차 파일에도 이어짐. 옛 세이브는 가진 장비·가방·재료로 전리품/재료 발견을 채움(`_dex_load`)

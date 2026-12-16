@@ -4347,6 +4347,9 @@ class InvMenu extends CanvasLayer:
 			elif it.has("status"):
 				c.draw_string(font, Vector2(tx, ty + 48.0 + wsy + 3.0 * 21.0 + 6.0), "공격 시 가끔 %s" % String(PS.STATUS_LABELS.get(String(it["status"]), "")),
 					HORIZONTAL_ALIGNMENT_LEFT, 372.0, 15, Color(0.6, 1.0, 0.6))
+			elif it.has("light"):   # 등불: 어두운 방의 불빛 반경
+				c.draw_string(font, Vector2(tx, ty + 48.0 + wsy + 3.0 * 21.0 + 6.0), "등불 %d단계 · 어두운 방에서 더 멀리 보임" % int(it["light"]),
+					HORIZONTAL_ALIGNMENT_LEFT, 372.0, 15, Color(1.0, 0.82, 0.45))
 			if it.has("monster"):
 				var my: float = ty + 48.0 + 3.0 * 21.0 + (24.0 if it.has("ranged") or it.has("status") else 6.0)
 				c.draw_string(font, Vector2(tx, my), "고유 전리품 · %s만 떨어뜨림" % String(PS.MONSTER_NAMES.get(String(it["monster"]), "몬스터")),
@@ -7138,6 +7141,8 @@ class ShopMenu extends CanvasLayer:
 				c.draw_string(font, Vector2(dx + 14, y + 6.0), "원거리 공격(K)이 바뀝니다", HORIZONTAL_ALIGNMENT_LEFT, 330.0, 14, Color(0.8, 0.7, 1.0))
 			elif it.has("status"):
 				c.draw_string(font, Vector2(dx + 14, y + 6.0), "공격 시 가끔 %s" % String(PS.STATUS_LABELS.get(String(it["status"]), "")), HORIZONTAL_ALIGNMENT_LEFT, 330.0, 14, Color(0.6, 1.0, 0.6))
+			elif it.has("light"):   # 등불: 어두운 방의 불빛 반경
+				c.draw_string(font, Vector2(dx + 14, y + 6.0), "등불 %d단계 · 어두운 방에서 더 멀리 보임" % int(it["light"]), HORIZONTAL_ALIGNMENT_LEFT, 330.0, 14, Color(1.0, 0.82, 0.45))
 
 		# 가방 칸 수 / 메시지 / 조작 안내
 		c.draw_string(font, ORIGIN + Vector2(24, PANEL_SIZE.y - 46.0), "가방  %d / %d" % [_bag.size(), _bag_max], HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(0.75, 0.75, 0.8))

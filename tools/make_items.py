@@ -624,6 +624,19 @@ def earring(m):
         pen.poly([(10, 8), (14, 11), (13, 16), (9, 19), (7, 14)], c)
         pen.poly([(10, 10), (12, 12), (11, 15), (9, 16)], C('ffe070'))
         pen.line((10, 9), (8, 19), C('fff0c0'))
+    elif kind == 'lantern':
+        # 손 등불: 쇠 지붕, 불빛 든 유리, 쇠 받침 (어두운 방의 불빛 반경)
+        frame = m.get('frame', C('4a3e40'))
+        pen.r(7, 8, 6, 1, light(frame, 0.3))
+        pen.r(6, 9, 8, 1, frame)
+        pen.r(6, 10, 8, 7, frame)
+        pen.r(7, 10, 6, 7, dark(c, 0.55))
+        pen.r(8, 11, 4, 5, c)
+        pen.r(9, 12, 2, 3, light(c, 0.55))
+        pen.p(9, 13, C('ffffff'))
+        pen.r(7, 13, 6, 1, frame)
+        pen.r(6, 17, 8, 1, frame)
+        pen.r(8, 18, 4, 1, dark(frame, 0.6))
     return pen.done()
 
 
@@ -646,6 +659,8 @@ EARRINGS = {
     'ruby_earring': dict(kind='drop', col=C('e02838'), metal=GOLD),
     'grave_charm': dict(kind='skull', metal=C('7a8a80')),
     'phoenix_charm': dict(kind='feather', col=C('f06020'), metal=GOLD),
+    'old_lantern': dict(kind='lantern', col=C('f0a030'), metal=IRON, frame=C('4a3e40')),
+    'sunstone_lantern': dict(kind='lantern', col=C('ffe070'), metal=GOLD, frame=C('8a6a2a')),
 }
 
 

@@ -137,6 +137,7 @@ var _shard_count: int = 0
 const ARENA_MARGIN := 6
 static var _arena_won: Dictionary = {}
 var arena: bool = false
+var dark: bool = false        # 어두운 방 (방 키 "dark": true): 불빛 반경 안만 보인다
 var _arena_state: int = 0     # 0 기다림, 1 싸우는 중, 2 끝남
 var _arena_bgm: String = ""   # 싸움이 끝나면 돌아갈 방 곡
 
@@ -167,6 +168,7 @@ func setup(id: String, data: Dictionary, cleared: bool = false) -> void:
 	_chest_items = data.get("chests", [])
 	_secret_items = data.get("secrets", [])
 	arena = bool(data.get("arena", false))
+	dark = bool(data.get("dark", false))
 	_arena_state = 2 if _arena_won.has(id) else 0
 	_arena_bgm = bgm_for_room(data)
 	var zinfo: Dictionary = ZONE_ENEMIES.get(zone, ZONE_ENEMIES[1])
@@ -196,6 +198,8 @@ func _ready() -> void:
 	_place_props()
 	_build_traps()   # 함정: 가시 ^, 떨어지는 천장 K, 움직이는 발판 m/k, 독 늪 ~
 	_place_hub_fx()   # 휴식처 석상의 빛 (세이브 구슬, 워프 포털, pixelfx)
+	if dark:
+		_build_darkness()   # 어두운 방: 불빛 반경 밖을 덮는 어둠 + 등불
 	set_ability_gates(abilities)
 	queue_redraw()
 
@@ -547,6 +551,166 @@ func _arena_seal(closed: bool) -> void:
 		bgm(_arena_bgm, 2.0)
 		if game != null and game.has_method("_show_message"):
 			game._show_message("결투장의 문이 열렸다")
+
+
+# ---------------------------------------------------------------- 어두운 방 (방 키 "dark": true, 2026-12-16)
+# 방 전체를 어둠(셰이더)으로 덮고, 불빛 반경 안만 뚫어 보여 준다. 불빛: 캐릭터마다 하나(등불 장비면 넓어짐),
+# 벽 횃불·촛대(부수면 꺼짐). 등불 = 장신구(귀걸이 칸) ITEMS 키 "light" 1~3 (player.gd lantern_level).
+# 어둠은 2px 도트 단위로, 밝기 5단계 + 바이어 디더라서 도트 그림과 어울린다.
+const DARK_Z := 40              # 어둠 층 (캐릭터·적·이펙트 위, HUD 아래)
+const DARK_ALPHA := 0.96        # 불빛 밖 어둠의 진하기 (1 = 완전히 깜깜)
+const DARK_BASE := 120.0        # 등불 없는 캐릭터의 불빛 반경(px)
+const DARK_STEP := 60.0         # 등불 단계마다 늘어나는 반경 (1단계 180, 2단계 240, 3단계 300)
+const DARK_TORCH := 110.0       # 벽 횃불 불빛 반경
+const DARK_CANDLE := 70.0       # 촛대 불빛 반경
+const DARK_MAX_LIGHTS := 16
+const DARK_SHADER := """
+shader_type canvas_item;
+render_mode unshaded;
+uniform vec4 lights[16];
+uniform int light_count = 0;
+uniform float dark_alpha = 0.9;
+uniform vec3 dark_col : source_color = vec3(0.02, 0.015, 0.035);
+varying vec2 lp;
+void vertex() {
+	lp = VERTEX;
+}
+float bayer2(vec2 a) {
+	a = floor(a);
+	return fract(a.x / 2.0 + a.y * a.y * 0.75);
+}
+float bayer4(vec2 a) {
+	return bayer2(0.5 * a) * 0.25 + bayer2(a);
+}
+void fragment() {
+	vec2 cell = floor(lp / 2.0);
+	vec2 pc = cell * 2.0 + 1.0;
+	float lit = 0.0;
+	for (int i = 0; i < 16; i++) {
+		if (i >= light_count) {
+			break;
+		}
+		vec4 L = lights[i];
+		float d = length(pc - L.xy) / max(L.z, 1.0);
+		float k = clamp(1.0 - d, 0.0, 1.0);
+		k = k * k * (3.0 - 2.0 * k);
+		lit = max(lit, min(1.0, k * 1.35) * L.w);
+	}
+	float q = lit * 5.0;
+	float lo = floor(q);
+	float stepped = (lo + ((q - lo) > bayer4(cell) ? 1.0 : 0.0)) / 5.0;
+	COLOR = vec4(dark_col, dark_alpha * (1.0 - clamp(stepped, 0.0, 1.0)));
+}
+"""
+var _dark_node: Node2D = null       # 어둠을 그리는 노드 (방 크기 사각형 하나 + 셰이더)
+var _dark_mat: ShaderMaterial = null
+var _lantern_root: Node2D = null    # 손에 든 등불 그림 (어둠 위에 그린다)
+var _lanterns: Dictionary = {}      # 플레이어 인스턴스 id -> AnimatedSprite2D
+var _dark_told: bool = false
+var _dark_t: float = 0.0
+
+
+class DarkVeil extends Node2D:
+	var size: Vector2 = Vector2.ZERO
+
+	func _draw() -> void:
+		draw_rect(Rect2(Vector2.ZERO, size), Color.WHITE)
+
+
+func _build_darkness() -> void:
+	var sh := Shader.new()
+	sh.code = DARK_SHADER
+	_dark_mat = ShaderMaterial.new()
+	_dark_mat.shader = sh
+	_dark_mat.set_shader_parameter("dark_alpha", DARK_ALPHA)
+	var veil := DarkVeil.new()
+	veil.size = Vector2(width_px, height_px)
+	veil.material = _dark_mat
+	veil.z_index = DARK_Z
+	add_child(veil)
+	_dark_node = veil
+	_lantern_root = Node2D.new()
+	_lantern_root.z_index = DARK_Z + 1
+	add_child(_lantern_root)
+
+
+func _update_darkness() -> void:
+	if _dark_mat == null:
+		return
+	_dark_t += get_process_delta_time()
+	var arr := PackedVector4Array()
+	arr.resize(DARK_MAX_LIGHTS)
+	var n := 0
+	var seen := {}
+	var best_lvl := 0
+	for p in get_tree().get_nodes_in_group("players"):
+		if n >= DARK_MAX_LIGHTS:
+			break
+		var pl: Node2D = p as Node2D
+		if pl == null or not pl.visible:
+			continue
+		var lvl: int = int(p.lantern_level()) if p.has_method("lantern_level") else 0
+		best_lvl = maxi(best_lvl, lvl)
+		var down: bool = bool(p.get("is_down"))
+		var r: float = DARK_BASE + DARK_STEP * float(lvl)
+		if lvl > 0:
+			r *= 1.0 + 0.03 * sin(_dark_t * 9.0 + float(n) * 1.7)   # 등불이 살짝 일렁인다
+		var lp: Vector2 = to_local(pl.global_position) + Vector2(0.0, -6.0)
+		arr[n] = Vector4(lp.x, lp.y, r * (0.5 if down else 1.0), 1.0)
+		n += 1
+		var pid: int = pl.get_instance_id()
+		seen[pid] = true
+		_place_lantern(pid, pl, lvl > 0 and not down)
+	for pr in get_tree().get_nodes_in_group("props"):
+		if n >= DARK_MAX_LIGHTS:
+			break
+		if pr.get_parent() != self or pr.is_queued_for_deletion() or bool(pr.get("_done")):
+			continue
+		var k: String = String(pr.get("kind"))
+		if k != "torch" and k != "candle":
+			continue
+		var fr: float = DARK_TORCH if k == "torch" else DARK_CANDLE
+		fr *= 1.0 + 0.05 * sin(_dark_t * 7.0 + (pr as Node2D).position.x * 0.13)
+		var fp: Vector2 = (pr as Node2D).position + Vector2(0.0, -48.0 if k == "torch" else -24.0)
+		arr[n] = Vector4(fp.x, fp.y, fr, 0.85)
+		n += 1
+	_dark_mat.set_shader_parameter("lights", arr)
+	_dark_mat.set_shader_parameter("light_count", n)
+	for key in _lanterns.keys():
+		if not seen.has(key):
+			var old: AnimatedSprite2D = _lanterns[key]
+			if is_instance_valid(old):
+				old.queue_free()
+			_lanterns.erase(key)
+	if not _dark_told and n > 0:
+		_dark_told = true
+		var game = get_parent()
+		if game != null and game.has_method("_show_message"):
+			if best_lvl > 0:
+				game._show_message("어두운 방이다. 등불이 길을 비춘다")
+			else:
+				game._show_message("어두운 방이다... 등불(장신구)을 달면 더 멀리 보인다")
+
+
+# 등불을 단 캐릭터의 손에 등불 그림 (pixelfx pickups/hand-lantern). 기준점 = 손잡이 고리
+func _place_lantern(key: int, pl: Node2D, show: bool) -> void:
+	var spr: AnimatedSprite2D = _lanterns.get(key, null)
+	if spr != null and not is_instance_valid(spr):
+		spr = null
+	if not show:
+		if spr != null:
+			spr.visible = false
+		return
+	if spr == null:
+		spr = fx_make("lantern")
+		if spr == null:
+			return   # 시트가 없으면 등불 그림 없이 빛만
+		_lantern_root.add_child(spr)
+		spr.play()
+		_lanterns[key] = spr
+	spr.visible = true
+	var face: int = int(pl.get("facing")) if pl.get("facing") != null else 1
+	spr.position = to_local(pl.global_position) + Vector2(14.0 * float(face), 0.0)
 
 
 # 파티가 능력을 얻으면 해당 문이 열린다
@@ -2013,6 +2177,8 @@ func _process(delta: float) -> void:
 		_update_secret_walls()
 	if arena and _arena_state < 2:
 		_update_arena()
+	if dark:
+		_update_darkness()
 	if kind != "" or boss_id != "" or not door_stands.is_empty() or not veil_tiles.is_empty():
 		_t += delta
 		queue_redraw()
@@ -2423,6 +2589,7 @@ const FX_SHEETS := {
 	"wall_crumble": [224, 112, 7, 51, 30, false, 68, 90],
 	"gate_slam": [128, 96, 6, 43, 30, false, 64, 84],  # impacts/gate-slam (pixelfx 새 효과, 보스·결투장 쇠창살이 쾅 내려올 때)
 	"gate_rise": [128, 96, 6, 43, 30, false, 64, 84],  # impacts/gate-slam mode rise (창살이 걷히며 돌가루가 떨어질 때)  # ice/ice-shatter (돌 색, 부서지는 순간부터)
+	"lantern": [40, 40, 10, 90, 30, true, 20, 6],  # pickups/hand-lantern (새 효과, 어두운 방에서 등불을 단 캐릭터가 손에 든 등불)
 	"arena_seal": [200, 220, 10, 82, 30, false, 100, 192],  # arcane/magic-circle-cast 그림자 색, 36번 프레임부터 (결투장 문이 닫힐 때)
 	"anvil_strike": [264, 136, 5, 43, 30, false, 132, 104],  # impacts/anvil-strike (새 효과, 대장간 강화·제작. 원본 tools/pixelfx/impacts/)
 	"status_burn": [48, 56, 6, 29, 24, true, 24, 50],  # status/burn-overlay (화상: 몸에 붙는 불꽃)
