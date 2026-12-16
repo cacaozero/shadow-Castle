@@ -368,3 +368,13 @@ AI(Claude)와 대화하며 만든 과정을 단계별로 정리했습니다. 각
   - 마법 봉인 M: 구역 돌기둥 사이 보랏빛 막과 봉인 문양(숨 쉬듯 밝기), 잠긴 문 L: 널빤지 + 금 띠 + 자물쇠, 열리면 틀만
 - room.gd: `DOOR_ART`, `_door_tex`, `_draw_gate_doors`/`_gate_columns`/`_draw_gate_art`(4칸이 아니면 위·가운데·아래로 잘라 붙임), 문 위에 떠 있는 화살표. 그림이 없으면 옛 도형
 - 이펙트(pixelfx 새 효과 impacts/gate-slam, 원본 `tools/pixelfx/impacts/gate-slam.js`): 문이 닫히면 `gate_slam`(불똥·먼지·돌가루), 열리면 `gate_rise`(위에서 돌가루). `set_gate`가 상태가 바뀔 때 띄움(방을 처음 만들 때는 없음). 결투장이 열릴 때 쓰던 wall_crumble은 이것으로 바뀜
+
+## 밸런스 손보기 1~7 (2026-12-16)
+- 요청: 세 번째 점검에서 찾은 밸런스 문제 1~7을 모두 고치기
+- 1 성스러움 약점: 은검(`silver_sword`)에 `"holy": true`, 새 반지 성자의 묵주(`saint_rosary`, 3구역 상점 한정). 성스러운 장비를 끼면 근접(`_attack_tags`)과 K 원거리·서브웨폰(`Wave.tags`)이 holy 태그를 가짐(`has_holy`). 인벤토리·상점·대장간 설명에 "성스러움" 줄
+- 2 약점 나누기: knifer·crossbow → 불, sentinel → 얼음, 사서 보스 → 불. 2구역 상점 연회 칼(`feast_knife`)에 화상
+- 3 물약 값: `consumable_price(c, zone)` = price x (1 + price_zone x (구역-1)), 회복 물약 price_zone 0.25 (50 → 4구역 90 → 8구역 140). 상점은 `ShopMenu.zone`
+- 4 어려움: 골드 +30%(`diff("gold")` → `_gold_amount`), 장비 드롭 +25%(`diff("drop")` → 적 처치 드롭 확률)
+- 5 피해 바닥값: 25% 바닥은 판금 세트 감소 전 피해로, 모두 합쳐도 원래 피해의 20%(`MIN_TOTAL_RATE`) 이상 (쉬움+판금 13% → 20%)
+- 6 폭풍 둥지 적 31 → 20마리 (sky1~4 바닥 줄에서 11마리 뺌)
+- 7 폭풍의 여왕 보상: 귀걸이 + 생명의 결정(`bonus_maxup`, 다시 들어와도 놓임) + 다음 구역 장비 굴림 2개(`bonus_loot`, main `_spawn_boss_bonus`)

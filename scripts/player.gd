@@ -27,7 +27,7 @@ static var ITEMS: Dictionary = {
 	"wanderer_sword": {"name": "Wanderer's Sword", "slot": "weapon", "wtype": "sword", "atk": 2, "drop": 0},
 	"iron_sword": {"name": "Iron Sword", "slot": "weapon", "wtype": "sword", "atk": 5, "drop": 6},
 	"knight_blade": {"name": "Knight's Blade", "slot": "weapon", "wtype": "sword", "atk": 9, "drop": 0},
-	"silver_sword": {"name": "Silver Sword", "slot": "weapon", "wtype": "sword", "atk": 12, "drop": 0},
+	"silver_sword": {"name": "Silver Sword", "slot": "weapon", "wtype": "sword", "atk": 12, "drop": 0, "holy": true},
 	"arcane_blade": {"name": "Arcane Blade", "slot": "weapon", "wtype": "sword", "atk": 12, "mag": 6, "mp": 10, "int": 2, "drop": 0},
 	"royal_blade": {"name": "Royal Blade", "slot": "weapon", "wtype": "sword", "atk": 17, "str": 2, "drop": 0},
 	"dragon_fang": {"name": "Dragon Fang", "slot": "weapon", "wtype": "sword", "atk": 20, "str": 3, "drop": 0, "status": "burn"},
@@ -152,13 +152,15 @@ static var ITEMS: Dictionary = {
 	"watchman_helm": {"name": "Watchman's Helm", "slot": "helmet", "atype": "mail", "def": 2, "hp": 8, "con": 1, "drop": 0, "shop_zone": 1},
 	"lantern_charm": {"name": "Lantern Charm", "slot": "earring", "hp": 10, "mnd": 1, "lck": 3, "drop": 0, "shop_zone": 1},
 	# 2 대연회장
-	"feast_knife": {"name": "Feast Knife", "slot": "weapon", "wtype": "dagger", "atk": 7, "str": 1, "lck": 3, "drop": 0, "shop_zone": 2},
+	"feast_knife": {"name": "Feast Knife", "slot": "weapon", "wtype": "dagger", "atk": 7, "str": 1, "lck": 3, "drop": 0, "shop_zone": 2, "status": "burn"},
 	"ballroom_robe": {"name": "Ballroom Robe", "slot": "armor", "atype": "cloth", "def": 1, "mp": 12, "int": 3, "mnd": 2, "drop": 0, "shop_zone": 2},
 	"waltz_ring": {"name": "Waltz Ring", "slot": "ring", "mp": 5, "str": 1, "lck": 4, "drop": 0, "shop_zone": 2},
 	# 3 지하 묘지
 	"grave_shovel": {"name": "Grave Shovel", "slot": "weapon", "wtype": "mace", "atk": 10, "str": 1, "con": 2, "drop": 0, "shop_zone": 3, "status": "poison"},
 	"bone_mail": {"name": "Bone Mail", "slot": "armor", "atype": "mail", "def": 5, "hp": 15, "con": 2, "mnd": 1, "drop": 0, "shop_zone": 3},
 	"ghostlight_wand": {"name": "Ghostlight Wand", "slot": "weapon", "wtype": "wand", "mag": 9, "mp": 10, "int": 3, "drop": 0, "shop_zone": 3, "status": "freeze"},
+	# "holy": true = 이 장비를 끼면 근접·원거리(K) 공격이 성스러움 약점에 들어간다 (_attack_tags / Wave.tags, 2026-12-16)
+	"saint_rosary": {"name": "Saint's Rosary", "slot": "ring", "hp": 10, "mnd": 3, "drop": 0, "shop_zone": 3, "holy": true},
 	# 4 시계탑 (지하 수로도 4구역)
 	"clockwork_axe": {"name": "Clockwork Axe", "slot": "weapon", "wtype": "axe", "atk": 12, "str": 2, "con": 1, "drop": 0, "shop_zone": 4},
 	"pendulum_shield": {"name": "Pendulum Shield", "slot": "shield", "def": 7, "hp": 10, "con": 2, "drop": 0, "shop_zone": 4},
@@ -362,7 +364,7 @@ static func add_hearts(n: int) -> void:
 # hp/mp: 최대치의 비율만큼 회복 (최소 *_min), cure: 상태 이상 치료, revive: 쓰러질 때 저절로 쓰여 되살아남
 # fx: 마실 때 이펙트 (room.gd FX_SHEETS), icon: 떨어진 물약 이펙트 시트
 const CONSUMABLES := {
-	"potion": {"name": "회복 물약", "hp": 0.35, "hp_min": 40, "price": 50, "max": 9, "fx": "use_hp", "icon": "item_potion",
+	"potion": {"name": "회복 물약", "hp": 0.35, "hp_min": 40, "price": 50, "price_zone": 0.25, "max": 9, "fx": "use_hp", "icon": "item_potion",
 		"desc": "체력을 35% 회복합니다 (최소 40)"},
 	"hi_potion": {"name": "고급 회복 물약", "hp": 0.75, "hp_min": 100, "price": 160, "max": 9, "fx": "use_hp", "icon": "item_hi_potion",
 		"desc": "체력을 75% 회복합니다 (최소 100)"},
@@ -373,6 +375,15 @@ const CONSUMABLES := {
 	"elixir": {"name": "부활의 영약", "revive": 0.5, "price": 600, "max": 3, "fx": "revive", "icon": "item_elixir",
 		"desc": "쓰러지는 순간 저절로 쓰여 체력 50%로 되살아납니다"},
 }
+# 상점 값: "price" x (1 + "price_zone" x (구역-1)), 10 단위 (회복 물약 1구역 50 → 4구역 90 → 8구역 140, 2026-12-16)
+# 새 물약에 "price_zone" 을 적으면 같은 규칙으로 오른다. 없으면 어느 구역이든 "price"
+static func consumable_price(c: String, zone: int = 1) -> int:
+	var d: Dictionary = CONSUMABLES.get(c, {})
+	var base: float = float(d.get("price", 0))
+	var p: float = base * (1.0 + float(d.get("price_zone", 0.0)) * float(maxi(zone, 1) - 1))
+	return maxi(int(round(p / 10.0)) * 10, 10) if p > 0.0 else 0
+
+
 const POUCH_ORDER := ["potion", "hi_potion", "ether", "antidote", "elixir"]
 const POUCH_START := {"potion": 2}
 const ITEM_USE_CD := 0.6            # 물약을 연달아 마실 수 없게
@@ -890,8 +901,8 @@ const DIFFICULTIES := [
 		"desc": "받는 피해 -40%, 적·보스 체력 -25%. 함께 가볍게 즐기는 코옵에 알맞아요"},
 	{"name": "보통", "taken": 1.0, "enemy_hp": 1.0, "boss_hp": 1.0, "xp": 1.0,
 		"desc": "기본 난이도"},
-	{"name": "어려움", "taken": 1.4, "enemy_hp": 1.3, "boss_hp": 1.3, "xp": 1.2,
-		"desc": "받는 피해 +40%, 적·보스 체력 +30%, 경험치 +20%"},
+	{"name": "어려움", "taken": 1.4, "enemy_hp": 1.3, "boss_hp": 1.3, "xp": 1.2, "gold": 1.3, "drop": 1.25,
+		"desc": "받는 피해 +40%, 적·보스 체력 +30%, 경험치 +20%, 골드 +30%, 장비 드롭 +25%"},
 ]
 static var DIFFICULTY: int = 1
 
@@ -1180,6 +1191,7 @@ const CHARS := {
 
 const MAX_LEVEL := 30
 const MIN_DAMAGE_RATE := 0.25   # 방어력이 아무리 높아도 받는 피해의 25%는 들어온다 (2026-12-12 밸런스)
+const MIN_TOTAL_RATE := 0.2     # 난이도·세트·방어를 다 합쳐도 원래 피해의 20%는 들어온다 (2026-12-16)
 const DEF_SCALE := 80.0         # 받는 피해 = 피해 x 80 / (80 + 방어력). 방어력 80이면 절반 (2026-12-13 밸런스, 빼기 방식에서 비율 방식으로)
 const ARMOR_MDEF_RATE := 0.34   # 장비 방어력의 약 1/3이 마법 방어에도 더해진다
 const DROP_TIER2_ZONE := 2      # 2단계 장비(드롭 가중치 2)가 적에게서 떨어지기 시작하는 구역
@@ -2189,7 +2201,18 @@ func _attack_tags(breaker: bool) -> Array:
 	var st: String = String(STATUS_WEAK_TAG.get(String(it.get("status", "")), ""))
 	if st != "":
 		tags.append(st)
+	if has_holy():
+		tags.append("holy")
 	return tags
+
+
+# 성스러운 장비(ITEMS "holy")를 하나라도 끼고 있나: 근접과 원거리(K) 공격이 성스러움 약점에 들어간다
+func has_holy() -> bool:
+	for k in equipment.keys():
+		var eid: String = String(equipment[k])
+		if eid != "" and ITEMS.has(eid) and bool(ITEMS[eid].get("holy", false)):
+			return true
+	return false
 
 
 # 무기에 붙은 상태 이상 (ITEMS "status")을 확률로 건다
@@ -2751,12 +2774,16 @@ func take_damage(amount: int, knock: Vector2, magic: bool = false, status: Strin
 		return
 
 	# 난이도(쉬움 0.6 / 어려움 1.4)와 판금 세트 5부위(-12%)
-	amount = maxi(int(round(float(amount) * diff("taken") * (1.0 - set_dmg_cut))), 1)
+	# 바닥값(MIN_DAMAGE_RATE)은 세트 감소 전 피해로 정하고, 모두 합쳐도 원래 피해의 MIN_TOTAL_RATE 아래로는 안 내려간다 (쉬움+판금 13% 막기, 2026-12-16)
+	var raw_amount: int = amount
+	var diff_amount: float = float(amount) * diff("taken")
+	amount = maxi(int(round(diff_amount * (1.0 - set_dmg_cut))), 1)
 	# 보호막: 받는 피해가 줄어든다
 	if guard_time > 0.0:
 		amount = int(ceil(float(amount) * guard_mult))
 	# 물리 피해는 방어력, 마법 피해는 마법 방어로 비율만큼 줄어든다: 피해 x DEF_SCALE / (DEF_SCALE + 방어) (최소 원래 피해의 MIN_DAMAGE_RATE, 1 이상)
-	var floor_amount: int = maxi(int(ceil(float(amount) * MIN_DAMAGE_RATE)), 1)
+	var floor_rate: float = MIN_DAMAGE_RATE * (guard_mult if guard_time > 0.0 else 1.0)
+	var floor_amount: int = maxi(int(ceil(maxf(diff_amount * floor_rate, float(raw_amount) * MIN_TOTAL_RATE * (guard_mult if guard_time > 0.0 else 1.0)))), 1)
 	var armor_val: float = float(maxi(mdef if magic else defense, 0))
 	var final_amount: int = maxi(int(round(float(amount) * DEF_SCALE / (DEF_SCALE + armor_val))), floor_amount)
 	hp = maxi(hp - final_amount, 0)
@@ -3147,7 +3174,7 @@ class Wave extends Node2D:
 			t.append("fire")
 		if shape == "ice" or status == "freeze":
 			t.append("frost")
-		if flask or shape == "cross":
+		if flask or shape == "cross" or (shooter != null and is_instance_valid(shooter) and shooter.has_method("has_holy") and shooter.has_holy()):
 			t.append("holy")
 		if shape == "axe":
 			t.append("heavy")

@@ -61,6 +61,11 @@
 - 8구역 확장 왕좌 앞 회랑(2026-12-13): rest7 문 1 → throne1 (7,12) → royal1 맹세의 회랑 (8,12) → royal2 근위대의 결투장 (9,12) → royal3 그림자 예배당 (10,12) 문 1 → royal4 왕의 회랑 (10,13) → rest8 마지막 안식처 (9,13, 허브: 세이브·워프·상인) → boss8 왕좌의 방 (8,13, 오른쪽에서 들어옴, 오른쪽 끝 `g`). 정예: royal1·royal2·royal4 흑기사, royal3 마법 기사. 보상: royal1 이안 Y 금고 Eclipse Fang, royal2 상자 Eclipse Aegis, royal3 리젤 R 금고 Starlight Earring + 가짜 벽 hp_up, royal4 보르크 b 금고 Starfall Staff + 상자 mp_up
 - 결투장(방 키 `"arena": true`, room.gd `_update_arena`/`_arena_seal`): 파티가 가장자리에서 `ARENA_MARGIN` 6칸 안쪽으로 들어오면 양쪽 `g`/`G` 문이 닫히고 곡이 boss로, 그 방 적이 모두 쓰러지면 열림(`_arena_won`, 게임을 끌 때까지 기억). 닫힐 때 pixelfx `arena_seal`(arcane/magic-circle-cast 그림자 색, 36번 프레임부터), 열릴 때 `wall_crumble`. 안내는 main `_show_message`를 has_method로 부름. 워프 메뉴는 휴식처 이름이 "Save & Warp Room"이 아니면 이름을 덧붙임
 
+## 밸런스 (2026-12-16)
+- 성스러움 장비 ITEMS `"holy": true`(은검, 성자의 묵주 saint_rosary 3구역 상점): player.gd `has_holy`가 근접 `_attack_tags`·탄 `Wave.tags`에 holy 추가
+- 물약 값 player.gd `consumable_price(c, zone)`(CONSUMABLES "price_zone"), 상점 `ShopMenu.zone`. 새 물약도 "price_zone"을 적으면 구역마다 오름
+- 난이도 키 "gold"/"drop"(어려움 1.3/1.25). 피해 바닥값 `MIN_TOTAL_RATE` 0.2(원래 피해 기준)
+
 ## 몬스터 도감 (N 키, 2026-12-15)
 - main.gd "몬스터 도감" 구역 + `DexView`/`DexIcon` 내부 클래스. 몬스터 종류(enemy.gd KINDS 순서) 다음 보스("boss:<번호>")
 - 기록 `_dex` = {kills, weak, loot, mats}, 세이브 키 "bestiary", 2회차 파일에도 이어짐. 옛 세이브는 가진 장비·가방·재료로 전리품/재료 발견을 채움(`_dex_load`)
@@ -70,10 +75,10 @@
 - 수집률: `MapPainter.progress`와 `_ach_collection_percent`에 몬스터 종류(한 번이라도 잡은 KINDS)도 같은 무게로 셈(`_map_state` "dex_kills"/"dex_kinds"). 업적 DEX_HALF·DEX_ALL·DEX_WEAK_ALL·DEX_COMPLETE(`_dex_check_ach`)
 
 ## 7구역 곁가지: 폭풍 둥지 (선택 구역·선택 보스, 2026-12-15)
-- 종탑(wall2) 바닥 문 2 → sky1 문 1 (8,11) → 왼쪽으로 sky2 (7,11) · sky3 (6,11) · sky4 (5,11) → skyboss (4,11, 오른쪽에서 들어옴, 오른쪽 끝 `g`). 모두 구역 7, 방 키 pool [harpy, gargoyle, harpy, imp], ranged harpy, elite gargoyle, 적 27마리(7구역 레벨 보충)
+- 종탑(wall2) 바닥 문 2 → sky1 문 1 (8,11) → 왼쪽으로 sky2 (7,11) · sky3 (6,11) · sky4 (5,11) → skyboss (4,11, 오른쪽에서 들어옴, 오른쪽 끝 `g`). 모두 구역 7, 방 키 pool [harpy, gargoyle, harpy, imp], ranged harpy, elite gargoyle, 적 20마리(2026-12-16 31에서 줄임)
 - 상자: sky1 lich_wand(숨은 nightfang, 가짜 벽), sky2 executioner_axe(숨은 mp_up, 그림자 장막 Z = 대시), sky3 abyssal_shield(숨은 abyss_ring, x 벽 · 가시 구덩이 위 가로 발판), sky4 void_staff(숨은 hp_up, 가짜 벽 · 떨어지는 천장 K)
 - 새 적 `harpy`(enemy.gd ai "harpy", FLOATERS): 플레이어 비스듬히 위(`HARPY_HOVER`)에 떠서 조준 깃털 3발(shot "aim": true), 가까우면 내리꽂기(`HARPY_DIVE`). 약점 ranged, 재료 용비늘, 고유 전리품 Harpy Talons(장갑), 쓰러질 때 pixelfx `harpy_feathers`
-- 선택 보스 `tempest` 폭풍의 여왕(boss.gd, style mage, hover 44): swoop(땅까지 활강 후 잠깐 머묾, `_dive_drop`), thunder(플레이어 발밑 낙뢰, pixelfx `storm_strike`, `STORM_BOLT` 0.76초에 맞춰 중간부터 재생), gust(밀어내기 + 깃털 부채), cyclone(바닥을 가는 회오리 Projectile `cyclone`, pixelfx `storm_cyclone`, 2페이즈 양쪽), 2페이즈 rain·teleport. 2회차 ng_tempest(방 전체 낙뢰 2줄 + 양쪽 회오리). 약점 ranged. 드롭 Tempest Plume(귀걸이), 능력 보상 없음. 곡 `boss_tempest.ogg`(make_bgm.py), 배경 room.gd `_draw_boss_decor` "tempest", 스프라이트 make_sprites.py `body_harpy`(`python3 tools/make_sprites.py assets/sprites storm`)
+- 선택 보스 `tempest` 폭풍의 여왕(boss.gd, style mage, hover 44): swoop(땅까지 활강 후 잠깐 머묾, `_dive_drop`), thunder(플레이어 발밑 낙뢰, pixelfx `storm_strike`, `STORM_BOLT` 0.76초에 맞춰 중간부터 재생), gust(밀어내기 + 깃털 부채), cyclone(바닥을 가는 회오리 Projectile `cyclone`, pixelfx `storm_cyclone`, 2페이즈 양쪽), 2페이즈 rain·teleport. 2회차 ng_tempest(방 전체 낙뢰 2줄 + 양쪽 회오리). 약점 ranged. 드롭 Tempest Plume(귀걸이) + 생명의 결정(BOSSES `bonus_maxup`) + 장비 굴림 2(`bonus_loot`, main `_spawn_boss_bonus`), 능력 보상 없음. 곡 `boss_tempest.ogg`(make_bgm.py), 배경 room.gd `_draw_boss_decor` "tempest", 스프라이트 make_sprites.py `body_harpy`(`python3 tools/make_sprites.py assets/sprites storm`)
 
 ## 왕의 일기장 (수집)
 - main.gd `DIARY_PAGES` 12장(room, cell [칸x, 칸y], title, text 영어), 지도 문자 없이 방+칸으로 배치(`_spawn_diary_pages`, Pickup kind "diary"). 세이브 키 "diary", 변수 `_diary`

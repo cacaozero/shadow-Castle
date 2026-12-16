@@ -90,14 +90,15 @@ const KINDS := {
 # fire 불(화상 무기·파이어볼·성수 불길), frost 얼음(빙결 무기·얼음 파편), holy 성스러움(성수·십자가)
 # 공격 쪽 태그는 player.gd _attack_tags / Wave.tags. 새 몬스터를 KINDS 에 넣으면 여기에도 추가
 const WEAK_MULT := 1.3
-const WEAKNESS := {"grunt": "heavy", "archer": "fire", "soldier": "ranged", "thief": "frost", "knifer": "heavy",
-	"skeleton": "heavy", "ghoul": "fire", "bonethrower": "holy", "automaton": "magic", "sentinel": "heavy", "turret": "heavy",
-	"spellblade": "heavy", "acolyte": "ranged", "mage": "ranged", "guard": "magic", "prisoner": "frost", "crossbow": "heavy",
+# 2026-12-16: 무거운 무기에 몰린 약점을 나눔 (knifer·crossbow → 불, sentinel → 얼음)
+const WEAKNESS := {"grunt": "heavy", "archer": "fire", "soldier": "ranged", "thief": "frost", "knifer": "fire",
+	"skeleton": "heavy", "ghoul": "fire", "bonethrower": "holy", "automaton": "magic", "sentinel": "frost", "turret": "heavy",
+	"spellblade": "heavy", "acolyte": "ranged", "mage": "ranged", "guard": "magic", "prisoner": "frost", "crossbow": "fire",
 	"gargoyle": "heavy", "imp": "frost", "firedrake": "frost", "shade": "holy",
 	"shieldbearer": "magic", "bat": "ranged", "specter": "holy", "dread_knight": "holy", "harpy": "ranged"}
 const WEAK_NAMES := {"heavy": "무거운 무기", "ranged": "원거리", "magic": "마법", "fire": "불", "frost": "얼음", "holy": "성스러움"}
 const WEAK_HINTS := {"heavy": "대검·도끼·둔기, 부수기 기술, 투척 도끼", "ranged": "활·투척 무기·서브웨폰·마탄 (K, L)",
-	"magic": "마탄과 마법 기술 (리젤)", "fire": "화상 무기, 파이어볼, 성수 불길", "frost": "빙결 무기, 얼음 파편", "holy": "성수, 십자가 (서브웨폰)"}
+	"magic": "마탄과 마법 기술 (리젤)", "fire": "화상 무기(연회 칼 등), 파이어볼, 성수 불길", "frost": "빙결 무기, 얼음 파편", "holy": "성수·십자가, 은검·성자의 묵주를 낀 공격"}
 const FLOATERS := ["flyer", "bat", "specter", "harpy"]   # 중력을 받지 않는 종류
 const HARPY_HOVER := Vector2(150.0, -130.0)   # 하피가 머무는 자리 (플레이어에게서 옆으로, 위로)
 const HARPY_DIVE := 0.55          # 하피 내리꽂기 시간 (초)

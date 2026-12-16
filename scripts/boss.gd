@@ -151,7 +151,9 @@ const BOSSES := {
 		"approach": 300.0, "retreat": 170.0, "hover": 44.0,
 		"color": Color(0.30, 0.42, 0.62), "rage": Color(0.45, 0.75, 1.0), "orb": Color(0.75, 0.9, 1.0), "phases": [0.5],
 		"skills": [["swoop", 1], ["thunder", 1], ["gust", 1], ["fan", 1], ["cyclone", 1], ["rain", 2], ["teleport", 2]],
-		"drop": "tempest_plume", "reward": ""},
+		"drop": "tempest_plume", "reward": "",
+		# 2026-12-16 보상 추가: 생명의 결정 하나 + 8구역 장비 굴림 2번 (bonus_maxup / bonus_loot, main _on_boss_defeated)
+		"bonus_maxup": "hp_up", "bonus_loot": 2},
 }
 const STORM_BOLT := 0.76        # storm_strike 시트에서 번개가 내리꽂히는 시각 (초). 예고가 끝나는 순간에 맞춰 중간부터 재생한다
 const GEYSER_ERUPT := 1.15      # fish_geyser 시트에서 물기둥이 솟는 시각 (초). 예고가 끝나는 순간에 맞춰 중간부터 재생한다
@@ -1400,7 +1402,7 @@ func _update_status(delta: float) -> void:
 # 약점 (몬스터 도감에 표시): 이 종류의 공격에 맞으면 피해 x WEAK_MULT. 이름과 설명은 enemy.gd WEAK_NAMES / WEAK_HINTS
 # 새 보스를 BOSSES 에 넣으면 여기에도 추가
 const WEAK_MULT := 1.2
-const BOSS_WEAKNESS := {"knight": "heavy", "captain": "frost", "gravekeeper": "holy", "clockwarden": "magic", "librarian": "heavy",
+const BOSS_WEAKNESS := {"knight": "heavy", "captain": "frost", "gravekeeper": "holy", "clockwarden": "magic", "librarian": "fire",
 	"warden": "magic", "wyrm": "frost", "king": "holy", "leviathan": "magic", "commander": "fire", "tempest": "ranged"}
 var _weak_fx_cd: int = 0
 

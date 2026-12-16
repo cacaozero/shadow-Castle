@@ -802,6 +802,7 @@ SHOP_ITEMS = {
     'grave_shovel': lambda: w_mace(dict(head=C('6a7a6a'), kind='hammer', haft=C('4a3a2a'))),
     'bone_mail': lambda: _armor_icon('armor', 'mail', dict(main=BONE, trim=C('5a6a4a'), gem=C('60ff90'))),
     'ghostlight_wand': lambda: w_wand(dict(gem=C('70ffc0'), rod=C('d8d0b8'), cap=C('5a6a5a'), rune=True)),
+    'saint_rosary': lambda: sparkle(ring(dict(band=C('f0e0b0'), gem=C('fff6d0'))), C('fffbe8'), [(4, 4), (16, 5)]),
     # 4 시계탑
     'clockwork_axe': lambda: w_axe(dict(blade=C('d0a050'), band=C('8a5a2a'), haft=C('5a4a3a'))),
     'pendulum_shield': lambda: shield(dict(face=C('b08840'), rim=C('6a4a2a'), boss=True)),

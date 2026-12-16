@@ -711,6 +711,9 @@ func _load_room(id: String, entry: String) -> void:
 		var drop: String = BossScript.BOSSES[room.boss_id]["drop"]
 		if drop != "":
 			_spawn_pickup("item", drop, room.boss_spawn + Vector2(0, -10), id + ":boss_drop")
+	var bonus_mu: String = String(BossScript.BOSSES[room.boss_id].get("bonus_maxup", "")) if room.boss_id != "" else ""
+	if bonus_mu != "" and cleared_now and not _collected.has(id + ":boss_bonus"):
+		_spawn_pickup("maxup", bonus_mu, room.boss_spawn + Vector2(36, -10), id + ":boss_bonus")
 	for sp in room.pickup_spawns:
 		if not _collected.has(sp["key"]):
 			_spawn_pickup(sp["kind"], sp["id"], sp["pos"], sp["key"])
@@ -1015,6 +1018,7 @@ func _on_boss_defeated(pos: Vector2) -> void:
 	var drop: String = cfg["drop"]
 	if drop != "":
 		_spawn_pickup("item", drop, pos + Vector2(0, -10), current_room_id + ":boss_drop")
+	_spawn_boss_bonus(cfg, pos)   # 보상이 더 있는 보스 (BOSSES "bonus_maxup" / "bonus_loot")
 	# 보스는 큰 하트와 골드 무더기를 남긴다
 	_spawn_drop("big_heart", pos + Vector2(0, -20))
 	for i in range(6):
@@ -1040,6 +1044,21 @@ func _on_boss_defeated(pos: Vector2) -> void:
 	if current_room_id != "" and RoomsData.ROOMS.has(current_room_id):
 		RoomScript.bgm(RoomScript.bgm_for_room(RoomsData.ROOMS[current_room_id]), 3.0)
 	_transitioning = false
+
+
+# 보스 추가 보상 (2026-12-16, 폭풍의 여왕): 생명/마나의 결정과 그 구역 다음 단계 장비 굴림
+func _spawn_boss_bonus(cfg: Dictionary, pos: Vector2) -> void:
+	var mu: String = String(cfg.get("bonus_maxup", ""))
+	if mu != "":
+		_spawn_pickup("maxup", mu, pos + Vector2(36, -10), current_room_id + ":boss_bonus")
+	var rolls: int = int(cfg.get("bonus_loot", 0))
+	if rolls <= 0:
+		return
+	var party_chars: Array = []
+	for pp in _actives():
+		party_chars.append(pp.char_id)
+	for i in range(rolls):
+		_spawn_pickup("item", PlayerScript.roll_drop(party_chars, mini(_loot_zone() + 1, 8)), pos + Vector2(-36.0 - 30.0 * float(i), -10), "")
 
 
 # 파티 전체가 능력을 얻는다
@@ -1098,7 +1117,7 @@ func _on_enemy_killed(pos: Vector2, xp: int) -> void:
 		if not p.is_down:
 			best_luck = maxi(best_luck, p.luck)
 	# 행운이 높을수록 아이템이 더 자주 떨어진다
-	var chance := 0.15 + float(best_luck) * 0.005
+	var chance := (0.15 + float(best_luck) * 0.005) * PlayerScript.diff("drop")   # 난이도 (어려움 +25%)
 	if randf() < chance:
 		var party_chars: Array = []
 		for pp in _actives():
@@ -1155,7 +1174,7 @@ const GOLD_PER_ZONE := 1.0
 
 func _gold_amount(lo: int, hi: int) -> int:
 	var z: int = room.zone if room != null else 1
-	return int(round(float(randi_range(lo, hi)) * (1.0 + GOLD_PER_ZONE * float(z - 1)) * (1.0 + NG_GOLD_BONUS * float(_ng_level()))))
+	return int(round(float(randi_range(lo, hi)) * (1.0 + GOLD_PER_ZONE * float(z - 1)) * (1.0 + NG_GOLD_BONUS * float(_ng_level())) * PlayerScript.diff("gold")))   # 난이도 (어려움 +30%)
 
 
 # 하트 / 큰 하트 / 골드 / 서브웨폰을 튀어 오르게 떨어뜨린다 (바닥에 내려앉고, 서브웨폰 말고는 12초 뒤 사라짐)
@@ -2131,6 +2150,7 @@ func _open_shop(p, stock: Array = []) -> void:
 			levels[id] = top_lv
 	_prompt_label.visible = false
 	RoomScript.sfx("ui_ok")   # 효과음
+	ShopMenu.zone = int(RoomsData.ROOMS[current_room_id].get("zone", 1))   # 물약 값 (구역마다 오름)
 	_shop_menu.open(self, stock if not stock.is_empty() else _shop_stock(), roster, String(p.char_id), levels, _actives(), _bag, BAG_MAX)
 
 
@@ -4347,14 +4367,17 @@ class InvMenu extends CanvasLayer:
 			elif it.has("status"):
 				c.draw_string(font, Vector2(tx, ty + 48.0 + wsy + 3.0 * 21.0 + 6.0), "공격 시 가끔 %s" % String(PS.STATUS_LABELS.get(String(it["status"]), "")),
 					HORIZONTAL_ALIGNMENT_LEFT, 372.0, 15, Color(0.6, 1.0, 0.6))
+			elif it.has("holy"):
+				c.draw_string(font, Vector2(tx, ty + 48.0 + wsy + 3.0 * 21.0 + 6.0), "성스러움: 끼면 공격이 성스러움 약점에 들어감",
+					HORIZONTAL_ALIGNMENT_LEFT, 372.0, 15, Color(1.0, 0.95, 0.7))
 			if it.has("monster"):
-				var my: float = ty + 48.0 + 3.0 * 21.0 + (24.0 if it.has("ranged") or it.has("status") else 6.0)
+				var my: float = ty + 48.0 + 3.0 * 21.0 + (24.0 if it.has("ranged") or it.has("status") or it.has("holy") else 6.0)
 				c.draw_string(font, Vector2(tx, my), "고유 전리품 · %s만 떨어뜨림" % String(PS.MONSTER_NAMES.get(String(it["monster"]), "몬스터")),
 					HORIZONTAL_ALIGNMENT_LEFT, 372.0, 14, Color(0.5, 0.95, 0.9))
 			var piece: Dictionary = PS.set_piece(sel)
 			if it.has("zone_min"):
 				var zm: int = int(it["zone_min"])
-				var zy: float = ty + 48.0 + 3.0 * 21.0 + (24.0 if it.has("ranged") or it.has("status") else 6.0)
+				var zy: float = ty + 48.0 + 3.0 * 21.0 + (24.0 if it.has("ranged") or it.has("status") or it.has("holy") else 6.0)
 				var ztxt: String = ("전설 · " if zm >= 8 else "") + "%d구역부터 나오는 후반 전리품" % zm
 				if not piece.is_empty():
 					ztxt = "%d구역 전리품 · %s" % [zm, PS.armor_set_name(String(piece["mat"]), int(piece["tier"]))]   # 세트 방어구는 세트 이름을 함께
@@ -6778,9 +6801,11 @@ class ShopMenu extends CanvasLayer:
 		add_child(_canvas)
 
 	# 값 (골드). 점수가 높을수록 비싸진다
+	static var zone: int = 1   # 지금 상점이 있는 구역 (물약 값이 구역마다 오른다, main _open_shop)
+
 	static func price_of(id: String) -> int:
 		if id.begins_with("use:"):
-			return int(PS.CONSUMABLES[id.substr(4)]["price"])
+			return PS.consumable_price(id.substr(4), zone)
 		var s: float = PS.item_score(id)
 		var p: float = 20.0 + s * 8.0 + s * s * PRICE_CURVE
 		return maxi(int(round(p / 10.0)) * 10, 10)
@@ -7138,6 +7163,8 @@ class ShopMenu extends CanvasLayer:
 				c.draw_string(font, Vector2(dx + 14, y + 6.0), "원거리 공격(K)이 바뀝니다", HORIZONTAL_ALIGNMENT_LEFT, 330.0, 14, Color(0.8, 0.7, 1.0))
 			elif it.has("status"):
 				c.draw_string(font, Vector2(dx + 14, y + 6.0), "공격 시 가끔 %s" % String(PS.STATUS_LABELS.get(String(it["status"]), "")), HORIZONTAL_ALIGNMENT_LEFT, 330.0, 14, Color(0.6, 1.0, 0.6))
+			elif it.has("holy"):
+				c.draw_string(font, Vector2(dx + 14, y + 6.0), "성스러움 약점 공격", HORIZONTAL_ALIGNMENT_LEFT, 330.0, 14, Color(1.0, 0.95, 0.7))
 
 		# 가방 칸 수 / 메시지 / 조작 안내
 		c.draw_string(font, ORIGIN + Vector2(24, PANEL_SIZE.y - 46.0), "가방  %d / %d" % [_bag.size(), _bag_max], HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(0.75, 0.75, 0.8))
@@ -8812,6 +8839,9 @@ class ForgeMenu extends CanvasLayer:
 			y += 18.0
 		elif it.has("status"):
 			c.draw_string(font, Vector2(dx + 14, y), "공격 시 가끔 %s" % String(PS.STATUS_LABELS.get(String(it["status"]), "")), HORIZONTAL_ALIGNMENT_LEFT, 330.0, 13, Color(0.6, 1.0, 0.6))
+			y += 18.0
+		elif it.has("holy"):
+			c.draw_string(font, Vector2(dx + 14, y), "성스러움 약점 공격", HORIZONTAL_ALIGNMENT_LEFT, 330.0, 13, Color(1.0, 0.95, 0.7))
 			y += 18.0
 		y += 10.0
 		c.draw_string(font, Vector2(dx + 14, y), "필요한 것", HORIZONTAL_ALIGNMENT_LEFT, 300.0, 14, Color(1.0, 0.75, 0.5))
