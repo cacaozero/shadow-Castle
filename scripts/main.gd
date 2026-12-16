@@ -97,6 +97,7 @@ var _inv_menu = null
 var _bag: Array = []   # 파티 공용 가방 (아이템 번호 목록)
 const BAG_MAX := 48
 var _map_view = null
+var _map_pins: Dictionary = {}   # 지도 핀과 메모: 방 번호 -> {"icon": 0~6, "note": 글}. 세이브 키 "map_pins"
 var _visited: Dictionary = {}    # 들어가 본 방 (지도에 표시된다)
 var _room_info: Dictionary = {}  # 방 번호 -> 지도용 정보 (세이브/워프/상자/숨은 상자/부서지는 벽/능력 게이트). 시작할 때 한 번 만든다
 var _minimap = null
@@ -183,6 +184,7 @@ func _ready() -> void:
 	_map_view = MapView.new()
 	add_child(_map_view)
 	_map_view.build(_font)
+	_map_view.game = self
 	_diary_view = DiaryView.new()   # 왕의 일기장 (B)
 	add_child(_diary_view)
 	_diary_view.build(_font)
@@ -1666,7 +1668,17 @@ func _map_state() -> Dictionary:
 		"curse_text": _curse_text(),
 		"dex_kills": _dex["kills"],   # 몬스터 도감 (수집률에 몬스터 종류도 센다)
 		"dex_kinds": EnemyScript.KINDS.keys(),
+		"pins": _map_pins,   # 지도 핀과 메모
 	}
+
+
+# 지도 핀 달기 / 바꾸기 / 지우기 (아이콘 0 이고 메모가 비면 지운다)
+func _set_map_pin(rid: String, icon: int, note: String) -> void:
+	note = note.strip_edges().left(MapPainter.PIN_NOTE_MAX)
+	if icon <= 0 and note == "":
+		_map_pins.erase(rid)
+	else:
+		_map_pins[rid] = {"icon": clampi(icon, 0, MapPainter.PIN_KINDS.size()), "note": note}
 
 
 # 방 지도 문자열을 한 번 훑어서 지도에 표시할 것들을 모아 둔다 (키 형식은 room.gd _parse 와 같다)
@@ -2178,6 +2190,7 @@ func _write_save_file() -> bool:
 		"abilities": _party_abilities.duplicate(),
 		"shards": _shards,
 		"diary": _diary.duplicate(),   # 왕의 일기장
+		"map_pins": _map_pins.duplicate(true),   # 지도 핀과 메모
 		"visited": _visited.duplicate(),
 		"warps": _warps.duplicate(),
 		"collected": _collected.duplicate(),
@@ -2269,6 +2282,13 @@ func _read_save_file() -> bool:
 
 	_shards = clampi(int(d.get("shards", 0)), 0, SHARD_TOTAL)
 	_diary = _true_set(d.get("diary", {}))   # 왕의 일기장 (옛 세이브에는 없다)
+	_map_pins = {}   # 지도 핀과 메모 (옛 세이브에는 없다)
+	var mp = d.get("map_pins", {})
+	if mp is Dictionary:
+		for pk in mp.keys():
+			var pv = mp[pk]
+			if pv is Dictionary and RoomsData.ROOMS.has(String(pk)):
+				_set_map_pin(String(pk), int(pv.get("icon", 0)), String(pv.get("note", "")))
 	gold = maxi(int(d.get("gold", 0)), 0)
 	_visited = _true_set(d.get("visited", {}))
 	_collected = _true_set(d.get("collected", {}))
@@ -4525,9 +4545,16 @@ class InvCanvas extends Control:
 
 
 class MapView extends CanvasLayer:
+	const RS := preload("res://scripts/room.gd")   # 효과음
 	var _canvas = null
 	var _active: bool = false
 	var _opened_at: int = 0
+	var game = null           # main (핀을 저장할 곳)
+	var _cursor: String = ""  # 핀을 달 방 (지도를 열면 지금 방)
+	var _mode: String = ""    # "" 둘러보기 / "icon" 아이콘 고르기 / "note" 메모 쓰기
+	var _pick: int = 0        # 고르는 아이콘 (0 = 없음)
+	var _note: LineEdit = null
+	var _stick_ready: bool = true
 
 	func _init() -> void:
 		layer = 32
@@ -4537,33 +4564,184 @@ class MapView extends CanvasLayer:
 	func build(font: Font) -> void:
 		_canvas = MapCanvas.new()
 		add_child(_canvas)
+		# 메모 입력 칸 (키보드, 한글 입력기 사용 가능)
+		_note = LineEdit.new()
+		_note.visible = false
+		_note.max_length = MapPainter.PIN_NOTE_MAX
+		_note.placeholder_text = "메모 (Enter 저장, Esc 취소)"
+		_note.add_theme_font_override("font", font)
+		_note.add_theme_font_size_override("font_size", 18)
+		_note.process_mode = Node.PROCESS_MODE_ALWAYS
+		_note.text_submitted.connect(_on_note_submitted)
+		add_child(_note)
 
 	func open(st: Dictionary) -> void:
+		_cursor = String(st["current"])
+		_mode = ""
+		_note.visible = false
 		_canvas.st = st
+		_sync()
 		_active = true
 		_opened_at = Time.get_ticks_msec()
 		visible = true
 		get_tree().paused = true
 
+	func _sync() -> void:
+		_canvas.st["cursor"] = _cursor
+		_canvas.st["pin_mode"] = _mode
+		_canvas.st["pin_pick"] = _pick
+
 	func _process(_delta: float) -> void:
 		if _active:
 			_canvas.queue_redraw()
 
+	func _close() -> void:
+		_active = false
+		visible = false
+		_mode = ""
+		_note.visible = false
+		_note.release_focus()
+		get_tree().paused = false
+
+	func _pin_of(rid: String) -> Dictionary:
+		var pins: Dictionary = _canvas.st.get("pins", {})
+		var pin: Dictionary = pins.get(rid, {})
+		return pin
+
+	# 방향으로 가장 가까운 아는 방으로 커서를 옮긴다
+	func _move(dir: Vector2) -> void:
+		var st: Dictionary = _canvas.st
+		var rooms: Dictionary = st["rooms"]
+		if not rooms.has(_cursor):
+			return
+		var c: Vector2 = MapPainter.pos_of(rooms[_cursor])
+		var best := ""
+		var best_score := 1e9
+		for rid in rooms.keys():
+			var id: String = String(rid)
+			if id == _cursor or not MapPainter.known(st, id):
+				continue
+			var v: Vector2 = MapPainter.pos_of(rooms[id]) - c
+			var along: float = v.dot(dir)
+			if along <= 0.0:
+				continue
+			var score: float = along + absf(v.cross(dir)) * 2.5
+			if score < best_score:
+				best_score = score
+				best = id
+		if best != "":
+			_cursor = best
+			RS.sfx("ui_move")
+			_sync()
+
+	func _start_edit() -> void:
+		if not MapPainter.known(_canvas.st, _cursor):
+			return
+		_pick = int(_pin_of(_cursor).get("icon", 0))
+		_mode = "icon"
+		RS.sfx("ui_ok")
+		_sync()
+
+	func _save_pin(note: String) -> void:
+		if game != null and game.has_method("_set_map_pin"):
+			game._set_map_pin(_cursor, _pick, note)
+		_mode = ""
+		_note.visible = false
+		_note.release_focus()
+		RS.sfx("ui_ok")
+		_sync()
+
+	func _start_note() -> void:
+		_mode = "note"
+		_note.text = String(_pin_of(_cursor).get("note", ""))
+		var vs: Vector2 = _canvas.get_viewport_rect().size
+		_note.size = Vector2(420, 36)
+		_note.position = Vector2(vs.x * 0.5 - 210.0, vs.y * 0.5 + 40.0)
+		_note.visible = true
+		_note.grab_focus()
+		_note.caret_column = _note.text.length()
+		_sync()
+
+	func _on_note_submitted(t: String) -> void:
+		if _mode == "note":
+			_save_pin(t)
+
 	func _input(event: InputEvent) -> void:
 		if not _active:
 			return
-		var close := false
+		# 메모 쓰는 중: 글자는 입력 칸이 받고, Esc 만 여기서 (메모는 그대로 두고 아이콘만 저장)
+		if _mode == "note":
+			if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_ESCAPE:
+				get_viewport().set_input_as_handled()
+				_save_pin(String(_pin_of(_cursor).get("note", "")))
+			return
+		var key := -1
+		var btn := -1
 		if event is InputEventKey and event.pressed and not event.echo:
-			close = event.keycode in [KEY_M, KEY_ESCAPE, KEY_ENTER, KEY_KP_ENTER, KEY_BACKSPACE, KEY_SPACE, KEY_TAB]
+			key = event.keycode
 		elif event is InputEventJoypadButton and event.pressed:
-			close = event.button_index in [JOY_BUTTON_START, JOY_BUTTON_B, JOY_BUTTON_BACK, JOY_BUTTON_A]
-		if close and Time.get_ticks_msec() - _opened_at > 200:
+			btn = event.button_index
+		elif event is InputEventJoypadMotion and event.axis in [JOY_AXIS_LEFT_X, JOY_AXIS_LEFT_Y]:
 			get_viewport().set_input_as_handled()
-			_active = false
-			visible = false
-			get_tree().paused = false
-		elif event is InputEventKey or event is InputEventJoypadButton:
-			get_viewport().set_input_as_handled()
+			if absf(event.axis_value) < 0.3:
+				_stick_ready = true
+			elif absf(event.axis_value) > 0.6 and _stick_ready:
+				_stick_ready = false
+				var sgn: float = signf(event.axis_value)
+				var sd: Vector2 = Vector2(sgn, 0) if event.axis == JOY_AXIS_LEFT_X else Vector2(0, sgn)
+				if _mode == "icon":
+					if sd.x != 0.0:
+						_cycle(int(sd.x))
+				else:
+					_move(sd)
+			return
+		if key < 0 and btn < 0:
+			return
+		get_viewport().set_input_as_handled()
+		var left: bool = key in [KEY_LEFT, KEY_A] or btn == JOY_BUTTON_DPAD_LEFT
+		var right: bool = key in [KEY_RIGHT, KEY_D] or btn == JOY_BUTTON_DPAD_RIGHT
+		var up: bool = key in [KEY_UP, KEY_W] or btn == JOY_BUTTON_DPAD_UP
+		var down: bool = key in [KEY_DOWN, KEY_S] or btn == JOY_BUTTON_DPAD_DOWN
+		var ok: bool = key in [KEY_ENTER, KEY_KP_ENTER, KEY_E, KEY_J] or btn in [JOY_BUTTON_A, JOY_BUTTON_X]
+		var back: bool = key in [KEY_ESCAPE, KEY_BACKSPACE] or btn in [JOY_BUTTON_B, JOY_BUTTON_BACK]
+		if _mode == "icon":
+			if left:
+				_cycle(-1)
+			elif right:
+				_cycle(1)
+			elif back:
+				_mode = ""
+				RS.sfx("ui_move", 0.8)
+				_sync()
+			elif key in [KEY_ENTER, KEY_KP_ENTER, KEY_E, KEY_J]:
+				_start_note()   # 키보드: 이어서 메모
+			elif ok:
+				_save_pin(String(_pin_of(_cursor).get("note", "")))   # 패드: 아이콘만
+			return
+		if Time.get_ticks_msec() - _opened_at <= 200:
+			return
+		if left:
+			_move(Vector2.LEFT)
+		elif right:
+			_move(Vector2.RIGHT)
+		elif up:
+			_move(Vector2.UP)
+		elif down:
+			_move(Vector2.DOWN)
+		elif ok:
+			_start_edit()
+		elif key in [KEY_DELETE, KEY_X] or btn == JOY_BUTTON_Y:
+			if not _pin_of(_cursor).is_empty():
+				_pick = 0
+				_save_pin("")
+		elif key in [KEY_M, KEY_SPACE, KEY_TAB] or back or btn == JOY_BUTTON_START:
+			_close()
+
+	func _cycle(d: int) -> void:
+		var n: int = MapPainter.PIN_KINDS.size() + 1
+		_pick = (_pick + d + n) % n
+		RS.sfx("ui_move")
+		_sync()
 
 
 class MapCanvas extends Control:
@@ -4588,12 +4766,13 @@ class MapCanvas extends Control:
 		var origin := Vector2((vs.x - total.x) * 0.5, 76.0 + maxf((vs.y - 190.0 - total.y) * 0.5, 0.0))
 
 		draw_string(font, Vector2(0, 40), "MAP", HORIZONTAL_ALIGNMENT_CENTER, vs.x, 26, Color(0.85, 0.8, 1.0))
-		draw_string(font, Vector2(0, 62), "M / Esc / Enter  닫기", HORIZONTAL_ALIGNMENT_CENTER, vs.x, 14, Color(1, 1, 1, 0.5))
+		draw_string(font, Vector2(0, 62), "방향키 방 고르기   Enter 핀·메모   Del 핀 지우기   M / Esc 닫기", HORIZONTAL_ALIGNMENT_CENTER, vs.x, 14, Color(1, 1, 1, 0.5))
 		var cz: int = int(st.get("curse_zone", 0))
 		if cz > 0:
 			draw_string(font, Vector2(0, vs.y - 112.0), "보랏빛 방 = 저주 구역 (%s)" % String(st.get("curse_text", "")), HORIZONTAL_ALIGNMENT_CENTER, vs.x, 16, Color(0.9, 0.6, 1.0, 0.95))
 
 		MapPainter.paint(self, st, origin, minp, cw, ch, Rect2(minp, maxp - minp + Vector2.ONE), false)
+		_draw_pin_cursor(font, origin, minp, cw, ch)
 
 		# 탐색 현황
 		var pr: Dictionary = MapPainter.progress(st)
@@ -4636,8 +4815,70 @@ class MapCanvas extends Control:
 			gx += 30.0 + font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x + 16.0
 
 
+	# 지도 핀: 고른 방 테두리, 왼쪽 위에 방 이름과 메모, 핀을 고치는 창
+	func _draw_pin_cursor(font: Font, origin: Vector2, base: Vector2, cw: float, ch: float) -> void:
+		var rooms: Dictionary = st["rooms"]
+		var cur: String = String(st.get("cursor", ""))
+		if not rooms.has(cur):
+			return
+		var vs := get_viewport_rect().size
+		var pv: Vector2 = MapPainter.pos_of(rooms[cur])
+		var r := Rect2(origin + (pv - base) * Vector2(cw, ch), Vector2(cw, ch))
+		var blink := 0.6 + 0.4 * sin(float(Time.get_ticks_msec()) * 0.01)
+		draw_rect(r.grow(1.0), Color(1.0, 0.85, 0.35, blink), false, 3.0)
+		var pins: Dictionary = st.get("pins", {})
+		var pin: Dictionary = pins.get(cur, {})
+		var visited: Dictionary = st["visited"]
+		var title: String = String(rooms[cur].get("name", cur)) if visited.has(cur) else "가 보지 않은 방"
+		draw_string(font, Vector2(40, 40), title, HORIZONTAL_ALIGNMENT_LEFT, 360, 18, Color(1.0, 0.9, 0.6))
+		if not pin.is_empty():
+			var ic: int = int(pin.get("icon", 0))
+			var nx := 40.0
+			if ic > 0:
+				MapPainter.pin_icon(self, font, Vector2(48, 58), ic, false)
+				nx = 62.0
+			draw_string(font, Vector2(nx, 64), String(pin.get("note", "")), HORIZONTAL_ALIGNMENT_LEFT, 380, 15, Color(1, 1, 1, 0.9))
+		var mode: String = String(st.get("pin_mode", ""))
+		if mode == "":
+			return
+		# 핀 고치는 창
+		var box := Rect2(vs.x * 0.5 - 240.0, vs.y * 0.5 - 70.0, 480.0, 160.0)
+		draw_rect(box.grow(3.0), Color(0, 0, 0, 0.7))
+		draw_rect(box, Color(0.07, 0.06, 0.12, 0.97))
+		draw_rect(box, Color(0.8, 0.65, 0.35), false, 2.0)
+		draw_string(font, Vector2(box.position.x, box.position.y + 26.0), "핀 달기 : " + title, HORIZONTAL_ALIGNMENT_CENTER, box.size.x, 17, Color(1.0, 0.9, 0.6))
+		var pick: int = int(st.get("pin_pick", 0))
+		var n: int = MapPainter.PIN_KINDS.size() + 1
+		var step := 56.0
+		var x0: float = box.position.x + box.size.x * 0.5 - step * float(n - 1) * 0.5
+		var iy: float = box.position.y + 62.0
+		for i in range(n):
+			var c := Vector2(x0 + step * float(i), iy)
+			if i == pick:
+				draw_rect(Rect2(c - Vector2(22, 22), Vector2(44, 44)), Color(1.0, 0.85, 0.35, 0.25 if mode == "note" else 0.45))
+				draw_rect(Rect2(c - Vector2(22, 22), Vector2(44, 44)), Color(1.0, 0.85, 0.35), false, 2.0)
+			if i == 0:
+				draw_string(font, c + Vector2(-20, 6), "없음", HORIZONTAL_ALIGNMENT_CENTER, 40, 14, Color(1, 1, 1, 0.7))
+			else:
+				MapPainter.pin_icon(self, font, c, i, false, 1.6)
+		var label: String = "없음 (메모만)" if pick == 0 else String(MapPainter.PIN_KINDS[pick - 1]["name"])
+		draw_string(font, Vector2(box.position.x, iy + 38.0), label, HORIZONTAL_ALIGNMENT_CENTER, box.size.x, 15, Color(1, 1, 1, 0.85))
+		if mode == "icon":
+			draw_string(font, Vector2(box.position.x, box.end.y - 12.0), "←→ 아이콘   Enter 메모 쓰기   패드 A 저장   Esc 취소", HORIZONTAL_ALIGNMENT_CENTER, box.size.x, 13, Color(1, 1, 1, 0.55))
+
+
 # 큰 지도(M)와 미니맵이 같이 쓰는 그리기 함수들
 class MapPainter:
+	# 지도 핀 종류 (번호 = 1부터, 0 은 아이콘 없음). 세이브에는 번호만 남는다: 순서를 바꾸지 말고 뒤에 더할 것
+	const PIN_KINDS := [
+		{"name": "중요", "color": Color(0.95, 0.3, 0.25)},
+		{"name": "수상한 곳", "color": Color(0.35, 0.65, 1.0)},
+		{"name": "보물", "color": Color(1.0, 0.8, 0.25)},
+		{"name": "위험", "color": Color(0.85, 0.85, 0.85)},
+		{"name": "즐겨찾기", "color": Color(1.0, 0.95, 0.4)},
+		{"name": "나중에 다시", "color": Color(0.45, 0.9, 0.45)},
+	]
+	const PIN_NOTE_MAX := 24
 	const ITEM_COLOR := Color(1.0, 0.82, 0.3)
 	const SECRET_COLOR := Color(0.85, 0.45, 1.0)
 	const GATE_COLORS := {
@@ -4733,6 +4974,23 @@ class MapPainter:
 		out["percent"] = int(floor(100.0 * float(got) / float(maxi(total_n, 1))))
 		return out
 
+	# 방 칸 왼쪽 위에 핀 (메모만 있으면 작은 글 표시)
+	static func _paint_pin(ci: CanvasItem, font: Font, st: Dictionary, id: String, r: Rect2, small: bool) -> void:
+		var pins: Dictionary = st.get("pins", {})
+		if not pins.has(id):
+			return
+		var pin: Dictionary = pins[id]
+		var icon: int = int(pin.get("icon", 0))
+		var c: Vector2 = r.position + (Vector2(4.0, 4.0) if small else Vector2(10.0, 10.0))
+		if icon > 0:
+			pin_icon(ci, font, c, icon, small)
+		elif small:
+			ci.draw_circle(c, 2.0, Color(1, 1, 1, 0.9))
+		else:
+			ci.draw_rect(Rect2(c - Vector2(6, 5), Vector2(12, 10)), Color(0.95, 0.92, 0.8))
+			for ln in range(3):
+				ci.draw_line(c + Vector2(-4, -3 + ln * 3), c + Vector2(4, -3 + ln * 3), Color(0.3, 0.25, 0.2), 1.0)
+
 	static func diamond(ci: CanvasItem, c: Vector2, r: float, col: Color) -> void:
 		ci.draw_colored_polygon(PackedVector2Array([c + Vector2(0, -r), c + Vector2(r, 0), c + Vector2(0, r), c + Vector2(-r, 0)]), col)
 
@@ -4743,6 +5001,49 @@ class MapPainter:
 		if not small:
 			ci.draw_string(font, Vector2(r.position.x, r.position.y + r.size.y - 3.0), String(GATE_LETTERS.get(ab, "?")),
 				HORIZONTAL_ALIGNMENT_CENTER, r.size.x, int(r.size.y) - 3, Color(0.02, 0.02, 0.06))
+
+	# 지도 핀 아이콘 (c = 가운데). small 이면 색 점만
+	static func pin_icon(ci: CanvasItem, font: Font, c: Vector2, icon: int, small: bool, k: float = 1.0) -> void:
+		if icon < 1 or icon > PIN_KINDS.size():
+			return
+		var col: Color = PIN_KINDS[icon - 1]["color"]
+		var dark := Color(0.04, 0.03, 0.08)
+		if small:
+			ci.draw_circle(c, 3.0, dark)
+			ci.draw_circle(c, 2.2, col)
+			return
+		var r: float = 7.0 * k
+		match icon:
+			1, 2:   # ! / ? 둥근 배지
+				ci.draw_circle(c, r + 1.0, dark)
+				ci.draw_circle(c, r, col)
+				var fs: int = int(12.0 * k)
+				ci.draw_string(font, c + Vector2(-r, fs * 0.38), "!" if icon == 1 else "?", HORIZONTAL_ALIGNMENT_CENTER, r * 2.0, fs, dark)
+			3:   # 보물 상자
+				var b := Rect2(c - Vector2(r, r * 0.7), Vector2(r * 2.0, r * 1.4))
+				ci.draw_rect(b.grow(1.0), dark)
+				ci.draw_rect(b, Color(0.6, 0.35, 0.15))
+				ci.draw_rect(Rect2(b.position, Vector2(b.size.x, b.size.y * 0.4)), col)
+				ci.draw_rect(Rect2(c - Vector2(1.5, 0.5) * k, Vector2(3.0, 3.0) * k), dark)
+			4:   # 해골
+				ci.draw_circle(c - Vector2(0, r * 0.15), r + 1.0, dark)
+				ci.draw_circle(c - Vector2(0, r * 0.15), r, col)
+				ci.draw_rect(Rect2(c + Vector2(-r * 0.55, r * 0.45), Vector2(r * 1.1, r * 0.6)), col)
+				ci.draw_circle(c + Vector2(-r * 0.38, -r * 0.15), r * 0.28, dark)
+				ci.draw_circle(c + Vector2(r * 0.38, -r * 0.15), r * 0.28, dark)
+			5:   # 별
+				var pts := PackedVector2Array()
+				for i in range(10):
+					var rr: float = (r + 1.5) if i % 2 == 0 else (r + 1.5) * 0.45
+					var a: float = -PI * 0.5 + PI * 0.2 * float(i)
+					pts.append(c + Vector2(cos(a), sin(a)) * rr)
+				ci.draw_colored_polygon(pts, col)
+				pts.append(pts[0])
+				ci.draw_polyline(pts, dark, 1.0)
+			_:   # 나중에 다시: 원 안 화살표
+				ci.draw_circle(c, r + 1.0, dark)
+				ci.draw_circle(c, r, col)
+				ci.draw_colored_polygon(PackedVector2Array([c + Vector2(-r * 0.35, -r * 0.55), c + Vector2(r * 0.55, 0), c + Vector2(-r * 0.35, r * 0.55)]), dark)
 
 	# 방 칸과 연결선, 아이콘을 그린다. view(방 좌표) 안의 방만 그린다
 	static func paint(ci: CanvasItem, st: Dictionary, origin: Vector2, base: Vector2, cw: float, ch: float, view: Rect2, small: bool) -> void:
@@ -4793,6 +5094,7 @@ class MapPainter:
 			if not visited.has(id):
 				ci.draw_rect(r, Color(0.12, 0.12, 0.2))
 				ci.draw_rect(r, Color(0.3, 0.3, 0.5), false, 1.0)
+				_paint_pin(ci, font, st, id, r, small)
 				continue
 			if String(d2.get("kind", "")) == "hub":
 				ci.draw_rect(Rect2(r.position, Vector2(r.size.x, r.size.y * 0.5)), Color(0.9, 0.15, 0.15))
@@ -4829,6 +5131,7 @@ class MapPainter:
 			if found_secret(st, id):
 				diamond(ci, Vector2(r.position.x + (4.0 if small else 9.0), r.end.y - (4.0 if small else 9.0)), 2.5 if small else 5.5, SECRET_COLOR)
 
+			_paint_pin(ci, font, st, id, r, small)
 			if id == current:
 				var blink := 0.55 + 0.45 * sin(float(Time.get_ticks_msec()) * 0.008)
 				ci.draw_rect(r.grow(2.0), Color(1, 1, 1, blink), false, 2.0 if small else 3.0)
