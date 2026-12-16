@@ -3,7 +3,7 @@
 # 아이콘 20x20, 아이템 하나에 PNG 하나:
 #   <ITEMS 번호>.png        장비 (무기·방패·방어구·반지·귀걸이)
 #   use_<소모품>.png        물약 등 (player.gd CONSUMABLES)
-#   sub_<서브웨폰>.png      단검·도끼·성수·십자가 (player.gd SUBWEAPONS)
+#   sub_<서브웨폰>.png      단검·도끼·성수·십자가·방패·번개 책·시계 (player.gd SUBWEAPONS)
 #   heart.png               HUD 하트 (크리스탈)
 #   mat_<재료>.png          대장간 재료 (player.gd MATERIALS)
 # 게임에서는 정수 배(인벤토리 2~3배, 상점 1배, 바닥 2배)로 키워 그린다 (room.gd item_icon / draw_item_icon)
@@ -729,7 +729,56 @@ def sub_cross():
     return pen.done()
 
 
-SUBS = {'dagger': sub_dagger, 'axe': sub_axe, 'holy_water': sub_holy_water, 'cross': sub_cross}
+def sub_shield():
+    # 날아가는 방패: 둥근 강철 방패, 금 테두리와 가운데 돌기
+    pen = Pen()
+    pen.ell(1, 1, 18, 18, GOLD_D)
+    pen.ell(2, 2, 17, 17, GOLD)
+    pen.ell(3, 3, 16, 16, C('6c7488'))
+    pen.ell(3, 3, 15, 15, STEEL)
+    pen.ell(5, 5, 10, 10, SILVER)
+    pen.poly([(9, 4), (14, 9), (9, 14), (4, 9)], C('9aa3b6'))
+    pen.ell(7, 7, 12, 12, GOLD_D)
+    pen.ell(7, 7, 11, 11, GOLD)
+    pen.p(8, 8, C('fff0a0'))
+    return pen.done()
+
+
+def sub_tome():
+    # 번개 책: 보랏빛 가죽 표지, 금 책등, 노란 번개 무늬
+    pen = Pen()
+    pen.r(4, 1, 13, 18, C('2a1640'))
+    pen.r(5, 1, 12, 17, C('54307a'))
+    pen.r(6, 2, 10, 15, C('6e44a0'))
+    pen.r(3, 1, 3, 18, GOLD_D)
+    pen.r(3, 1, 1, 18, GOLD)
+    pen.r(6, 17, 11, 2, C('f0e8d0'))
+    pen.poly([(12, 3), (8, 10), (11, 10), (9, 16), (14, 8), (11, 8)], C('ffe060'))
+    pen.p(12, 4, C('ffffff'))
+    return pen.done()
+
+
+def sub_stopwatch():
+    # 시간 멈추는 시계: 금빛 회중시계, 흰 문자판과 바늘
+    pen = Pen()
+    pen.r(8, 0, 4, 3, GOLD)
+    pen.r(9, 0, 2, 1, C('fff0a0'))
+    pen.ell(1, 2, 18, 19, GOLD_D)
+    pen.ell(2, 3, 17, 18, GOLD)
+    pen.ell(4, 5, 15, 16, C('f4efe0'))
+    pen.p(9, 6, C('403020'))
+    pen.p(14, 10, C('403020'))
+    pen.p(9, 15, C('403020'))
+    pen.p(5, 10, C('403020'))
+    pen.line((9, 10), (9, 7), C('2a2018'))
+    pen.line((9, 10), (12, 10), C('2a2018'))
+    pen.p(9, 10, C('c03030'))
+    pen.p(4, 6, C('ffffff'))
+    return pen.done()
+
+
+SUBS = {'dagger': sub_dagger, 'axe': sub_axe, 'holy_water': sub_holy_water, 'cross': sub_cross,
+        'shield': sub_shield, 'tome': sub_tome, 'stopwatch': sub_stopwatch}
 
 
 # ------------------------------------------------------------------ 하트 (HUD용, 크리스탈)
