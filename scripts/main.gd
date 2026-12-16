@@ -559,6 +559,7 @@ func _physics_process(_delta: float) -> void:
 			if _rush_label.visible:
 				_rush_label.text = _rush_clock_text()
 		_curse_tick(_delta)   # 저주 구역 타이머
+		_trial_tick(_delta)   # 시련의 방
 	if _transitioning or room == null:
 		return
 	var alive: Array = _alive()
@@ -634,6 +635,12 @@ func _physics_process(_delta: float) -> void:
 			_prompt_label.text = "Press E (Enter / RB) to talk" if not npc.cower else "Press E (Enter / RB) to help"
 			if p.wants_interact() and Time.get_ticks_msec() >= _warp_block_until:
 				_talk_npc(p, npc)
+				break
+		elif _trial_altar_near(p):
+			near_any = true
+			_prompt_label.text = _trial_prompt()
+			if p.wants_interact() and Time.get_ticks_msec() >= _warp_block_until:
+				_trial_start()
 				break
 		else:
 			var dg := _door_near(p)
@@ -741,6 +748,7 @@ func _load_room(id: String, entry: String) -> void:
 	_place_merchant()
 	_place_npcs()   # 생존자 (처음 만나는 곳 / 은신처)
 	_curse_on_enter()
+	_trial_on_enter(id)   # 시련의 방 제단
 
 
 # 살아 있는 플레이어들을 입구 근처에 나란히 세운다
@@ -2178,6 +2186,7 @@ func _write_save_file() -> bool:
 		"abilities": _party_abilities.duplicate(),
 		"shards": _shards,
 		"diary": _diary.duplicate(),   # 왕의 일기장
+		"trials": _trials.duplicate(true),   # 시련의 방 기록
 		"visited": _visited.duplicate(),
 		"warps": _warps.duplicate(),
 		"collected": _collected.duplicate(),
@@ -2269,6 +2278,8 @@ func _read_save_file() -> bool:
 
 	_shards = clampi(int(d.get("shards", 0)), 0, SHARD_TOTAL)
 	_diary = _true_set(d.get("diary", {}))   # 왕의 일기장 (옛 세이브에는 없다)
+	var td = d.get("trials", {})
+	_trials = td if td is Dictionary else {}   # 시련의 방 기록
 	gold = maxi(int(d.get("gold", 0)), 0)
 	_visited = _true_set(d.get("visited", {}))
 	_collected = _true_set(d.get("collected", {}))
@@ -2503,6 +2514,274 @@ func _open_diary(page: int = -1) -> void:
 		return
 	RoomScript.sfx("ui_ok")
 	_diary_view.open(DIARY_PAGES, _diary, page, ZONE_NAMES, RoomsData.ROOMS)
+
+
+# ---------------------------------------------------------------- 시련의 방 (조건이 붙은 도전과 보상)
+# 성 곳곳의 방 바닥에 붉은 룬 제단이 있다. 제단 앞에서 E 를 누르면 시련이 시작된다.
+#   종류: "slay" 소환되는 적을 모두 쓰러뜨리기(웨이브), "runes" 방 곳곳의 금빛 룬을 모두 밟기
+#   조건: "time" 제한 시간(초, 0 이면 없음), "nohit" 한 대라도 맞으면 실패
+# 시련을 시작하면 그 방의 보통 적은 물러난다(방에 다시 들어오면 돌아온다). 방을 나가거나 전멸하면 실패.
+# 처음 깨면 제단 위에 보상(상자 또는 생명/마나의 결정, 키 "trial:<방>")이 놓이고, 다시 깨면 골드와 하트를 준다.
+# 기록은 세이브 키 "trials" (방 -> {"done": true, "best": 초}). 이펙트는 pixelfx 시트 trial_altar/trial_goal/trial_start/trial_clear/trial_fail.
+# cell 은 [칸x, 칸y] 로 바로 아래가 벽이나 발판인 빈칸. waves 는 웨이브마다 [몬스터 종류...], spawns 는 나올 칸 [칸x, 칸y] (돌아가며 쓴다)
+const TRIALS := {
+	"hall2": {"title": "칼날의 시련", "type": "slay", "time": 45.0, "nohit": false, "altar": [22, 18],
+		"waves": [["soldier", "soldier", "grunt"], ["soldier", "archer", "soldier", "thief"]],
+		"spawns": [[15, 18], [30, 18], [36, 18], [44, 18]], "reward": "mana_ring"},
+	"cata2": {"title": "무결의 시련", "type": "slay", "time": 0.0, "nohit": true, "altar": [30, 18],
+		"waves": [["skeleton", "skeleton"], ["ghoul", "bonethrower", "skeleton"]],
+		"spawns": [[12, 18], [42, 18], [26, 18], [36, 18]], "reward": "hp_up"},
+	"clock2": {"title": "질주의 시련", "type": "runes", "time": 40.0, "nohit": false, "altar": [32, 18],
+		"runes": [[40, 11], [18, 11], [6, 15], [11, 8], [16, 5]], "reward": "clock_gear"},
+	"lib2": {"title": "마도의 시련", "type": "slay", "time": 60.0, "nohit": false, "altar": [24, 18],
+		"waves": [["acolyte", "mage", "acolyte"], ["spellblade", "mage", "specter"], ["spellblade", "acolyte", "mage", "specter"]],
+		"spawns": [[10, 18], [42, 18], [22, 18], [32, 18]], "reward": "scholar_ring"},
+	"pris2": {"title": "철창의 시련", "type": "slay", "time": 75.0, "nohit": true, "altar": [34, 18],
+		"waves": [["guard", "prisoner"], ["crossbow", "guard", "shieldbearer"]],
+		"spawns": [[8, 18], [42, 18], [24, 18], [38, 18]], "reward": "phoenix_charm"},
+	"wall1": {"title": "폭풍의 시련", "type": "runes", "time": 50.0, "nohit": true, "altar": [11, 18],
+		"runes": [[9, 13], [22, 13], [44, 10], [33, 7], [3, 4]], "reward": "dragon_fang"},
+}
+const TRIAL_REPEAT_GOLD := 40   # 다시 깼을 때 골드 = 이것 x 구역
+const TRIAL_REPEAT_HEARTS := 3
+var _trials: Dictionary = {}       # 방 -> {"done": true, "best": 초}
+var _trial_id: String = ""         # 지금 이 방의 시련 ("" 이면 없음)
+var _trial_on: bool = false        # 진행 중
+var _trial_t: float = 0.0          # 흐른 시간
+var _trial_wave: int = 0
+var _trial_foes: int = 0           # 이번 웨이브에서 남은 적
+var _trial_marks: Array = []       # 남은 룬 [{"pos": 발밑, "spr": 스프라이트}]
+var _trial_hp: Dictionary = {}     # 플레이어 번호 -> 지난 체력 (맞았는지 보려고)
+var _trial_altar_spr = null
+var _trial_label: Label = null
+
+
+func _trial_cell_foot(cell: Array) -> Vector2:
+	# 칸 바닥 가운데 (그 칸 아래 줄이 바닥)
+	return Vector2(float(cell[0]) * RoomScript.TILE + RoomScript.TILE / 2.0, float(int(cell[1]) + 1) * RoomScript.TILE)
+
+
+func _trial_altar_pos() -> Vector2:
+	return _trial_cell_foot(TRIALS[_trial_id]["altar"])
+
+
+# 방에 들어올 때 (_load_room 끝). 이 방에 시련이 있으면 제단을 놓고, 진행 중이던 시련은 실패로 끝난다
+func _trial_on_enter(id: String) -> void:
+	if _trial_on:
+		_trial_on = false
+		_show_message("시련 실패...  (방을 떠났다)")
+	_trial_marks.clear()
+	_trial_altar_spr = null
+	_trial_id = id if TRIALS.has(id) else ""
+	if _trial_label == null and _hud_layer != null:
+		_trial_label = Label.new()
+		_trial_label.position = Vector2(336, 66)   # 저주 띠(40) 바로 아래
+		_trial_label.size = Vector2(480, 24)
+		_trial_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		_trial_label.add_theme_font_size_override("font_size", 16)
+		_trial_label.add_theme_color_override("font_color", Color(1.0, 0.82, 0.55))
+		_trial_label.add_theme_color_override("font_outline_color", Color(0.12, 0.0, 0.02))
+		_trial_label.add_theme_constant_override("outline_size", 4)
+		_hud_layer.add_child(_trial_label)
+	if _trial_label != null:
+		_trial_label.visible = false
+	if _trial_id == "":
+		return
+	_trial_altar_spr = RoomScript.fx_spawn_at(room, "trial_altar", _trial_altar_pos(), false, 0.6)   # 붉은 룬 제단 (pixelfx 고리)
+	if _trial_altar_spr != null:
+		_trial_altar_spr.z_index = 0   # 플레이어 뒤, 방 그림 위
+	# 처음 깼는데 보상을 아직 안 주웠으면 다시 놓아 둔다
+	var key: String = "trial:" + _trial_id
+	if bool(_trials.get(_trial_id, {}).get("done", false)) and not _collected.has(key):
+		_trial_place_reward()
+
+
+# 제단 앞에 서 있나
+func _trial_altar_near(p) -> bool:
+	if _trial_id == "" or _trial_on or room == null:
+		return false
+	var d: Vector2 = p.global_position - _trial_altar_pos()
+	return absf(d.x) < 44.0 and d.y > -72.0 and d.y < 8.0
+
+
+func _trial_prompt() -> String:
+	var t: Dictionary = TRIALS[_trial_id]
+	var goal: String = "적을 모두 쓰러뜨려라" if String(t["type"]) == "slay" else "룬 %d개를 모두 밟아라" % (t["runes"] as Array).size()
+	var cond := PackedStringArray()
+	if float(t["time"]) > 0.0:
+		cond.append("%d초 안에" % int(t["time"]))
+	if bool(t["nohit"]):
+		cond.append("한 대도 맞지 말고")
+	var best: String = ""
+	if _trials.has(_trial_id):
+		best = "   (최고 %s)" % _fmt_clock(float(_trials[_trial_id].get("best", 0.0)))
+	return "E: %s  -  %s%s%s" % [String(t["title"]), " ".join(cond) + " " if cond.size() > 0 else "", goal, best]
+
+
+func _trial_start() -> void:
+	var t: Dictionary = TRIALS[_trial_id]
+	_trial_on = true
+	_trial_t = 0.0
+	_trial_wave = 0
+	_trial_foes = 0
+	_trial_hp.clear()
+	for p in _actives():
+		_trial_hp[p.player_id] = p.hp
+	# 방의 보통 적은 물러난다 (방에 다시 들어오면 돌아온다)
+	for e in get_tree().get_nodes_in_group("enemies"):
+		if e.has_method("set_taunt") and not e.has_method("apply_stun"):
+			continue   # 보스는 건드리지 않는다
+		RoomScript.fx_spawn_centered(room, "enemy_death", e.global_position)
+		e.remove_from_group("enemies")
+		e.queue_free()
+	RoomScript.fx_spawn_at(room, "trial_start", _trial_altar_pos(), false, 0.7)   # 핏빛 마력 폭발 (pixelfx)
+	RoomScript.sfx("level_up", 0.6, -2.0)
+	_shake_camera(4.0, 0.25)
+	if String(t["type"]) == "slay":
+		_trial_spawn_wave()
+	else:
+		for c in t["runes"]:
+			var pos: Vector2 = _trial_cell_foot(c)
+			var spr = RoomScript.fx_spawn_at(room, "trial_goal", pos, false, 0.35)   # 금빛 룬 고리 (pixelfx)
+			if spr != null:
+				spr.z_index = 0
+			_trial_marks.append({"pos": pos, "spr": spr})
+	_show_message("%s 시작!" % String(t["title"]))
+
+
+func _trial_spawn_wave() -> void:
+	var t: Dictionary = TRIALS[_trial_id]
+	var wave: Array = t["waves"][_trial_wave]
+	var spawns: Array = t["spawns"]
+	for i in range(wave.size()):
+		var c: Array = spawns[i % spawns.size()]
+		var foot: Vector2 = _trial_cell_foot(c) + Vector2(floorf(float(i) / float(spawns.size())) * 24.0, -20.0)   # room.gd 적 자리와 같은 높이
+		_spawn_enemy({"pos": foot, "variant": String(wave[i]), "elite": false})
+		var e = room.get_child(room.get_child_count() - 1)   # 방금 _spawn_enemy 가 붙인 적
+		if e != null and e.has_signal("killed"):
+			e.killed.connect(_trial_on_foe_killed)
+			_trial_foes += 1
+		RoomScript.fx_spawn_centered(room, "blink", foot + Vector2(0, -16))
+	if _trial_wave > 0:
+		_show_message("웨이브 %d / %d" % [_trial_wave + 1, (t["waves"] as Array).size()])
+
+
+func _trial_on_foe_killed(_pos: Vector2, _xp: int) -> void:
+	if not _trial_on:
+		return
+	_trial_foes -= 1
+	if _trial_foes > 0:
+		return
+	_trial_wave += 1
+	if _trial_wave >= (TRIALS[_trial_id]["waves"] as Array).size():
+		_trial_end(true)
+	else:
+		_trial_spawn_wave.call_deferred()
+
+
+# 매 물리 프레임 (_physics_process). 시간, 맞았는지, 룬을 밟았는지 본다
+func _trial_tick(delta: float) -> void:
+	if not _trial_on or room == null or _transitioning:
+		return
+	var t: Dictionary = TRIALS[_trial_id]
+	_trial_t += delta
+	var limit: float = float(t["time"])
+	if limit > 0.0 and _trial_t >= limit:
+		_trial_end(false, "시간 초과")
+		return
+	for p in _actives():
+		var last: int = int(_trial_hp.get(p.player_id, p.hp))
+		if bool(t["nohit"]) and p.hp < last:
+			_trial_end(false, "맞고 말았다")
+			return
+		_trial_hp[p.player_id] = p.hp
+	if String(t["type"]) == "runes":
+		for i in range(_trial_marks.size() - 1, -1, -1):
+			var m: Dictionary = _trial_marks[i]
+			for p in _alive():
+				var d: Vector2 = p.global_position - (m["pos"] as Vector2)
+				if absf(d.x) < 30.0 and d.y > -64.0 and d.y < 12.0:
+					if m["spr"] != null and is_instance_valid(m["spr"]):
+						m["spr"].queue_free()
+					RoomScript.fx_spawn_centered(room, "pickup", (m["pos"] as Vector2) + Vector2(0, -14))
+					RoomScript.sfx("pickup", 1.3)
+					_trial_marks.remove_at(i)
+					break
+		if _trial_marks.is_empty():
+			_trial_end(true)
+			return
+	if _trial_label != null:
+		var left: String = ""
+		if limit > 0.0:
+			left = "남은 시간 %s" % _fmt_clock(maxf(limit - _trial_t, 0.0))
+		else:
+			left = "시간 %s" % _fmt_clock(_trial_t)
+		var goal: String = ""
+		if String(t["type"]) == "slay":
+			goal = "웨이브 %d / %d   남은 적 %d" % [_trial_wave + 1, (t["waves"] as Array).size(), _trial_foes]
+		else:
+			goal = "룬 %d / %d" % [(t["runes"] as Array).size() - _trial_marks.size(), (t["runes"] as Array).size()]
+		_trial_label.text = "%s   %s   %s%s" % [String(t["title"]), left, goal, "   무피격" if bool(t["nohit"]) else ""]
+		_trial_label.visible = true
+
+
+func _trial_end(won: bool, why: String = "") -> void:
+	_trial_on = false
+	if _trial_label != null:
+		_trial_label.visible = false
+	for m in _trial_marks:
+		if m["spr"] != null and is_instance_valid(m["spr"]):
+			m["spr"].queue_free()
+	_trial_marks.clear()
+	var t: Dictionary = TRIALS[_trial_id]
+	if not won:
+		# 남은 시련의 적은 물러난다
+		for e in get_tree().get_nodes_in_group("enemies"):
+			if e.has_signal("killed") and e.killed.is_connected(_trial_on_foe_killed):
+				RoomScript.fx_spawn_centered(room, "enemy_death", e.global_position)
+				e.remove_from_group("enemies")
+				e.queue_free()
+		_screen_fx("trial_fail", Vector2(576, 230))   # 보랏빛 "TRIAL FAILED" (pixelfx)
+		RoomScript.sfx("hurt", 0.6)
+		_show_message("%s 실패 - %s.  제단에서 다시 도전할 수 있다" % [String(t["title"]), why])
+		return
+	_screen_fx("trial_clear", Vector2(576, 200))   # 리본 "TRIAL CLEAR" (pixelfx)
+	RoomScript.sfx("level_up", 1.0, -2.0)
+	var rec: Dictionary = _trials.get(_trial_id, {})
+	var first: bool = not bool(rec.get("done", false))
+	var best: float = float(rec.get("best", 0.0))
+	var new_best: bool = first or _trial_t < best
+	rec["done"] = true
+	rec["best"] = _trial_t if new_best else best
+	_trials[_trial_id] = rec
+	var msg: String = "%s 달성!  %s" % [String(t["title"]), _fmt_clock(_trial_t)]
+	if first:
+		_trial_place_reward()
+		msg += "   제단에 보상이 나타났다"
+	else:
+		var z: int = maxi(int(room.zone), 1)
+		add_gold(TRIAL_REPEAT_GOLD * z)
+		PlayerScript.add_hearts(TRIAL_REPEAT_HEARTS)
+		_update_res_hud()
+		msg += "   골드 +%d, 하트 +%d" % [TRIAL_REPEAT_GOLD * z, TRIAL_REPEAT_HEARTS]
+		if new_best:
+			msg += "   최고 기록!"
+	_show_message(msg)
+
+
+func _trial_place_reward() -> void:
+	var rw: String = String(TRIALS[_trial_id]["reward"])
+	var kind: String = "maxup" if rw == "hp_up" or rw == "mp_up" else "chest"
+	_spawn_pickup(kind, rw, _trial_altar_pos() + Vector2(0, -RoomScript.TILE / 2.0), "trial:" + _trial_id)
+
+
+# 상태창(Tab)용 한 줄
+func _trial_summary() -> String:
+	var done: int = 0
+	for k in _trials:
+		if bool(_trials[k].get("done", false)):
+			done += 1
+	return "시련  %d / %d" % [done, TRIALS.size()]
 
 
 # ---------------------------------------------------------------- 엔딩
@@ -2980,7 +3259,7 @@ func _refresh_status() -> void:
 	if _status_label == null:
 		return
 	var lines := PackedStringArray()
-	lines.append("STATUS   (Tab to close)     I : Inventory / Equipment     B : King's Diary  %d / %d" % [_diary_count(), DIARY_PAGES.size()])
+	lines.append("STATUS   (Tab to close)     I : Inventory / Equipment     B : King's Diary  %d / %d     %s" % [_diary_count(), DIARY_PAGES.size(), _trial_summary()])
 	var count := 0
 	for p in _actives():
 		count += 1

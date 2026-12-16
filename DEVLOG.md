@@ -368,3 +368,16 @@ AI(Claude)와 대화하며 만든 과정을 단계별로 정리했습니다. 각
   - 마법 봉인 M: 구역 돌기둥 사이 보랏빛 막과 봉인 문양(숨 쉬듯 밝기), 잠긴 문 L: 널빤지 + 금 띠 + 자물쇠, 열리면 틀만
 - room.gd: `DOOR_ART`, `_door_tex`, `_draw_gate_doors`/`_gate_columns`/`_draw_gate_art`(4칸이 아니면 위·가운데·아래로 잘라 붙임), 문 위에 떠 있는 화살표. 그림이 없으면 옛 도형
 - 이펙트(pixelfx 새 효과 impacts/gate-slam, 원본 `tools/pixelfx/impacts/gate-slam.js`): 문이 닫히면 `gate_slam`(불똥·먼지·돌가루), 열리면 `gate_rise`(위에서 돌가루). `set_gate`가 상태가 바뀔 때 띄움(방을 처음 만들 때는 없음). 결투장이 열릴 때 쓰던 wall_crumble은 이것으로 바뀜
+
+## 시련의 방 (2026-12-16)
+- 요청: 조건이 붙은 도전 방(제한 시간, 안 맞기 등)과 보상을 맵 곳곳에
+- 방 6곳 바닥에 붉은 룬 제단. 앞에서 E를 누르면 시작, 방의 보통 적은 물러남(다시 들어오면 돌아옴). 방을 나가거나 전멸하면 실패, 제단에서 몇 번이든 다시 도전
+  - hall2 칼날의 시련: 45초 안에 병사 웨이브 2개 처치 → 마나의 반지
+  - cata2 무결의 시련: 한 대도 안 맞고 웨이브 2개 처치 → 생명의 결정
+  - clock2 질주의 시련: 40초 안에 금빛 룬 5개 밟기(가시 구덩이 위 발판) → 시계 톱니
+  - lib2 마도의 시련: 60초 안에 마법사 웨이브 3개 → 학자의 반지
+  - pris2 철창의 시련: 75초 안에, 안 맞고 웨이브 2개 → 불사조 부적
+  - wall1 폭풍의 시련: 50초 안에, 안 맞고 룬 5개(떨어지는 천장·가시) → 드래곤 팡
+- 처음 깨면 제단 위에 보상 상자(또는 결정), 다시 깨면 골드 40x구역 + 하트 3, 최고 기록. 화면 위 가운데에 남은 시간·웨이브·룬 수
+- main.gd "시련의 방" 구역(`TRIALS`, `_trial_*`), 세이브 키 "trials", 상태창(Tab) 첫 줄에 "시련 n / 6". 지도 문자는 쓰지 않음(방+칸으로 배치)
+- 이펙트(pixelfx): `trial_altar`(arcane/rune-circle 핏빛), `trial_goal`(같은 것 금빛, 룬), `trial_start`(arcane/mana-burst 핏빛), `trial_clear`(ui/quest-complete "TRIAL CLEAR"), `trial_fail`(ui/crit-number 보랏빛 "TRIAL FAILED")
