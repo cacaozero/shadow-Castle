@@ -2589,7 +2589,7 @@ func _load_settings() -> void:
 					var code: int = int(cf.get_value("keys", k, 0))
 					if code > 0:
 						PlayerScript.set_key(pid, String(act), code)
-		# 캐릭터 색 (인벤토리 C 로 고른 팔레트 번호, 세이브와 상관없이 남는다)
+		# 캐릭터 색 (인벤토리 C / 패드 Back 으로 고른 팔레트 번호, 세이브와 상관없이 남는다)
 		if cf.has_section("colors"):
 			for cid in cf.get_section_keys("colors"):
 				if PlayerScript.CHARS.has(String(cid)):
@@ -4047,14 +4047,14 @@ class InvMenu extends CanvasLayer:
 					dir = Vector2i(1, 0)
 				JOY_BUTTON_A:
 					ok = true
-				JOY_BUTTON_B, JOY_BUTTON_BACK, JOY_BUTTON_START, JOY_BUTTON_RIGHT_STICK:
+				JOY_BUTTON_B, JOY_BUTTON_START, JOY_BUTTON_RIGHT_STICK:
 					cancel = true
 				JOY_BUTTON_X:
 					discard = true
 				JOY_BUTTON_Y:
 					sort_it = true
-				JOY_BUTTON_LEFT_STICK:
-					recolor = true
+				JOY_BUTTON_BACK:
+					recolor = true   # 캐릭터 색 바꾸기 (Back/View 버튼)
 				JOY_BUTTON_LEFT_SHOULDER:
 					step = -1
 				JOY_BUTTON_RIGHT_SHOULDER:
@@ -4264,7 +4264,7 @@ class InvMenu extends CanvasLayer:
 		c.draw_circle(Vector2(cx, top + 190.0), 150.0, Color(body.r, body.g, body.b, 0.06))
 		var has_art: bool = _preview != null and _preview.visible   # 도트 그림이 있으면 _preview 가 고른 색으로 그린다
 		if has_art:
-			c.draw_string(font, Vector2(cx - 130.0, top + 360.0), "색: %s   (C / L3 바꾸기)" % PS.palette_name(PS.color_of(ch)),
+			c.draw_string(font, Vector2(cx - 130.0, top + 360.0), "색: %s   (C / Back 바꾸기)" % PS.palette_name(PS.color_of(ch)),
 				HORIZONTAL_ALIGNMENT_CENTER, 260.0, 16, Color(0.85, 0.8, 1.0, 0.85))
 		var dark := Color(0.13, 0.11, 0.22)
 		var edge := Color(body.r, body.g, body.b, 0.8)
@@ -4462,7 +4462,7 @@ class InvMenu extends CanvasLayer:
 			c.draw_string(font, dbox.position + Vector2(14, 34), hint, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color(1, 1, 1, 0.45))
 		if Time.get_ticks_msec() < _msg_until:
 			c.draw_string(font, ORIGIN + Vector2(0, 598), _msg, HORIZONTAL_ALIGNMENT_CENTER, PANEL_SIZE.x, 18, Color(1.0, 0.92, 0.55))
-		c.draw_string(font, ORIGIN + Vector2(0, 614), "방향키 이동    Enter / J / A  착용·해제    X / Del  버리기(두 번)    T / Y  정렬    C / L3  색    Q E / LB RB  캐릭터 전환    I / Esc / B  닫기    마우스 클릭도 가능",
+		c.draw_string(font, ORIGIN + Vector2(0, 614), "방향키 이동    Enter / J / A  착용·해제    X / Del  버리기(두 번)    T / Y  정렬    C / Back  색    Q E / LB RB  캐릭터 전환    I / Esc / B  닫기    마우스 클릭도 가능",
 			HORIZONTAL_ALIGNMENT_CENTER, PANEL_SIZE.x, 13, Color(1, 1, 1, 0.5))
 
 	func _slot_box(c: Control, r: Rect2, id: String, slot: String, blocked: bool, selected: bool) -> void:
