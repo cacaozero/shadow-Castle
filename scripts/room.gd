@@ -92,6 +92,7 @@ var save_stands: Array = []
 var warp_stands: Array = []      # 워프 석상 위치
 var door_stands: Dictionary = {} # 문 번호 -> 서는 위치
 var door_dest: Dictionary = {}   # 문 번호 -> {to, at, dir}
+var well_open: bool = false      # 숨겨진 진보스: 옛 우물 봉인이 풀렸는지 (main.gd 가 정한다. 문 정보에 "well": true 인 문을 우물로 그린다)
 var hints: Array = []            # 튜토리얼 안내문 [칸x, 칸y, "글"] 또는 [칸x, 칸y, "능력이 없을 때 글", 능력id, "능력이 있을 때 글"]
 var veil_tiles: Array = []       # 그림자 장막(Z) 칸: 대시(회피 중 대시 능력)로만 지나갈 수 있다
 var kind: String = ""            # "hub" (세이브 석상 + 워프 석상 방) / "" (일반)
@@ -2198,6 +2199,9 @@ func _draw_doors() -> void:
 		var info: Dictionary = door_dest.get(d, {})
 		var up: bool = String(info.get("dir", "down")) == "up"
 		var pulse := 0.5 + 0.5 * sin(_t * 2.5)
+		if bool(info.get("well", false)):
+			_draw_well(s, fy)   # 숨겨진 진보스로 내려가는 옛 우물
+			continue
 		if _door_tex != null:
 			# 구역 문 도트 (아래 가운데가 바닥). 문틈으로 새는 빛과 문 위에 떠 있는 화살표
 			var dr: Rect2 = DOOR_ART["door"]
@@ -2223,6 +2227,41 @@ func _draw_doors() -> void:
 		draw_colored_polygon(PackedVector2Array([
 			Vector2(s.x, cy + sgn * 10.0), Vector2(s.x - 9.0, cy - sgn * 6.0), Vector2(s.x + 9.0, cy - sgn * 6.0)]),
 			Color(0.85, 0.8, 1.0, 0.65 + 0.3 * pulse))
+
+
+# 왕실 묘지의 옛 우물 (숨겨진 진보스 혼돈의 목소리로 내려가는 문). 봉인 중에는 사슬과 자홍 봉인 문양, 풀리면 검붉은 빛이 솟는다
+func _draw_well(s: Vector2, fy: float) -> void:
+	var stone := Color(0.32, 0.29, 0.36)
+	var dark := Color(0.16, 0.14, 0.2)
+	# 우물 지붕 기둥과 도르래 들보
+	draw_rect(Rect2(s.x - 44.0, fy - 96.0, 8.0, 96.0), dark)
+	draw_rect(Rect2(s.x + 36.0, fy - 96.0, 8.0, 96.0), dark)
+	draw_rect(Rect2(s.x - 50.0, fy - 102.0, 100.0, 8.0), stone)
+	draw_line(Vector2(s.x, fy - 94.0), Vector2(s.x, fy - 46.0), Color(0.45, 0.4, 0.35), 2.0)
+	# 돌 테두리
+	draw_rect(Rect2(s.x - 40.0, fy - 34.0, 80.0, 34.0), stone)
+	for i in range(4):
+		draw_line(Vector2(s.x - 40.0 + 20.0 * float(i), fy - 34.0), Vector2(s.x - 40.0 + 20.0 * float(i), fy), dark, 2.0)
+	draw_line(Vector2(s.x - 40.0, fy - 17.0), Vector2(s.x + 40.0, fy - 17.0), dark, 2.0)
+	draw_rect(Rect2(s.x - 44.0, fy - 40.0, 88.0, 8.0), stone.lightened(0.15))
+	draw_rect(Rect2(s.x - 34.0, fy - 46.0, 68.0, 6.0), Color(0.02, 0.0, 0.03))   # 검은 우물 입
+	var pulse := 0.5 + 0.5 * sin(_t * 2.0)
+	if well_open:
+		# 봉인이 풀렸다: 우물에서 검붉은 빛과 알갱이가 솟는다
+		draw_rect(Rect2(s.x - 30.0, fy - 130.0, 60.0, 84.0), Color(1.0, 0.25, 0.6, 0.06 + 0.06 * pulse))
+		for i in range(6):
+			var ph := fposmod(_t * 0.5 + float(i) / 6.0, 1.0)
+			draw_circle(Vector2(s.x - 24.0 + float(i) * 10.0, fy - 46.0 - ph * 90.0), 2.0, Color(1.0, 0.4, 0.75, sin(ph * PI) * 0.8))
+		var ay := fy - 120.0 + sin(_t * 3.0) * 3.0
+		draw_colored_polygon(PackedVector2Array([Vector2(s.x, ay + 6.0), Vector2(s.x - 7.0, ay - 5.0), Vector2(s.x + 7.0, ay - 5.0)]),
+			Color(1.0, 0.6, 0.85, 0.65 + 0.3 * pulse))
+	else:
+		# 봉인: 엇갈린 사슬과 희미하게 숨 쉬는 문양
+		var chain := Color(0.55, 0.52, 0.6)
+		draw_line(Vector2(s.x - 42.0, fy - 40.0), Vector2(s.x + 42.0, fy - 6.0), chain, 3.0)
+		draw_line(Vector2(s.x + 42.0, fy - 40.0), Vector2(s.x - 42.0, fy - 6.0), chain, 3.0)
+		draw_arc(Vector2(s.x, fy - 22.0), 12.0, 0.0, TAU, 20, Color(0.9, 0.2, 0.55, 0.25 + 0.35 * pulse), 2.0)
+		draw_arc(Vector2(s.x, fy - 22.0), 6.0, 0.0, TAU, 12, Color(0.9, 0.2, 0.55, 0.2 + 0.3 * pulse), 2.0)
 
 
 # ---------------------------------------------------------------- 보스방 장식: 보스의 성격에 맞는 배경
@@ -2326,6 +2365,23 @@ func _draw_boss_decor(pal: Dictionary) -> void:
 				var rx := fposmod(float(i) * 61.3 + _t * 260.0, w + 200.0) - 100.0
 				var ry := fposmod(float(i) * 97.1 + _t * 520.0, floor_y)
 				draw_line(Vector2(rx, ry), Vector2(rx - 10.0, ry + 26.0), Color(0.6, 0.75, 1.0, 0.25), 1.5)
+		"chaos":   # 혼돈의 목소리: 우물 밑바닥. 벽에 박힌 눈들, 천천히 도는 검붉은 소용돌이, 떠오르는 알갱이
+			var cx := w * 0.5
+			var cy := floor_y - 300.0
+			for ring in range(5):
+				var rr := 60.0 + float(ring) * 46.0
+				var a0 := _t * (0.25 + 0.08 * float(ring)) * (1.0 if ring % 2 == 0 else -1.0)
+				draw_arc(Vector2(cx, cy), rr, a0, a0 + PI * 1.3, 24, Color(0.55, 0.1, 0.35, 0.22 - 0.03 * float(ring)), 6.0)
+			for i in range(9):
+				var ex := w * (0.08 + 0.105 * float(i))
+				var ey := floor_y - 140.0 - float((i * 53) % 220)
+				var blink := clampf(sin(_t * 0.7 + float(i) * 1.9) * 4.0, 0.0, 1.0)
+				draw_circle(Vector2(ex, ey), 9.0, Color(0.15, 0.02, 0.1, 0.8))
+				draw_rect(Rect2(ex - 8.0, ey - 3.0 * blink, 16.0, 6.0 * blink), Color(1.0, 0.45, 0.7, 0.7))
+				draw_circle(Vector2(ex, ey), 2.5 * blink, Color(0.05, 0.0, 0.02))
+			for i in range(14):
+				var ph3 := fposmod(_t * 0.12 + float(i) * 0.071, 1.0)
+				draw_circle(Vector2(w * (0.04 + 0.068 * float(i)), floor_y - ph3 * 520.0), 2.5, Color(1.0, 0.35, 0.65, sin(ph3 * PI) * 0.6))
 
 
 # 그림자 장막: 검보라색 막 위로 흔들리는 빛줄기와 떠오르는 알갱이
@@ -2444,6 +2500,11 @@ const FX_SHEETS := {
 	"storm_strike": [240, 264, 11, 91, 30, false, 120, 228],  # lightning/lightning-strike (폭풍의 여왕 낙뢰: 바닥 문양이 차오르다 0.76초에 번개가 내리꽂힌다)
 	"storm_cyclone": [196, 168, 8, 60, 30, true, 98, 152],  # nature/tornado height 96 (폭풍의 여왕이 보내는 회오리, 바닥을 따라 간다)
 	"harpy_feathers": [160, 160, 10, 91, 30, false, 80, 60],  # holy/feather-burst 잿빛 푸른 깃털 (하피가 쓰러질 때, 여왕의 날갯짓)
+	# 숨겨진 진보스 혼돈의 목소리 (chaoswell 방). 팔레트는 검붉은 자홍 (#08020a ~ #ffd0e8)
+	"chaos_maw": [208, 130, 8, 97, 30, false, 104, 106],  # shadow/shadow-tendrils (바닥 웅덩이에서 촉수가 솟는다, 0.5초쯤 가장 높다)
+	"chaos_burst": [280, 248, 11, 115, 30, false, 140, 206],  # shadow/dark-explosion (끌어당긴 뒤 터지는 혼돈, 0.77초에 터진다)
+	"chaos_vortex": [168, 160, 10, 96, 30, true, 84, 150],  # shadow/void-orb (끌어당기는 동안 보스 몸에 붙는 소용돌이)
+	"chaos_seal": [168, 128, 10, 127, 30, false, 84, 112],  # shadow/hex-sigil (옛 우물의 봉인 문양: 깨어날 때, 조건이 모자랄 때)
 	# 근접 공격 (melee/*). 기준점은 공격하는 쪽 발밑, 오른쪽을 본다
 	"slash": [136, 104, 8, 24, 40, false, 44, 92],  # melee/sword-slash (기본 베기, 강철 푸른빛)
 	"slash_gold": [136, 104, 8, 24, 40, false, 44, 92],  # melee/sword-slash 금빛 (콤보 마무리)

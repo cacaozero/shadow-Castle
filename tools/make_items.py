@@ -894,6 +894,8 @@ MONSTER_ITEMS = {
     'harpy_talons': lambda: _armor_icon('gloves', 'leather', dict(main=C('5a5c74'), trim=C('c8a040'), gem=C('ffe060'))),
     # 폭풍의 여왕(7구역 곁가지 보스)이 떨어뜨리는 귀걸이
     'tempest_plume': lambda: sparkle(earring(dict(kind='feather', col=C('6a9ae0'), metal=C('f0d060'))), C('c0f4ff'), [(4, 4), (16, 6), (15, 16)]),
+    # 혼돈의 목소리(숨겨진 진보스)가 떨어뜨리는 전설 반지
+    'chaos_heart': lambda: sparkle(ring(dict(band=C('3a0a2e'), orb=C('ff4a9a'), thick=3)), C('ffd0e8'), [(3, 3), (17, 4), (16, 15)]),
 }
 
 
