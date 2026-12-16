@@ -203,6 +203,7 @@ func _ready() -> void:
 
 	# 장비 보관함은 static 이라 장면을 다시 불러와도 남는다. 새로 시작할 때 비운다
 	PlayerScript.GEAR.clear()
+	PlayerScript.presets_clear()   # 장비 프리셋
 	_load_settings()
 	_load_records()
 	if _skip_title:
@@ -290,6 +291,7 @@ func _on_pause_action(action: String) -> void:
 		"title":
 			# 저장하지 않은 진행은 버리고 타이틀로 (장면을 다시 불러온다. 이어하기는 세이브 파일에서)
 			PlayerScript.GEAR.clear()
+			PlayerScript.presets_clear()
 			PlayerScript.SUBS.clear()
 			PlayerScript.HEARTS = PlayerScript.HEART_START
 			PlayerScript.reset_pouch()
@@ -2173,6 +2175,7 @@ func _write_save_file() -> bool:
 		"pos": [_save_pos.x, _save_pos.y],
 		"p1": {"char": p1_char, "level": p1_level, "xp": p1_xp},
 		"gear": gear,
+		"presets": PlayerScript.presets_save_data(),   # 장비 프리셋
 		"bag": _bag.duplicate(),
 		"unlocked": _unlocked.duplicate(),
 		"abilities": _party_abilities.duplicate(),
@@ -2252,6 +2255,7 @@ func _read_save_file() -> bool:
 		for item in bd:
 			if PlayerScript.ensure_item(String(item)) and _bag.size() < BAG_MAX:
 				_bag.append(String(item))
+	PlayerScript.presets_load(d.get("presets", {}))   # 장비 프리셋
 
 	var ud = d.get("unlocked", [])
 	if ud is Array:
@@ -2360,6 +2364,7 @@ func _request_new_game() -> void:
 	if FileAccess.file_exists(SAVE_PATH):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE_PATH))
 	PlayerScript.GEAR.clear()
+	PlayerScript.presets_clear()
 	PlayerScript.SUBS.clear()
 	PlayerScript.HEARTS = PlayerScript.HEART_START
 	PlayerScript.reset_pouch()   # 물약 주머니, 생명/마나의 결정
@@ -3329,6 +3334,7 @@ func _write_ngplus_file() -> void:
 		"ng": _ng + 1,
 		"p1": {"char": String(p1.char_id) if p1 != null else "arden", "level": int(p1.level) if p1 != null else 1, "xp": int(p1.xp) if p1 != null else 0},
 		"gear": gear,
+		"presets": PlayerScript.presets_save_data(),   # 장비 프리셋
 		"bag": _bag.duplicate(),
 		"unlocked": _unlocked.duplicate(),
 		"gold": gold,
@@ -3390,6 +3396,7 @@ func _apply_ngplus_carry() -> void:
 		for item in bd:
 			if PlayerScript.ensure_item(String(item)) and _bag.size() < BAG_MAX:
 				_bag.append(String(item))
+	PlayerScript.presets_load(d.get("presets", {}))   # 장비 프리셋
 	var ud = d.get("unlocked", [])
 	if ud is Array:
 		_unlocked.clear()
@@ -3865,6 +3872,8 @@ class InvMenu extends CanvasLayer:
 	var _msg_until: int = 0
 	var _armed: int = -1
 	var _stick_next: int = 0
+	var _parmed: int = -1   # 장비 프리셋 덮어쓰기 확인 (한 번 더 누르면 저장)
+	var _trig_down: Dictionary = {}   # 패드 LT/RT 를 한 번 누를 때 한 번만
 
 	func _init() -> void:
 		layer = 30
@@ -3888,6 +3897,7 @@ class InvMenu extends CanvasLayer:
 		_bi = 0
 		_ei = 0
 		_armed = -1
+		_parmed = -1
 		_msg = ""
 		_active = true
 		_opened_at = Time.get_ticks_msec()
@@ -3932,6 +3942,10 @@ class InvMenu extends CanvasLayer:
 		var row: int = int(floor(float(i) / float(COLS)))
 		return Rect2(ORIGIN + BAG_POS + Vector2(float(col) * 50.0, float(row) * 50.0), Vector2(46, 46))
 
+	# 장비 프리셋 칸 (무기·방패 칸 오른쪽)
+	func preset_rect(i: int) -> Rect2:
+		return Rect2(ORIGIN + Vector2(306, 492 + i * 40), Vector2(120, 32))
+
 	func selected_id() -> String:
 		if _zone == "equip":
 			return String(_gear().get(String(PS.EQUIP_KEYS[_ei]), ""))
@@ -3952,6 +3966,8 @@ class InvMenu extends CanvasLayer:
 		var discard := false
 		var sort_it := false
 		var step := 0
+		var preset := -1          # 장비 프리셋 번호 (0, 1)
+		var preset_store := false  # true 면 지금 장비를 저장, false 면 바꿔 입기
 		if event is InputEventKey and event.pressed:
 			if event.echo and event.keycode not in [KEY_UP, KEY_DOWN, KEY_LEFT, KEY_RIGHT, KEY_W, KEY_A, KEY_S, KEY_D]:
 				get_viewport().set_input_as_handled()
@@ -3977,6 +3993,9 @@ class InvMenu extends CanvasLayer:
 					step = -1
 				KEY_E, KEY_PAGEDOWN:
 					step = 1
+				KEY_1, KEY_2:   # 1·2 프리셋 입기, Shift+1·2 지금 장비 저장
+					preset = 0 if event.keycode == KEY_1 else 1
+					preset_store = event.shift_pressed
 		elif event is InputEventJoypadButton and event.pressed:
 			match event.button_index:
 				JOY_BUTTON_DPAD_UP:
@@ -3999,6 +4018,18 @@ class InvMenu extends CanvasLayer:
 					step = -1
 				JOY_BUTTON_RIGHT_SHOULDER:
 					step = 1
+				JOY_BUTTON_LEFT_STICK:   # L3: 다음 프리셋 입기
+					preset = (PS.preset_last(_char()) + 1) % PS.PRESET_COUNT
+		elif event is InputEventJoypadMotion and (event.axis == JOY_AXIS_TRIGGER_LEFT or event.axis == JOY_AXIS_TRIGGER_RIGHT):
+			# LT 프리셋 1에 저장, RT 프리셋 2에 저장 (끝까지 눌렀을 때 한 번)
+			var was: bool = bool(_trig_down.get(event.axis, false))
+			var now_down: bool = event.axis_value > 0.7
+			_trig_down[event.axis] = event.axis_value > 0.3 and (was or now_down)
+			get_viewport().set_input_as_handled()
+			if was or not now_down:
+				return
+			preset = 0 if event.axis == JOY_AXIS_TRIGGER_LEFT else 1
+			preset_store = true
 		elif event is InputEventJoypadMotion and absf(event.axis_value) > 0.7 \
 				and (event.axis == JOY_AXIS_LEFT_X or event.axis == JOY_AXIS_LEFT_Y):
 			if Time.get_ticks_msec() >= _stick_next:
@@ -4012,6 +4043,11 @@ class InvMenu extends CanvasLayer:
 				_armed = -1
 			get_viewport().set_input_as_handled()
 			return
+		elif event is InputEventMouseButton and event.pressed and _preset_hit(event.position) >= 0 \
+				and (event.button_index == MOUSE_BUTTON_LEFT or event.button_index == MOUSE_BUTTON_RIGHT):
+			# 프리셋 칸: 왼쪽 클릭 입기, 오른쪽 클릭 저장
+			preset = _preset_hit(event.position)
+			preset_store = event.button_index == MOUSE_BUTTON_RIGHT
 		elif event is InputEventMouseButton and event.pressed:
 			if _hit(event.position):
 				if event.button_index == MOUSE_BUTTON_LEFT:
@@ -4031,7 +4067,13 @@ class InvMenu extends CanvasLayer:
 		get_viewport().set_input_as_handled()
 		if cancel:
 			_close()
+		elif preset >= 0:
+			if preset_store:
+				_preset_store(preset)
+			else:
+				_preset_wear(preset)
 		elif step != 0:
+			_parmed = -1
 			if _chars.size() > 1:
 				_ci = (_ci + step + _chars.size()) % _chars.size()
 				_say("%s  (%s)" % [String(PS.CHARS[_char()]["name"]), String(PS.CHARS[_char()]["job"])])
@@ -4044,6 +4086,44 @@ class InvMenu extends CanvasLayer:
 		elif sort_it:
 			_bag.sort_custom(_sort_less)
 			_say("가방을 정리했습니다")
+
+	func _preset_hit(pos: Vector2) -> int:
+		for i in range(PS.PRESET_COUNT):
+			if preset_rect(i).has_point(pos):
+				return i
+		return -1
+
+	# 지금 장비를 프리셋에 저장 (이미 다른 장비가 저장돼 있으면 한 번 더 눌러야 덮어씀)
+	func _preset_store(i: int) -> void:
+		var ch: String = _char()
+		if not PS.preset_of(ch, i).is_empty() and not PS.preset_matches(ch, i) and _parmed != i:
+			_parmed = i
+			RS.sfx("ui_move", 0.7)
+			_say("한 번 더 누르면 프리셋 %d에 덮어씁니다" % (i + 1))
+			return
+		_parmed = -1
+		PS.preset_save(ch, i)
+		RS.sfx("ui_ok")
+		_say("프리셋 %d에 지금 장비를 저장했습니다" % (i + 1))
+
+	func _preset_wear(i: int) -> void:
+		_parmed = -1
+		var r: Dictionary = PS.preset_wear(_char(), i, _bag, _bag_max)
+		if not bool(r["ok"]):
+			RS.sfx("ui_move", 0.7)
+			if String(r["why"]) == "비어 있음":
+				_say("프리셋 %d이 비어 있습니다  (Shift+%d / 오른쪽 클릭으로 저장)" % [i + 1, i + 1])
+			else:
+				_say(String(r["why"]))
+			return
+		RS.sfx("ui_ok")
+		_bi = clampi(_bi, 0, maxi(_bag.size() - 1, 0))
+		_armed = -1
+		if int(r["missing"]) > 0:
+			_say("프리셋 %d 착용  (없는 장비 %d개는 그대로)" % [i + 1, int(r["missing"])])
+		else:
+			_say("프리셋 %d 착용" % (i + 1))
+		_changed()
 
 	func _sort_less(a, b) -> bool:
 		var sa: int = SLOT_ORDER.find(String(PS.ITEMS[a]["slot"]))
@@ -4282,6 +4362,26 @@ class InvMenu extends CanvasLayer:
 			c.draw_string(font, Vector2(sx, iy + 130.0), "5부위  " + PS.set_effect_text(smat, stier, "p5"), HORIZONTAL_ALIGNMENT_LEFT, -1, 13,
 				Color(0.55, 1.0, 0.8) if set_n >= 5 else Color(1, 1, 1, 0.4))
 
+		# 장비 프리셋 (마지막으로 입은 것은 금색 테두리, 지금 장비와 같으면 ●)
+		var plast: int = PS.preset_last(ch)
+		for i in range(PS.PRESET_COUNT):
+			var pr: Rect2 = preset_rect(i)
+			var pset: Dictionary = PS.preset_of(ch, i)
+			var same: bool = PS.preset_matches(ch, i)
+			c.draw_rect(pr, Color(0.09, 0.08, 0.16))
+			c.draw_rect(pr, Color(1.0, 0.85, 0.4) if i == plast else Color(0.35, 0.3, 0.55), false, 2.0)
+			if _parmed == i:
+				c.draw_rect(pr, Color(1.0, 0.6, 0.2, 0.25))
+			var ptxt: String = "%s프리셋 %d" % ["● " if same else "", i + 1]
+			c.draw_string(font, pr.position + Vector2(8, 21), ptxt, HORIZONTAL_ALIGNMENT_LEFT, -1, 14,
+				Color(1, 1, 1, 0.4) if pset.is_empty() else Color(1.0, 0.95, 0.75))
+			var pw: String = String(pset.get("weapon", ""))
+			if pw != "" and PS.ITEMS.has(pw):
+				RS.draw_item_icon(c, pw, pr.position + Vector2(pr.size.x - 17.0, pr.size.y * 0.5), 1)
+			elif pset.is_empty():
+				c.draw_string(font, pr.position + Vector2(0, 21), "비어 있음 ", HORIZONTAL_ALIGNMENT_RIGHT, pr.size.x, 12, Color(1, 1, 1, 0.3))
+		c.draw_string(font, preset_rect(PS.PRESET_COUNT - 1).end + Vector2(-120, 14), "1·2 입기  Shift 저장", HORIZONTAL_ALIGNMENT_CENTER, 120.0, 11, Color(1, 1, 1, 0.4))
+
 		# 가방
 		c.draw_string(font, ORIGIN + BAG_POS + Vector2(0, -12), "가방  %d / %d" % [_bag.size(), _bag_max], HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color(0.8, 0.75, 1.0))
 		for i in range(_bag_max):
@@ -4393,7 +4493,7 @@ class InvMenu extends CanvasLayer:
 			c.draw_string(font, dbox.position + Vector2(14, 34), hint, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color(1, 1, 1, 0.45))
 		if Time.get_ticks_msec() < _msg_until:
 			c.draw_string(font, ORIGIN + Vector2(0, 598), _msg, HORIZONTAL_ALIGNMENT_CENTER, PANEL_SIZE.x, 18, Color(1.0, 0.92, 0.55))
-		c.draw_string(font, ORIGIN + Vector2(0, 614), "방향키 이동    Enter / J / A  착용·해제    X / Del  버리기(두 번)    T / Y  정렬    Q E / LB RB  캐릭터 전환    I / Esc / B  닫기    마우스 클릭도 가능",
+		c.draw_string(font, ORIGIN + Vector2(0, 614), "방향키 이동    Enter / J / A  착용·해제    X / Del  버리기(두 번)    T / Y  정렬    Q E / LB RB  캐릭터 전환    1 2 / L3  프리셋 입기 (Shift / LT RT 저장)    I / Esc / B  닫기",
 			HORIZONTAL_ALIGNMENT_CENTER, PANEL_SIZE.x, 13, Color(1, 1, 1, 0.5))
 
 	func _slot_box(c: Control, r: Rect2, id: String, slot: String, blocked: bool, selected: bool) -> void:

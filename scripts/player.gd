@@ -645,6 +645,139 @@ static func gear_of(char_id: String) -> Dictionary:
 	return GEAR[char_id]
 
 
+# ---------------------------------------------------------------- 장비 프리셋 (2026-12-16)
+# 캐릭터마다 장비 묶음 PRESET_COUNT 벌을 저장해 두고 인벤토리에서 한 번에 바꿔 입는다.
+# PRESETS[캐릭터] = [{칸: 아이템 번호}, ...] (빈 사전 = 저장 안 됨), PRESET_LAST[캐릭터] = 마지막으로 입은 번호
+const PRESET_COUNT := 2
+static var PRESETS: Dictionary = {}
+static var PRESET_LAST: Dictionary = {}
+
+
+static func presets_clear() -> void:
+	PRESETS.clear()
+	PRESET_LAST.clear()
+
+
+static func preset_of(char_id: String, idx: int) -> Dictionary:
+	if not PRESETS.has(char_id):
+		var arr: Array = []
+		for i in range(PRESET_COUNT):
+			arr.append({})
+		PRESETS[char_id] = arr
+	return PRESETS[char_id][idx]
+
+
+static func preset_last(char_id: String) -> int:
+	return int(PRESET_LAST.get(char_id, -1))
+
+
+# 지금 입은 장비를 프리셋 idx 에 저장
+static func preset_save(char_id: String, idx: int) -> void:
+	var p: Dictionary = preset_of(char_id, idx)
+	p.clear()
+	var g: Dictionary = gear_of(char_id)
+	for k in EQUIP_KEYS:
+		p[String(k)] = String(g.get(k, ""))
+	PRESET_LAST[char_id] = idx
+
+
+# 프리셋과 지금 장비가 같은가 (화면 표시용)
+static func preset_matches(char_id: String, idx: int) -> bool:
+	var p: Dictionary = preset_of(char_id, idx)
+	if p.is_empty():
+		return false
+	var g: Dictionary = gear_of(char_id)
+	for k in EQUIP_KEYS:
+		if String(p.get(k, "")) != String(g.get(k, "")):
+			return false
+	return true
+
+
+# 가방(+ 이 캐릭터가 입은 것)에서 프리셋 장비를 찾아 입는다. bag 은 그 자리에서 바뀐다.
+# 강화해서 번호가 바뀐 장비(번호+N)도 원래 번호로 찾는다. 없는 장비 칸은 지금 장비를 그대로 둔다.
+# 돌려주는 값: {"ok": bool, "missing": 못 찾은 개수, "why": 실패 이유}
+static func preset_wear(char_id: String, idx: int, bag: Array, bag_max: int) -> Dictionary:
+	var p: Dictionary = preset_of(char_id, idx)
+	if p.is_empty():
+		return {"ok": false, "missing": 0, "why": "비어 있음"}
+	var g: Dictionary = gear_of(char_id)
+	var pool: Array = bag.duplicate()
+	for k in EQUIP_KEYS:
+		if String(g.get(k, "")) != "":
+			pool.append(String(g[k]))
+	var newg := {}
+	var lost: Array = []
+	var missing: int = 0
+	for k in EQUIP_KEYS:
+		var ks: String = String(k)
+		newg[ks] = ""
+		var want: String = String(p.get(ks, ""))
+		if want == "":
+			continue
+		var at: int = pool.find(want)
+		if at < 0:   # 강화로 번호가 바뀐 같은 장비 (강화가 가장 높은 것)
+			var best: int = -1
+			for i in range(pool.size()):
+				var cand: String = String(pool[i])
+				if base_id(cand) == base_id(want) and (best < 0 or plus_of(cand) > plus_of(String(pool[best]))):
+					best = i
+			at = best
+		if at < 0 or can_use(char_id, String(pool[at])) != "":
+			missing += 1
+			lost.append(ks)
+			continue
+		newg[ks] = String(pool[at])
+		pool.remove_at(at)
+	# 찾지 못한 칸은 지금 입은 것을 그대로 (다른 칸에 쓰이지 않았으면)
+	for ks in lost:
+		var cur: String = String(g.get(ks, ""))
+		var ci: int = pool.find(cur)
+		if cur != "" and ci >= 0:
+			newg[ks] = cur
+			pool.remove_at(ci)
+	# 양손 무기면 방패는 가방으로
+	if is_two_handed(String(newg["weapon"])) and String(newg["shield"]) != "":
+		pool.append(String(newg["shield"]))
+		newg["shield"] = ""
+	if pool.size() > bag_max:
+		return {"ok": false, "missing": missing, "why": "가방이 가득 차서 바꿔 입을 수 없습니다"}
+	for k in EQUIP_KEYS:
+		g[String(k)] = String(newg[String(k)])
+	bag.clear()
+	bag.append_array(pool)
+	PRESET_LAST[char_id] = idx
+	return {"ok": true, "missing": missing, "why": ""}
+
+
+# 세이브용 / 불러오기 (없어진 아이템 번호는 빈칸)
+static func presets_save_data() -> Dictionary:
+	return {"sets": PRESETS.duplicate(true), "last": PRESET_LAST.duplicate()}
+
+
+static func presets_load(d) -> void:
+	presets_clear()
+	if not (d is Dictionary):
+		return
+	var sets = d.get("sets", {})
+	if sets is Dictionary:
+		for cid in sets.keys():
+			if not CHARS.has(String(cid)) or not (sets[cid] is Array):
+				continue
+			var arr: Array = sets[cid]
+			for i in range(mini(arr.size(), PRESET_COUNT)):
+				if not (arr[i] is Dictionary) or (arr[i] as Dictionary).is_empty():
+					continue
+				var dst: Dictionary = preset_of(String(cid), i)
+				for k in EQUIP_KEYS:
+					var item: String = String((arr[i] as Dictionary).get(k, ""))
+					dst[String(k)] = item if (item == "" or ensure_item(item)) else ""
+	var last = d.get("last", {})
+	if last is Dictionary:
+		for cid in last.keys():
+			if CHARS.has(String(cid)):
+				PRESET_LAST[String(cid)] = clampi(int(last[cid]), -1, PRESET_COUNT - 1)
+
+
 static func item_stat(id: String, k: String) -> int:
 	if id == "":
 		return 0
