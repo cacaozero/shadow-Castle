@@ -200,6 +200,7 @@ func _ready() -> void:
 	_build_room_info()
 	_make_npc_menu()   # 생존자와 이야기할 때 고르는 창
 	_ach_load()   # 업적 (세이브와 따로)
+	PlayerScript.ACH_DONE = _ach   # 업적으로 풀리는 캐릭터 색
 
 	# 장비 보관함은 static 이라 장면을 다시 불러와도 남는다. 새로 시작할 때 비운다
 	PlayerScript.GEAR.clear()
@@ -2588,6 +2589,11 @@ func _load_settings() -> void:
 					var code: int = int(cf.get_value("keys", k, 0))
 					if code > 0:
 						PlayerScript.set_key(pid, String(act), code)
+		# 캐릭터 색 (인벤토리 C 로 고른 팔레트 번호, 세이브와 상관없이 남는다)
+		if cf.has_section("colors"):
+			for cid in cf.get_section_keys("colors"):
+				if PlayerScript.CHARS.has(String(cid)):
+					PlayerScript.COLORS[String(cid)] = clampi(int(cf.get_value("colors", cid, 0)), 0, PlayerScript.PALETTES.size() - 1)
 	_apply_settings()
 
 
@@ -2602,6 +2608,8 @@ func _save_settings() -> void:
 		var binds: Dictionary = PlayerScript.KEY_BINDS[pid]
 		for act in binds.keys():
 			cf.set_value("keys", "p%d_%s" % [int(pid), String(act)], int(binds[act]))
+	for cid in PlayerScript.COLORS.keys():
+		cf.set_value("colors", String(cid), int(PlayerScript.COLORS[cid]))
 	cf.save(SETTINGS_PATH)
 
 
@@ -3865,6 +3873,9 @@ class InvMenu extends CanvasLayer:
 	var _msg_until: int = 0
 	var _armed: int = -1
 	var _stick_next: int = 0
+	var _preview: Sprite2D = null   # 가운데 캐릭터 그림 (고른 색으로)
+	var _preview_key: String = ""
+	var _preview_t: float = 0.0
 
 	func _init() -> void:
 		layer = 30
@@ -3876,6 +3887,12 @@ class InvMenu extends CanvasLayer:
 		_canvas = InvCanvas.new()
 		_canvas.menu = self
 		add_child(_canvas)
+		_preview = Sprite2D.new()
+		_preview.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		_preview.scale = Vector2(5.0, 5.0)
+		_preview.position = ORIGIN + Vector2(210.0, 96.0 + 258.0)
+		_preview.visible = false
+		_canvas.add_child(_preview)
 
 	func open(chars: Array, start_char: String, levels: Dictionary, actives: Array, bag: Array, bag_max: int) -> void:
 		_chars = chars
@@ -3899,9 +3916,47 @@ class InvMenu extends CanvasLayer:
 		visible = false
 		get_tree().paused = false
 
-	func _process(_delta: float) -> void:
+	func _process(delta: float) -> void:
 		if _active:
+			_update_preview(delta)
 			_canvas.queue_redraw()
+
+	# 가운데 캐릭터 그림: 무기 아이템 시트 → 캐릭터 시트 (무기 종류 시트는 건너뜀), 고른 색으로
+	func _update_preview(delta: float) -> void:
+		var ch: String = _char()
+		var item_id: String = PS.base_id(String(_gear().get("weapon", "")))
+		var key: String = ch + "|" + item_id
+		if key != _preview_key:
+			_preview_key = key
+			var path := "res://assets/sprites/player_%s_%s.png" % [ch, item_id]
+			if item_id == "" or not ResourceLoader.exists(path):
+				path = "res://assets/sprites/player_%s.png" % ch
+			if ResourceLoader.exists(path):
+				_preview.texture = load(path)
+				_preview.hframes = PS.SPRITE_COLS
+				_preview.vframes = PS.SPRITE_ROWS
+			else:
+				_preview.texture = null
+		_preview.visible = _preview.texture != null
+		if not _preview.visible:
+			return
+		_preview_t += delta
+		_preview.frame = int(_preview_t * 5.0) % 4   # 서 있는 모습
+		_preview.material = PS.palette_material(ch, PS.color_of(ch))
+
+	# 캐릭터 색 바꾸기: 풀린 팔레트를 차례로 (user://settings.cfg [colors] 에 저장)
+	func _change_color(step: int) -> void:
+		var ch: String = _char()
+		var i: int = PS.cycle_color(ch, step)
+		var locked: int = PS.palettes_locked()
+		var text := "%s 색: %s" % [String(PS.CHARS[ch]["name"]), PS.palette_name(i)]
+		if locked > 0:
+			text += "   (잠긴 색 %d개는 업적으로 풀림)" % locked
+		_say(text)
+		RS.sfx("ui_move")
+		var host: Node = get_parent()
+		if host != null and host.has_method("_save_settings"):
+			host.call("_save_settings")
 
 	func _char() -> String:
 		return String(_chars[_ci])
@@ -3951,6 +4006,7 @@ class InvMenu extends CanvasLayer:
 		var cancel := false
 		var discard := false
 		var sort_it := false
+		var recolor := false
 		var step := 0
 		if event is InputEventKey and event.pressed:
 			if event.echo and event.keycode not in [KEY_UP, KEY_DOWN, KEY_LEFT, KEY_RIGHT, KEY_W, KEY_A, KEY_S, KEY_D]:
@@ -3973,6 +4029,8 @@ class InvMenu extends CanvasLayer:
 					discard = true
 				KEY_T:
 					sort_it = true
+				KEY_C:
+					recolor = true
 				KEY_Q, KEY_PAGEUP:
 					step = -1
 				KEY_E, KEY_PAGEDOWN:
@@ -3995,6 +4053,8 @@ class InvMenu extends CanvasLayer:
 					discard = true
 				JOY_BUTTON_Y:
 					sort_it = true
+				JOY_BUTTON_LEFT_STICK:
+					recolor = true
 				JOY_BUTTON_LEFT_SHOULDER:
 					step = -1
 				JOY_BUTTON_RIGHT_SHOULDER:
@@ -4044,6 +4104,8 @@ class InvMenu extends CanvasLayer:
 		elif sort_it:
 			_bag.sort_custom(_sort_less)
 			_say("가방을 정리했습니다")
+		elif recolor:
+			_change_color(1)
 
 	func _sort_less(a, b) -> bool:
 		var sa: int = SLOT_ORDER.find(String(PS.ITEMS[a]["slot"]))
@@ -4200,22 +4262,29 @@ class InvMenu extends CanvasLayer:
 		var top: float = ORIGIN.y + 96.0
 		var body: Color = kit["color"]
 		c.draw_circle(Vector2(cx, top + 190.0), 150.0, Color(body.r, body.g, body.b, 0.06))
+		var has_art: bool = _preview != null and _preview.visible   # 도트 그림이 있으면 _preview 가 고른 색으로 그린다
+		if has_art:
+			c.draw_string(font, Vector2(cx - 130.0, top + 360.0), "색: %s   (C / L3 바꾸기)" % PS.palette_name(PS.color_of(ch)),
+				HORIZONTAL_ALIGNMENT_CENTER, 260.0, 16, Color(0.85, 0.8, 1.0, 0.85))
 		var dark := Color(0.13, 0.11, 0.22)
 		var edge := Color(body.r, body.g, body.b, 0.8)
-		c.draw_circle(Vector2(cx, top + 44.0), 26.0, dark)
-		c.draw_arc(Vector2(cx, top + 44.0), 26.0, 0.0, TAU, 28, edge, 2.0)
+		if not has_art:
+			c.draw_circle(Vector2(cx, top + 44.0), 26.0, dark)
+			c.draw_arc(Vector2(cx, top + 44.0), 26.0, 0.0, TAU, 28, edge, 2.0)
 		var shapes := [Rect2(cx - 34.0, top + 76.0, 68.0, 120.0), Rect2(cx - 54.0, top + 80.0, 18.0, 100.0),
 			Rect2(cx + 36.0, top + 80.0, 18.0, 100.0), Rect2(cx - 32.0, top + 198.0, 28.0, 130.0),
 			Rect2(cx + 4.0, top + 198.0, 28.0, 130.0)]
 		for r in shapes:
+			if has_art:
+				break
 			c.draw_rect(r, dark)
 			c.draw_rect(r, edge, false, 2.0)
 		var wid: String = String(gear.get("weapon", ""))
-		if wid != "":
+		if wid != "" and not has_art:
 			if not RS.draw_item_icon(c, wid, Vector2(cx + 70.0, top + 150.0), 2):
 				_icon(c, Vector2(cx + 70.0, top + 150.0), "weapon", PS.rarity_color(wid), PS.is_two_handed(wid), 30.0, _wt(wid))
 		var sid: String = String(gear.get("shield", ""))
-		if sid != "":
+		if sid != "" and not has_art:
 			if not RS.draw_item_icon(c, sid, Vector2(cx - 70.0, top + 140.0), 2):
 				_icon(c, Vector2(cx - 70.0, top + 140.0), "shield", PS.rarity_color(sid), false, 26.0)
 
@@ -4393,7 +4462,7 @@ class InvMenu extends CanvasLayer:
 			c.draw_string(font, dbox.position + Vector2(14, 34), hint, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color(1, 1, 1, 0.45))
 		if Time.get_ticks_msec() < _msg_until:
 			c.draw_string(font, ORIGIN + Vector2(0, 598), _msg, HORIZONTAL_ALIGNMENT_CENTER, PANEL_SIZE.x, 18, Color(1.0, 0.92, 0.55))
-		c.draw_string(font, ORIGIN + Vector2(0, 614), "방향키 이동    Enter / J / A  착용·해제    X / Del  버리기(두 번)    T / Y  정렬    Q E / LB RB  캐릭터 전환    I / Esc / B  닫기    마우스 클릭도 가능",
+		c.draw_string(font, ORIGIN + Vector2(0, 614), "방향키 이동    Enter / J / A  착용·해제    X / Del  버리기(두 번)    T / Y  정렬    C / L3  색    Q E / LB RB  캐릭터 전환    I / Esc / B  닫기    마우스 클릭도 가능",
 			HORIZONTAL_ALIGNMENT_CENTER, PANEL_SIZE.x, 13, Color(1, 1, 1, 0.5))
 
 	func _slot_box(c: Control, r: Rect2, id: String, slot: String, blocked: bool, selected: bool) -> void:
