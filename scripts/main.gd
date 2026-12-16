@@ -568,6 +568,8 @@ func _physics_process(_delta: float) -> void:
 	_update_camera(alive)
 	_constrain_players(alive)
 	_update_res_hud()   # 서브웨폰을 던지면 하트가 줄어든다
+	if current_room_id == MAZE_ROOM and _maze_tick(alive, _delta):
+		return   # 그림자 미궁: 층을 비웠는지 보고, 가장자리로 나가면 아래층으로
 
 	# 캐릭터 교체
 	for p in alive:
@@ -635,6 +637,12 @@ func _physics_process(_delta: float) -> void:
 			if p.wants_interact() and Time.get_ticks_msec() >= _warp_block_until:
 				_talk_npc(p, npc)
 				break
+		elif _maze_rift_near(p):
+			near_any = true
+			_prompt_label.text = "Press E (Enter / RB) - 아래층으로 / 미궁 나가기"
+			if p.wants_interact() and Time.get_ticks_msec() >= _warp_block_until:
+				_maze_open_menu()
+				break
 		else:
 			var dg := _door_near(p)
 			if dg != "":
@@ -690,7 +698,7 @@ func _load_room(id: String, entry: String) -> void:
 		_rematch.clear()
 	var cleared_now: bool = bool(_cleared.get(id, false)) and not rematch_here
 	room = RoomScript.new()
-	room.setup(id, RoomsData.ROOMS[id], cleared_now)
+	room.setup(id, _maze_data if id == MAZE_ROOM else RoomsData.ROOMS[id], cleared_now)   # 그림자 미궁은 층마다 새로 만든 방 데이터
 	room.broken_keys = _broken            # 같은 사전을 공유해서 부순 벽이 기억된다
 	room.abilities = _party_abilities     # 능력이 있으면 마법 봉인/잠긴 문이 열린다
 	room.prop_broken.connect(_on_prop_broken)   # 횃불/촛대/통/나무 상자 -> 하트·골드
@@ -729,18 +737,20 @@ func _load_room(id: String, entry: String) -> void:
 	cam.reset_smoothing()
 
 	_room_label.text = room.display_name
-	_visited[id] = true
+	if id != MAZE_ROOM:
+		_visited[id] = true
 	# 배경 음악: 아직 안 쓰러뜨린 보스 방은 조용히(긴장감), 그 밖에는 구역/휴식처 곡
 	if room.boss_id != "" and not cleared_now:
 		RoomScript.bgm("", 2.0)
 	else:
-		RoomScript.bgm(RoomScript.bgm_for_room(RoomsData.ROOMS[id]))
+		RoomScript.bgm(RoomScript.bgm_for_room(_maze_data if id == MAZE_ROOM else RoomsData.ROOMS[id]))
 	if room.warp_stands.size() > 0 and not _warps.has(id):
 		_warps.append(id)
 		_show_message("Warp Room registered")
 	_place_merchant()
 	_place_npcs()   # 생존자 (처음 만나는 곳 / 은신처)
 	_curse_on_enter()
+	_maze_on_load(id)   # 그림자 미궁: 새 층 연출, 미궁 밖으로 나가면 정리
 
 
 # 살아 있는 플레이어들을 입구 근처에 나란히 세운다
@@ -771,6 +781,7 @@ func _spawn_enemy(data: Dictionary) -> void:
 	enemy.killed.connect(_on_curse_kill.bind(enemy, String(data["variant"]), bool(data["elite"])))
 	enemy.killed.connect(_dex_on_kill.bind(String(data["variant"])))   # 몬스터 도감: 처치 수
 	enemy.weak_struck.connect(_dex_on_weak.bind(String(data["variant"])))   # 몬스터 도감: 약점 발견
+	_maze_buff(enemy)   # 그림자 미궁: 층이 깊을수록 세다
 	room.add_child(enemy)
 
 
@@ -790,6 +801,7 @@ func _spawn_boss(pos: Vector2) -> void:
 	boss.phase_changed.connect(_on_boss_phase_changed)
 	boss.defeated.connect(_dex_on_boss_kill.bind("boss:" + String(room.boss_id)))   # 몬스터 도감
 	boss.weak_struck.connect(_dex_on_weak.bind("boss:" + String(room.boss_id)))
+	_maze_buff(boss)   # 그림자 미궁 보스 층
 	room.add_child(boss)
 
 
@@ -996,6 +1008,9 @@ func _on_boss_defeated(pos: Vector2) -> void:
 	var record_msg: String = _record_boss_time(room.boss_id, fight_time)
 	if not _rematch.is_empty():
 		_rematch_defeated(pos, fight_time, record_msg)
+		return
+	if current_room_id == MAZE_ROOM:
+		_maze_boss_defeated(pos)   # 그림자 미궁 보스 층: 보상만 받고 아래층 균열이 열린다 (능력·엔딩 없음)
 		return
 	_cleared[current_room_id] = true
 	var boss_id: String = room.boss_id
@@ -1497,7 +1512,7 @@ func _curse_load(cd) -> void:
 
 # 지금 방이 저주 구역인가 (휴식처와 보스방은 아니다)
 func _is_curse_room() -> bool:
-	if _curse_zone <= 0 or room == null:
+	if _curse_zone <= 0 or room == null or current_room_id == MAZE_ROOM:
 		return false
 	var d: Dictionary = RoomsData.ROOMS.get(current_room_id, {})
 	return int(room.zone) == _curse_zone and String(d.get("kind", "")) != "hub" and String(d.get("boss", "")) == ""
@@ -1771,6 +1786,9 @@ func _open_warp_menu() -> void:
 		entries.append({"id": id, "label": wlabel})
 	if _cleared_boss_rooms().size() > 0:
 		entries.append({"id": "@rematch", "label": "★ 보스 재도전  (기억의 회랑)"})
+	var maze_label: String = _maze_menu_label()
+	if maze_label != "":
+		entries.append({"id": "@maze", "label": maze_label})   # 그림자 미궁 (엔드 콘텐츠)
 	_prompt_label.visible = false
 	_warp_menu.open(entries, current_room_id)
 
@@ -1779,6 +1797,9 @@ func _on_warp_chosen(id: String) -> void:
 	_warp_block_until = Time.get_ticks_msec() + 500
 	if id == "@rematch":
 		_open_rematch_menu()
+		return
+	if id == "@maze":
+		_maze_start()
 		return
 	if id == "" or id == current_room_id or _transitioning:
 		return
@@ -1937,7 +1958,7 @@ func _load_records() -> void:
 		return
 	for k in d.keys():
 		var key: String = String(k)
-		if key != "rush" and not (key.begins_with("boss:") and BossScript.BOSSES.has(key.substr(5))):
+		if key != "rush" and key != "maze" and not (key.begins_with("boss:") and BossScript.BOSSES.has(key.substr(5))):
 			continue
 		var arr = d[k]
 		if not (arr is Array):
@@ -1959,6 +1980,11 @@ func _save_records() -> void:
 
 # a 가 b 보다 앞 순위인지. 보스 러시는 쓰러뜨린 보스 수가 많은 쪽, 같으면 빠른 쪽
 func _rank_better(key: String, a: Dictionary, b: Dictionary) -> bool:
+	if key == "maze":
+		var fa: int = int(a.get("f", 0))   # 그림자 미궁: 깊이 내려간 쪽, 같으면 빠른 쪽
+		var fb: int = int(b.get("f", 0))
+		if fa != fb:
+			return fa > fb
 	if key == "rush":
 		var na: int = int(a.get("n", 0))
 		var nb: int = int(b.get("n", 0))
@@ -1980,7 +2006,7 @@ func _rank_add(key: String, entry: Dictionary) -> int:
 	var pos := 0
 	while pos < arr.size() and not _rank_better(key, e, arr[pos]):
 		pos += 1   # 같은 기록이면 먼저 세운 기록이 앞
-	var limit: int = RANK_RUSH if key == "rush" else RANK_BOSS
+	var limit: int = RANK_RUSH if key == "rush" or key == "maze" else RANK_BOSS
 	if pos >= limit:
 		return 0
 	arr.insert(pos, e)
@@ -2403,6 +2429,8 @@ func _party_wipe() -> void:
 	if not _rematch.is_empty():
 		_rematch.clear()   # 재도전 중 전멸: 잃는 것 없이 세이브 지점으로
 		_show_message("재도전 실패...  다시 도전해 보세요")
+	if current_room_id == MAZE_ROOM:
+		_show_message(_maze_end())   # 그림자 미궁에서 전멸: 주운 것은 그대로, 도달한 층을 기록하고 세이브 지점으로
 	_prompt_label.visible = false
 	for p in _actives():
 		p.set_physics_process(false)
@@ -3078,6 +3106,8 @@ const ACH_LIST := [
 	["DEX_ALL", "괴물 박사", "몬스터 도감: 모든 몬스터 종류를 쓰러뜨렸다"],
 	["DEX_WEAK_ALL", "약점을 꿰뚫는 눈", "몬스터 도감: 모든 몬스터와 보스의 약점을 밝혔다"],
 	["DEX_COMPLETE", "완벽한 도감", "몬스터 도감: 모든 기록, 고유 전리품, 재료를 채웠다"],
+	["MAZE_10", "그림자 속으로", "그림자 미궁 지하 10층에 닿았다"],
+	["MAZE_30", "끝없는 미궁", "그림자 미궁 지하 30층에 닿았다"],
 ]
 var _ng: int = 0                    # 지금 회차 - 1 (0 = 1회차)
 var _ach: Dictionary = {}           # 푼 업적 번호 -> 푼 시각(유닉스 초)
@@ -5227,7 +5257,7 @@ class RecordBoard extends CanvasLayer:
 	# page_key: 처음 보여 줄 쪽 ("rush" 또는 "boss:<번호>"), hl_rank: 빛낼 순위(0 = 없음), splits: [[보스 번호, 초], ...], note: 제목 아래 한 줄
 	func open(records: Dictionary, page_key: String, hl_rank: int, splits: Array, note: String) -> void:
 		_records = records
-		_pages = ["rush"]
+		_pages = ["rush", "maze"]   # 보스 러시, 그림자 미궁, 보스별
 		for bid in BS.BOSSES.keys():
 			_pages.append("boss:" + String(bid))
 		_page = maxi(_pages.find(page_key), 0)
@@ -5246,6 +5276,11 @@ class RecordBoard extends CanvasLayer:
 			if hl_rank == 1:
 				_play_fx("record_best", Vector2(576, 330))
 			RS.sfx("level_up")   # 효과음
+		elif hl_rank > 0 and page_key == "maze":
+			_play_fx("maze_clear", Vector2(576, 44))   # 그림자 미궁 결과 화면
+			if hl_rank == 1:
+				_play_fx("record_best", Vector2(576, 330))
+			RS.sfx("level_up")
 
 	func _play_fx(id: String, pos: Vector2) -> void:
 		var spr: AnimatedSprite2D = RS.fx_make(id)
@@ -5263,14 +5298,18 @@ class RecordBoard extends CanvasLayer:
 	func _refresh() -> void:
 		var key: String = String(_pages[_page])
 		var rush: bool = key == "rush"
+		var maze: bool = key == "maze"
 		if rush:
 			_title.text = "기록 랭킹  -  보스 러시"
+		elif maze:
+			_title.text = "기록 랭킹  -  그림자 미궁 (도달한 층)"
 		else:
 			_title.text = "기록 랭킹  -  %s" % String(BS.BOSSES[key.substr(5)]["name"])
 		_title.text += "      (%d / %d)" % [_page + 1, _pages.size()]
-		_head[2].visible = rush
+		_head[2].visible = rush or maze
+		_head[2].text = "층" if maze else "보스"
 		var arr: Array = _records.get(key, [])
-		var limit: int = ROWS if rush else 5
+		var limit: int = ROWS if rush or maze else 5
 		for r in range(ROWS):
 			var row: Array = _cells[r]
 			var has: bool = r < arr.size() and r < limit
@@ -5294,7 +5333,7 @@ class RecordBoard extends CanvasLayer:
 				continue
 			var e: Dictionary = arr[r]
 			row[1].text = _fmt(float(e.get("t", 0.0)))
-			row[2].text = ("%d명" % int(e.get("n", 0))) if rush else ""
+			row[2].text = ("%d명" % int(e.get("n", 0))) if rush else (("B%dF" % int(e.get("f", 0))) if maze else "")
 			row[3].text = "Lv %d" % int(e.get("lv", 1))
 			row[4].text = String(e.get("party", ""))
 			row[5].text = String(e.get("date", ""))
@@ -7201,6 +7240,387 @@ class Merchant extends Node2D:
 		var f: Font = ThemeDB.fallback_font
 		draw_string(f, Vector2(-44, -132), "SHOP", HORIZONTAL_ALIGNMENT_CENTER, 120.0, 18, Color(1.0, 0.82, 0.45, 0.95))
 		draw_string(f, Vector2(-44, -150), "E : Shop", HORIZONTAL_ALIGNMENT_CENTER, 120.0, 13, Color(1, 1, 1, 0.55))
+
+
+# ================================================================ 그림자 미궁 (엔드 콘텐츠)
+# 워프 석상 메뉴의 "그림자 미궁"(보스를 MAZE_UNLOCK_BOSSES 명 쓰러뜨리면 보임)에서 들어간다.
+# 층마다 이미 가 본 방 하나를 골라(가끔 좌우를 뒤집어) 미궁 층으로 바꿔 쓴다: 상자·조각·오브·석상·문은 지우고,
+# 능력 문(M L Z)과 숨은 벽(f b x O R Y)은 빈칸으로, 왼쪽 가장자리는 벽으로, 오른쪽 가장자리는 쇠창살 문(G)으로 막는다.
+# 방 안의 적을 모두 쓰러뜨리면 창살이 걷히고 출구 앞에 핏빛 균열이 열린다 (가장자리로 걸어 나가도 아래층).
+# MAZE_BOSS_EVERY 층마다 쓰러뜨린 보스 하나가 기다리는 보스 층. 층이 깊을수록 적이 세지고(구역, 체력, 정예) 보상이 커진다.
+# 균열에서 E: 아래층으로 / 미궁을 나가기. 전멸해도 주운 것은 그대로이고, 도달한 층이 기록 랭킹(records.json "maze")에 남는다
+const MAZE_ROOM := "maze"            # 미궁 층의 방 번호 (rooms_data 에는 없고, 층마다 _maze_data 를 새로 만든다)
+const MAZE_UNLOCK_BOSSES := 3        # 이만큼 보스를 쓰러뜨리면 워프 메뉴에 미궁이 보인다
+const MAZE_BOSS_EVERY := 5           # 이 층마다 보스 층
+const MAZE_ZONE_STEP := 3            # 이 층마다 적이 한 구역만큼 세진다
+const MAZE_HP_STEP := 0.04           # 층마다 적·보스 체력 +4%
+const MAZE_ELITE_STEP := 0.04        # 층마다 E 자리가 정예로 바뀔 확률 +4%
+const MAZE_ELITE_MAX := 0.45
+const MAZE_STALL_TIME := 120.0       # 이 시간이 지나고 남은 적이 2마리 이하면 층을 비운 것으로 친다 (닿을 수 없는 적 대비)
+const MAZE_CHEST_BASE := 0.35        # 층을 비우면 보물 상자가 나올 확률 (+ 층 x MAZE_CHEST_STEP, 최대 MAZE_CHEST_MAX). 보스 층은 반드시
+const MAZE_CHEST_STEP := 0.02
+const MAZE_CHEST_MAX := 0.8
+const MAZE_LOOT_STEP := 5            # 이 층마다 상자 장비가 한 구역 좋아진다 (최대 8구역)
+const MAZE_BOSS_XP := 0.6            # 보스 층 경험치 (처음 처치의 60%)
+const MAZE_BOSS_HEAL := 0.5          # 보스 층을 깨면 최대 체력의 50% 회복 (쓰러진 동료는 일어난다)
+const MAZE_STRIP := {"C": ".", "T": ".", "H": ".", "D": ".", "J": ".", "U": ".", "V": ".", "S": ".", "W": ".",
+	"M": ".", "L": ".", "Z": ".", "f": ".", "b": ".", "x": ".", "O": ".", "R": ".", "Y": ".", "/": ".", "\\": ".",
+	"1": ".", "2": ".", "3": ".", "4": ".", "5": ".", "6": ".", "7": ".", "8": ".", "9": "."}
+var _maze_floor: int = 0             # 지금 층 (0 = 미궁 밖)
+var _maze_data: Dictionary = {}      # 지금 층의 방 데이터 (room.gd setup 에 넘긴다)
+var _maze_entry: String = "l"        # 이 층에 들어서는 입구
+var _maze_cleared: bool = false      # 이 층의 적을 모두 쓰러뜨렸는지
+var _maze_base_zone: int = 1         # 미궁 1층 적의 구역 (들어가 본 가장 깊은 구역)
+var _maze_time: float = 0.0          # 이번 도전 시간 (메뉴로 멈춘 동안은 세지 않는다)
+var _maze_floor_time: float = 0.0
+var _maze_return: String = ""        # 미궁을 나가면 돌아갈 방 (들어온 워프 룸)
+var _maze_last: String = ""          # 바로 전 층에 쓴 방 (연달아 같은 방이 나오지 않게)
+var _maze_rift_pos: Vector2 = Vector2.INF   # 아래층 균열 (서는 자리)
+var _maze_menu = null
+var _maze_label: Label = null
+
+
+func _maze_best() -> int:
+	var arr: Array = _records.get("maze", [])
+	return int(arr[0].get("f", 0)) if arr.size() > 0 and arr[0] is Dictionary else 0
+
+
+# 워프 메뉴 줄 (아직 열리지 않았으면 "")
+func _maze_menu_label() -> String:
+	if _cleared_boss_rooms().size() < MAZE_UNLOCK_BOSSES:
+		return ""
+	var best: int = _maze_best()
+	return "◈ 그림자 미궁  (최고 %s)" % (("B%dF" % best) if best > 0 else "-")
+
+
+# 미궁 층으로 쓸 수 있는 방: 들어가 본 방 가운데 양쪽 입구(l, r)와 적이 있는 보통 방 / 보스 층은 쓰러뜨린 보스방
+func _maze_templates(boss: bool) -> Array:
+	if boss:
+		return _cleared_boss_rooms()
+	var out: Array = []
+	for rid in RoomsData.ROOMS.keys():
+		var id: String = String(rid)
+		var d: Dictionary = RoomsData.ROOMS[id]
+		if not _visited.has(id) or String(d.get("kind", "")) == "hub" or String(d.get("boss", "")) != "" or bool(d.get("arena", false)):
+			continue
+		var m: String = "".join(PackedStringArray(d.get("map", [])))
+		if m.contains("l") and m.contains("r") and (m.contains("E") or m.contains("e") or m.contains("a")):
+			out.append(id)
+	return out
+
+
+func _maze_zone() -> int:
+	return _maze_base_zone + int(float(_maze_floor - 1) / float(MAZE_ZONE_STEP))
+
+
+func _maze_start() -> void:
+	if _transitioning or _maze_templates(false).is_empty():
+		return
+	var deepest := 1
+	for rid in _visited.keys():
+		var d: Dictionary = RoomsData.ROOMS.get(String(rid), {})
+		if not d.is_empty() and String(d.get("kind", "")) != "hub":
+			deepest = maxi(deepest, int(d.get("zone", 1)))
+	_maze_base_zone = deepest
+	_maze_return = current_room_id
+	_maze_floor = 1
+	_maze_time = 0.0
+	_maze_last = ""
+	_maze_make_floor()
+	RoomScript.sfx("warp")
+	_go(MAZE_ROOM, _maze_entry)
+
+
+# 이번 층의 방 데이터를 만든다
+func _maze_make_floor() -> void:
+	var bosses: Array = _maze_templates(true)
+	var boss_floor: bool = _maze_floor % MAZE_BOSS_EVERY == 0 and bosses.size() > 0
+	var pool: Array = bosses if boss_floor else _maze_templates(false)
+	if pool.size() > 1:
+		pool.erase(_maze_last)
+	var tid: String = String(pool[randi() % pool.size()])
+	_maze_last = tid
+	var src: Dictionary = RoomsData.ROOMS[tid]
+	var lines: Array = src["map"]
+	var joined: String = "".join(PackedStringArray(lines))
+	# 움직이는 발판(m k)은 방향이 정해져 있어서 뒤집지 않는다. 보스방도 그대로
+	var mirror: bool = not boss_floor and not joined.contains("m") and not joined.contains("k") and randf() < 0.5
+	var elite_rate: float = minf(MAZE_ELITE_STEP * float(_maze_floor - 1), MAZE_ELITE_MAX)
+	var rows: Array = []
+	for line in lines:
+		var s: String = String(line)
+		if mirror:
+			var rev := ""
+			for i in range(s.length() - 1, -1, -1):
+				rev += s[i]
+			s = rev
+		var out := ""
+		for i in range(s.length()):
+			var ch: String = s[i]
+			if MAZE_STRIP.has(ch):
+				ch = String(MAZE_STRIP[ch])
+			elif mirror and ch == "l":
+				ch = "r"
+			elif mirror and ch == "r":
+				ch = "l"
+			elif ch == "E" and randf() < elite_rate:
+				ch = "e"
+			elif not boss_floor and (ch == "g" or ch == "G"):
+				ch = "."
+			out += ch
+		rows.append(out)
+	if not boss_floor:
+		# 왼쪽 가장자리는 벽, 오른쪽 가장자리는 층을 비우면 걷히는 쇠창살 문
+		for r in range(rows.size()):
+			var row: String = rows[r]
+			var last: int = row.length() - 1
+			if row[0] != "#" and row[0] != "l" and row[0] != "r":
+				row = "#" + row.substr(1)
+			if row[last] != "#" and row[last] != "l" and row[last] != "r":
+				row = row.substr(0, last) + "G"
+			rows[r] = row
+	var d: Dictionary = src.duplicate(true)
+	d["name"] = "Shadow Labyrinth  B%dF" % _maze_floor
+	d["map"] = rows
+	d["kind"] = ""
+	d["exits"] = {}
+	d["doors"] = {}
+	d["chests"] = []
+	d["secrets"] = []
+	d["hints"] = []
+	d["intro"] = []
+	d["outro"] = []
+	d["unlock"] = ""
+	d.erase("arena")
+	d.erase("haven")
+	if not boss_floor:
+		d["boss"] = ""
+	_maze_data = d
+	if boss_floor:
+		_maze_entry = "l" if Dictionary(src.get("exits", {})).has("left") else "r"
+	else:
+		_maze_entry = "l"
+
+
+# 방을 불러온 뒤 (main _load_room 끝)
+func _maze_on_load(id: String) -> void:
+	if id != MAZE_ROOM:
+		if _maze_floor > 0:
+			_maze_floor = 0   # 미궁 밖으로 (불러오기 등): 조용히 끝낸다
+		if _maze_label != null:
+			_maze_label.visible = false
+		return
+	_maze_cleared = false
+	_maze_floor_time = 0.0
+	_maze_rift_pos = Vector2.INF
+	var at: Vector2 = room.get_entry(_maze_entry)
+	RoomScript.fx_spawn_at(room, "maze_descend", at + Vector2(0, 28), false, 1.0)   # 발밑 핏빛 균열 (pixelfx spawn-portal)
+	if room.boss_id != "":
+		_show_message("그림자 미궁 B%dF  -  보스 층" % _maze_floor)
+	else:
+		_show_message("그림자 미궁 B%dF  -  적을 모두 쓰러뜨리면 아래층 균열이 열린다" % _maze_floor)
+	if _maze_floor >= 10:
+		_ach_unlock("MAZE_10")
+	if _maze_floor >= 30:
+		_ach_unlock("MAZE_30")
+	_maze_hud()
+
+
+# 적·보스가 방에 들어가기 전에 미궁 층만큼 세게 만든다 (미궁 밖에서는 아무 것도 안 함)
+func _maze_buff(n) -> void:
+	if current_room_id != MAZE_ROOM or _maze_floor <= 0:
+		return
+	n.zone = _ng_zone(_maze_zone())
+	n.hp_scale *= 1.0 + MAZE_HP_STEP * float(_maze_floor - 1)
+
+
+func _maze_foes() -> int:
+	var n := 0
+	for e in get_tree().get_nodes_in_group("enemies"):
+		if is_instance_valid(e) and not e.is_queued_for_deletion():
+			n += 1
+	return n
+
+
+# 매 프레임 (미궁 층에서만). 아래층으로 넘어가면 true
+func _maze_tick(alive: Array, delta: float) -> bool:
+	_maze_time += delta
+	_maze_floor_time += delta
+	var left: int = _maze_foes()
+	if not _maze_cleared and room.boss_id == "":
+		if left == 0:
+			_maze_clear_floor()
+		elif _maze_floor_time > MAZE_STALL_TIME and left <= 2:
+			_maze_clear_floor()
+			_show_message("남은 적이 그림자 속으로 흩어졌다  -  아래층 균열이 열렸다")
+	_maze_hud(left)
+	for p in alive:
+		var px: float = p.global_position.x
+		if px < 6.0 or px > room.width_px - 6.0:
+			if _maze_cleared:
+				_maze_descend()
+				return true
+			# 아직 층을 비우지 않았다: 가장자리 밖으로 못 나간다
+			p.global_position.x = clampf(px, 8.0, room.width_px - 8.0)
+			p.velocity.x = 0.0
+	return false
+
+
+func _maze_hud(left: int = -1) -> void:
+	if _maze_label == null:
+		if _hud_layer == null:
+			return
+		_maze_label = Label.new()
+		_maze_label.position = Vector2(326, 122)
+		_maze_label.size = Vector2(500, 32)
+		_maze_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		_maze_label.add_theme_font_size_override("font_size", 22)
+		_maze_label.add_theme_color_override("font_outline_color", Color(0, 0, 0))
+		_maze_label.add_theme_constant_override("outline_size", 6)
+		_maze_label.modulate = Color(1.0, 0.55, 0.55)
+		_hud_layer.add_child(_maze_label)
+	_maze_label.visible = true
+	var txt: String = "그림자 미궁  B%dF     %s" % [_maze_floor, _fmt_clock(_maze_time)]
+	if _maze_cleared:
+		txt += "     균열이 열렸다"
+	elif left >= 0 and room != null and room.boss_id == "":
+		txt += "     남은 적 %d" % left
+	_maze_label.text = txt
+
+
+# 층을 비웠다: 창살이 걷히고, 보상이 떨어지고, 출구 앞에 아래층 균열이 열린다
+func _maze_clear_floor() -> void:
+	_maze_cleared = true
+	room.set_gate("left", false)
+	room.set_gate("right", false)
+	var boss_floor: bool = room.boss_id != ""
+	var stand: Vector2 = room.get_entry(_maze_entry if boss_floor else "r")
+	_maze_rift_pos = stand
+	var rift: AnimatedSprite2D = RoomScript.fx_make("maze_rift")   # 핏빛 균열 (pixelfx arcane/portal, 계속 돈다)
+	if rift != null:
+		rift.position = stand + Vector2(0, 28)
+		rift.z_index = -1
+		room.add_child(rift)
+		rift.play()
+	_screen_fx("maze_clear", Vector2(576, 178))   # "FLOOR CLEAR" 리본 (pixelfx ui/quest-complete)
+	RoomScript.sfx("level_up", 0.8)
+	var inward: float = -1.0 if stand.x > room.width_px * 0.5 else 1.0
+	_maze_reward(stand + Vector2(inward * 56.0, -24.0), boss_floor)
+
+
+func _maze_reward(at: Vector2, boss: bool) -> void:
+	var f: int = _maze_floor
+	for i in range(2 + mini(int(f / 3.0), 6)):
+		_spawn_drop("gold", at, _gold_amount(5, 10) + f * 2)
+	if randf() < 0.5:
+		_spawn_drop("heart", at)
+	if randf() < 0.3:
+		_spawn_drop("potion", at, 0, _roll_potion())
+	if boss:
+		_spawn_drop("big_heart", at)
+		_drop_boss_mats(at)
+	if boss or randf() < minf(MAZE_CHEST_BASE + MAZE_CHEST_STEP * float(f), MAZE_CHEST_MAX):
+		var chars: Array = []
+		for p in _actives():
+			chars.append(p.char_id)
+		var lz: int = mini(_maze_base_zone + int(float(f) / float(MAZE_LOOT_STEP)) + NG_LOOT_SHIFT * _ng_level(), 8)
+		var pk := Pickup.new()   # 보물 상자: 위에서 떨어져 바닥에 내려앉는다
+		pk.kind = "chest"
+		pk.id = PlayerScript.roll_drop(chars, lz)
+		pk.key = ""
+		pk.falls = true
+		pk.vel = Vector2(0.0, -200.0)
+		pk.position = at
+		pk.collected.connect(_on_pickup_collected)
+		room.add_child(pk)
+
+
+# 보스 층의 보스를 쓰러뜨렸다: 경험치·회복·보상, 능력·엔딩·보스방 기록은 없다
+func _maze_boss_defeated(pos: Vector2) -> void:
+	var cfg: Dictionary = BossScript.BOSSES[room.boss_id]
+	_boss_root.visible = false
+	RoomScript.bgm(RoomScript.bgm_for_room(_maze_data), 3.0)
+	for p in _actives():
+		p.gain_xp(int(float(cfg["xp"]) * MAZE_BOSS_XP))
+		if p.is_down:
+			p.revive_at(pos, MAZE_BOSS_HEAL)
+		else:
+			p.heal(int(float(p.max_hp) * MAZE_BOSS_HEAL))
+	_show_message("%s 처치!  아래층 균열이 열렸다" % String(cfg["name"]))
+	_maze_clear_floor()
+
+
+func _maze_rift_near(p) -> bool:
+	if current_room_id != MAZE_ROOM or _maze_rift_pos == Vector2.INF:
+		return false
+	return absf(p.global_position.x - _maze_rift_pos.x) < 40.0 and absf(p.global_position.y - _maze_rift_pos.y) < 60.0
+
+
+func _maze_open_menu() -> void:
+	if _maze_menu == null:
+		_maze_menu = WarpMenu.new()   # 워프 메뉴와 같은 모양
+		add_child(_maze_menu)
+		_maze_menu.build(_font)
+		_maze_menu.set_title("그림자 미궁 B%dF  -  어디로 갈까요?" % _maze_floor, 600.0)
+		_maze_menu.chosen.connect(_on_maze_chosen)
+	_maze_menu.set_title("그림자 미궁 B%dF  -  어디로 갈까요?" % _maze_floor, 600.0)
+	var entries: Array = [
+		{"id": "@down", "label": "▼ 아래층으로  (B%dF%s)" % [_maze_floor + 1, "  보스 층" if (_maze_floor + 1) % MAZE_BOSS_EVERY == 0 else ""]},
+		{"id": "@home", "label": "▲ 미궁을 나가기  (기록 B%dF)" % _maze_floor},
+	]
+	_prompt_label.visible = false
+	_maze_menu.open(entries, "")
+
+
+func _on_maze_chosen(id: String) -> void:
+	_warp_block_until = Time.get_ticks_msec() + 500
+	if _transitioning or current_room_id != MAZE_ROOM:
+		return
+	if id == "@down":
+		_maze_descend()
+	elif id == "@home":
+		_maze_leave()
+
+
+func _maze_descend() -> void:
+	if _transitioning:
+		return
+	_maze_floor += 1
+	_maze_make_floor()
+	RoomScript.sfx("warp")
+	_go(MAZE_ROOM, _maze_entry)
+
+
+# 도전을 끝내고 기록을 남긴다. 처치 메시지에 쓸 말을 돌려준다
+var _maze_last_rank: int = 0
+func _maze_end() -> String:
+	var reached: int = _maze_floor
+	var old_best: int = _maze_best()
+	_maze_last_rank = _rank_add("maze", {"t": _maze_time, "f": reached})
+	_maze_floor = 0
+	if _maze_label != null:
+		_maze_label.visible = false
+	var msg: String = "그림자 미궁 B%dF 까지   %s" % [reached, _fmt_clock(_maze_time)]
+	if reached > old_best:
+		msg += "   최고 기록!"
+	if _maze_last_rank > 0:
+		msg += "   랭킹 %d위" % _maze_last_rank
+	return msg
+
+
+func _maze_leave() -> void:
+	var reached: int = _maze_floor
+	var t: float = _maze_time
+	var msg: String = _maze_end()
+	var rank: int = _maze_last_rank
+	var back: String = _maze_return
+	if not RoomsData.ROOMS.has(back):
+		back = _save_room_id
+	RoomScript.sfx("warp")
+	await _go(back, "P")
+	_write_save_file()   # 미궁에서 얻은 것을 바로 남긴다 (세이브 지점은 그대로)
+	_show_message(msg)
+	_record_board.open(_records, "maze", rank, [], "이번 기록  B%dF   %s" % [reached, _fmt_clock(t)] + (("   랭킹 %d위!" % rank) if rank > 0 else "   (랭킹 밖)"))
 
 
 # ================================================================ 생존자 · 은신처 · 의뢰 · 보스 등장 대사

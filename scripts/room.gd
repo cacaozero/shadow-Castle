@@ -2395,6 +2395,9 @@ const FX_SHEETS := {
 	"level_up": [176, 138, 8, 65, 20, false, 88, 114],  # ui/level-up
 	"record_best": [152, 120, 7, 46, 30, false, 76, 60],  # ui/crit-number 금빛 "NEW BEST!" (랭킹 1위)
 	"rush_clear": [204, 92, 6, 79, 30, false, 102, 46],  # ui/quest-complete "RUSH CLEAR" (보스 러시 결과 화면)
+	"maze_clear": [204, 92, 6, 79, 30, false, 102, 46],  # ui/quest-complete 보라 "FLOOR CLEAR" (그림자 미궁 층을 비웠을 때, 화면 위 가운데)
+	"maze_descend": [208, 150, 10, 115, 45, false, 104, 122],  # spawn/spawn-portal 핏빛 1.5배 빠르게 (그림자 미궁 새 층에 내려섰을 때 발밑 균열)
+	"maze_rift": [152, 116, 8, 72, 30, true, 76, 106],  # arcane/portal 핏빛 (그림자 미궁 아래층으로 가는 균열, 층을 비우면 출구 앞에 열린다)
 	"parry": [200, 112, 5, 31, 30, false, 100, 96],  # impacts/parry
 	"pickup": [112, 108, 7, 42, 30, false, 56, 94],  # pickups/collect-burst
 	"diary_page": [72, 76, 9, 72, 30, true, 36, 70],  # pickups/diary-page (pixelfx 새 효과, 떠 있는 왕의 일기장)
