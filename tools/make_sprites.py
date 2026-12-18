@@ -359,8 +359,8 @@ def wpn_axe(d, s, hand, ang, pose):
         poly(d, [at(0, 0), at(0, h * 0.4), at(-h + 2, h * 0.4), at(-h + 2, 0)], dark(s['blade'], 0.72))
         line(d, at(1, h), at(-h + 1, h), light(s['blade'], 0.7), 1)
         line(d, at(2, h * 0.5), at(1, h), light(s['blade'], 0.5), 1)
-        if s.get('wl_double'):
-            # 양날 도끼: 반대쪽에도 반달 날
+        if s.get('wl_double', True):
+            # 양날 도끼 (2026-12-18 보르크 도끼는 모두 양날): 반대쪽에도 반달 날
             poly(d, [at(1, 0), at(2, -h * 0.4), at(1, -h + 1), at(-h // 2, -h), at(-h + 2, -h + 1), at(-h + 1, -h * 0.4), at(-h + 2, 0)], s['blade'])
             line(d, at(1, -h + 1), at(-h + 2, -h + 1), light(s['blade'], 0.6), 1)
         else:
@@ -903,7 +903,7 @@ CHARS = {
                   helm=C('b8c0cc'), plume=C('3a5bbf'), body=C('9aa4b4'), tabard=C('2e4a9a'), belt=C('5a3a22'),
                   legs=C('5a6070'), boots=C('4a3424'), sleeve=C('8890a0'), hand=C('7a6a5a'),
                   cape=C('24346e'), blade=C('d8e0ec'), guard=C('c8a040')),
-    'borg': dict(PLAYER, tw=10, head_fn=head_horned, weapon_fn=wpn_axe,
+    'borg': dict(PLAYER, tw=10, head_fn=head_horned, weapon_fn=wpn_axe, axe_head=7, wlen=11,
                  skin=C('c08a64'), beard=C('6a3a20'), helm=C('6a6e78'), horn=C('e0d4b0'),
                  body=C('7a3a2a'), mantle=C('6e5238'), belt=C('3a2414'), legs=C('4e3a2a'), boots=C('3a2a1e'),
                  sleeve=C('c08a64'), hand=C('a87454'), blade=C('c4ccd6')),

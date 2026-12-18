@@ -167,7 +167,7 @@ def w_axe(m):
     pen.line((17, 3), (18, 7), light(b, 0.6))
     pen.line((18, 7), (16, 10), light(b, 0.4))
     pen.p(13, 6, dark(b, 0.7))
-    if m.get('double'):
+    if m.get('double', True):   # 2026-12-18 보르크 도끼는 모두 양날
         pen.poly([(9, 7), (8, 11), (5, 12), (4, 9), (6, 7)], b)
         pen.line((4, 9), (5, 12), light(b, 0.5))
     if m.get('band'):
