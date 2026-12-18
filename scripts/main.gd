@@ -81,7 +81,7 @@ var _prompt_label: Label
 var _fade: ColorRect
 
 var _unlocked: Array = ["arden"]  # 파티에 합류한 캐릭터
-var _party_abilities: Dictionary = {"dash": false, "double_jump": false, "air_dash": false, "glide": false, "seal_break": false, "key": false, "wall_climb": false, "slide": false}
+var _party_abilities: Dictionary = {"dash": false, "double_jump": false, "air_dash": false, "glide": false, "seal_break": false, "key": false, "wall_climb": false, "slide": false, "grapple": false, "dive": false}
 var _collected: Dictionary = {}  # 이미 얻은 상자/조각/보스 보상 (이번 실행 동안만 기억)
 var _broken: Dictionary = {}     # 이미 부순 벽
 var _cleared: Dictionary = {}    # 쓰러뜨린 보스방
@@ -520,6 +520,12 @@ func _unhandled_input(event: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 		elif event.keycode == KEY_F9:
 			_request_new_game()
+			get_viewport().set_input_as_handled()
+		elif event.keycode == KEY_F6:
+			_test_toggle_ability("grapple")   # 테스트용: 갈고리 사슬 켜고 끄기
+			get_viewport().set_input_as_handled()
+		elif event.keycode == KEY_F7:
+			_test_toggle_ability("dive")   # 테스트용: 심연 잠수 켜고 끄기
 			get_viewport().set_input_as_handled()
 		elif event.keycode == KEY_ESCAPE:
 			_open_pause()
@@ -1089,6 +1095,26 @@ func _spawn_boss_bonus(cfg: Dictionary, pos: Vector2) -> void:
 		party_chars.append(pp.char_id)
 	for i in range(rolls):
 		_spawn_pickup("item", PlayerScript.roll_drop(party_chars, mini(_loot_zone() + 1, 8)), pos + Vector2(-36.0 - 30.0 * float(i), -10), "")
+
+
+# 아직 게임 안에서 얻을 곳이 없는 능력 (업적 "모든 능력"에서 뺀다). 2막 구역이 들어가면 지울 것
+const ABILITIES_NOT_YET := ["grapple", "dive"]
+
+
+# 테스트용 키(F6): 능력을 켜고 끈다. 끌 때는 파티에서 다시 빼서 세이브에도 남지 않게 한다
+func _test_toggle_ability(id: String) -> void:
+	if not bool(_party_abilities.get(id, false)):
+		_grant_ability(id)
+		_show_message("[테스트] %s  (F6 으로 다시 끔)" % id)
+		return
+	_party_abilities[id] = false
+	for p in _actives():
+		p.abilities[id] = false
+		p.queue_redraw()
+	if room != null:
+		room.set_ability_gates(_party_abilities)
+	_show_message("[테스트] %s 끔" % id)
+	_refresh_status()
 
 
 # 파티 전체가 능력을 얻는다
@@ -1794,6 +1820,15 @@ func _build_room_info() -> void:
 						items.append("%s:V" % id)
 					"b", "x", "O", "R", "Y":
 						breaks.append("%s:b%d_%d" % [id, c, r])   # 숨은 벽 (room.gd SECRET_WALLS)
+					"n":
+						breaks.append("%s:b%d_%d" % [id, c, r])   # 사슬 셔터 (갈고리로 연다)
+						if not gates.has("grapple"):
+							gates.append("grapple")
+					"v":
+						if not gates.has("dive"):
+							gates.append("dive")
+					"Q", "N":
+						items.append("%s:%s" % [id, ch])
 					"Z":
 						if not gates.has("dash"):
 							gates.append("dash")
@@ -3466,10 +3501,10 @@ func _refresh_status() -> void:
 			_item_name(p.equipment["weapon"]), _item_name(p.equipment["shield"]), _item_name(p.equipment["armor"])])
 	lines.append("")
 	var ab := PackedStringArray()
-	var ab_names := {"dash": "Dash", "double_jump": "Double Jump", "air_dash": "Air Dash", "glide": "Glide", "seal_break": "Seal Break", "key": "Key", "wall_climb": "Wall Climb", "slide": "Slide"}
+	var ab_names := {"dash": "Dash", "double_jump": "Double Jump", "air_dash": "Air Dash", "glide": "Glide", "seal_break": "Seal Break", "key": "Key", "wall_climb": "Wall Climb", "slide": "Slide", "grapple": "Grapple", "dive": "Dive"}
 	for k in ab_names.keys():
 		ab.append("%s %s" % [ab_names[k], "ON" if _party_abilities[k] else "-"])
-	# 능력이 8개라 한 줄에 4개씩 두 줄로
+	# 능력이 10개라 4개 + 6개 두 줄로
 	lines.append("Abilities:  " + "   ".join(ab.slice(0, 4)))
 	lines.append("            " + "   ".join(ab.slice(4)))
 	# 생존자 의뢰
@@ -3689,6 +3724,8 @@ func _ach_check() -> void:
 		_ach_unlock("PARTY_FULL")
 	var all_ab := true
 	for k in _party_abilities.keys():
+		if ABILITIES_NOT_YET.has(k):
+			continue
 		if not _party_abilities[k]:
 			all_ab = false
 	if all_ab:
@@ -5505,9 +5542,11 @@ class MapPainter:
 		"key": Color(0.95, 0.8, 0.25),
 		"wall_climb": Color(0.45, 0.9, 0.4),
 		"slide": Color(0.95, 0.55, 0.75),
+		"grapple": Color(0.75, 0.78, 0.86),
+		"dive": Color(0.25, 0.45, 0.95),
 	}
-	const GATE_LETTERS := {"dash": "D", "double_jump": "J", "seal_break": "M", "key": "K", "wall_climb": "W", "slide": "S"}
-	const GATE_NAMES := {"dash": "대시", "double_jump": "이단 점프", "seal_break": "봉인", "key": "열쇠", "wall_climb": "벽 타기", "slide": "슬라이드"}
+	const GATE_LETTERS := {"dash": "D", "double_jump": "J", "seal_break": "M", "key": "K", "wall_climb": "W", "slide": "S", "grapple": "G", "dive": "V"}
+	const GATE_NAMES := {"dash": "대시", "double_jump": "이단 점프", "seal_break": "봉인", "key": "열쇠", "wall_climb": "벽 타기", "slide": "슬라이드", "grapple": "갈고리", "dive": "잠수"}
 
 	static func pos_of(d: Dictionary) -> Vector2:
 		var p: Array = d["pos"]
@@ -6734,7 +6773,7 @@ class OptionsMenu extends CanvasLayer:
 		"interact": "상호작용 / 저장", "switch": "캐릭터 전환",
 	}
 	# 메뉴·시스템에 쓰는 키는 동작 키로 고를 수 없다
-	const RESERVED := [KEY_ESCAPE, KEY_M, KEY_TAB, KEY_I, KEY_BRACKETLEFT, KEY_F9, KEY_F4, KEY_BACKSPACE]
+	const RESERVED := [KEY_ESCAPE, KEY_M, KEY_TAB, KEY_I, KEY_BRACKETLEFT, KEY_F9, KEY_F4, KEY_F6, KEY_F7, KEY_BACKSPACE]
 	var _font: Font
 	var _root: Control
 	var _panel: ColorRect
