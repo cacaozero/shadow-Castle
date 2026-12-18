@@ -1056,6 +1056,10 @@ def hero_draw(s, pose):
         grid(img, rows, H['L'], gx, gy)
     if 'scarf' in H:
         scarf(img, H, gx, gy, pose)
+    if H.get('plume'):
+        boss_plume(img, H, gx, gy, pose)
+    if H.get('crown'):
+        boss_crown(img, H, gx, gy)
 
     if pose.get('archer'):
         hx = gx + H['face'][0] - 5
@@ -1072,9 +1076,50 @@ def hero_draw(s, pose):
     if pose.get('two'):
         _hand(img, bh, H['skin_back'])
     arm(img, fsh, hand, H, back=False)
+    if H.get('pauldron'):
+        pauldron(img, fsh, H['pauldron'])
     if 'front_fn' in s and s['front_fn']:
         s['front_fn'](d, s, hand, pose)
     return outline(img, False)
+
+
+def boss_plume(img, H, gx, gy, pose):
+    hi, mid, lo = H['plume']
+    sway = pose.get('cape', 0) * 0.4
+    x0, y0 = gx + 12, gy - 1
+    for i in range(12):
+        t = i / 11.0
+        x = x0 - i * 1.0 - sway * t
+        y = y0 - 2 + t * t * 9
+        for w in range(3 if i < 8 else 2):
+            _px(img, x, y + w, hi if w == 0 else (mid if w == 1 else lo))
+
+
+def boss_crown(img, H, gx, gy):
+    gold, dk, gem = H['crown']
+    x0, y0 = gx + 8, gy + 1
+    for x in range(10):
+        _px(img, x0 + x, y0, dk)
+        _px(img, x0 + x, y0 - 1, gold)
+    for k in (0, 3, 6, 9):
+        _px(img, x0 + k, y0 - 2, gold)
+        _px(img, x0 + k, y0 - 3, light(gold, 0.4))
+    _px(img, x0 + 4, y0 - 1, gem)
+    _px(img, x0 + 5, y0 - 1, gem)
+
+
+def pauldron(img, at, tones):
+    hi, mid, lo = tones
+    cx, cy = at[0], at[1] - 1
+    for y in range(-3, 4):
+        for x in range(-4, 5):
+            if x * x / 18.0 + y * y / 10.0 <= 1.0:
+                c = mid
+                if x + y < -3:
+                    c = hi
+                elif x + y > 2 or y > 1:
+                    c = lo
+                _px(img, cx + x, cy + y, c)
 
 
 def archer_spec(s):
@@ -2679,6 +2724,76 @@ _enemy_heroes()   # 사람형 적은 새 격자 그림으로 (2026-12-18)
 COLOSSUS_BOSSES = ['gravekeeper']
 # 예전 묘지기 그림(두건 쓴 해골 사령술사)은 5구역 곁가지 선택 보스 '금서의 묘지기'(undertaker)로 쓴다
 BOSSES['undertaker'] = dict(BOSSES['gravekeeper'])
+
+
+# ================================================================== 2026-12-18 새 사람형 보스 도트
+# 적과 같은 머리·몸통 틀을 Scale2x(도트 확대: 대각선을 매끈하게)로 두 배 키운 24칸 x 26줄 격자 + 보스 크기 팔다리
+def scale2x(rows):
+    h, w = len(rows), len(rows[0])
+    out = [[None] * (w * 2) for _ in range(h * 2)]
+    g = lambda x, y: rows[y][x] if 0 <= x < w and 0 <= y < h else '.'
+    for y in range(h):
+        for x in range(w):
+            P, A, B, Cc, D = g(x, y), g(x, y - 1), g(x + 1, y), g(x - 1, y), g(x, y + 1)
+            e0 = e1 = e2 = e3 = P
+            if Cc == A and Cc != D and A != B:
+                e0 = A
+            if A == B and A != Cc and B != D:
+                e1 = B
+            if D == Cc and D != B and Cc != A:
+                e2 = Cc
+            if B == D and B != A and D != Cc:
+                e3 = D
+            out[y * 2][x * 2], out[y * 2][x * 2 + 1], out[y * 2 + 1][x * 2], out[y * 2 + 1][x * 2 + 1] = e0, e1, e2, e3
+    return [''.join(r) for r in out]
+
+
+_BOSS_HEAD_OF = {'boss_head_helm': 'head_knight', 'boss_head_hood': 'head_hood', 'boss_head_mage': 'head_mage',
+                 'boss_head_cage': 'head_cage', 'boss_head_skull': 'head_skull'}
+
+
+def boss_hero(s):
+    hn = _BOSS_HEAD_OF.get(s['head_fn'].__name__)
+    if hn is None:
+        return None
+    q = dict(s)
+    q['head_fn'] = globals()[hn]
+    if 'crown' in q:
+        q['plume'] = q['crown']
+    H = enemy_hero(q)
+    if H is None:
+        return None
+    H['grid'] = [r.replace('K', '.') if ('plume' in s or 'crown' in s) and i < 4 else r for i, r in enumerate(scale2x(H['grid']))]
+    big = 2
+    H.update(gw=24, fsh=(16, 14), bsh=(8, 14), face=(16, 6), arm_len=s.get('arm', 10) * 1.35,
+             leg_h=s.get('leg', 13) + 7, thigh=s.get('leg', 13) * 0.75, shin=s.get('leg', 13) * 0.72,
+             thigh_w=H['thigh_w'] * 1.8, shin_w=H['shin_w'] * 1.8, arm_w=H['arm_w'] * 1.8, fore_w=H['fore_w'] * 1.8,
+             small_boot=False)
+    if 'cape_top' in H:
+        H.update(cape_top=13, cape_x=5)
+    if H.get('is_robe'):
+        H.update(robe_top=22, robe_l=6, robe_r=17)
+    if 'scarf_at' in H:
+        H['scarf_at'] = (8, 12)
+    if 'plume' in s and 'crown' not in s:
+        H['plume'] = _tri(s['plume'], 0.3, 0.65)
+    if 'crown' in s:
+        H['crown'] = (s['crown'], dark(s['crown'], 0.65), s.get('eye', C('c060ff')))
+    if 'mantle' in s:
+        H['pauldron'] = _tri(s['mantle'], 0.3, 0.62)
+    return H
+
+
+def _boss_heroes():
+    for _k, _s in BOSSES.items():
+        if _k in ('undertaker', 'gravekeeper') or 'body_fn' in _s or 'hero' in _s:
+            continue
+        _h = boss_hero(_s)
+        if _h is not None:
+            _s['hero'] = _h
+
+
+_boss_heroes()
 
 if __name__ == '__main__':
     out = sys.argv[1] if len(sys.argv) > 1 else 'assets/sprites'
