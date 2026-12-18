@@ -304,6 +304,7 @@ func _physics_process(delta: float) -> void:
 						_melee_hit_fx(pl, kdir)   # 실제로 맞았을 때만 할퀴기/베기 이펙트
 
 	move_and_slide()
+	_keep_in_room()
 
 	# 끼임 방지: 움직이려는데 계속 못 움직이면 점프하거나 반대로 돌아선다
 	if not (ai in FLOATERS) and stun <= 0.0 and absf(_intended_vx) > 1.0 and absf(get_real_velocity().x) < 5.0 and is_on_floor() and _dash_t <= 0.0:
@@ -319,6 +320,33 @@ func _physics_process(delta: float) -> void:
 
 	_update_sprite()
 	queue_redraw()
+
+
+# 방 밖으로 나가지 못하게 한다 (2026-12-18). 가장자리 출구 칸·벽을 통과하는 원령·밀려난 적 모두
+# 방 왼쪽/오른쪽 끝 한 칸 안쪽에서 멈추고 돌아선다. 나는 적은 천장·바닥 한 칸 안쪽까지만.
+# 걷는 적은 바닥 구덩이로 떨어지는 것은 그대로 둔다 (위 y > 1500 에서 사라짐).
+const ROOM_EDGE_PAD := 44.0
+
+func _keep_in_room() -> void:
+	var room = get_parent()
+	if room == null or not ("width_px" in room):
+		return
+	var w: float = float(room.width_px)
+	var h: float = float(room.height_px)
+	if w <= 0.0:
+		return
+	var lo: float = ROOM_EDGE_PAD
+	var hi: float = w - ROOM_EDGE_PAD
+	if position.x < lo:
+		position.x = lo
+		velocity.x = maxf(velocity.x, 0.0)
+		patrol_dir = 1
+	elif position.x > hi:
+		position.x = hi
+		velocity.x = minf(velocity.x, 0.0)
+		patrol_dir = -1
+	if ai in FLOATERS and h > 0.0:
+		position.y = clampf(position.y, ROOM_EDGE_PAD, h - ROOM_EDGE_PAD)
 
 
 # 어느 쪽으로 움직일지 정한다 (-1 왼쪽, 0 멈춤, 1 오른쪽)
