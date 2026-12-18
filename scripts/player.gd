@@ -1422,6 +1422,7 @@ var _sp_cd: Dictionary = {}
 var _mp_acc: float = 0.0
 var _spr: Sprite2D = null        # 도트 스프라이트 (시트가 있으면 도형 대신 사용)
 var _spr_char: String = ""
+var _pal_applied: int = -1   # 스프라이트에 씌운 팔레트 번호 (캐릭터 색 바꾸기)
 var _anim_t: float = 0.0
 var statuses: Dictionary = {}    # 걸린 상태 이상 (room.gd STATUS_INFO). apply_status / clear_status / has_status
 var _status_fx: Dictionary = {}  # 상태 이상 이펙트 노드
@@ -3099,6 +3100,149 @@ const SPRITE_COLS := 6
 const SPRITE_ROWS := 7
 
 
+# ---------------------------------------------------------------- 캐릭터 색 바꾸기 (팔레트 교체 셰이더)
+# 스프라이트는 make_sprites.py 의 정해진 색으로만 그려지므로, 옷 색(main)과 둘째 색(sub)을 정확한 색으로 찾아 바꾼다.
+# 무기 아이템 시트(player_<캐릭터>_<아이템>.png)도 옷 색이 같아 셰이더 하나로 모두 바뀐다. 무기 색은 건드리지 않는다
+# main: 아르덴 파란 겉옷·망토, 보르크 붉은 옷, 리젤 보라 로브·모자, 이안 붉은 목도리
+# sub: 아르덴 갑옷, 보르크 투구·망토, 리젤 머리카락, 이안 두건
+const PALETTE_SLOTS := {
+	"arden": {"main": ["24346e", "2e4a9a", "19244d", "3a5bbf", "2e4898"],
+		"sub": ["9aa4b4", "b8c0cc", "8890a0", "5a6070", "3a3e48", "737b87", "b3bac6", "80868e"]},
+	"borg": {"main": ["7a3a2a", "5b2b1f"], "sub": ["6e5238", "4d3927", "6a6e78", "4a4d54"]},
+	"lisel": {"main": ["54388e", "3e2a6e", "3f2a6a", "2b1d4d", "322155", "281e50", "2a1e3e", "1d152b"], "sub": ["c4b0e8"]},
+	"ian": {"main": ["b02a30"], "sub": ["3a4436", "282f25", "222820"]},
+}
+# 바꾸는 법: h 색상(도, 없으면 그대로) / s 채도 배율 / sa 채도 더하기(회색에 색 입히기) / v 밝기 배율
+# 캐릭터 번호 키가 있으면 그 캐릭터만 그 값으로 (원래 색과 겹치는 팔레트를 다르게 보이게)
+# unlock: 그 업적(main.gd 업적 번호)을 풀어야 고를 수 있음
+const PALETTES := [
+	{"name": "기본"},
+	{"name": "진홍", "main": {"h": 352.0, "v": 1.05},
+		"borg": {"main": {"h": 350.0, "s": 0.95, "v": 1.45}}, "ian": {"main": {"h": 350.0, "v": 1.2}, "sub": {"h": 355.0, "sa": 0.35, "v": 1.1}}},
+	{"name": "숲", "main": {"h": 130.0, "s": 0.8},
+		"ian": {"main": {"h": 130.0, "s": 0.8}, "sub": {"h": 30.0, "sa": 0.3, "v": 1.2}}},
+	{"name": "하늘", "main": {"h": 198.0, "s": 0.85, "v": 1.25},
+		"arden": {"main": {"h": 188.0, "s": 0.85, "v": 1.4}}},
+	{"name": "칠흑", "main": {"s": 0.15, "v": 0.45}, "sub": {"s": 0.5, "v": 0.5}, "unlock": "BOSS_KNIGHT"},
+	{"name": "백은", "main": {"s": 0.1, "v": 1.7}, "sub": {"s": 0.3, "v": 1.2}, "unlock": "ENDING_NORMAL"},
+	{"name": "황금", "main": {"h": 44.0, "s": 0.9, "v": 1.5}, "sub": {"h": 42.0, "sa": 0.4, "v": 1.1}, "unlock": "ALL_BOSSES"},
+	{"name": "그림자 왕", "main": {"h": 285.0, "s": 0.75, "v": 0.6}, "sub": {"h": 285.0, "sa": 0.25, "v": 0.6}, "unlock": "NG_START",
+		"lisel": {"main": {"h": 300.0, "s": 0.5, "v": 0.45}, "sub": {"s": 0.3, "v": 0.6}}},
+]
+const PALETTE_MAX := 16   # 셰이더가 바꾸는 색 개수 한도 (main + sub)
+const PALETTE_SHADER := "shader_type canvas_item;
+uniform vec4 src_col[16];
+uniform vec4 dst_col[16];
+uniform int n_cols = 0;
+varying vec4 tint;
+void vertex() {
+	tint = COLOR;
+}
+void fragment() {
+	vec4 t = texture(TEXTURE, UV);
+	for (int i = 0; i < 16; i++) {
+		if (i >= n_cols) {
+			break;
+		}
+		if (distance(t.rgb, src_col[i].rgb) < 0.02) {
+			t.rgb = dst_col[i].rgb;
+			break;
+		}
+	}
+	COLOR = t * tint;
+}
+"
+static var COLORS: Dictionary = {}     # 캐릭터 번호 -> 고른 팔레트 번호 (settings.cfg [colors] 에 저장, 세이브와 따로)
+static var ACH_DONE: Dictionary = {}   # main 의 업적 사전 (_ach) 을 그대로 가리킨다: 업적으로 풀리는 색
+static var _pal_shader: Shader = null
+static var _pal_mats: Dictionary = {}  # "캐릭터|번호" -> ShaderMaterial
+
+
+static func palette_unlocked(i: int) -> bool:
+	if i < 0 or i >= PALETTES.size():
+		return false
+	var need: String = String(PALETTES[i].get("unlock", ""))
+	return need == "" or ACH_DONE.has(need)
+
+
+static func palette_name(i: int) -> String:
+	if i < 0 or i >= PALETTES.size():
+		return ""
+	return String(PALETTES[i]["name"])
+
+
+# 지금 쓰는 팔레트 번호 (잠긴 색이 저장돼 있으면 기본)
+static func color_of(cid: String) -> int:
+	var i: int = int(COLORS.get(cid, 0))
+	return i if palette_unlocked(i) else 0
+
+
+# 풀린 팔레트 중 다음(step 1) / 앞(step -1) 것으로 바꾸고 그 번호를 돌려준다
+static func cycle_color(cid: String, step: int) -> int:
+	var n: int = PALETTES.size()
+	var i: int = color_of(cid)
+	for _k in range(n):
+		i = (i + step + n) % n
+		if palette_unlocked(i):
+			break
+	COLORS[cid] = i
+	return i
+
+
+static func palettes_locked() -> int:
+	var cnt := 0
+	for i in range(PALETTES.size()):
+		if not palette_unlocked(i):
+			cnt += 1
+	return cnt
+
+
+static func _pal_color(hex: String, p: Dictionary) -> Color:
+	var c := Color("#" + hex)
+	var h: float = c.h
+	if p.has("h"):
+		h = float(p["h"]) / 360.0
+	var s: float = clampf(c.s * float(p.get("s", 1.0)) + float(p.get("sa", 0.0)), 0.0, 1.0)
+	var v: float = clampf(c.v * float(p.get("v", 1.0)), 0.0, 1.0)
+	return Color.from_hsv(h, s, v, 1.0)
+
+
+# 캐릭터 + 팔레트 번호 -> 스프라이트에 씌울 재질 (기본 색이면 null)
+static func palette_material(cid: String, i: int) -> ShaderMaterial:
+	if i <= 0 or i >= PALETTES.size() or not PALETTE_SLOTS.has(cid):
+		return null
+	var key: String = "%s|%d" % [cid, i]
+	if _pal_mats.has(key):
+		return _pal_mats[key]
+	if _pal_shader == null:
+		_pal_shader = Shader.new()
+		_pal_shader.code = PALETTE_SHADER
+	var pal: Dictionary = PALETTES[i]
+	var own: Dictionary = pal.get(cid, {})
+	var src := PackedColorArray()
+	var dst := PackedColorArray()
+	for slot in ["main", "sub"]:
+		var p: Dictionary = own.get(slot, pal.get(slot, {}))
+		if p.is_empty():
+			continue
+		for hex in PALETTE_SLOTS[cid].get(slot, []):
+			if src.size() >= PALETTE_MAX:
+				break
+			src.append(Color("#" + String(hex)))
+			dst.append(_pal_color(String(hex), p))
+	var n: int = src.size()
+	while src.size() < PALETTE_MAX:
+		src.append(Color(-1.0, -1.0, -1.0, 1.0))
+		dst.append(Color(0.0, 0.0, 0.0, 1.0))
+	var m := ShaderMaterial.new()
+	m.shader = _pal_shader
+	m.set_shader_parameter("src_col", src)
+	m.set_shader_parameter("dst_col", dst)
+	m.set_shader_parameter("n_cols", n)
+	_pal_mats[key] = m
+	return m
+
+
 func _update_sprite(delta: float) -> void:
 	_anim_t += delta
 	_shoot_pose = maxf(_shoot_pose - delta, 0.0)
@@ -3120,6 +3264,7 @@ func _update_sprite(delta: float) -> void:
 				_spr.scale = Vector2(2.0, 2.0)
 				_spr.show_behind_parent = true   # 베기 궤적 같은 효과는 그림 위에
 				add_child(_spr)
+				_pal_applied = -1
 			_spr.texture = load(path)
 			_spr.hframes = SPRITE_COLS
 			_spr.vframes = SPRITE_ROWS
@@ -3129,6 +3274,10 @@ func _update_sprite(delta: float) -> void:
 		queue_redraw()
 	if _spr == null:
 		return
+	var pal_i: int = color_of(char_id)   # 캐릭터 색 바꾸기 (인벤토리 C)
+	if pal_i != _pal_applied:
+		_pal_applied = pal_i
+		_spr.material = palette_material(char_id, pal_i)
 	var row := 0
 	var col := 0
 	# 엎드린 동안은 구르기 그림을 납작하게 눌러서 쓴다 (발밑 위치는 그대로)
