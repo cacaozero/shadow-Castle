@@ -116,6 +116,7 @@
 - 부활의 영약: `_die()`에서 저절로 쓰여 체력 50%로 되살아남(이펙트 `revive`)
 - 해독제 훅: player.gd에 `has_status(kind) -> bool`, `clear_status(kind)`(PR 21 상태 이상)와 이어짐. 그 전에는 "독에 걸리지 않았습니다"
 - 얻는 곳: 상점 맨 위("use:" 번호, 주머니로 들어감), 적 처치 5%(`POTION_DROP_CHANCE`), 장식 3%, `_roll_potion`. 주머니가 가득이면 그 자리에서 마시거나 골드로
+- 물약 종류 늘리기(2026-12-16): CONSUMABLES 13종. 최상급 회복 mega_potion(5구역)·고급 마나 hi_ether(4)·생명의 향수 party_heal(파티 모두, 4)·만병통치약 panacea(cure "all", 3)·힘 might(공격·마력 +25% 60초, 2)·강철 피부 ironskin(받는 피해 -30% 60초, 2)·신속 haste(이동 +25% 45초, 3)·귀환 두루마리 return_scroll. 키 "zone" = 상점에 나오고 드롭되기 시작하는 구역(`consumable_open`), 은신처 마르타는 쓰러뜨린 보스 수+1 구역. 드롭 `_roll_potion`이 RARE_POTION_CHANCE 0.15로 RARE_POTIONS 중 하나. 강화는 player.gd `BUFFS`/`buffs`(recalc_stats·take_damage·이동 속도), 쓰러지면 `clear_buffs`, HUD `buff_text`, 발밑 pixelfx `buff_<이름>`(새 효과 status/buff-aura). 귀환 두루마리는 main `use_return_scroll`(보스전·결투장·재도전·같은 방이면 거절, 두루마리 안 줄어듦) → `_recall_to_save`(pixelfx `recall_out`). 바닥 그림 `item_return_scroll`(새 효과 pickups/return-scroll), 아이콘 make_items.py `scroll_icon`. 물약 값의 구역별 조정은 밸런스 작업에서
 - 생명/마나의 결정 `MAX_UP`(hp_up +20, mp_up +10, 파티 공용 `MAX_UPS`, `stats_for`에 더함). 지도 `secrets`/`chests` 목록에 "hp_up"/"mp_up"을 적으면 상자 대신 떠 있는 결정(room.gd `_chest_kind`, Pickup kind "maxup"). 지금: hp_up tut1·tut2·hall2·wall2, mp_up rest1·cata1·loop0a
 - 세이브 키 "pouch", "max_ups". 이펙트(pixelfx): item_* 물약 5색(pickups/potion), vessel_hp/mp(pickups/gem-spin), use_hp/mp/cure(holy/heal), revive(holy/resurrection)
 ## 저주 구역 이벤트 (main.gd "저주 구역" 구역)

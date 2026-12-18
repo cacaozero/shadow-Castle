@@ -1170,8 +1170,20 @@ func _on_enemy_unique_drop(pos: Vector2, _xp: int, variant: String, is_elite: bo
 		_spawn_pickup("item", uid, pos + Vector2(10, -8), "")
 
 
+# 2026-12-16: 가끔(RARE_POTION_CHANCE) 이 구역에서 열린 특별한 소모품 (최상급·고급 마나·향수·만병통치약·강화 물약·귀환 두루마리)
+const RARE_POTION_CHANCE := 0.15
+const RARE_POTIONS := ["mega_potion", "hi_ether", "party_heal", "panacea", "might", "ironskin", "haste", "return_scroll"]
+
+
 func _roll_potion() -> String:
 	var z: int = room.zone if room != null else 1
+	if randf() < RARE_POTION_CHANCE:
+		var rare: Array = []
+		for cid in RARE_POTIONS:
+			if PlayerScript.consumable_open(String(cid), z):
+				rare.append(String(cid))
+		if not rare.is_empty():
+			return String(rare[randi() % rare.size()])
 	var r := randf()
 	if z >= 3 and r < 0.2:
 		return "hi_potion"
@@ -2152,7 +2164,8 @@ func _shop_stock() -> Array:
 	# 맨 위에 소모품 ("use:" 로 시작하는 번호. 사면 가방이 아니라 물약 주머니로 들어간다)
 	var uses: Array = []
 	for cid in PlayerScript.POUCH_ORDER:
-		uses.append("use:" + String(cid))
+		if PlayerScript.consumable_open(String(cid), zone):   # 좋은 물약은 깊은 구역 휴식처부터 (CONSUMABLES "zone")
+			uses.append("use:" + String(cid))
 	return uses + out
 
 
@@ -2457,6 +2470,57 @@ func _revive_later(slot: int) -> void:
 		return
 	p.revive_at(alive[0].global_position + Vector2(0, -10), 0.5)
 	_show_message("P%d revived" % slot)
+
+
+# 귀환 두루마리 (player.gd CONSUMABLES "return_scroll"): 파티 모두 마지막 세이브 지점(휴식처)으로.
+# 보스전·결투장·보스 재도전 중, 방을 옮기는 중, 이미 그 방이면 쓰지 않는다 (false 면 두루마리가 줄지 않는다)
+func use_return_scroll(who) -> bool:
+	var why := ""
+	if _transitioning:
+		why = "지금은 쓸 수 없습니다"
+	elif _boss_clock_on:
+		why = "보스와 싸우는 중에는 쓸 수 없습니다"
+	elif not _rematch.is_empty():
+		why = "보스 재도전 중에는 쓸 수 없습니다"
+	elif room != null and int(room.get("_arena_state")) == 1:
+		why = "결투장이 닫혀 있어 쓸 수 없습니다"
+	elif current_room_id == _save_room_id:
+		why = "이미 마지막으로 저장한 휴식처입니다"
+	if why != "":
+		_show_message(_tag(who.player_id) + "귀환 두루마리: " + why)
+		return false
+	_recall_to_save()
+	return true
+
+
+func _recall_to_save() -> void:
+	_transitioning = true
+	_prompt_label.visible = false
+	for p in _actives():
+		p.set_physics_process(false)
+		if not p.is_down:
+			RoomScript.fx_spawn_at(room, "recall_out", p.global_position + Vector2(0, 28))   # 빛으로 흩어짐 (pixelfx arcane/blink-out 푸른 빛)
+	RoomScript.sfx("warp")
+	_show_message("귀환 두루마리  - %s(으)로 돌아갑니다" % String(RoomsData.ROOMS.get(_save_room_id, {}).get("name", "")))
+	await get_tree().create_timer(0.45).timeout
+	var tw := create_tween()
+	tw.tween_property(_fade, "color:a", 1.0, 0.35)
+	await tw.finished
+	_load_room(_save_room_id, "P")
+	if _save_pos != Vector2.ZERO:
+		_place_players(_save_pos)
+	var alive: Array = _alive()
+	if alive.size() > 0:
+		_update_camera(alive)
+	cam.reset_smoothing()
+	for p in alive:
+		RoomScript.fx_spawn_centered(room, "blink", p.global_position + Vector2(0, 20))   # 도착 반짝임
+	var tw2 := create_tween()
+	tw2.tween_property(_fade, "color:a", 0.0, 0.35)
+	await tw2.finished
+	for p in _alive():
+		p.set_physics_process(true)
+	_transitioning = false
 
 
 # 모두 쓰러지면 마지막 세이브 지점에서 다시 시작한다
@@ -3300,6 +3364,8 @@ func _update_res_hud() -> void:
 	for p in _actives():
 		if not p.statuses.is_empty():
 			parts.append("P%d [%s]" % [p.player_id, RoomScript.status_text(p.statuses)])   # 상태 이상과 남은 초
+		if not p.buffs.is_empty():
+			parts.append("P%d <%s>" % [p.player_id, p.buff_text()])   # 물약 강화와 남은 초
 	var t: String = "    ".join(parts)
 	if t != _res_text:
 		_res_text = t
@@ -7848,6 +7914,22 @@ class ShopMenu extends CanvasLayer:
 				return Color(0.45, 0.85, 0.45)
 			"elixir":
 				return Color(1.0, 0.8, 0.3)
+			"mega_potion":
+				return Color(0.9, 0.2, 0.25)
+			"hi_ether":
+				return Color(0.6, 0.5, 1.0)
+			"party_heal":
+				return Color(1.0, 0.55, 0.8)
+			"panacea":
+				return Color(0.85, 0.95, 1.0)
+			"might":
+				return Color(1.0, 0.55, 0.2)
+			"ironskin":
+				return Color(0.6, 0.72, 0.85)
+			"haste":
+				return Color(0.3, 0.85, 0.9)
+			"return_scroll":
+				return Color(0.45, 0.7, 1.0)
 		return Color(1, 1, 1)
 
 	func _item_kind(id: String) -> String:
@@ -8505,7 +8587,14 @@ func _npc_stock(nid: String) -> Array:
 	var uses: Array = []
 	match kind:
 		"marta":
-			uses = PlayerScript.POUCH_ORDER.duplicate()
+			# 은신처 약초상: 쓰러뜨린 보스 수 + 1 구역까지 열린 소모품 (상점과 같은 "zone" 기준)
+			var mz := 1
+			for bk in _cleared.keys():
+				if RoomsData.ROOMS.has(String(bk)) and String(RoomsData.ROOMS[String(bk)].get("boss", "")) != "":
+					mz += 1
+			for cid in PlayerScript.POUCH_ORDER:
+				if PlayerScript.consumable_open(String(cid), mz):
+					uses.append(String(cid))
 		"nina":
 			uses = ["ether"]
 		"leo":

@@ -707,7 +707,36 @@ CONSUMABLES = {
     'ether': dict(liq=C('3870e8')),
     'antidote': dict(liq=C('58c838'), shape='tall'),
     'elixir': dict(liq=C('f0c030'), shape='ornate'),
+    # 2026-12-16 물약 종류 늘리기
+    'mega_potion': dict(liq=C('b8202e'), band=GOLD, shape='ornate'),
+    'hi_ether': dict(liq=C('6a50e0'), band=GOLD),
+    'panacea': dict(liq=C('d8eef2'), shape='tall', band=GOLD),
+    'might': dict(liq=C('f07a2a'), shape='tall'),
+    'ironskin': dict(liq=C('8aa8c8'), shape='tall', band=C('4a5868')),
+    'haste': dict(liq=C('40c8d8'), shape='tall', band=C('e8f0a0')),
+    'party_heal': dict(liq=C('f06ab0'), band=C('fff0a0')),
+    'return_scroll': dict(kind='scroll'),
 }
+
+
+# 귀환 두루마리: 양 끝이 말린 양피지에 푸른 고리 룬
+def scroll_icon(m):
+    pen = Pen()
+    paper, paper_d = C('eadbb6'), C('b8a070')
+    roll, roll_d = C('a0703c'), C('5a3a22')
+    rune = C('4a90e0')
+    pen.r(5, 5, 10, 10, paper)
+    pen.r(5, 13, 10, 2, paper_d)
+    for x0 in (2, 15):
+        pen.r(x0, 3, 3, 14, roll)
+        pen.r(x0, 3, 1, 14, light(roll, 0.3))
+        pen.r(x0 + 2, 3, 1, 14, roll_d)
+    for (x, y) in [(9, 7), (10, 7), (8, 8), (11, 8), (8, 9), (11, 9), (9, 10), (10, 10)]:
+        pen.p(x, y, rune)
+    pen.p(9, 8, light(rune, 0.5))
+    pen.p(10, 9, light(rune, 0.3))
+    pen.r(6, 12, 8, 1, C('9a8a6a'))
+    return pen.done()
 
 
 # ------------------------------------------------------------------ 서브웨폰
@@ -1074,7 +1103,7 @@ def all_icons():
     for k, m in EARRINGS.items():
         out[k] = earring(m)
     for k, m in CONSUMABLES.items():
-        out['use_' + k] = flask(m)
+        out['use_' + k] = scroll_icon(m) if m.get('kind') == 'scroll' else flask(m)
     for k, fn in SUBS.items():
         out['sub_' + k] = fn()
     out['heart'] = crystal_heart()
