@@ -94,6 +94,7 @@ var door_stands: Dictionary = {} # 문 번호 -> 서는 위치
 var door_dest: Dictionary = {}   # 문 번호 -> {to, at, dir}
 var well_open: bool = false      # 숨겨진 진보스: 옛 우물 봉인이 풀렸는지 (main.gd 가 정한다. 문 정보에 "well": true 인 문을 우물로 그린다)
 var hints: Array = []            # 튜토리얼 안내문 [칸x, 칸y, "글"] 또는 [칸x, 칸y, "능력이 없을 때 글", 능력id, "능력이 있을 때 글"]
+var hook_points: Array = []      # 갈고리 고리(o) 칸 가운데 (방 좌표). 갈고리 사슬 능력으로 매달린다 (player.gd "갈고리 사슬")
 var veil_tiles: Array = []       # 그림자 장막(Z) 칸: 대시(회피 중 대시 능력)로만 지나갈 수 있다
 var kind: String = ""            # "hub" (세이브 석상 + 워프 석상 방) / "" (일반)
 var _t: float = 0.0
@@ -198,6 +199,7 @@ func _ready() -> void:
 	_cover_secret_pockets()
 	_place_props()
 	_build_traps()   # 함정: 가시 ^, 떨어지는 천장 K, 움직이는 발판 m/k, 독 늪 ~
+	_build_hooks()   # 갈고리 고리 o
 	_place_hub_fx()   # 휴식처 석상의 빛 (세이브 구슬, 워프 포털, pixelfx)
 	if dark:
 		_build_darkness()   # 어두운 방: 불빛 반경 밖을 덮는 어둠 + 등불
@@ -265,6 +267,10 @@ func _parse() -> void:
 					pickup_spawns.append({"kind": "ability", "id": "wall_climb", "pos": center, "key": "%s:U" % room_id})
 				"V":
 					pickup_spawns.append({"kind": "ability", "id": "slide", "pos": center, "key": "%s:V" % room_id})
+				"Q":
+					pickup_spawns.append({"kind": "ability", "id": "grapple", "pos": center, "key": "%s:Q" % room_id})
+				"o":
+					hook_points.append(center)
 				"H":
 					pickup_spawns.append({"kind": "shard", "id": "shard", "pos": Vector2(center.x, center.y + 4.0),
 						"key": "%s:H%d" % [room_id, _shard_count]})
@@ -2102,6 +2108,40 @@ func _draw_track(n) -> void:
 
 
 # 함정 노드 하나 (가시·늪 바닥, 늪 겉면, 떨어지는 천장, 길). 움직임과 그리기는 방(room.gd)이 맡는다
+# ---------------------------------------------------------------- 갈고리 고리 (o)
+# 천장이나 허공에 박힌 쇠고리. 갈고리 사슬 능력이 있으면 공중에서 E(Enter / RB)로 걸어 매달린다.
+# 플레이어는 그룹 "grapple_hooks" 로 고리를 찾는다 (player.gd _update_hook_target)
+func _build_hooks() -> void:
+	for pt in hook_points:
+		var h := HookNode.new()
+		h.position = pt
+		h.z_index = 2
+		h.scale = Vector2(2.0, 2.0)   # 다른 도트처럼 2배
+		h.add_to_group("grapple_hooks")
+		add_child(h)
+
+
+class HookNode extends Node2D:
+	const IRON_DARK := Color(0.1, 0.1, 0.13)
+	const IRON := Color(0.42, 0.44, 0.5)
+	const IRON_LIGHT := Color(0.72, 0.75, 0.82)
+	const RUST := Color(0.45, 0.25, 0.14)
+
+	func _draw() -> void:
+		# 벽에서 뻗은 쇠 받침 (위쪽 칸이 벽이면 천장에 박힌 것처럼 보인다)
+		draw_rect(Rect2(-3, -16, 6, 8), IRON_DARK)
+		draw_rect(Rect2(-2, -16, 4, 7), IRON)
+		draw_rect(Rect2(-2, -16, 1, 7), IRON_LIGHT)
+		draw_rect(Rect2(-6, -16, 12, 3), IRON_DARK)
+		draw_rect(Rect2(-5, -16, 10, 2), RUST)
+		# 고리: 둥근 쇠고리 (어두운 테두리 위에 쇠, 왼쪽 위는 밝게, 아래 오른쪽은 녹)
+		var c := Vector2(0, -1)
+		draw_arc(c, 6.0, 0.0, TAU, 12, IRON_DARK, 4.0)
+		draw_arc(c, 6.0, 0.0, TAU, 12, IRON, 2.0)
+		draw_arc(c, 6.0, PI * 1.05, PI * 1.55, 4, IRON_LIGHT, 2.0)
+		draw_arc(c, 6.0, PI * 0.1, PI * 0.4, 3, RUST, 2.0)
+
+
 class TrapNode extends Node2D:
 	var room = null      # 방 (room.gd). 타입을 안 붙여야 _trap_step/_trap_draw 를 부를 수 있다
 	var kind: String = ""
@@ -2627,6 +2667,7 @@ const FX_SHEETS := {
 	"boss_intro": [208, 150, 10, 115, 30, false, 104, 122],  # spawn/spawn-portal (보스 등장 균열)
 	"boss_rage": [208, 150, 7, 55, 30, false, 104, 124],  # arcane/mana-burst 핏빛 (2페이즈 돌입)
 	"dust_kick": [96, 48, 4, 24, 30, false, 24, 40],  # impacts/dust-kick (벽 차기, 슬라이드 먼지)
+	"hook_latch": [136, 80, 4, 16, 30, false, 44, 24],  # impacts/hit-spark 강철 색 (갈고리가 고리에 걸릴 때 쇳조각 불꽃, 기준점 = 고리)
 	"enemy_death": [112, 92, 7, 49, 30, false, 56, 80],  # spawn/poof
 	"heal_aoe": [256, 136, 6, 59, 20, false, 128, 104],  # holy/heal-aoe
 	"hit_spark": [136, 80, 4, 16, 30, false, 44, 64],  # impacts/hit-spark
