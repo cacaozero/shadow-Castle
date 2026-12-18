@@ -31,6 +31,7 @@
 - `scripts/main.gd`: 게임 흐름, HUD, 지도(M), 상태창(Tab), 워프 메뉴, 인벤토리 UI(InvMenu/InvCanvas 내부 클래스)
   - HUD: 체력·MP 바 두 줄 + 경험치(기력 바 없음). 이름 아래 고딕 사각 액자 `SubFrame` 내부 클래스(서브웨폰 아이콘 `assets/items/sub_<id>.png`, 밑에 하트 개수와 `assets/items/heart.png`, 파일 없으면 도형). 2~4번은 작은 액자. `_res_label`은 골드·물약·상태 이상만
   - 지도: MapPainter(큰 지도와 미니맵 공통 그리기), MiniMap(HUD 오른쪽 위), `_build_room_info`(방별 상자/숨은 상자/벽/능력 게이트 키), `DJ_GATE_ROOMS`(이단 점프 게이트 방 목록, 새 게이트 방을 만들면 추가), `ABILITY_GATE_ROOMS`(벽 타기/슬라이드 게이트 방 목록)
+  - 지도 핀·메모(2026-12-16): 큰 지도(M)에서 방향키로 방 고르기 → Enter 핀 창(←→ 아이콘 6종 `MapPainter.PIN_KINDS`, Enter 다음 메모 LineEdit 최대 `PIN_NOTE_MAX` 24자, 패드 A는 아이콘만 저장) / Del·X·패드 Y 지우기. 저장 `_map_pins`(방 → {icon, note}), `_set_map_pin`, 세이브 키 "map_pins"(세이브 지점에서 저장). 방 칸 왼쪽 위에 아이콘(메모만 있으면 쪽지), 미니맵은 색 점(`MapPainter._paint_pin`). PIN_KINDS 순서는 세이브 번호라 뒤에만 추가
 
 ## 시스템 요약
 - 직업: 아르덴=기사(검/대검, 가죽/사슬, 방패 O), 보르크=전사(대검/도끼/둔기, 사슬/판금, 방패 O), 리젤=마법사(지팡이/완드, 천, 방패 X), 이안=도적(단검/검, 천/가죽, 방패 X)
