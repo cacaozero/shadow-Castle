@@ -1431,7 +1431,7 @@ var combo_count: int = 0
 var _drop_time: float = 0.0   # 발판 아래로 내려가는 중 남은 시간
 var facing: int = 1
 var equipment: Dictionary = {}   # 지금 캐릭터의 장비 (GEAR 보관함과 같은 사전)
-var abilities: Dictionary = {"dash": false, "double_jump": false, "air_dash": false, "glide": false, "seal_break": false, "key": false, "wall_climb": false, "slide": false, "grapple": false}
+var abilities: Dictionary = {"dash": false, "double_jump": false, "air_dash": false, "glide": false, "seal_break": false, "key": false, "wall_climb": false, "slide": false, "grapple": false, "dive": false}
 
 var attacking: bool = false
 var atk_kind: String = "basic"    # "basic" 또는 기술 이름
@@ -1670,6 +1670,7 @@ func _physics_process(delta: float) -> void:
 	_wall_lock = maxf(_wall_lock - delta, 0.0)
 	_swamp_time = maxf(_swamp_time - delta, 0.0)
 	_water_time = maxf(_water_time - delta, 0.0)
+	_deep_time = maxf(_deep_time - delta, 0.0)
 	_stroke_cd = maxf(_stroke_cd - delta, 0.0)
 	for k in _sp_cd.keys():
 		_sp_cd[k] = maxf(_sp_cd[k] - delta, 0.0)
@@ -1709,9 +1710,25 @@ func _physics_process(delta: float) -> void:
 		var g := gravity
 		if velocity.y > 0.0:
 			g *= fall_gravity_mult
-		if _water_time > 0.0:
+		if _water_time > 0.0 and _diver():
+			# 심연 잠수: 물속에서 위아래로 자유롭게 헤엄친다 (W 오르기, S 가라앉기, 아무것도 안 누르면 천천히 가라앉는다)
+			var vy_target: float = DIVE_SINK
+			if has_input and Input.is_action_pressed(_act_up):
+				vy_target = -DIVE_SPEED
+			elif has_input and Input.is_action_pressed(_act_down):
+				vy_target = DIVE_SPEED
+			if _stroke_cd <= 0.0:   # 헤엄 직후(점프로 튀어 오르는 중)는 건드리지 않는다
+				velocity.y = move_toward(velocity.y, vy_target, DIVE_ACCEL * delta)
+			_dive_trail(delta)
+		elif _water_time > 0.0:
 			# 물속: 사람이라 천천히 가라앉는다 (중력이 약하고 떨어지는 속도도 느리다)
 			velocity.y = minf(velocity.y + g * WATER_GRAVITY * delta, WATER_MAX_FALL) if velocity.y < WATER_MAX_FALL else move_toward(velocity.y, WATER_MAX_FALL, 2400.0 * delta)
+			if _deep_time > 0.0:
+				# 깊은 물(v): 잠수 능력이 없으면 물살에 떠밀려 올라온다
+				velocity.y = move_toward(velocity.y, -DEEP_BUOY, DEEP_BUOY_ACCEL * delta)
+				if not _deep_warned:
+					_deep_warned = true
+					notice.emit("The water is too deep - something pushes you back up...  (Abyss Dive)")
 		else:
 			velocity.y = minf(velocity.y + g * delta, max_fall_speed)
 		# 활공: 떨어지는 동안 점프를 누르고 있으면 천천히 내려온다
@@ -1720,6 +1737,9 @@ func _physics_process(delta: float) -> void:
 		# 이안의 벽 타기: 벽에 붙으면 천천히 미끄러진다
 		if wall_climber and on_wall and velocity.y > 90.0:
 			velocity.y = 90.0
+	elif _water_time > 0.0 and _diver() and has_input and Input.is_action_pressed(_act_up):
+		# 심연 잠수: 물 밑바닥에 서 있어도 W 로 바로 떠오른다
+		velocity.y = -DIVE_SPEED * 0.6
 
 	var dir := 0.0
 	if has_input:
@@ -1893,7 +1913,7 @@ func _physics_process(delta: float) -> void:
 	if _swamp_time > 0.0:
 		speed *= SWAMP_SLOW   # 독 늪 안에서는 느리게 걷는다
 	if _water_time > 0.0:
-		speed *= WATER_SLOW   # 물속에서는 물살을 헤치느라 느리다
+		speed *= DIVE_SLOW if _diver() else WATER_SLOW   # 물속에서는 물살을 헤치느라 느리다 (잠수 능력이 있으면 덜)
 	if buffs.has("haste"):
 		speed *= 1.0 + float(BUFFS["haste"]["value"])   # 신속의 물약
 	if _wall_lock > 0.0:
@@ -3008,6 +3028,8 @@ func unlock_ability(id: String) -> String:
 			return "Ability acquired: WALL CLIMB  (cling to walls, press Jump to kick off and climb)"
 		"slide":
 			return "Ability acquired: SLIDE  (S + Shift on the ground: slide into low tunnels)"
+		"dive":
+			return "Ability acquired: ABYSS DIVE  (swim freely in water: W/S rise and sink, deep water no longer pushes you up)"
 		"grapple":
 			return "Ability acquired: GRAPPLE CHAIN  (in the air, E near an iron ring: swing / W S: reel / Jump: let go)"
 	return "Ability acquired: %s" % id
@@ -3373,6 +3395,38 @@ const WATER_STROKE := 0.75     # 헤엄쳐 오르기 힘 (점프 힘에 곱한�
 const WATER_STROKE_CD := 0.28  # 헤엄 사이 간격 (초)
 var _water_time: float = 0.0   # 물속에 있는 동안 남은 시간
 var _stroke_cd: float = 0.0
+
+
+# ---------------------------------------------------------------- 심연 잠수 (능력 "dive")
+# 물(w·v) 속에서 위아래로 자유롭게 헤엄친다. 깊은 물(v)은 능력이 없으면 떠밀려 올라와 들어갈 수 없다.
+const DIVE_SPEED := 190.0       # W/S 로 오르내리는 속도 (px/초)
+const DIVE_SINK := 35.0         # 아무것도 안 누를 때 천천히 가라앉는 속도
+const DIVE_ACCEL := 900.0       # 위아래 속도가 바뀌는 빠르기
+const DIVE_SLOW := 0.85         # 잠수 능력이 있을 때 물속 걷기·헤엄 속도 배율 (없으면 WATER_SLOW)
+const DEEP_BUOY := 260.0        # 깊은 물이 밀어 올리는 속도 (능력 없을 때)
+const DEEP_BUOY_ACCEL := 2600.0
+const DIVE_BUBBLE_EVERY := 0.4  # 헤엄치는 동안 거품을 뿜는 간격 (초)
+var _deep_time: float = 0.0
+var _deep_warned: bool = false
+var _bubble_t: float = 0.0
+
+
+func _diver() -> bool:
+	return bool(abilities.get("dive", false))
+
+
+# 깊은 물 칸(v)에 몸 가운데가 있으면 room.gd 가 매 프레임 부른다
+func touch_deep() -> void:
+	_deep_time = 0.12
+
+
+# 잠수 중 움직이면 머리 위로 작은 거품 (pixelfx water/bubbles 한 줄기를 짧게)
+func _dive_trail(delta: float) -> void:
+	_bubble_t -= delta
+	if _bubble_t > 0.0 or velocity.length() < 40.0:
+		return
+	_bubble_t = DIVE_BUBBLE_EVERY
+	RoomFx.fx_spawn_at(get_parent(), "dive_bubbles", global_position + Vector2(float(facing) * 6.0, -16.0), randf() < 0.5, 0.5)
 
 
 func touch_water(surface: Vector2) -> void:

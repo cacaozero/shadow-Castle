@@ -267,6 +267,8 @@ func _parse() -> void:
 					pickup_spawns.append({"kind": "ability", "id": "wall_climb", "pos": center, "key": "%s:U" % room_id})
 				"V":
 					pickup_spawns.append({"kind": "ability", "id": "slide", "pos": center, "key": "%s:V" % room_id})
+				"N":
+					pickup_spawns.append({"kind": "ability", "id": "dive", "pos": center, "key": "%s:N" % room_id})
 				"Q":
 					pickup_spawns.append({"kind": "ability", "id": "grapple", "pos": center, "key": "%s:Q" % room_id})
 				"o":
@@ -1650,6 +1652,7 @@ const TRAP_SOLID := ["#", "=", "-", "b", "x", "O", "R", "Y", "f", "/", "\\", "M"
 
 var spike_tiles: Array = []      # 가시 칸 Vector2i
 var swamp_tiles: Dictionary = {} # 독 늪 칸 Vector2i -> true
+var deep_tiles: Dictionary = {}  # 깊은 물 칸(v) Vector2i -> true. water_tiles 에도 들어간다. 심연 잠수 능력이 없으면 떠밀려 올라온다 (player.gd touch_deep)
 var water_tiles: Dictionary = {} # 물 칸(w) Vector2i -> true. 플레이어는 물속에서 느리게 움직인다 (player.gd touch_water)
 var water_rect: Rect2 = Rect2()  # 물 전체를 감싸는 사각형 (방 좌표). 거대어(boss.gd)가 이 안을 헤엄친다
 
@@ -1672,6 +1675,9 @@ func _build_traps() -> void:
 				swamp_tiles[Vector2i(c, r)] = true
 			elif ch == "w":
 				water_tiles[Vector2i(c, r)] = true
+			elif ch == "v":
+				water_tiles[Vector2i(c, r)] = true
+				deep_tiles[Vector2i(c, r)] = true
 			c += 1
 	_build_water()
 	if spike_tiles.is_empty() and swamp_tiles.is_empty():
@@ -1827,6 +1833,8 @@ func _check_ground_traps() -> void:
 const WATER_BODY := Color(0.12, 0.34, 0.5, 0.5)
 const WATER_DEEP := Color(0.04, 0.12, 0.22, 0.35)
 const WATER_EDGE := Color(0.6, 0.9, 1.0, 0.85)
+const DEEP_BODY := Color(0.02, 0.06, 0.16, 0.45)   # 깊은 물(v): 물 위에 한 겹 더
+const DEEP_GLINT := Color(0.3, 0.55, 0.85, 0.35)
 
 
 func _build_water() -> void:
@@ -1885,6 +1893,8 @@ func _check_water() -> void:
 		var mt := Vector2i(int(floor(mid.x / TILE)), int(floor(mid.y / TILE)))
 		if water_tiles.has(mt):
 			p.touch_water(to_global(Vector2(mid.x, water_rect.position.y)))
+			if deep_tiles.has(mt) and p.has_method("touch_deep"):
+				p.touch_deep()
 
 
 func _draw_water(n) -> void:
@@ -1896,6 +1906,12 @@ func _draw_water(n) -> void:
 		var top: bool = not water_tiles.has(tv + Vector2i(0, -1))
 		var y0: float = y + (4.0 if top else 0.0)
 		n.draw_rect(Rect2(x, y0, TILE, y + TILE - y0), WATER_BODY)
+		if deep_tiles.has(tv):
+			# 깊은 물: 더 짙은 남색, 2px 도트 사선 물결이 천천히 흐른다
+			n.draw_rect(Rect2(x, y0, TILE, y + TILE - y0), DEEP_BODY)
+			var k: int = int(t * 6.0) % 8
+			for i in range(4):
+				n.draw_rect(Rect2(x + float((i * 8 + k) % 32), y + float(i * 8), 6.0, 2.0), DEEP_GLINT)
 		if not water_tiles.has(tv + Vector2i(0, 1)):
 			n.draw_rect(Rect2(x, y + TILE - 10.0, TILE, 10.0), WATER_DEEP)
 		if top:
@@ -2667,6 +2683,7 @@ const FX_SHEETS := {
 	"boss_intro": [208, 150, 10, 115, 30, false, 104, 122],  # spawn/spawn-portal (보스 등장 균열)
 	"boss_rage": [208, 150, 7, 55, 30, false, 104, 124],  # arcane/mana-burst 핏빛 (2페이즈 돌입)
 	"dust_kick": [96, 48, 4, 24, 30, false, 24, 40],  # impacts/dust-kick (벽 차기, 슬라이드 먼지)
+	"dive_bubbles": [40, 120, 12, 43, 30, false, 20, 112],  # water/breath-bubbles (새 효과, 원본 tools/pixelfx/water/breath-bubbles.js): 잠수 중 숨 거품
 	"hook_latch": [136, 80, 4, 16, 30, false, 44, 24],  # impacts/hit-spark 강철 색 (갈고리가 고리에 걸릴 때 쇳조각 불꽃, 기준점 = 고리)
 	"enemy_death": [112, 92, 7, 49, 30, false, 56, 80],  # spawn/poof
 	"heal_aoe": [256, 136, 6, 59, 20, false, 128, 104],  # holy/heal-aoe
