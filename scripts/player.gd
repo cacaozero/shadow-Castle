@@ -150,7 +150,7 @@ static var ITEMS: Dictionary = {
 	# 1 성 입구
 	"gatekeeper_sword": {"name": "Gatekeeper's Sword", "slot": "weapon", "wtype": "sword", "atk": 6, "con": 2, "drop": 0, "shop_zone": 1},
 	"watchman_helm": {"name": "Watchman's Helm", "slot": "helmet", "atype": "mail", "def": 2, "hp": 8, "con": 1, "drop": 0, "shop_zone": 1},
-	"lantern_charm": {"name": "Lantern Charm", "slot": "earring", "hp": 10, "mnd": 1, "lck": 3, "drop": 0, "shop_zone": 1},
+	"lantern_charm": {"name": "Lantern Charm", "slot": "earring", "hp": 10, "mnd": 1, "lck": 3, "drop": 0, "shop_zone": 1, "light": 1},
 	# 2 대연회장
 	"feast_knife": {"name": "Feast Knife", "slot": "weapon", "wtype": "dagger", "atk": 7, "str": 1, "lck": 3, "drop": 0, "shop_zone": 2, "status": "burn"},
 	"ballroom_robe": {"name": "Ballroom Robe", "slot": "armor", "atype": "cloth", "def": 1, "mp": 12, "int": 3, "mnd": 2, "drop": 0, "shop_zone": 2},
@@ -161,6 +161,7 @@ static var ITEMS: Dictionary = {
 	"ghostlight_wand": {"name": "Ghostlight Wand", "slot": "weapon", "wtype": "wand", "mag": 9, "mp": 10, "int": 3, "drop": 0, "shop_zone": 3, "status": "freeze"},
 	# "holy": true = 이 장비를 끼면 근접·원거리(K) 공격이 성스러움 약점에 들어간다 (_attack_tags / Wave.tags, 2026-12-16)
 	"saint_rosary": {"name": "Saint's Rosary", "slot": "ring", "hp": 10, "mnd": 3, "drop": 0, "shop_zone": 3, "holy": true},
+	"old_lantern": {"name": "Old Lantern", "slot": "earring", "hp": 10, "mnd": 2, "lck": 2, "drop": 0, "shop_zone": 3, "light": 2},   # 어두운 방 불빛 반경 2단계
 	# 4 시계탑 (지하 수로도 4구역)
 	"clockwork_axe": {"name": "Clockwork Axe", "slot": "weapon", "wtype": "axe", "atk": 12, "str": 2, "con": 1, "drop": 0, "shop_zone": 4},
 	"pendulum_shield": {"name": "Pendulum Shield", "slot": "shield", "def": 7, "hp": 10, "con": 2, "drop": 0, "shop_zone": 4},
@@ -223,6 +224,7 @@ static var ITEMS: Dictionary = {
 	"eclipse_aegis": {"name": "Eclipse Aegis", "slot": "shield", "def": 15, "hp": 30, "con": 5, "mnd": 2, "drop": 1, "zone_min": 8},
 	"eclipse_earring": {"name": "Eclipse Earring", "slot": "earring", "hp": 50, "con": 3, "lck": 5, "drop": 1, "zone_min": 8},
 	"starlight_earring": {"name": "Starlight Earring", "slot": "earring", "mp": 25, "int": 3, "mnd": 4, "lck": 3, "drop": 1, "zone_min": 8},
+	"sunstone_lantern": {"name": "Sunstone Lantern", "slot": "earring", "hp": 20, "int": 2, "mnd": 4, "lck": 4, "drop": 1, "zone_min": 6, "light": 3},   # 어두운 방 불빛 반경 3단계 (6구역부터 떨어짐)
 	# 몬스터 고유 전리품: 그 몬스터(enemy.gd KINDS 이름 = "monster")를 쓰러뜨렸을 때만 가끔 떨어진다 (main _on_enemy_unique_drop)
 	# drop 0 이라 다른 적·상점에서는 나오지 않는다. 능력치는 그 몬스터가 나오는 구역의 상점 장비 정도
 	"gate_badge": {"name": "Gate Guard's Badge", "slot": "earring", "hp": 12, "con": 2, "drop": 0, "monster": "grunt"},
@@ -808,6 +810,16 @@ static func item_stat(id: String, k: String) -> int:
 	return int(ITEMS[id].get(k, 0))
 
 
+# 등불 단계 (어두운 방의 불빛 반경, ITEMS 키 "light"). 귀걸이 두 칸 중 가장 밝은 것
+func lantern_level() -> int:
+	var best := 0
+	for slot in equipment.keys():
+		var id: String = String(equipment[slot])
+		if id != "" and ITEMS.has(id):
+			best = maxi(best, int(ITEMS[id].get("light", 0)))
+	return best
+
+
 # 점수: 등급 색 / 정렬에 쓴다
 static func item_score(id: String) -> float:
 	var s: float = 0.0
@@ -818,6 +830,7 @@ static func item_score(id: String) -> float:
 	if ITEMS[id].has("ranged"):
 		s += 20.0   # 원거리 공격을 바꿔 주는 특수 장비
 	s += float(item_stat(id, "hp")) * 0.2 + float(item_stat(id, "mp")) * 0.2 + float(item_stat(id, "lck")) * 1.5
+	s += float(item_stat(id, "light")) * 6.0   # 등불 (어두운 방 불빛 반경)
 	return s
 
 

@@ -510,6 +510,7 @@ const ROOMS := {
 	},
 	"cata2": {
 		"name": "Royal Crypt",
+		"dark": true,   # 어두운 방: 불빛 반경 안만 보인다 (등불 장신구로 넓어짐)
 		"zone": 3,
 		"enemy": "skeleton",
 		"boss": "",
@@ -1673,6 +1674,7 @@ const ROOMS := {
 	},
 	"loop1b": {
 		"name": "Ossuary Passage B",
+		"dark": true,   # 어두운 방: 불빛 반경 안만 보인다 (등불 장신구로 넓어짐)
 		"zone": 3,
 		"enemy": "skeleton",
 		"boss": "",
@@ -1863,6 +1865,7 @@ const ROOMS := {
 	},
 	"loop4a": {
 		"name": "Cell Annex A",
+		"dark": true,   # 어두운 방: 불빛 반경 안만 보인다 (등불 장신구로 넓어짐)
 		"zone": 6,
 		"enemy": "guard",
 		"boss": "",
@@ -2138,6 +2141,7 @@ const ROOMS := {
 	},
 	"aq4": {
 		"name": "Bat Roost",
+		"dark": true,   # 어두운 방: 불빛 반경 안만 보인다 (등불 장신구로 넓어짐)
 		"zone": 4,
 		"enemy": "skeleton",
 		"pool": ["bat", "bat", "specter"], "ranged": "bonethrower", "elite": "shieldbearer", "bgm": "ruins2",

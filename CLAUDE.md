@@ -67,6 +67,10 @@
 - 성스러움 장비 ITEMS `"holy": true`(은검, 성자의 묵주 saint_rosary 3구역 상점): player.gd `has_holy`가 근접 `_attack_tags`·탄 `Wave.tags`에 holy 추가
 - 물약 값 player.gd `consumable_price(c, zone)`(CONSUMABLES "price_zone"), 상점 `ShopMenu.zone`. 새 물약도 "price_zone"을 적으면 구역마다 오름
 - 난이도 키 "gold"/"drop"(어려움 1.3/1.25). 피해 바닥값 `MIN_TOTAL_RATE` 0.2(원래 피해 기준)
+## 어두운 방 · 등불 (2026-12-16)
+- 방 키 `"dark": true`(cata2·loop1b·aq4·loop4a): room.gd "어두운 방" 구역. `DarkVeil` 노드(z `DARK_Z` 40)가 방 전체를 셰이더 `DARK_SHADER`로 덮고, 불빛 반경 안만 뚫음(2px 도트 단위, 밝기 5단계 + 바이어 디더). 불빛: 캐릭터(`DARK_BASE` 120px + 등불 단계 x `DARK_STEP` 60), 벽 횃불 110·촛대 70(부수면 꺼짐), 최대 16개
+- 등불 = 귀걸이 칸 장신구, ITEMS 키 `"light"` 1~3: lantern_charm 1(1구역 상점), old_lantern 2(3구역 상점), sunstone_lantern 3(6구역부터 드롭). player.gd `lantern_level()`. 등불을 단 캐릭터 손에 pixelfx `lantern`(새 효과 pickups/hand-lantern, 원본 tools/pixelfx/pickups/hand-lantern.js)
+- 아이콘 make_items.py EARRINGS kind 'lantern'
 
 ## 몬스터 도감 (N 키, 2026-12-15)
 - main.gd "몬스터 도감" 구역 + `DexView`/`DexIcon` 내부 클래스. 몬스터 종류(enemy.gd KINDS 순서) 다음 보스("boss:<번호>")

@@ -390,3 +390,6 @@ AI(Claude)와 대화하며 만든 과정을 단계별로 정리했습니다. 각
 - 처음 깨면 제단 위에 보상 상자(또는 결정), 다시 깨면 골드 40x구역 + 하트 3, 최고 기록. 화면 위 가운데에 남은 시간·웨이브·룬 수
 - main.gd "시련의 방" 구역(`TRIALS`, `_trial_*`), 세이브 키 "trials", 상태창(Tab) 첫 줄에 "시련 n / 6". 지도 문자는 쓰지 않음(방+칸으로 배치)
 - 이펙트(pixelfx): `trial_altar`(arcane/rune-circle 핏빛), `trial_goal`(같은 것 금빛, 룬), `trial_start`(arcane/mana-burst 핏빛), `trial_clear`(ui/quest-complete "TRIAL CLEAR"), `trial_fail`(ui/crit-number 보랏빛 "TRIAL FAILED")
+## 어두운 방과 등불 (2026-12-16)
+- 요청: 제안 18번, 불빛 반경 안만 보이는 어두운 방 몇 개와 반경을 넓혀 주는 등불
+- 만든 것: 어두운 방 4곳(왕실 지하 묘지, 납골 통로 B, 박쥐 둥지, 감방 별관 A). 캐릭터마다 불빛, 벽 횃불·촛대도 빛을 냄(부수면 꺼짐). 등불 장신구 3단계(등불 부적 1 · 낡은 등불 2 · 태양석 등불 3), 단 캐릭터 손에 흔들리는 등불(pixelfx 새 효과)
