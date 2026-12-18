@@ -76,6 +76,11 @@
 - 전리품: ITEMS "monster"(몬스터), BOSSES "drop"(보스)을 주우면 `_dex_on_item`. 재료: `_collect_mat` → `_dex_on_mat`(MAT_FROM / 보스는 ZONE_MAT)
 - 수집률: `MapPainter.progress`와 `_ach_collection_percent`에 몬스터 종류(한 번이라도 잡은 KINDS)도 같은 무게로 셈(`_map_state` "dex_kills"/"dex_kinds"). 업적 DEX_HALF·DEX_ALL·DEX_WEAK_ALL·DEX_COMPLETE(`_dex_check_ach`)
 
+## 시련의 방 (2026-12-16)
+- main.gd "시련의 방" 구역: `TRIALS`(방 → title, type "slay"(waves·spawns)/"runes"(runes 칸), time 초(0 = 없음), nohit, altar 칸, reward 아이템 번호 또는 hp_up/mp_up). 지도 문자 없이 방+칸 [x, y](바로 아래가 바닥인 빈칸)
+- 흐름: `_trial_on_enter`(_load_room 끝, 제단 pixelfx `trial_altar`) → 제단에서 E `_trial_start`(방의 보통 적 치움) → `_trial_tick`(_physics_process: 시간, 체력이 줄면 무피격 실패, 룬 밟기) → `_trial_end`. 첫 달성 보상은 Pickup 키 "trial:<방>"(상자/결정), 다시 깨면 `TRIAL_REPEAT_GOLD`x구역 + 하트. 세이브 키 "trials"
+- 지금: hall2·cata2·clock2·lib2·pris2·wall1. 새 시련은 TRIALS에 한 줄
+
 ## 7구역 곁가지: 폭풍 둥지 (선택 구역·선택 보스, 2026-12-15)
 - 종탑(wall2) 바닥 문 2 → sky1 문 1 (8,11) → 왼쪽으로 sky2 (7,11) · sky3 (6,11) · sky4 (5,11) → skyboss (4,11, 오른쪽에서 들어옴, 오른쪽 끝 `g`). 모두 구역 7, 방 키 pool [harpy, gargoyle, harpy, imp], ranged harpy, elite gargoyle, 적 20마리(2026-12-16 31에서 줄임)
 - 상자: sky1 lich_wand(숨은 nightfang, 가짜 벽), sky2 executioner_axe(숨은 mp_up, 그림자 장막 Z = 대시), sky3 abyssal_shield(숨은 abyss_ring, x 벽 · 가시 구덩이 위 가로 발판), sky4 void_staff(숨은 hp_up, 가짜 벽 · 떨어지는 천장 K)
