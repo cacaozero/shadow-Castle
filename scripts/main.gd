@@ -81,7 +81,7 @@ var _prompt_label: Label
 var _fade: ColorRect
 
 var _unlocked: Array = ["arden"]  # 파티에 합류한 캐릭터
-var _party_abilities: Dictionary = {"dash": false, "double_jump": false, "air_dash": false, "glide": false, "seal_break": false, "key": false, "wall_climb": false, "slide": false}
+var _party_abilities: Dictionary = {"dash": false, "double_jump": false, "air_dash": false, "glide": false, "seal_break": false, "key": false, "wall_climb": false, "slide": false, "grapple": false, "dive": false}
 var _collected: Dictionary = {}  # 이미 얻은 상자/조각/보스 보상 (이번 실행 동안만 기억)
 var _broken: Dictionary = {}     # 이미 부순 벽
 var _cleared: Dictionary = {}    # 쓰러뜨린 보스방
@@ -521,6 +521,12 @@ func _unhandled_input(event: InputEvent) -> void:
 		elif event.keycode == KEY_F9:
 			_request_new_game()
 			get_viewport().set_input_as_handled()
+		elif event.keycode == KEY_F6:
+			_test_toggle_ability("grapple")   # 테스트용: 갈고리 사슬 켜고 끄기
+			get_viewport().set_input_as_handled()
+		elif event.keycode == KEY_F7:
+			_test_toggle_ability("dive")   # 테스트용: 심연 잠수 켜고 끄기
+			get_viewport().set_input_as_handled()
 		elif event.keycode == KEY_ESCAPE:
 			_open_pause()
 			get_viewport().set_input_as_handled()
@@ -717,6 +723,8 @@ func _load_room(id: String, entry: String) -> void:
 	room.prop_broken.connect(_on_prop_broken)   # 횃불/촛대/통/나무 상자 -> 하트·골드
 	room.sub_taken = _collected.has(id + ":sub")   # 이 방의 서브웨폰을 이미 주웠으면 금빛 횃불을 보통 횃불로
 	room.well_open = _chaos_open()   # 숨겨진 진보스로 내려가는 옛 우물
+	room.collected_keys = _collected   # 조건 상자(기도 자리 h / 전멸 상자 t)를 이미 열었는지
+	room.secret_appear.connect(_on_cond_secret)
 	add_child(room)
 	move_child(room, 0)  # 맨 뒤에 그려지도록
 
@@ -1091,6 +1099,26 @@ func _spawn_boss_bonus(cfg: Dictionary, pos: Vector2) -> void:
 		_spawn_pickup("item", PlayerScript.roll_drop(party_chars, mini(_loot_zone() + 1, 8)), pos + Vector2(-36.0 - 30.0 * float(i), -10), "")
 
 
+# 아직 게임 안에서 얻을 곳이 없는 능력 (업적 "모든 능력"에서 뺀다). 2막 구역이 들어가면 지울 것
+const ABILITIES_NOT_YET := ["grapple", "dive"]
+
+
+# 테스트용 키(F6): 능력을 켜고 끈다. 끌 때는 파티에서 다시 빼서 세이브에도 남지 않게 한다
+func _test_toggle_ability(id: String) -> void:
+	if not bool(_party_abilities.get(id, false)):
+		_grant_ability(id)
+		_show_message("[테스트] %s  (F6 으로 다시 끔)" % id)
+		return
+	_party_abilities[id] = false
+	for p in _actives():
+		p.abilities[id] = false
+		p.queue_redraw()
+	if room != null:
+		room.set_ability_gates(_party_abilities)
+	_show_message("[테스트] %s 끔" % id)
+	_refresh_status()
+
+
 # 파티 전체가 능력을 얻는다
 func _grant_ability(id: String) -> void:
 	var msg := ""
@@ -1261,6 +1289,14 @@ func _on_prop_broken(pos: Vector2, kind: String, sub: String) -> void:
 		_spawn_drop("heart", pos)
 	elif r < 0.92:
 		_spawn_drop("gold", pos, _gold_amount(2, 6) * (1 if heart_side else 2))
+
+
+# 조건 상자가 나타났다 (room.gd 기도 자리 h / 전멸 상자 t)
+func _on_cond_secret(kind: String, id: String, pos: Vector2, key: String) -> void:
+	if _collected.has(key):
+		return
+	_spawn_pickup(kind, id, pos, key)
+	_show_message("숨겨진 상자가 나타났다!")
 
 
 func _spawn_pickup(kind: String, id: String, pos: Vector2, key: String) -> void:
@@ -1763,6 +1799,8 @@ func _build_room_info() -> void:
 		var nc := 0
 		var ns := 0
 		var nh := 0
+		var nk := 0
+		var np := 0
 		var m: Array = d.get("map", [])
 		for r in range(m.size()):
 			var line: String = String(m[r])
@@ -1792,8 +1830,25 @@ func _build_room_info() -> void:
 						items.append("%s:U" % id)
 					"V":
 						items.append("%s:V" % id)
-					"b", "x", "O", "R", "Y":
-						breaks.append("%s:b%d_%d" % [id, c, r])   # 숨은 벽 (room.gd SECRET_WALLS)
+					"b", "x", "O", "R", "Y", "j":
+						breaks.append("%s:b%d_%d" % [id, c, r])   # 숨은 벽 (room.gd SECRET_WALLS, j 금 간 바닥)
+					"h":
+						if nk < (d.get("kneel", []) as Array).size():
+							hidden.append("%s:h%d" % [id, nk])   # 기도 자리 상자
+						nk += 1
+					"t":
+						if np < (d.get("purge", []) as Array).size():
+							hidden.append("%s:t%d" % [id, np])   # 전멸 상자
+						np += 1
+					"n":
+						breaks.append("%s:b%d_%d" % [id, c, r])   # 사슬 셔터 (갈고리로 연다)
+						if not gates.has("grapple"):
+							gates.append("grapple")
+					"v":
+						if not gates.has("dive"):
+							gates.append("dive")
+					"Q", "N":
+						items.append("%s:%s" % [id, ch])
 					"Z":
 						if not gates.has("dash"):
 							gates.append("dash")
@@ -2593,7 +2648,7 @@ func _party_wipe() -> void:
 const DIARY_PAGES := [
 	{"room": "tut3", "cell": [38, 3], "title": "The First Week",
 		"text": "Spring, the first year of the Grey Blight.\n\nThree villages fell silent this week. The sickness takes the breath first, then the color, then the name.\n\nMy physicians speak of patience. I have none left. I have ordered the gates opened to all who flee. No one will be turned away from this castle while I am king."},
-	{"room": "hall1", "cell": [8, 5], "title": "The Great Hall",
+	{"room": "hall1", "cell": [6, 5], "title": "The Great Hall",
 		"text": "We have turned the great hall into a ward. There are more cots than candles now.\n\nMy captain sleeps on the stairs with his sword across his knees, as if steel could stop a fever. I told him to rest. He told me a king should not count the dead alone.\n\nHe is the better man."},
 	{"room": "cata1", "cell": [12, 4], "title": "The Crypt Fills",
 		"text": "The crypt is full. The gravekeeper asked me where we should lay the rest, and I had no answer for him.\n\nTonight Maren coughed at supper. She smiled and said it was only the dust.\n\nMy daughter has never once been able to lie to me."},
@@ -3466,10 +3521,10 @@ func _refresh_status() -> void:
 			_item_name(p.equipment["weapon"]), _item_name(p.equipment["shield"]), _item_name(p.equipment["armor"])])
 	lines.append("")
 	var ab := PackedStringArray()
-	var ab_names := {"dash": "Dash", "double_jump": "Double Jump", "air_dash": "Air Dash", "glide": "Glide", "seal_break": "Seal Break", "key": "Key", "wall_climb": "Wall Climb", "slide": "Slide"}
+	var ab_names := {"dash": "Dash", "double_jump": "Double Jump", "air_dash": "Air Dash", "glide": "Glide", "seal_break": "Seal Break", "key": "Key", "wall_climb": "Wall Climb", "slide": "Slide", "grapple": "Grapple", "dive": "Dive"}
 	for k in ab_names.keys():
 		ab.append("%s %s" % [ab_names[k], "ON" if _party_abilities[k] else "-"])
-	# 능력이 8개라 한 줄에 4개씩 두 줄로
+	# 능력이 10개라 4개 + 6개 두 줄로
 	lines.append("Abilities:  " + "   ".join(ab.slice(0, 4)))
 	lines.append("            " + "   ".join(ab.slice(4)))
 	# 생존자 의뢰
@@ -3689,6 +3744,8 @@ func _ach_check() -> void:
 		_ach_unlock("PARTY_FULL")
 	var all_ab := true
 	for k in _party_abilities.keys():
+		if ABILITIES_NOT_YET.has(k):
+			continue
 		if not _party_abilities[k]:
 			all_ab = false
 	if all_ab:
@@ -5505,9 +5562,11 @@ class MapPainter:
 		"key": Color(0.95, 0.8, 0.25),
 		"wall_climb": Color(0.45, 0.9, 0.4),
 		"slide": Color(0.95, 0.55, 0.75),
+		"grapple": Color(0.75, 0.78, 0.86),
+		"dive": Color(0.25, 0.45, 0.95),
 	}
-	const GATE_LETTERS := {"dash": "D", "double_jump": "J", "seal_break": "M", "key": "K", "wall_climb": "W", "slide": "S"}
-	const GATE_NAMES := {"dash": "대시", "double_jump": "이단 점프", "seal_break": "봉인", "key": "열쇠", "wall_climb": "벽 타기", "slide": "슬라이드"}
+	const GATE_LETTERS := {"dash": "D", "double_jump": "J", "seal_break": "M", "key": "K", "wall_climb": "W", "slide": "S", "grapple": "G", "dive": "V"}
+	const GATE_NAMES := {"dash": "대시", "double_jump": "이단 점프", "seal_break": "봉인", "key": "열쇠", "wall_climb": "벽 타기", "slide": "슬라이드", "grapple": "갈고리", "dive": "잠수"}
 
 	static func pos_of(d: Dictionary) -> Vector2:
 		var p: Array = d["pos"]
@@ -6734,7 +6793,7 @@ class OptionsMenu extends CanvasLayer:
 		"interact": "상호작용 / 저장", "switch": "캐릭터 전환",
 	}
 	# 메뉴·시스템에 쓰는 키는 동작 키로 고를 수 없다
-	const RESERVED := [KEY_ESCAPE, KEY_M, KEY_TAB, KEY_I, KEY_BRACKETLEFT, KEY_F9, KEY_F4, KEY_BACKSPACE]
+	const RESERVED := [KEY_ESCAPE, KEY_M, KEY_TAB, KEY_I, KEY_BRACKETLEFT, KEY_F9, KEY_F4, KEY_F6, KEY_F7, KEY_BACKSPACE]
 	var _font: Font
 	var _root: Control
 	var _panel: ColorRect
@@ -8206,7 +8265,7 @@ const MAZE_LOOT_STEP := 5            # 이 층마다 상자 장비가 한 구역
 const MAZE_BOSS_XP := 0.6            # 보스 층 경험치 (처음 처치의 60%)
 const MAZE_BOSS_HEAL := 0.5          # 보스 층을 깨면 최대 체력의 50% 회복 (쓰러진 동료는 일어난다)
 const MAZE_STRIP := {"C": ".", "T": ".", "H": ".", "D": ".", "J": ".", "U": ".", "V": ".", "S": ".", "W": ".",
-	"M": ".", "L": ".", "Z": ".", "f": ".", "b": ".", "x": ".", "O": ".", "R": ".", "Y": ".", "/": ".", "\\": ".",
+	"M": ".", "L": ".", "Z": ".", "f": ".", "b": ".", "x": ".", "O": ".", "R": ".", "Y": ".", "h": ".", "t": ".", "j": "#",
 	"1": ".", "2": ".", "3": ".", "4": ".", "5": ".", "6": ".", "7": ".", "8": ".", "9": "."}
 var _maze_floor: int = 0             # 지금 층 (0 = 미궁 밖)
 var _maze_data: Dictionary = {}      # 지금 층의 방 데이터 (room.gd setup 에 넘긴다)
@@ -8305,6 +8364,10 @@ func _maze_make_floor() -> void:
 				ch = "r"
 			elif mirror and ch == "r":
 				ch = "l"
+			elif mirror and ch == "/":
+				ch = "\\"   # 뒤집은 방은 계단 방향도 바꾼다
+			elif mirror and ch == "\\":
+				ch = "/"
 			elif ch == "E" and randf() < elite_rate:
 				ch = "e"
 			elif not boss_floor and (ch == "g" or ch == "G"):

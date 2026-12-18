@@ -1407,6 +1407,7 @@ const ASSIST_RANGE := 160.0         # 공격 시작 시 이 거리 안의 적 �
 const COMBO_TIMEOUT := 1.5          # 이 시간 동안 못 맞히면 콤보가 끊긴다
 const PLATFORM_LAYER := 8           # 얇은 발판 충돌 층 (room.gd 와 같은 값)
 const VEIL_LAYER := 16              # 그림자 장막(Z) 충돌 층 (room.gd 와 같은 값). 대시하는 동안만 빠진다
+const STAIR_LAYER := 32             # 계단(/ \\) 충돌 층 (room.gd 와 같은 값). 계단을 탈 때만 켠다 (_update_stair_mask)
 const AIR_HOP_MULT := 0.5           # 공중 올려베기의 점프는 한 번 떠 있는 동안 한 번만, 절반 힘으로 (올려베기 연타로 벽을 넘지 못하게)
 const DROP_TIME := 0.22             # S+점프로 발판 아래로 내려갈 때 발판 충돌을 꺼 두는 시간
 
@@ -1431,7 +1432,7 @@ var combo_count: int = 0
 var _drop_time: float = 0.0   # 발판 아래로 내려가는 중 남은 시간
 var facing: int = 1
 var equipment: Dictionary = {}   # 지금 캐릭터의 장비 (GEAR 보관함과 같은 사전)
-var abilities: Dictionary = {"dash": false, "double_jump": false, "air_dash": false, "glide": false, "seal_break": false, "key": false, "wall_climb": false, "slide": false}
+var abilities: Dictionary = {"dash": false, "double_jump": false, "air_dash": false, "glide": false, "seal_break": false, "key": false, "wall_climb": false, "slide": false, "grapple": false, "dive": false}
 
 var attacking: bool = false
 var atk_kind: String = "basic"    # "basic" 또는 기술 이름
@@ -1665,11 +1666,13 @@ func _physics_process(delta: float) -> void:
 		if _drop_time <= 0.0:
 			collision_mask = 1 | PLATFORM_LAYER
 	_update_veil_mask()
+	_update_stair_mask()
 	parry_time = maxf(parry_time - delta, 0.0)
 	guard_time = maxf(guard_time - delta, 0.0)
 	_wall_lock = maxf(_wall_lock - delta, 0.0)
 	_swamp_time = maxf(_swamp_time - delta, 0.0)
 	_water_time = maxf(_water_time - delta, 0.0)
+	_deep_time = maxf(_deep_time - delta, 0.0)
 	_stroke_cd = maxf(_stroke_cd - delta, 0.0)
 	for k in _sp_cd.keys():
 		_sp_cd[k] = maxf(_sp_cd[k] - delta, 0.0)
@@ -1709,9 +1712,25 @@ func _physics_process(delta: float) -> void:
 		var g := gravity
 		if velocity.y > 0.0:
 			g *= fall_gravity_mult
-		if _water_time > 0.0:
+		if _water_time > 0.0 and _diver():
+			# 심연 잠수: 물속에서 위아래로 자유롭게 헤엄친다 (W 오르기, S 가라앉기, 아무것도 안 누르면 천천히 가라앉는다)
+			var vy_target: float = DIVE_SINK
+			if has_input and Input.is_action_pressed(_act_up):
+				vy_target = -DIVE_SPEED
+			elif has_input and Input.is_action_pressed(_act_down):
+				vy_target = DIVE_SPEED
+			if _stroke_cd <= 0.0:   # 헤엄 직후(점프로 튀어 오르는 중)는 건드리지 않는다
+				velocity.y = move_toward(velocity.y, vy_target, DIVE_ACCEL * delta)
+			_dive_trail(delta)
+		elif _water_time > 0.0:
 			# 물속: 사람이라 천천히 가라앉는다 (중력이 약하고 떨어지는 속도도 느리다)
 			velocity.y = minf(velocity.y + g * WATER_GRAVITY * delta, WATER_MAX_FALL) if velocity.y < WATER_MAX_FALL else move_toward(velocity.y, WATER_MAX_FALL, 2400.0 * delta)
+			if _deep_time > 0.0:
+				# 깊은 물(v): 잠수 능력이 없으면 물살에 떠밀려 올라온다
+				velocity.y = move_toward(velocity.y, -DEEP_BUOY, DEEP_BUOY_ACCEL * delta)
+				if not _deep_warned:
+					_deep_warned = true
+					notice.emit("The water is too deep - something pushes you back up...  (Abyss Dive)")
 		else:
 			velocity.y = minf(velocity.y + g * delta, max_fall_speed)
 		# 활공: 떨어지는 동안 점프를 누르고 있으면 천천히 내려온다
@@ -1720,6 +1739,9 @@ func _physics_process(delta: float) -> void:
 		# 이안의 벽 타기: 벽에 붙으면 천천히 미끄러진다
 		if wall_climber and on_wall and velocity.y > 90.0:
 			velocity.y = 90.0
+	elif _water_time > 0.0 and _diver() and has_input and Input.is_action_pressed(_act_up):
+		# 심연 잠수: 물 밑바닥에 서 있어도 W 로 바로 떠오른다
+		velocity.y = -DIVE_SPEED * 0.6
 
 	var dir := 0.0
 	if has_input:
@@ -1761,6 +1783,29 @@ func _physics_process(delta: float) -> void:
 	_jump_buffer = maxf(_jump_buffer - delta, 0.0)
 	if has_input and Input.is_action_just_pressed(_act_jump):
 		_jump_buffer = jump_buffer_time
+
+	# 갈고리 사슬: 공중에서 고리 가까이 E 로 걸고, 매달린 동안은 흔들기만 한다
+	_grapple_cd = maxf(_grapple_cd - delta, 0.0)
+	_fling = maxf(_fling - delta, 0.0)
+	if is_on_floor():
+		_fling = 0.0
+	if _grappling and (stun > 0.0 or is_down):
+		_end_grapple()
+	if bool(abilities.get("grapple", false)) and has_input:
+		if _grappling:
+			if _update_grapple(delta, dir):
+				queue_redraw()
+				return
+		else:
+			_update_hook_target()
+			if _hook_ok and not is_on_floor() and _grapple_cd <= 0.0 and dodge_time <= 0.0 and stun <= 0.0 \
+					and _water_time <= 0.0 and not _crouched and Input.is_action_just_pressed(_act_interact):
+				_start_grapple()
+				queue_redraw()
+				return
+	elif _hook_ok:
+		_hook_ok = false
+		queue_redraw()
 
 	# 피격 경직 중에는 조작 불가
 	if stun > 0.0:
@@ -1870,11 +1915,17 @@ func _physics_process(delta: float) -> void:
 	if _swamp_time > 0.0:
 		speed *= SWAMP_SLOW   # 독 늪 안에서는 느리게 걷는다
 	if _water_time > 0.0:
-		speed *= WATER_SLOW   # 물속에서는 물살을 헤치느라 느리다
+		speed *= DIVE_SLOW if _diver() else WATER_SLOW   # 물속에서는 물살을 헤치느라 느리다 (잠수 능력이 있으면 덜)
 	if buffs.has("haste"):
 		speed *= 1.0 + float(BUFFS["haste"]["value"])   # 신속의 물약
 	if _wall_lock > 0.0:
 		pass  # 벽 점프 직후에는 잠깐 입력을 무시하고 튕겨 나간다
+	elif _fling > 0.0 and not attacking:
+		# 갈고리를 놓은 직후: 흔들던 기세가 남는다 (방향키를 안 누르면 천천히, 누르면 그쪽으로 빨리 바뀐다)
+		if dir == 0.0:
+			velocity.x = move_toward(velocity.x, 0.0, GRAPPLE_AIR_DRAG * delta)
+		else:
+			velocity.x = move_toward(velocity.x, dir * maxf(speed, absf(velocity.x)), GRAPPLE_AIR_CONTROL * delta)
 	elif attacking and atk_kind != "plunge":
 		var lunge_ok: bool = bool(atk_data.get("pierce", false)) or not _enemy_near_front(16.0)
 		if atk_time < float(atk_data.get("lunge_time", 0.0)) and lunge_ok:
@@ -2005,6 +2056,56 @@ func _can_stand() -> bool:
 
 # 그림자 장막(Z): 대시 중이거나 이미 장막 안에 들어와 있으면 통과, 아니면 벽처럼 막힌다
 # (대시가 장막 한가운데서 끝나도 끼이지 않도록, 겹쳐 있는 동안은 계속 통과시킨다)
+# ---------------------------------------------------------------- 계단 (room.gd stair_chains, 2026-12-18)
+# 계단은 밟을지 말지를 캐릭터가 정한다: 계단 위에 있거나, 위에서 내려앉거나, 위 끝에서 걸어 나가거나,
+# 아래 끝에서 W(위)를 누를 때만 계단 층을 켠다. 그 밖에는 계단 밑으로 걸어 지나간다
+const STAIR_FOOT_Y := 28.0     # 몸 가운데에서 발바닥까지
+var _on_stair: bool = false
+
+
+func _update_stair_mask() -> void:
+	var on: bool = false
+	if _drop_time <= 0.0 and not is_down:
+		var rm = get_parent().get("room") if get_parent() != null else null
+		if rm != null and is_instance_valid(rm):
+			var chains = rm.get("stair_chains")
+			if chains is Array and not (chains as Array).is_empty():
+				var lp: Vector2 = rm.to_local(global_position)
+				for ch in chains:
+					if _stair_wants(ch, lp):
+						on = true
+						break
+	if on != _on_stair:
+		_on_stair = on
+		if on:
+			collision_mask |= STAIR_LAYER
+		else:
+			collision_mask &= ~STAIR_LAYER
+
+
+func _stair_wants(ch: Dictionary, lp: Vector2) -> bool:
+	var lo: Vector2 = ch["lo"]
+	var hi: Vector2 = ch["hi"]
+	var d: float = float(ch["dir"])
+	var feet: float = lp.y + STAIR_FOOT_Y
+	var cx: float = lp.x + 12.0 * d          # 몸에서 계단 높은 쪽 아래 모서리 (경사면에 닿는 곳)
+	var near_top: bool = absf(cx - hi.x) < 20.0 and absf(feet - hi.y) < 8.0 and is_on_floor()
+	var near_base: bool = absf(lp.x - lo.x) < 28.0 and absf(feet - lo.y) < 8.0
+	if near_top:
+		return true
+	if near_base and InputMap.has_action(_act_up) and Input.is_action_pressed(_act_up):
+		return true
+	var x_min: float = minf(lo.x, hi.x)
+	var x_max: float = maxf(lo.x, hi.x)
+	if cx < x_min or cx > x_max:
+		return false
+	var slope_y: float = lo.y - (cx - lo.x) * d
+	var gap: float = slope_y - feet          # + 이면 발이 경사면보다 위
+	if _on_stair and gap > -16.0 and gap < 24.0:
+		return true   # 계단을 걷는 중
+	return gap >= 4.0 and velocity.y >= 0.0   # 위에서 내려앉는다
+
+
 func _update_veil_mask() -> void:
 	if not is_inside_tree() or get_tree().get_first_node_in_group("shadow_veil") == null:
 		_in_veil = false
@@ -2979,11 +3080,22 @@ func unlock_ability(id: String) -> String:
 			return "Ability acquired: WALL CLIMB  (cling to walls, press Jump to kick off and climb)"
 		"slide":
 			return "Ability acquired: SLIDE  (S + Shift on the ground: slide into low tunnels)"
+		"dive":
+			return "Ability acquired: ABYSS DIVE  (swim freely in water: W/S rise and sink, deep water no longer pushes you up)"
+		"grapple":
+			return "Ability acquired: GRAPPLE CHAIN  (in the air, E near an iron ring: swing / W S: reel / Jump: let go)"
 	return "Ability acquired: %s" % id
 
 
 func wants_interact() -> bool:
 	return InputMap.has_action(_act_interact) and Input.is_action_just_pressed(_act_interact)
+
+
+# 기도 자리(room.gd h): 땅에 서서 멈춘 채 S(아래)를 누르고 있다 (S+점프로 발판에서 내려가는 것과는 점프를 안 누른 것이 다르다)
+func is_kneeling() -> bool:
+	if is_down or attacking or not is_on_floor() or absf(velocity.x) > 30.0:
+		return false
+	return InputMap.has_action(_act_down) and Input.is_action_pressed(_act_down)
 
 
 func wants_switch() -> bool:
@@ -3156,6 +3268,188 @@ func touch_swamp(amount: int, tick: float) -> void:
 	apply_status("poison", 2.5, 1)   # 늪에서 나와도 잠깐 독이 남는다 (상태 이상, 해독제로 풀림)
 
 
+# ---------------------------------------------------------------- 갈고리 사슬 (능력 "grapple")
+# 방의 갈고리 고리(room.gd o 칸, 그룹 "grapple_hooks")에 사슬을 걸어 매달린다.
+#   공중에서 E(Enter / RB): 가까운 고리에 걸기 (걸 수 있는 고리에는 금빛 조준 표시)
+#   매달린 동안: A/D 흔들기, W/S 사슬 감기/풀기, 점프 = 기세를 실어 뛰어오르며 놓기, E/회피 = 그냥 놓기
+#   놓으면 이단 점프·공중 대시를 다시 쓸 수 있어서 고리에서 고리로 이어 갈 수 있다
+const GRAPPLE_RANGE := 230.0        # 고리를 걸 수 있는 거리 (px, 약 7칸)
+const GRAPPLE_MIN := 44.0           # 사슬을 가장 짧게 감았을 때 길이
+const GRAPPLE_REEL := 170.0         # W/S 로 감고 푸는 속도 (px/초)
+const GRAPPLE_PUMP := 720.0         # A/D 로 흔드는 힘 (사슬에 수직, px/초²)
+const GRAPPLE_MAX_SPEED := 620.0    # 매달린 동안 최고 속도
+const GRAPPLE_DAMP := 0.12          # 공기 저항 (초당 줄어드는 비율)
+const GRAPPLE_HOP := 0.62           # 점프로 놓을 때 위로 튀는 힘 (점프 힘에 곱한다)
+const GRAPPLE_CARRY := 1.1          # 점프로 놓을 때 가로 기세 배율
+const GRAPPLE_FLING := 0.55         # 놓은 뒤 가로 기세가 남는 시간 (초)
+const GRAPPLE_AIR_CONTROL := 900.0  # 기세가 남은 동안 방향키로 바꾸는 힘 (px/초²)
+const GRAPPLE_AIR_DRAG := 240.0     # 기세가 남은 동안 방향키를 안 누르면 줄어드는 속도 (px/초²)
+const GRAPPLE_COOLDOWN := 0.2       # 놓은 뒤 다시 걸 수 있을 때까지
+var _grappling: bool = false
+var _hook_node: Node2D = null       # 매달린 고리
+var _hook_pos: Vector2 = Vector2.ZERO
+var _rope_len: float = 0.0
+var _hook_ok: bool = false          # 지금 걸 수 있는 고리가 있는지 (조준 표시)
+var _hook_target: Node2D = null
+var _grapple_cd: float = 0.0
+var _fling: float = 0.0
+
+
+# 걸 수 있는 고리 고르기: 몸보다 위, 거리 안, 사이에 벽이 없는 것 중 바라보는 쪽을 먼저
+func _update_hook_target() -> void:
+	var best: Node2D = null
+	var best_score := INF
+	for h in get_tree().get_nodes_in_group("grapple_hooks"):
+		var hn: Node2D = h as Node2D
+		if hn == null or not is_instance_valid(hn):
+			continue
+		var off: Vector2 = hn.global_position - global_position
+		if off.y > -12.0 or off.length() > GRAPPLE_RANGE:
+			continue
+		var score: float = off.length()
+		if off.x * float(facing) < -8.0:
+			score += 60.0   # 등 뒤 고리는 덜 고른다
+		if score < best_score and _hook_clear(hn.global_position):
+			best_score = score
+			best = hn
+	var ok: bool = best != null
+	if ok != _hook_ok or best != _hook_target:
+		_hook_ok = ok
+		_hook_target = best
+		queue_redraw()
+	elif ok:
+		queue_redraw()   # 조준 표시가 깜빡이도록
+
+
+# 몸(가슴 높이)에서 고리까지 벽(층 1)이 막고 있지 않은지
+func _hook_clear(pos: Vector2) -> bool:
+	var space: PhysicsDirectSpaceState2D = get_world_2d().direct_space_state
+	var q := PhysicsRayQueryParameters2D.create(global_position + Vector2(0.0, -10.0), pos, 1, [get_rid()])
+	var hit: Dictionary = space.intersect_ray(q)
+	return hit.is_empty()
+
+
+func _start_grapple() -> void:
+	if _hook_target == null or not is_instance_valid(_hook_target):
+		return
+	_hook_node = _hook_target
+	_hook_pos = _hook_node.global_position
+	_rope_len = clampf(global_position.distance_to(_hook_pos), GRAPPLE_MIN, GRAPPLE_RANGE)
+	_grappling = true
+	_hook_ok = false
+	_fling = 0.0
+	_jump_buffer = 0.0
+	RoomFx.fx_spawn_at(get_parent(), "hook_latch", _hook_pos, _hook_pos.x < global_position.x, 0.6)
+	RoomFx.sfx("parry", 1.5, -8.0)
+	# 고리 옆 사슬 셔터(n)가 있으면 끌어당겨 연다 (room.gd grapple_pull)
+	var rm = _hook_node.get_parent()
+	if rm != null and rm.has_method("grapple_pull"):
+		rm.grapple_pull(_hook_pos)
+
+
+func _end_grapple() -> void:
+	_grappling = false
+	_hook_node = null
+	_grapple_cd = GRAPPLE_COOLDOWN
+	queue_redraw()
+
+
+# 매달린 동안 한 프레임. 계속 매달려 있으면 true (나머지 움직임 처리를 건너뛴다)
+func _update_grapple(delta: float, dir: float) -> bool:
+	if _hook_node == null or not is_instance_valid(_hook_node) or is_on_floor():
+		_end_grapple()
+		return false
+	_hook_pos = _hook_node.global_position
+	# 놓기: 점프 = 기세를 실어 뛰어오름, E 나 회피 = 그냥 놓음
+	if Input.is_action_just_pressed(_act_jump):
+		velocity.x *= GRAPPLE_CARRY
+		velocity.y = minf(velocity.y, 0.0) + jump_velocity * GRAPPLE_HOP * float(_kit.get("jump", 1.0))
+		_release_grapple_fling()
+		RoomFx.sfx("jump", 1.15)
+		return false
+	if Input.is_action_just_pressed(_act_interact) or Input.is_action_just_pressed(_act_dodge):
+		_release_grapple_fling()
+		return false
+	# W/S: 사슬 감기 / 풀기
+	if Input.is_action_pressed(_act_up):
+		_rope_len = maxf(_rope_len - GRAPPLE_REEL * delta, GRAPPLE_MIN)
+	elif Input.is_action_pressed(_act_down):
+		_rope_len = minf(_rope_len + GRAPPLE_REEL * delta, GRAPPLE_RANGE)
+	# A/D: 사슬에 수직으로 밀어 그네처럼 흔든다
+	var to_hook: Vector2 = _hook_pos - global_position
+	if to_hook.length() < 1.0:
+		to_hook = Vector2(0.0, -1.0)
+	var radial: Vector2 = to_hook.normalized()
+	if dir != 0.0:
+		var tangent := Vector2(-radial.y, radial.x)
+		if tangent.x * dir < 0.0:
+			tangent = -tangent
+		velocity += tangent * GRAPPLE_PUMP * delta
+		var nf := 1 if dir > 0.0 else -1
+		if nf != facing:
+			facing = nf
+	velocity *= maxf(0.0, 1.0 - GRAPPLE_DAMP * delta)
+	velocity = velocity.limit_length(GRAPPLE_MAX_SPEED)
+	move_and_slide()
+	# 사슬보다 멀어지면 고리 쪽으로 되돌리고, 바깥으로 향하는 속도는 없앤다 (그래서 원을 그리며 흔들린다)
+	var off: Vector2 = global_position - _hook_pos
+	var d: float = off.length()
+	if d > _rope_len and d > 0.001:
+		var n: Vector2 = off / d
+		move_and_collide(_hook_pos + n * _rope_len - global_position)
+		var outward: float = velocity.dot(n)
+		if outward > 0.0:
+			velocity -= n * outward
+	# 사이가 벽에 막히면 사슬이 풀린다
+	if not _hook_clear(_hook_pos):
+		_release_grapple_fling()
+		return false
+	return true
+
+
+func _release_grapple_fling() -> void:
+	_end_grapple()
+	_fling = GRAPPLE_FLING
+	_double_used = false   # 고리에서 고리로 이어 갈 수 있게 이단 점프·공중 대시를 되돌려 준다
+	_air_dashes = 0
+	_jump_buffer = 0.0
+	_coyote = 0.0
+
+
+# 사슬(매달린 동안)과 조준 표시(걸 수 있는 고리)를 그린다. 좌표는 플레이어 기준
+func _draw_grapple() -> void:
+	if _grappling:
+		var hand := Vector2(float(facing) * 6.0, -8.0)
+		var tip: Vector2 = to_local(_hook_pos)
+		var seg: Vector2 = tip - hand
+		var length: float = seg.length()
+		if length < 1.0:
+			return
+		var u: Vector2 = seg / length
+		draw_line(hand, tip, Color(0.08, 0.08, 0.1), 4.0)
+		# 쇠사슬 고리: 6px 마다 밝고 어두운 마디를 번갈아 찍는다
+		var t := 0.0
+		var i := 0
+		while t < length:
+			var p: Vector2 = hand + u * t
+			var c: Color = Color(0.72, 0.75, 0.82) if i % 2 == 0 else Color(0.42, 0.44, 0.5)
+			draw_rect(Rect2(p.x - 1.5, p.y - 1.5, 3.0, 3.0), c)
+			t += 5.0
+			i += 1
+		return
+	if _hook_ok and _hook_target != null and is_instance_valid(_hook_target):
+		# 금빛 네 귀퉁이 조준 표시 (천천히 깜빡인다)
+		var c2: Vector2 = to_local(_hook_target.global_position) + Vector2(0.0, -2.0)
+		var a: float = 0.55 + 0.35 * sin(float(Time.get_ticks_msec()) * 0.008)
+		var col := Color(1.0, 0.82, 0.3, a)
+		var r := 13.0
+		for sx in [-1.0, 1.0]:
+			for sy in [-1.0, 1.0]:
+				var corner := c2 + Vector2(sx * r, sy * r)
+				draw_line(corner, corner - Vector2(sx * 5.0, 0.0), col, 2.0)
+				draw_line(corner, corner - Vector2(0.0, sy * 5.0), col, 2.0)
+
+
 # ---------------------------------------------------------------- 물 (room.gd 가 몸 가운데가 물 칸(w)에 있는 동안 매 프레임 부른다)
 const WATER_SLOW := 0.55       # 물속 걷기·헤엄 속도 배율
 const WATER_GRAVITY := 0.3     # 물속 중력 배율 (천천히 가라앉는다)
@@ -3164,6 +3458,38 @@ const WATER_STROKE := 0.75     # 헤엄쳐 오르기 힘 (점프 힘에 곱한�
 const WATER_STROKE_CD := 0.28  # 헤엄 사이 간격 (초)
 var _water_time: float = 0.0   # 물속에 있는 동안 남은 시간
 var _stroke_cd: float = 0.0
+
+
+# ---------------------------------------------------------------- 심연 잠수 (능력 "dive")
+# 물(w·v) 속에서 위아래로 자유롭게 헤엄친다. 깊은 물(v)은 능력이 없으면 떠밀려 올라와 들어갈 수 없다.
+const DIVE_SPEED := 190.0       # W/S 로 오르내리는 속도 (px/초)
+const DIVE_SINK := 35.0         # 아무것도 안 누를 때 천천히 가라앉는 속도
+const DIVE_ACCEL := 900.0       # 위아래 속도가 바뀌는 빠르기
+const DIVE_SLOW := 0.85         # 잠수 능력이 있을 때 물속 걷기·헤엄 속도 배율 (없으면 WATER_SLOW)
+const DEEP_BUOY := 260.0        # 깊은 물이 밀어 올리는 속도 (능력 없을 때)
+const DEEP_BUOY_ACCEL := 2600.0
+const DIVE_BUBBLE_EVERY := 0.4  # 헤엄치는 동안 거품을 뿜는 간격 (초)
+var _deep_time: float = 0.0
+var _deep_warned: bool = false
+var _bubble_t: float = 0.0
+
+
+func _diver() -> bool:
+	return bool(abilities.get("dive", false))
+
+
+# 깊은 물 칸(v)에 몸 가운데가 있으면 room.gd 가 매 프레임 부른다
+func touch_deep() -> void:
+	_deep_time = 0.12
+
+
+# 잠수 중 움직이면 머리 위로 작은 거품 (pixelfx water/bubbles 한 줄기를 짧게)
+func _dive_trail(delta: float) -> void:
+	_bubble_t -= delta
+	if _bubble_t > 0.0 or velocity.length() < 40.0:
+		return
+	_bubble_t = DIVE_BUBBLE_EVERY
+	RoomFx.fx_spawn_at(get_parent(), "dive_bubbles", global_position + Vector2(float(facing) * 6.0, -16.0), randf() < 0.5, 0.5)
 
 
 func touch_water(surface: Vector2) -> void:
@@ -3532,6 +3858,8 @@ func _draw() -> void:
 		draw_rect(Rect2(-10, -8, 20, 22), body_color.darkened(0.15))
 		draw_circle(Vector2(0, -18), 10.0, body_color)
 		draw_rect(Rect2(facing * 4 - 1.5, -20, 3, 3), Color(0.1, 0.1, 0.15))
+
+	_draw_grapple()
 
 	# 테스트용 무적 표시: 금색 테두리와 머리 위 글자
 	if god_mode:
