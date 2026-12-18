@@ -1407,6 +1407,7 @@ const ASSIST_RANGE := 160.0         # 공격 시작 시 이 거리 안의 적 �
 const COMBO_TIMEOUT := 1.5          # 이 시간 동안 못 맞히면 콤보가 끊긴다
 const PLATFORM_LAYER := 8           # 얇은 발판 충돌 층 (room.gd 와 같은 값)
 const VEIL_LAYER := 16              # 그림자 장막(Z) 충돌 층 (room.gd 와 같은 값). 대시하는 동안만 빠진다
+const STAIR_LAYER := 32             # 계단(/ \\) 충돌 층 (room.gd 와 같은 값). 계단을 탈 때만 켠다 (_update_stair_mask)
 const AIR_HOP_MULT := 0.5           # 공중 올려베기의 점프는 한 번 떠 있는 동안 한 번만, 절반 힘으로 (올려베기 연타로 벽을 넘지 못하게)
 const DROP_TIME := 0.22             # S+점프로 발판 아래로 내려갈 때 발판 충돌을 꺼 두는 시간
 
@@ -1665,6 +1666,7 @@ func _physics_process(delta: float) -> void:
 		if _drop_time <= 0.0:
 			collision_mask = 1 | PLATFORM_LAYER
 	_update_veil_mask()
+	_update_stair_mask()
 	parry_time = maxf(parry_time - delta, 0.0)
 	guard_time = maxf(guard_time - delta, 0.0)
 	_wall_lock = maxf(_wall_lock - delta, 0.0)
@@ -2054,6 +2056,56 @@ func _can_stand() -> bool:
 
 # 그림자 장막(Z): 대시 중이거나 이미 장막 안에 들어와 있으면 통과, 아니면 벽처럼 막힌다
 # (대시가 장막 한가운데서 끝나도 끼이지 않도록, 겹쳐 있는 동안은 계속 통과시킨다)
+# ---------------------------------------------------------------- 계단 (room.gd stair_chains, 2026-12-18)
+# 계단은 밟을지 말지를 캐릭터가 정한다: 계단 위에 있거나, 위에서 내려앉거나, 위 끝에서 걸어 나가거나,
+# 아래 끝에서 W(위)를 누를 때만 계단 층을 켠다. 그 밖에는 계단 밑으로 걸어 지나간다
+const STAIR_FOOT_Y := 28.0     # 몸 가운데에서 발바닥까지
+var _on_stair: bool = false
+
+
+func _update_stair_mask() -> void:
+	var on: bool = false
+	if _drop_time <= 0.0 and not is_down:
+		var rm = get_parent().get("room") if get_parent() != null else null
+		if rm != null and is_instance_valid(rm):
+			var chains = rm.get("stair_chains")
+			if chains is Array and not (chains as Array).is_empty():
+				var lp: Vector2 = rm.to_local(global_position)
+				for ch in chains:
+					if _stair_wants(ch, lp):
+						on = true
+						break
+	if on != _on_stair:
+		_on_stair = on
+		if on:
+			collision_mask |= STAIR_LAYER
+		else:
+			collision_mask &= ~STAIR_LAYER
+
+
+func _stair_wants(ch: Dictionary, lp: Vector2) -> bool:
+	var lo: Vector2 = ch["lo"]
+	var hi: Vector2 = ch["hi"]
+	var d: float = float(ch["dir"])
+	var feet: float = lp.y + STAIR_FOOT_Y
+	var cx: float = lp.x + 12.0 * d          # 몸에서 계단 높은 쪽 아래 모서리 (경사면에 닿는 곳)
+	var near_top: bool = absf(cx - hi.x) < 20.0 and absf(feet - hi.y) < 8.0 and is_on_floor()
+	var near_base: bool = absf(lp.x - lo.x) < 28.0 and absf(feet - lo.y) < 8.0
+	if near_top:
+		return true
+	if near_base and InputMap.has_action(_act_up) and Input.is_action_pressed(_act_up):
+		return true
+	var x_min: float = minf(lo.x, hi.x)
+	var x_max: float = maxf(lo.x, hi.x)
+	if cx < x_min or cx > x_max:
+		return false
+	var slope_y: float = lo.y - (cx - lo.x) * d
+	var gap: float = slope_y - feet          # + 이면 발이 경사면보다 위
+	if _on_stair and gap > -16.0 and gap < 24.0:
+		return true   # 계단을 걷는 중
+	return gap >= 4.0 and velocity.y >= 0.0   # 위에서 내려앉는다
+
+
 func _update_veil_mask() -> void:
 	if not is_inside_tree() or get_tree().get_first_node_in_group("shadow_veil") == null:
 		_in_veil = false
@@ -3037,6 +3089,13 @@ func unlock_ability(id: String) -> String:
 
 func wants_interact() -> bool:
 	return InputMap.has_action(_act_interact) and Input.is_action_just_pressed(_act_interact)
+
+
+# 기도 자리(room.gd h): 땅에 서서 멈춘 채 S(아래)를 누르고 있다 (S+점프로 발판에서 내려가는 것과는 점프를 안 누른 것이 다르다)
+func is_kneeling() -> bool:
+	if is_down or attacking or not is_on_floor() or absf(velocity.x) > 30.0:
+		return false
+	return InputMap.has_action(_act_down) and Input.is_action_pressed(_act_down)
 
 
 func wants_switch() -> bool:

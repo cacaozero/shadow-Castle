@@ -723,6 +723,8 @@ func _load_room(id: String, entry: String) -> void:
 	room.prop_broken.connect(_on_prop_broken)   # 횃불/촛대/통/나무 상자 -> 하트·골드
 	room.sub_taken = _collected.has(id + ":sub")   # 이 방의 서브웨폰을 이미 주웠으면 금빛 횃불을 보통 횃불로
 	room.well_open = _chaos_open()   # 숨겨진 진보스로 내려가는 옛 우물
+	room.collected_keys = _collected   # 조건 상자(기도 자리 h / 전멸 상자 t)를 이미 열었는지
+	room.secret_appear.connect(_on_cond_secret)
 	add_child(room)
 	move_child(room, 0)  # 맨 뒤에 그려지도록
 
@@ -1289,6 +1291,14 @@ func _on_prop_broken(pos: Vector2, kind: String, sub: String) -> void:
 		_spawn_drop("gold", pos, _gold_amount(2, 6) * (1 if heart_side else 2))
 
 
+# 조건 상자가 나타났다 (room.gd 기도 자리 h / 전멸 상자 t)
+func _on_cond_secret(kind: String, id: String, pos: Vector2, key: String) -> void:
+	if _collected.has(key):
+		return
+	_spawn_pickup(kind, id, pos, key)
+	_show_message("숨겨진 상자가 나타났다!")
+
+
 func _spawn_pickup(kind: String, id: String, pos: Vector2, key: String) -> void:
 	if room == null:
 		return
@@ -1789,6 +1799,8 @@ func _build_room_info() -> void:
 		var nc := 0
 		var ns := 0
 		var nh := 0
+		var nk := 0
+		var np := 0
 		var m: Array = d.get("map", [])
 		for r in range(m.size()):
 			var line: String = String(m[r])
@@ -1818,8 +1830,16 @@ func _build_room_info() -> void:
 						items.append("%s:U" % id)
 					"V":
 						items.append("%s:V" % id)
-					"b", "x", "O", "R", "Y":
-						breaks.append("%s:b%d_%d" % [id, c, r])   # 숨은 벽 (room.gd SECRET_WALLS)
+					"b", "x", "O", "R", "Y", "j":
+						breaks.append("%s:b%d_%d" % [id, c, r])   # 숨은 벽 (room.gd SECRET_WALLS, j 금 간 바닥)
+					"h":
+						if nk < (d.get("kneel", []) as Array).size():
+							hidden.append("%s:h%d" % [id, nk])   # 기도 자리 상자
+						nk += 1
+					"t":
+						if np < (d.get("purge", []) as Array).size():
+							hidden.append("%s:t%d" % [id, np])   # 전멸 상자
+						np += 1
 					"n":
 						breaks.append("%s:b%d_%d" % [id, c, r])   # 사슬 셔터 (갈고리로 연다)
 						if not gates.has("grapple"):
@@ -8245,7 +8265,7 @@ const MAZE_LOOT_STEP := 5            # 이 층마다 상자 장비가 한 구역
 const MAZE_BOSS_XP := 0.6            # 보스 층 경험치 (처음 처치의 60%)
 const MAZE_BOSS_HEAL := 0.5          # 보스 층을 깨면 최대 체력의 50% 회복 (쓰러진 동료는 일어난다)
 const MAZE_STRIP := {"C": ".", "T": ".", "H": ".", "D": ".", "J": ".", "U": ".", "V": ".", "S": ".", "W": ".",
-	"M": ".", "L": ".", "Z": ".", "f": ".", "b": ".", "x": ".", "O": ".", "R": ".", "Y": ".", "/": ".", "\\": ".",
+	"M": ".", "L": ".", "Z": ".", "f": ".", "b": ".", "x": ".", "O": ".", "R": ".", "Y": ".", "h": ".", "t": ".", "j": "#",
 	"1": ".", "2": ".", "3": ".", "4": ".", "5": ".", "6": ".", "7": ".", "8": ".", "9": "."}
 var _maze_floor: int = 0             # 지금 층 (0 = 미궁 밖)
 var _maze_data: Dictionary = {}      # 지금 층의 방 데이터 (room.gd setup 에 넘긴다)
@@ -8344,6 +8364,10 @@ func _maze_make_floor() -> void:
 				ch = "r"
 			elif mirror and ch == "r":
 				ch = "l"
+			elif mirror and ch == "/":
+				ch = "\\"   # 뒤집은 방은 계단 방향도 바꾼다
+			elif mirror and ch == "\\":
+				ch = "/"
 			elif ch == "E" and randf() < elite_rate:
 				ch = "e"
 			elif not boss_floor and (ch == "g" or ch == "G"):
