@@ -2648,7 +2648,7 @@ func _party_wipe() -> void:
 const DIARY_PAGES := [
 	{"room": "tut3", "cell": [38, 3], "title": "The First Week",
 		"text": "Spring, the first year of the Grey Blight.\n\nThree villages fell silent this week. The sickness takes the breath first, then the color, then the name.\n\nMy physicians speak of patience. I have none left. I have ordered the gates opened to all who flee. No one will be turned away from this castle while I am king."},
-	{"room": "hall1", "cell": [8, 5], "title": "The Great Hall",
+	{"room": "hall1", "cell": [6, 5], "title": "The Great Hall",
 		"text": "We have turned the great hall into a ward. There are more cots than candles now.\n\nMy captain sleeps on the stairs with his sword across his knees, as if steel could stop a fever. I told him to rest. He told me a king should not count the dead alone.\n\nHe is the better man."},
 	{"room": "cata1", "cell": [12, 4], "title": "The Crypt Fills",
 		"text": "The crypt is full. The gravekeeper asked me where we should lay the rest, and I had no answer for him.\n\nTonight Maren coughed at supper. She smiled and said it was only the dust.\n\nMy daughter has never once been able to lie to me."},
