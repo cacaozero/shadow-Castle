@@ -649,6 +649,7 @@ func _physics_process(_delta: float) -> void:
 			_prompt_label.text = _trial_prompt()
 			if p.wants_interact() and Time.get_ticks_msec() >= _warp_block_until:
 				_trial_start()
+				break
 		elif _maze_rift_near(p):
 			near_any = true
 			_prompt_label.text = "Press E (Enter / RB) - 아래층으로 / 미궁 나가기"
