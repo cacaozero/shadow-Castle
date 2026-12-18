@@ -144,7 +144,7 @@ var _arena_bgm: String = ""   # 싸움이 끝나면 돌아갈 방 곡
 # 지도를 고치지 않고 방마다 자동으로 놓는다 (방 이름으로 정한 난수라서 매번 같은 자리).
 # 부수면 하트/골드가 떨어지고, 방에 다시 들어오면 되살아난다.
 # 이 방들의 첫 번째 횃불은 서브웨폰을 한 번 떨어뜨린다 (main 이 "방:sub" 키로 기억)
-const SUB_ROOMS := {"tut2": "dagger", "hall1": "axe", "cata1": "holy_water", "clock1": "cross"}
+const SUB_ROOMS := {"tut2": "dagger", "hall1": "axe", "cata1": "holy_water", "clock1": "cross", "aq2": "shield", "lib2": "tome", "bar2": "stopwatch"}
 const PROP_KINDS := ["torch", "torch", "candle", "candle", "barrel", "crate"]
 var prop_spots: Array = []   # {pos(바닥 가운데), kind, sub}
 var sub_taken: bool = false  # 이 방의 서브웨폰을 이미 주웠는지 (main 이 add_child 전에 넣어 준다)
@@ -2447,6 +2447,9 @@ const FX_SHEETS := {
 	"fish_geyser": [184, 168, 12, 151, 30, false, 92, 146],  # water/geyser (거대어의 물기둥, 1.15초에 솟는다)
 	"water_bubbles": [104, 112, 12, 120, 30, true, 52, 104],  # water/bubbles (물 바닥에서 올라오는 거품)
 	"storm_strike": [240, 264, 11, 91, 30, false, 120, 228],  # lightning/lightning-strike (폭풍의 여왕 낙뢰: 바닥 문양이 차오르다 0.76초에 번개가 내리꽂힌다)
+	"sub_shield": [96, 48, 3, 12, 30, true, 64, 24],  # projectiles/shield-throw (새 효과, 원본 tools/pixelfx/projectiles/shield-throw.js) 서브웨폰 날아가는 방패
+	"sub_timestop": [196, 136, 9, 109, 30, false, 98, 118],  # arcane/time-stop 금빛 (서브웨폰 시간 멈추는 시계)
+	"sub_thunder": [240, 264, 11, 91, 30, false, 120, 228],  # lightning/lightning-strike 보랏빛 (서브웨폰 번개 책, 18번 프레임부터 재생)
 	"storm_cyclone": [196, 168, 8, 60, 30, true, 98, 152],  # nature/tornado height 96 (폭풍의 여왕이 보내는 회오리, 바닥을 따라 간다)
 	"harpy_feathers": [160, 160, 10, 91, 30, false, 80, 60],  # holy/feather-burst 잿빛 푸른 깃털 (하피가 쓰러질 때, 여왕의 날갯짓)
 	# 근접 공격 (melee/*). 기준점은 공격하는 쪽 발밑, 오른쪽을 본다

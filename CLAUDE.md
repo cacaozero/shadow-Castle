@@ -93,7 +93,7 @@
 - 이야기 줄기: 회색 역병, 딸 마렌, 지하 우물의 목소리, 왕의 "영원"을 바친 계약, 그림자를 다섯 조각으로 찢음(그림자 조각과 이어짐). 새 장을 넣을 때 이 흐름에 맞출 것
 
 ## 하트·골드·장식
-- 서브웨폰 4종 `player.gd SUBWEAPONS`: dagger(1하트), axe(1, 직선·관통·벽 통과), holy_water(2, 깨지면 푸른 불길 HolyFire), cross(3, 부메랑). 캐릭터마다 하나(`PlayerScript.SUBS`), 하트는 파티 공용(`PlayerScript.HEARTS`, 최대 99, 시작 5)
+- 서브웨폰 7종 `player.gd SUBWEAPONS`: dagger(1하트), axe(1, 직선·관통·벽 통과), holy_water(2, 깨지면 푸른 불길 HolyFire), cross(3, 부메랑). 2026-12-16 새 3종(`"rare": true` = 장식 무작위 드롭에서 빠지고 SUB_ROOMS에서만): shield 날아가는 방패(2, 부메랑, `blocker`로 적 탄 Bolt/Projectile을 막아 없앰, 회오리 제외, pixelfx 새 효과 `sub_shield` 원본 tools/pixelfx/projectiles/shield-throw.js, 약점 heavy), tome 번개 책(2, "kind" thunder: 앞쪽 가까운 적 3마리에 `SubBolt` 낙뢰 + 굳힘, pixelfx `sub_thunder` 18번 프레임부터, 약점 ranged·magic), stopwatch 시간 멈추는 시계(5, "kind" timestop: 방 안 적 apply_stun 2.6초 + 빙결, 보스는 빙결 1.6초만, pixelfx `sub_timestop`). 배치 room.gd SUB_ROOMS aq2 방패·lib2 번개 책·bar2 시계. 아이콘 make_items.py sub_shield/tome/stopwatch, main.gd 도형 대체 그림 2곳. 캐릭터마다 하나(`PlayerScript.SUBS`), 하트는 파티 공용(`PlayerScript.HEARTS`, 최대 99, 시작 5)
 - 골드: main.gd `gold`, `add_gold(n)` (상점은 음수로 깎음), 세이브 키 gold/hearts/subs
 - 부술 수 있는 장식(torch/candle/barrel/crate): room.gd `_place_props`가 지도 수정 없이 방 이름 시드로 자동 배치(보스방 제외), `Prop` 내부 클래스, 그룹 "props", 어떤 공격으로도 부서짐, `prop_broken` 신호 → main `_on_prop_broken`이 드롭. 방에 다시 들어오면 되살아남
 - 서브웨폰 고정 위치 `room.gd SUB_ROOMS` (tut2 단검, hall1 도끼, cata1 성수, clock1 십자가): 첫 장식이 금빛 횃불, 한 번 주우면 "방:sub" 키로 기억. 그 밖에 장식에서 4% 확률

@@ -1215,7 +1215,10 @@ func _on_prop_broken(pos: Vector2, kind: String, sub: String) -> void:
 		_spawn_drop("sub", pos, 0, sub, sub_key)
 		return
 	if randf() < SUB_DROP_CHANCE:
-		var all: Array = PlayerScript.SUBWEAPONS.keys()
+		var all: Array = []
+		for k in PlayerScript.SUBWEAPONS.keys():
+			if not bool(PlayerScript.SUBWEAPONS[k].get("rare", false)):   # 방패·번개 책·시계는 정해진 방에서만
+				all.append(k)
 		_spawn_drop("sub", pos, 0, String(all[randi() % all.size()]))
 		return
 	if randf() < PROP_POTION_CHANCE:
@@ -5774,6 +5777,20 @@ class SubFrame extends Control:
 				draw_rect(Rect2(c + Vector2(-3, -12) * k, Vector2(6, 24) * k), Color(1.0, 0.85, 0.4) * tint)
 				draw_rect(Rect2(c + Vector2(-12, -3) * k, Vector2(24, 6) * k), Color(1.0, 0.85, 0.4) * tint)
 				draw_rect(Rect2(c + Vector2(-1, -10) * k, Vector2(2, 20) * k), Color(1, 1, 0.85) * tint)
+			"shield":
+				draw_circle(c, 12.0 * k, Color(0.85, 0.65, 0.25) * tint)
+				draw_circle(c, 10.0 * k, Color(0.72, 0.76, 0.86) * tint)
+				draw_circle(c, 3.0 * k, Color(1.0, 0.85, 0.4) * tint)
+			"tome":
+				draw_rect(Rect2(c + Vector2(-10, -12) * k, Vector2(20, 24) * k), Color(0.35, 0.22, 0.5) * tint)
+				draw_rect(Rect2(c + Vector2(-10, -12) * k, Vector2(3, 24) * k), Color(0.85, 0.7, 0.35) * tint)
+				draw_colored_polygon(PackedVector2Array([c + Vector2(2, -9) * k, c + Vector2(-3, 1) * k, c + Vector2(2, 1) * k, c + Vector2(-1, 9) * k, c + Vector2(6, -2) * k, c + Vector2(1, -2) * k]), Color(1.0, 0.95, 0.5) * tint)
+			"stopwatch":
+				draw_circle(c + Vector2(0, 2) * k, 11.0 * k, Color(0.85, 0.65, 0.25) * tint)
+				draw_circle(c + Vector2(0, 2) * k, 8.5 * k, Color(0.95, 0.92, 0.82) * tint)
+				draw_rect(Rect2(c + Vector2(-2, -13) * k, Vector2(4, 4) * k), Color(0.85, 0.65, 0.25) * tint)
+				draw_line(c + Vector2(0, 2) * k, c + Vector2(0, -4) * k, Color(0.2, 0.15, 0.1) * tint, 2.0 * k)
+				draw_line(c + Vector2(0, 2) * k, c + Vector2(5, 2) * k, Color(0.2, 0.15, 0.1) * tint, 2.0 * k)
 
 
 # ---------------------------------------------------------------- 워프 메뉴
@@ -7500,6 +7517,20 @@ class Pickup extends Node2D:
 				draw_rect(Rect2(c + Vector2(-3, -12), Vector2(6, 24)), Color(1.0, 0.85, 0.4))
 				draw_rect(Rect2(c + Vector2(-12, -3), Vector2(24, 6)), Color(1.0, 0.85, 0.4))
 				draw_rect(Rect2(c + Vector2(-1, -10), Vector2(2, 20)), Color(1, 1, 0.85))
+			"shield":
+				draw_circle(c, 12.0, Color(0.85, 0.65, 0.25))
+				draw_circle(c, 10.0, Color(0.72, 0.76, 0.86))
+				draw_circle(c, 3.0, Color(1.0, 0.85, 0.4))
+			"tome":
+				draw_rect(Rect2(c + Vector2(-10, -12), Vector2(20, 24)), Color(0.35, 0.22, 0.5))
+				draw_rect(Rect2(c + Vector2(-10, -12), Vector2(3, 24)), Color(0.85, 0.7, 0.35))
+				draw_colored_polygon(PackedVector2Array([c + Vector2(2, -9), c + Vector2(-3, 1), c + Vector2(2, 1), c + Vector2(-1, 9), c + Vector2(6, -2), c + Vector2(1, -2)]), Color(1.0, 0.95, 0.5))
+			"stopwatch":
+				draw_circle(c + Vector2(0, 2), 11.0, Color(0.85, 0.65, 0.25))
+				draw_circle(c + Vector2(0, 2), 8.5, Color(0.95, 0.92, 0.82))
+				draw_rect(Rect2(c + Vector2(-2, -13), Vector2(4, 4)), Color(0.85, 0.65, 0.25))
+				draw_line(c + Vector2(0, 2), c + Vector2(0, -4), Color(0.2, 0.15, 0.1), 2.0)
+				draw_line(c + Vector2(0, 2), c + Vector2(5, 2), Color(0.2, 0.15, 0.1), 2.0)
 
 # ---------------------------------------------------------------- 상점 창 (사기 / 팔기)
 # ←→ 사기/팔기 탭, ↑↓ 고르기, Enter/A 사기(팔기는 한 번 더 눌러 확인), Q/E 또는 LB/RB 비교할 캐릭터, Esc/B 닫기

@@ -343,6 +343,17 @@ const SUBWEAPONS := {
 		"pierce": false, "size": 7.0, "shape": "flask", "gravity": 1200.0, "vy": -300.0, "flask": true, "color": Color(0.55, 0.75, 1.0)},
 	"cross": {"label": "Cross", "hearts": 3, "cd": 0.9, "damage": 16, "power": 0.6, "speed": 620.0, "life": 2.2,
 		"pierce": true, "size": 12.0, "shape": "cross", "boomerang": true, "walls": false, "color": Color(1.0, 0.85, 0.4)},
+	# ---- 새 서브웨폰 (2026-12-16). "rare": 장식에서 무작위로 떨어지지 않고 정해진 방에서만 얻는다 (room.gd SUB_ROOMS)
+	# 날아가는 방패: 앞으로 날아갔다 되돌아온다 (관통·벽 통과). 닿은 적의 탄을 막아 없앤다 (회오리는 못 막음)
+	"shield": {"label": "Flying Shield", "hearts": 2, "cd": 0.8, "damage": 14, "power": 0.6, "speed": 560.0, "life": 2.0,
+		"pierce": true, "size": 13.0, "shape": "shield", "boomerang": true, "walls": false, "blocker": true, "rare": true,
+		"color": Color(0.8, 0.84, 0.92)},
+	# 번개 책: 앞쪽 가까운 적 3마리(없으면 앞 바닥)에 낙뢰. 잠깐 굳힘. 약점 태그 ranged·magic
+	"tome": {"label": "Thunder Tome", "hearts": 2, "cd": 1.0, "damage": 18, "power": 0.7, "rare": true,
+		"kind": "thunder", "targets": 3, "range": 460.0, "stun": 0.45, "color": Color(0.75, 0.6, 1.0)},
+	# 시간 멈추는 시계: 방 안의 모든 적을 멈춘다 (보스는 멈추지 않고 빙결로 느려지기만 한다)
+	"stopwatch": {"label": "Stopwatch", "hearts": 5, "cd": 6.0, "damage": 0, "power": 0.0, "rare": true,
+		"kind": "timestop", "time": 2.6, "boss_time": 1.6, "color": Color(1.0, 0.85, 0.4)},
 }
 const HEART_MAX := 99
 const HEART_START := 5
@@ -2454,7 +2465,54 @@ func _try_subweapon() -> void:
 	_sub_cd = float(sw["cd"])
 	RoomFx.sfx("shoot", 0.85)   # 효과음
 	var dmg: int = int(sw["damage"]) + int(round(float(maxi(atk, mag)) * float(sw["power"])))
-	_spawn_proj(sw, dmg, true)
+	match String(sw.get("kind", "")):
+		"thunder":
+			_sub_thunder(sw, dmg)
+		"timestop":
+			_sub_timestop(sw)
+		_:
+			_spawn_proj(sw, dmg, true)
+
+
+# 번개 책: 앞쪽(바라보는 쪽) 사거리 안에서 가까운 적부터 targets 마리에 낙뢰를 떨어뜨린다
+func _sub_thunder(sw: Dictionary, dmg: int) -> void:
+	_shoot_pose = 0.25
+	var rng_x: float = float(sw.get("range", 460.0))
+	var cands: Array = []
+	for e in get_tree().get_nodes_in_group("enemies"):
+		var dx: float = (e.global_position.x - global_position.x) * float(facing)
+		if dx < -24.0 or dx > rng_x or absf(e.global_position.y - global_position.y) > 280.0:
+			continue
+		cands.append(e)
+	cands.sort_custom(func(a, b): return a.global_position.distance_to(global_position) < b.global_position.distance_to(global_position))
+	var xs: Array = []
+	for i in range(mini(int(sw.get("targets", 3)), cands.size())):
+		xs.append(Vector2(cands[i].global_position.x, cands[i].global_position.y))
+	if xs.is_empty():
+		xs.append(global_position + Vector2(float(facing) * 150.0, 0.0))   # 적이 없으면 앞 바닥에
+	for i in range(xs.size()):
+		var b := SubBolt.new()
+		b.damage = dmg
+		b.shooter = self
+		b.stun = float(sw.get("stun", 0.4))
+		b.delay = float(i) * 0.08
+		b.start = xs[i]
+		get_parent().add_child(b)
+
+
+# 시간 멈추는 시계: 방 안의 적을 모두 멈춘다. 보스는 빙결(느려짐)만
+func _sub_timestop(sw: Dictionary) -> void:
+	_shoot_pose = 0.25
+	RoomFx.sfx("magic", 0.6, -2.0)
+	RoomFx.fx_spawn_at(get_parent(), "sub_timestop", global_position + Vector2(0.0, 30.0), facing < 0, 0.8)   # pixelfx arcane/time-stop 금빛
+	var t: float = float(sw.get("time", 2.6))
+	for e in get_tree().get_nodes_in_group("enemies"):
+		if e.has_method("apply_stun"):
+			e.apply_stun(t)
+			if e.has_method("apply_status"):
+				e.apply_status("freeze", t, 0)   # 굳은 모습 (빙결 색)
+		elif e.has_method("apply_status"):
+			e.apply_status("freeze", float(sw.get("boss_time", 1.6)), 0)
 
 
 # ---------------------------------------------------------------- 소모품 사용
@@ -2562,6 +2620,7 @@ func _spawn_proj(p: Dictionary, dmg: int, special: bool) -> void:
 	w.status = String(p.get("status", ""))
 	w.status_time = float(p.get("status_time", 0.0))
 	w.stun_hit = float(p.get("stun_hit", 0.0))
+	w.blocker = bool(p.get("blocker", false))
 	var y := -4.0
 	if w.ground:
 		y = 20.0
@@ -3440,6 +3499,7 @@ class Wave extends Node2D:
 	var status: String = ""      # 맞은 적에게 거는 상태 이상 (파이어볼 화상, 얼음 파편 빙결)
 	var status_time: float = 0.0
 	var stun_hit: float = 0.0    # 맞은 적을 잠깐 굳힌다 (라이트닝 볼)
+	var blocker: bool = false    # 서브웨폰 방패: 닿은 적의 탄을 막아 없앤다
 	var _dir0: float = 1.0
 	var _returning: bool = false
 	var _hit: Array = []
@@ -3458,7 +3518,7 @@ class Wave extends Node2D:
 			t.append("frost")
 		if flask or shape == "cross" or (shooter != null and is_instance_valid(shooter) and shooter.has_method("has_holy") and shooter.has_holy()):
 			t.append("holy")
-		if shape == "axe":
+		if shape == "axe" or shape == "shield":
 			t.append("heavy")
 		return t
 
@@ -3474,6 +3534,8 @@ class Wave extends Node2D:
 				_fx = RoomFx.fx_attach(self, "proj_ice", 0.75)
 			"lightning":
 				_fx = RoomFx.fx_attach(self, "proj_lightning", clampf(radius / 10.0, 0.8, 1.5))
+			"shield":
+				_fx = RoomFx.fx_attach(self, "sub_shield", 0.75)   # pixelfx projectiles/shield-throw (새 효과)
 			"orb":
 				_fx = RoomFx.fx_attach(self, "proj_orb", clampf(radius / 10.0, 0.8, 1.5))
 				if _fx != null:
@@ -3561,9 +3623,31 @@ class Wave extends Node2D:
 				if not pierce:
 					queue_free()
 					return
+		if blocker:
+			_block_shots()
 		if _fx != null:
 			_fx.rotation = velocity.angle()
 		queue_redraw()
+
+	# 서브웨폰 방패: 가까이 온 적의 탄(enemy.gd Bolt, boss.gd Projectile)을 없앤다. 땅을 타는 회오리는 못 막는다
+	func _block_shots() -> void:
+		var main_node: Node = get_parent()
+		if main_node == null:
+			return
+		var rm = main_node.get("room")
+		if rm == null or not (rm is Node) or not is_instance_valid(rm):
+			return
+		for c in rm.get_children():
+			if not (c is Node2D) or c is CharacterBody2D or c.is_queued_for_deletion():
+				continue
+			if c.get("velocity") == null or c.get("damage") == null or c.get("status_time") == null:
+				continue
+			if c.get("cyclone") == true:
+				continue
+			if (c as Node2D).global_position.distance_to(global_position) <= radius * 2.0 + 10.0:
+				RoomFx.fx_spawn_at(rm, "shield_block", (c as Node2D).global_position + Vector2(0.0, 20.0), velocity.x < 0.0, 0.5)
+				RoomFx.sfx("hit", 1.5, -6.0)
+				c.queue_free()
 
 	# 성수가 깨진 자리 아래 바닥에 푸른 불길을 남긴다
 	func _burst(at: Vector2) -> void:
@@ -3651,6 +3735,13 @@ class Wave extends Node2D:
 				draw_rect(Rect2(-r * 1.1, -r * 0.28, r * 2.2, r * 0.56), color)
 				draw_rect(Rect2(-r * 0.12, -r * 0.9, r * 0.24, r * 1.8), Color(1, 1, 0.85))
 				draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+			"shield":
+				var sx: float = maxf(absf(cos(_rot * 0.5)), 0.2)
+				draw_set_transform(Vector2.ZERO, 0.0, Vector2(sx, 1.0))
+				draw_circle(Vector2.ZERO, r, Color(0.85, 0.65, 0.25))
+				draw_circle(Vector2.ZERO, r * 0.82, color)
+				draw_circle(Vector2.ZERO, r * 0.25, Color(1.0, 0.85, 0.4))
+				draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 			"flask":
 				draw_set_transform(Vector2.ZERO, _rot * 0.6, Vector2.ONE)
 				draw_circle(Vector2(0, 2), r, Color(0.75, 0.85, 1.0, 0.9))
@@ -3724,6 +3815,73 @@ class HolyFire extends Node2D:
 			var h: float = 26.0 + 10.0 * sin(life * 14.0 + float(i) * 1.7)
 			draw_colored_polygon(PackedVector2Array([Vector2(x - 7.0, 0.0), Vector2(x + 7.0, 0.0), Vector2(x, -h)]), Color(0.35, 0.6, 1.0, 0.75 * a))
 			draw_colored_polygon(PackedVector2Array([Vector2(x - 3.0, 0.0), Vector2(x + 3.0, 0.0), Vector2(x, -h * 0.6)]), Color(0.85, 0.95, 1.0, 0.85 * a))
+
+
+# ---------------------------------------------------------------- 번개 책의 낙뢰 (서브웨폰)
+# start 아래 바닥에 pixelfx 낙뢰(lightning/lightning-strike 보랏빛, sub_thunder)를 떨어뜨리고
+# 번개가 닿는 순간 그 줄(폭 STRIKE_W)에 있는 적에게 피해 + 잠깐 굳힘
+class SubBolt extends Node2D:
+	var damage: int = 18
+	var shooter = null
+	var stun: float = 0.45
+	var delay: float = 0.0
+	var start: Vector2 = Vector2.ZERO
+	var _t: float = 0.0
+	var _fired: bool = false
+	var _struck: bool = false
+	const STRIKE_W := 34.0     # 낙뢰 반 폭
+	const STRIKE_H := 260.0    # 바닥에서 위로 맞는 높이
+	const BOLT_FRAME := 18     # 시트 0.6초부터 재생 (번개는 0.76초 = 23번 프레임)
+	const BOLT_LAG := 0.17     # 재생을 시작하고 번개가 땅에 닿기까지
+
+	func _physics_process(delta: float) -> void:
+		_t += delta
+		if not _fired and _t >= delay:
+			_fired = true
+			global_position = _floor_below(start)
+			var sp: AnimatedSprite2D = RoomFx.fx_spawn_at(get_parent(), "sub_thunder", global_position, randf() < 0.5, 0.6)
+			if sp != null:
+				sp.frame = BOLT_FRAME
+			RoomFx.sfx("magic", 1.6, -4.0)
+		if _fired and not _struck and _t >= delay + BOLT_LAG:
+			_struck = true
+			_strike()
+		if _t >= delay + BOLT_LAG + 0.3:
+			queue_free()
+		if _struck and RoomFx.fx_frames("sub_thunder") == null:
+			queue_redraw()   # 시트가 없으면 도형으로
+
+	func _floor_below(at: Vector2) -> Vector2:
+		var q := PhysicsRayQueryParameters2D.create(at + Vector2(0.0, -10.0), at + Vector2(0.0, 400.0), 1 | PLATFORM_LAYER)
+		var hit: Dictionary = get_world_2d().direct_space_state.intersect_ray(q)
+		if hit.is_empty():
+			return at + Vector2(0.0, 28.0)
+		return hit["position"]
+
+	func _strike() -> void:
+		RoomFx.sfx("hit", 0.7, -2.0)
+		var box := Rect2(global_position - Vector2(STRIKE_W, STRIKE_H), Vector2(STRIKE_W * 2.0, STRIKE_H + 4.0))
+		for e in get_tree().get_nodes_in_group("enemies"):
+			if box.intersects(e.hurt_rect()):
+				var edmg: int = damage
+				if e.has_method("weak_mult"):
+					edmg = int(round(float(damage) * float(e.weak_mult(["ranged", "magic"]))))   # 약점 (낙뢰 = 원거리·마법)
+				e.take_damage(edmg, Vector2(0.0, -40.0))
+				if e.has_method("apply_stun"):
+					e.apply_stun(stun)
+				if shooter != null and is_instance_valid(shooter):
+					shooter._on_hit_landed()
+		for pr in get_tree().get_nodes_in_group("props"):
+			if box.intersects(pr.rect()):
+				pr.hit()
+
+	# 시트가 없을 때의 도형 낙뢰
+	func _draw() -> void:
+		if not _struck:
+			return
+		draw_line(Vector2(0, -STRIKE_H), Vector2(8, -STRIKE_H * 0.6), Color(0.85, 0.75, 1.0), 4.0)
+		draw_line(Vector2(8, -STRIKE_H * 0.6), Vector2(-6, -STRIKE_H * 0.3), Color(0.85, 0.75, 1.0), 4.0)
+		draw_line(Vector2(-6, -STRIKE_H * 0.3), Vector2(0, 0), Color(1, 1, 1), 4.0)
 
 
 # ---------------------------------------------------------------- 독 함정 (이안)
