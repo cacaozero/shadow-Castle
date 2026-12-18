@@ -49,6 +49,10 @@ const SKILL_DEFS := {
 	"gust": {"base": 24.0, "cooldown": 7.0, "windup": 0.7},         # 날갯짓 돌풍: 모두를 멀리 밀어내고 깃털 부채 탄
 	"cyclone": {"base": 26.0, "cooldown": 8.0, "windup": 0.8},      # 회오리: 바닥을 따라 천천히 가는 회오리 (닿으면 위로 튕겨 오른다)
 	"swoop": {"base": 28.0, "cooldown": 5.0, "windup": 0.6},        # 활강 습격: 땅으로 내려와 발톱으로 훑고, 잠깐 땅에 머문다 (공격 기회)
+	# --- 혼돈의 목소리 (숨겨진 진보스, chaoswell 방) ---
+	"maw": {"base": 30.0, "cooldown": 6.0, "windup": 0.9},          # 심연의 아가리: 플레이어 발밑 웅덩이에서 촉수가 솟는다 (pixelfx chaos_maw, 독·화상·빙결 중 하나)
+	"echo": {"base": 26.0, "cooldown": 6.5, "windup": 0.8},         # 메아리: 쓰러진 보스들의 기술을 흉내 낸다 (불길 / 톱니 / 회오리 / 충격파 / 부채 탄)
+	"voidpull": {"base": 28.0, "cooldown": 12.0, "windup": 0.9},    # 심연의 숨: 모두를 천천히 끌어당긴 뒤 몸 둘레가 터진다 (회피나 반대로 걸어서 버틴다)
 	# --- 2페이즈 공용 ---
 	"nova": {"base": 24.0, "cooldown": 10.0, "windup": 1.0},        # 사방으로 터지는 탄 고리 2겹 (모든 보스가 2페이즈부터)
 	# --- 2회차 전용 특수 패턴 (NG_SKILLS, 보스마다 하나. 예고 때 공중에 저주 문양 pixelfx ng_omen) ---
@@ -63,11 +67,13 @@ const SKILL_DEFS := {
 	"ng_maelstrom": {"base": 30.0, "cooldown": 12.0, "windup": 1.0},   # 거대어: 수면 위로 솟아 물방울 부채를 위로 두 번 흩뿌린다
 	"ng_legion": {"base": 30.0, "cooldown": 13.0, "windup": 1.1},      # 흑기사 단장: 내려찍기 + 속도가 다른 불길 3겹 + 양쪽 검기
 	"ng_tempest": {"base": 30.0, "cooldown": 13.0, "windup": 1.1},     # 폭풍의 여왕: 방 전체에 낙뢰 두 줄(엇갈려) + 양쪽 회오리
+	"ng_chaos": {"base": 30.0, "cooldown": 13.0, "windup": 1.1},       # 혼돈의 목소리: 방 전체에 아가리 두 줄(엇갈려) + 양쪽 불길
 }
 # 2회차(main.gd _ng > 0)에서만 보스가 쓰는 특수 패턴. 1페이즈부터 쓴다. 새 보스는 여기에 넣지 않으면 특수 패턴 없음
 const NG_SKILLS := {"knight": "ng_blades", "captain": "ng_shadowstep", "gravekeeper": "ng_gravefield", "clockwarden": "ng_timestop",
 	"librarian": "ng_tomestorm", "warden": "ng_chainprison", "wyrm": "ng_meteor", "king": "ng_eclipse",
-	"leviathan": "ng_maelstrom", "commander": "ng_legion", "tempest": "ng_tempest"}
+	"leviathan": "ng_maelstrom", "commander": "ng_legion", "tempest": "ng_tempest",
+	"chaos": "ng_chaos"}
 
 # 보스 정의. skills: [기술, 쓸 수 있는 최소 페이즈], phases: 체력 비율이 이 값 이하로 내려가면 다음 페이즈
 # 보스 체력 배율 / 박진감: 체력을 늘리고, 쉬는 시간을 줄이고, 2페이즈부터는 더 빠르고 연속으로 공격한다
@@ -151,8 +157,21 @@ const BOSSES := {
 		"approach": 300.0, "retreat": 170.0, "hover": 44.0,
 		"color": Color(0.30, 0.42, 0.62), "rage": Color(0.45, 0.75, 1.0), "orb": Color(0.75, 0.9, 1.0), "phases": [0.5],
 		"skills": [["swoop", 1], ["thunder", 1], ["gust", 1], ["fan", 1], ["cyclone", 1], ["rain", 2], ["teleport", 2]],
-		"drop": "tempest_plume", "reward": ""},
+		"drop": "tempest_plume", "reward": "",
+		# 2026-12-16 보상 추가: 생명의 결정 하나 + 8구역 장비 굴림 2번 (bonus_maxup / bonus_loot, main _on_boss_defeated)
+		"bonus_maxup": "hp_up", "bonus_loot": 2},
+	# 혼돈의 목소리 (숨겨진 진보스): 왕실 묘지 밑 옛 우물에 사는 목소리. 왕과 계약한 존재.
+	# 왕의 일기 12장 + 그림자 조각 5개를 모두 모아야 우물 봉인이 풀린다 (main.gd "숨겨진 진보스" 구역). 3페이즈, 능력 보상 없음
+	"chaos": {"name": "Voice of Chaos", "style": "mage", "hp": 2100, "tempo": 1.5, "scale": 1.5, "dmg": 2.0, "xp": 2400, "walk": 95.0,
+		"approach": 340.0, "retreat": 200.0, "hover": 40.0,
+		"color": Color(0.30, 0.06, 0.24), "rage": Color(0.75, 0.15, 0.5), "orb": Color(1.0, 0.4, 0.7), "phases": [0.66, 0.33],
+		"skills": [["maw", 1], ["seeker", 1], ["fan", 1], ["echo", 1], ["teleport", 1], ["voidpull", 2], ["rain", 2], ["echo", 3], ["summon", 3]],
+		"drop": "chaos_heart", "reward": ""},
 }
+const MAW_ERUPT := 0.5          # chaos_maw 시트에서 촉수가 가장 높이 솟는 시각 (초). 예고가 끝나는 순간에 맞춰 중간부터 재생한다
+const CHAOS_BURST := 0.6        # chaos_burst 시트에서 고리가 터지기 직전 시각 (초). 터질 때 이 프레임부터 재생한다
+const VOID_PULL := 150.0        # 심연의 숨: 초당 끌어당기는 거리 (플레이어 걷기 300 보다 느리다)
+const CHAOS_STATUS := [["poison", 4.0], ["burn", 3.0], ["freeze", 1.5]]   # 아가리에 맞으면 셋 중 하나
 const STORM_BOLT := 0.76        # storm_strike 시트에서 번개가 내리꽂히는 시각 (초). 예고가 끝나는 순간에 맞춰 중간부터 재생한다
 const GEYSER_ERUPT := 1.15      # fish_geyser 시트에서 물기둥이 솟는 시각 (초). 예고가 끝나는 순간에 맞춰 중간부터 재생한다
 
@@ -474,6 +493,13 @@ func _on_active_start() -> void:
 			velocity.x = facing * 600.0 * tempo
 			_melee_fx("claw", true, 1.3)
 			RoomFx.sfx("dodge", 1.2)
+		"maw":
+			RoomFx.sfx("wall_break", 0.6, -3.0)
+		"echo":
+			_chaos_echo()
+		"voidpull":
+			_stage = 0
+			RoomFx.sfx("warp", 0.5, -2.0)
 		_:
 			if skill.begins_with("ng_"):
 				_ng_start()
@@ -681,6 +707,21 @@ func _state_active() -> void:
 			velocity.x = 0.0
 			if state_time >= 0.3:
 				_to_recover(0.8)
+		"maw":
+			velocity.x = 0.0
+			if state_time <= 0.3:
+				_chaos_maw_hit()
+			if state_time >= 0.55:
+				_to_recover(0.9)
+		"echo":
+			velocity.x = 0.0
+			if state_time >= 0.35:
+				_to_recover(0.8)
+		"voidpull":
+			velocity.x = 0.0
+			_chaos_pull_step()
+			if state_time >= 1.3:
+				_to_recover(1.1)
 		"swoop":
 			velocity.x = facing * 600.0 * tempo
 			if not _hit_done:
@@ -716,6 +757,8 @@ func _melee_fx(id: String, follow: bool, size_k: float = 1.0, ahead: float = -1.
 
 func _to_idle() -> void:
 	_dive_drop = 0.0   # 폭풍의 여왕: 다시 떠오른다
+	if _vortex != null:
+		_chaos_vortex(false)   # 혼돈의 목소리: 심연의 숨이 끊기면 소용돌이를 지운다
 	state = "idle"
 	state_time = 0.0
 	skill = ""
@@ -919,6 +962,15 @@ func _score(skill_name: String, dx: float, dy: float) -> float:
 				s += 30.0
 			else:
 				s -= 10.0
+		"maw":  # 땅에 있을 때
+			if not airborne:
+				s += 20.0
+		"echo":  # 거리가 있을 때
+			if adx > 160.0:
+				s += 15.0
+		"voidpull":  # 멀리 떨어져 있을 때 (원거리로만 때리는 상대를 끌어온다)
+			if adx > 300.0:
+				s += 25.0
 		"nova":  # 가까이 있거나 여럿이 둘러쌀 때
 			if adx < 260.0:
 				s += 15.0
@@ -989,6 +1041,8 @@ func _start_skill(skill_name: String) -> void:
 		var tlead: float = _windup_dur / maxf(tempo, 0.1)
 		for ti in range(_pillar_xs.size()):
 			_storm_strike_fx(float(_pillar_xs[ti]), _pillar_base(ti), tlead)
+	if skill_name == "maw" or skill_name == "echo" or skill_name == "voidpull":
+		_chaos_prepare(skill_name)   # 혼돈의 목소리: 아가리 자리, 메아리 종류, 소용돌이
 	if skill_name.begins_with("ng_"):
 		_ng_prepare(skill_name)   # 2회차 특수 패턴: 저주 문양 예고, 묘지기 손 자리
 
@@ -1400,8 +1454,9 @@ func _update_status(delta: float) -> void:
 # 약점 (몬스터 도감에 표시): 이 종류의 공격에 맞으면 피해 x WEAK_MULT. 이름과 설명은 enemy.gd WEAK_NAMES / WEAK_HINTS
 # 새 보스를 BOSSES 에 넣으면 여기에도 추가
 const WEAK_MULT := 1.2
-const BOSS_WEAKNESS := {"knight": "heavy", "captain": "frost", "gravekeeper": "holy", "clockwarden": "magic", "librarian": "heavy",
-	"warden": "magic", "wyrm": "frost", "king": "holy", "leviathan": "magic", "commander": "fire", "tempest": "ranged"}
+const BOSS_WEAKNESS := {"knight": "heavy", "captain": "frost", "gravekeeper": "holy", "clockwarden": "magic", "librarian": "fire",
+	"warden": "magic", "wyrm": "frost", "king": "holy", "leviathan": "magic", "commander": "fire", "tempest": "ranged",
+	"chaos": "holy"}
 var _weak_fx_cd: int = 0
 
 
@@ -1469,12 +1524,16 @@ func _enter_rage() -> void:
 	_hit_done = false
 	_pillar_time = 0.0
 	_chain_time = 0.0
+	if _vortex != null:
+		_chaos_vortex(false)
 	phase_changed.emit(phase)
 	RoomFx.sfx("boss_roar", 0.8)
 	RoomFx.fx_spawn_centered(get_parent(), "boss_rage", global_position, false, maxf(_s(), 1.0) * 1.2)
 
 
 func _die() -> void:
+	if _vortex != null:
+		_chaos_vortex(false)
 	state = "dead"
 	stance = false
 	velocity.x = 0.0
@@ -1577,6 +1636,19 @@ func _draw() -> void:
 				draw_rect(_local_front(340.0, body_size.y), Color(1.0, 0.2, 0.2, pulse))
 			"ng_tempest":
 				_draw_ng_columns(0, Color(0.6, 0.85, 1.0, pulse * 0.6))
+			"maw":
+				for mi in range(_pillar_xs.size()):
+					var mlx: float = float(_pillar_xs[mi]) - global_position.x
+					var mfy: float = _pillar_base(mi) - global_position.y
+					draw_rect(Rect2(mlx - 32.0, mfy - 150.0, 64.0, 150.0), Color(1.0, 0.3, 0.6, pulse * 0.35))
+					draw_rect(Rect2(mlx - 36.0, mfy - 8.0, 72.0, 8.0), Color(1.0, 0.35, 0.7, pulse + 0.35))
+			"echo":
+				_draw_chaos_echo(pulse)
+			"voidpull":
+				var vk: float = 1.0 - clampf(state_time / maxf(_windup_dur, 0.01), 0.0, 1.0)
+				draw_arc(Vector2.ZERO, (60.0 + 420.0 * vk), 0.0, TAU, 40, Color(1.0, 0.4, 0.7, pulse + 0.3), 4.0)
+			"ng_chaos":
+				_draw_ng_columns(0, Color(1.0, 0.35, 0.7, pulse * 0.6))
 			"chain":
 				draw_rect(_local_front(380.0, 44.0), Color(1.0, 0.2, 0.2, pulse))
 			"ng_blades":
@@ -1627,6 +1699,9 @@ func _draw() -> void:
 			var fy2: float = _pillar_base(pi2) - global_position.y
 			draw_rect(Rect2(lx2 - 30.0, fy2 - 300.0, 60.0, 300.0), Color(oc.r, oc.g, oc.b, 0.55))
 			draw_rect(Rect2(lx2 - 14.0, fy2 - 300.0, 28.0, 300.0), Color(1, 1, 1, 0.75))
+	# 심연의 숨: 끌어당기는 동안 터질 범위
+	if state == "active" and skill == "voidpull" and _stage == 0:
+		draw_arc(Vector2.ZERO, _chaos_burst_r(), 0.0, TAU, 40, Color(1.0, 0.3, 0.6, 0.35 + 0.25 * sin(state_time * 20.0)), 4.0)
 	# 사슬
 	if _chain_time > 0.0 and skill == "chain":
 		draw_line(Vector2(facing * 20.0, 4.0), Vector2(facing * 380.0, 4.0), Color(0.8, 0.8, 0.85), 5.0)
@@ -1635,6 +1710,8 @@ func _draw() -> void:
 		if state == "windup":
 			var np := 0.35 + 0.25 * sin(state_time * 18.0)
 			draw_arc(Vector2.ZERO, (40.0 + 90.0 * (1.0 - clampf(state_time / maxf(_windup_dur, 0.01), 0.0, 1.0))) * _s(), 0.0, TAU, 32, Color(0.75, 0.3, 1.0, np), 5.0)
+		elif state == "active" and skill == "ng_chaos" and state_time < 1.0:
+			_draw_ng_columns(1, Color(1.0, 0.35, 0.7, 0.3 + 0.25 * sin(state_time * 24.0)))
 		elif state == "active" and skill == "ng_tempest" and state_time < 1.0:
 			_draw_ng_columns(1, Color(0.6, 0.85, 1.0, 0.3 + 0.25 * sin(state_time * 24.0)))
 		elif state == "active" and skill == "ng_gravefield" and state_time < 0.95:
@@ -1672,6 +1749,23 @@ func _ng_prepare(skill_name: String) -> void:
 		_ng_xs = [row_a, row_b]
 		# 손이 솟는 이펙트: 예고가 끝나는 순간 손이 다 올라와 있도록 중간부터 재생
 		_ng_hands(row_a, _windup_dur / maxf(tempo, 0.1))
+	elif skill_name == "ng_chaos":
+		# 방 전체에 180px 간격으로 첫 줄 아가리, 그 사이사이에 둘째 줄
+		var cw: float = _room_width()
+		var cbase: float = _player.global_position.x if _player != null else global_position.x
+		var ca: Array = []
+		var cb: Array = []
+		var cx: float = fposmod(cbase, 180.0)
+		while cx < cw:
+			if cx > 40.0 and cx < cw - 40.0:
+				ca.append(cx)
+			if cx + 90.0 > 40.0 and cx + 90.0 < cw - 40.0:
+				cb.append(cx + 90.0)
+			cx += 180.0
+		_ng_xs = [ca, cb]
+		var cl: float = _windup_dur / maxf(tempo, 0.1)
+		for x in ca:
+			_chaos_maw_fx(float(x), _floor_y(), cl)
 	elif skill_name == "ng_tempest":
 		# 방 전체에 200px 간격으로 첫 줄 낙뢰, 그 사이사이에 둘째 줄
 		var tw: float = _room_width()
@@ -1696,6 +1790,147 @@ func _storm_strike_fx(x: float, floor_y: float, lead: float) -> void:
 	var sp: AnimatedSprite2D = RoomFx.fx_spawn_at(get_parent(), "storm_strike", Vector2(x, floor_y), randf() < 0.5, 0.75)
 	if sp != null:
 		sp.frame = clampi(int((STORM_BOLT - lead) * 30.0), 0, 22)
+
+
+# ---------------------------------------------------------------- 혼돈의 목소리 (숨겨진 진보스)
+var _echo_kind: String = ""      # 메아리: 이번에 흉내 낼 기술 (flames / gears / cyclone / quake / fan)
+var _vortex = null               # 심연의 숨: 몸에 붙은 소용돌이 이펙트
+
+
+func _chaos_prepare(skill_name: String) -> void:
+	match skill_name:
+		"maw":
+			# 플레이어마다 발밑, 2페이즈부터 양옆에 하나씩 더, 3페이즈는 더 멀리 하나씩 더
+			_pillar_xs = []
+			for pl in get_tree().get_nodes_in_group("players"):
+				_pillar_xs.append(pl.global_position.x)
+			if phase >= 2 and _player != null:
+				_pillar_xs.append(_player.global_position.x - 160.0)
+				_pillar_xs.append(_player.global_position.x + 160.0)
+			if phase >= 3 and _player != null:
+				_pillar_xs.append(_player.global_position.x - 320.0)
+				_pillar_xs.append(_player.global_position.x + 320.0)
+			_pillar_ys = []
+			for pxv in _pillar_xs:
+				_pillar_ys.append(_ground_under(float(pxv)))
+			var lead: float = _windup_dur / maxf(tempo, 0.1)
+			for mi in range(_pillar_xs.size()):
+				_chaos_maw_fx(float(_pillar_xs[mi]), _pillar_base(mi), lead)
+		"echo":
+			var kinds: Array = ["flames", "gears", "cyclone", "quake", "fan"]
+			kinds.erase(_echo_kind)   # 같은 메아리를 두 번 연달아 쓰지 않는다
+			_echo_kind = String(kinds[randi() % kinds.size()])
+		"voidpull":
+			_chaos_vortex(true)
+
+
+# 아가리 이펙트 하나 (pixelfx chaos_maw). lead: 지금부터 촉수가 가장 높이 솟을 때까지 실제 초
+func _chaos_maw_fx(x: float, floor_y: float, lead: float) -> void:
+	var sp: AnimatedSprite2D = RoomFx.fx_spawn_at(get_parent(), "chaos_maw", Vector2(x, floor_y), randf() < 0.5, 0.8)
+	if sp != null:
+		sp.frame = clampi(int((MAW_ERUPT - lead) * 30.0), 0, 14)
+
+
+# 아가리에 닿은 플레이어: 마법 피해 + 독·화상·빙결 중 하나 (플레이어마다 한 번)
+func _chaos_maw_hit() -> void:
+	for mi in range(_pillar_xs.size()):
+		var mx: float = float(_pillar_xs[mi])
+		var box := Rect2(mx - 32.0, _pillar_base(mi) - 150.0, 64.0, 150.0)
+		for pl in get_tree().get_nodes_in_group("players"):
+			if box.intersects(pl.hurt_rect()) and not pl.has_meta("chaos_maw"):
+				pl.set_meta("chaos_maw", true)
+				var st: Array = CHAOS_STATUS[randi() % CHAOS_STATUS.size()]
+				pl.take_damage(_d(17), Vector2(signf(pl.global_position.x - mx) * 220.0, -420.0), true, String(st[0]), float(st[1]))
+				_clear_maw_meta_later(pl)
+
+
+func _clear_maw_meta_later(pl) -> void:
+	await get_tree().create_timer(0.5).timeout
+	if is_instance_valid(pl) and pl.has_meta("chaos_maw"):
+		pl.remove_meta("chaos_maw")
+
+
+# 메아리: 쓰러진 보스들의 기술을 흉내 낸다. 페이즈가 오르면 겹이 늘어난다
+func _chaos_echo() -> void:
+	RoomFx.sfx("magic", 0.6, -3.0)
+	match _echo_kind:
+		"flames":   # 흑기사 단장의 그림자 불길
+			_spawn_flames(320.0)
+			if phase >= 2:
+				_spawn_flames(200.0)
+		"gears":    # 시계탑 파수꾼의 톱니
+			_spawn_gear_dir(-1.0)
+			_spawn_gear_dir(1.0)
+		"cyclone":  # 폭풍의 여왕의 회오리
+			_spawn_cyclone(float(facing))
+			if phase >= 2:
+				_spawn_cyclone(-float(facing))
+		"quake":    # 묘지기·간수장의 충격파
+			_spawn_quake()
+		_:          # 부채 탄
+			_spawn_fan()
+			if phase >= 3:
+				_spawn_nova(0.5)
+
+
+# 메아리 예고: 바닥을 타는 것은 바닥 줄, 탄은 부채꼴 선
+func _draw_chaos_echo(pulse: float) -> void:
+	var col := Color(1.0, 0.35, 0.7, pulse + 0.2)
+	var fy: float = _floor_y() - global_position.y
+	match _echo_kind:
+		"flames", "gears", "quake":
+			draw_rect(Rect2(-420.0, fy - 12.0, 840.0, 12.0), col)
+		"cyclone":
+			draw_rect(Rect2(0.0 if facing > 0 else -360.0, fy - 12.0, 360.0, 12.0), col)
+			if phase >= 2:
+				draw_rect(Rect2(-360.0 if facing > 0 else 0.0, fy - 12.0, 360.0, 12.0), col)
+		_:
+			for a_deg in [-24.0, 0.0, 24.0]:
+				var dir := Vector2(float(facing), 0.0).rotated(deg_to_rad(a_deg))
+				draw_line(Vector2.ZERO, dir * 300.0, col, 3.0)
+
+
+# 심연의 숨: 몸에 소용돌이를 붙이거나 뗀다 (pixelfx chaos_vortex)
+func _chaos_vortex(on: bool) -> void:
+	if _vortex != null and is_instance_valid(_vortex):
+		_vortex.queue_free()
+	_vortex = null
+	if on:
+		_vortex = RoomFx.fx_attach(self, "chaos_vortex", 1.1)
+		if _vortex != null:
+			_vortex.position = Vector2(0.0, 70.0 * RoomFx.FX_PIXEL * 1.1)   # 시트 기준점(아래쪽)에서 70px 위가 구슬 한가운데: 몸 한가운데에 맞춘다
+
+
+func _chaos_burst_r() -> float:
+	return 120.0 * _s()
+
+
+# 심연의 숨 발동 중: 1초 동안 모두 끌려오고, 그다음 몸 둘레가 터진다
+func _chaos_pull_step() -> void:
+	var dt: float = get_physics_process_delta_time()
+	if _stage == 0 and state_time < 1.0:
+		for pl in get_tree().get_nodes_in_group("players"):
+			if pl.is_down or (pl.has_method("dodges_shots") and pl.dodges_shots()):
+				continue   # 회피 중에는 끌려가지 않는다
+			var off: float = global_position.x - pl.global_position.x
+			if absf(off) > 40.0 and absf(off) < 900.0:
+				pl.move_and_collide(Vector2(signf(off) * VOID_PULL * dt, 0.0))
+	elif _stage == 0:
+		_stage = 1
+		_chaos_vortex(false)
+		_shock_timer = 0.3
+		RoomFx.sfx("boss_roar", 1.3, -4.0)
+		var bsp: AnimatedSprite2D = RoomFx.fx_spawn_at(get_parent(), "chaos_burst", global_position + Vector2(0.0, 56.0 * RoomFx.FX_PIXEL * 0.9), false, 0.9)   # 폭발 한가운데를 몸 한가운데에
+		if bsp != null:
+			bsp.frame = int(CHAOS_BURST * 30.0)
+		var r: float = _chaos_burst_r()
+		for pl in get_tree().get_nodes_in_group("players"):
+			var d: Vector2 = pl.global_position - global_position
+			if d.length() < r + 20.0:
+				var kd: float = signf(d.x) if d.x != 0.0 else float(facing)
+				pl.take_damage(_d(24), Vector2(kd * 520.0, -360.0), true)
+		if phase >= 3:
+			_spawn_nova(0.0)
 
 
 # 떠 있는 보스의 몸 아래 끝에서 바닥까지 (그리기용)
@@ -1903,6 +2138,23 @@ func _ng_active() -> void:
 					_storm_strike_fx(float(x), _floor_y(), lead2)
 				_spawn_cyclone(-1.0)
 				_spawn_cyclone(1.0)
+			if state_time >= 1.1 and state_time <= 1.4:
+				_ng_column_hit(1)
+			if state_time >= 1.55:
+				_to_recover(1.0)
+		"ng_chaos":
+			if _ng_mark < 0:
+				_ng_mark = 0
+				_shock_timer = 0.25
+				RoomFx.sfx("wall_break", 0.5, -2.0)
+			if state_time <= 0.3:
+				_ng_column_hit(0)
+			if _ng_mark == 0 and state_time >= 0.35:
+				_ng_mark = 1
+				var lead3: float = (1.1 - 0.35) / maxf(tempo, 0.1)
+				for x in (_ng_xs[1] if _ng_xs.size() > 1 else []):
+					_chaos_maw_fx(float(x), _floor_y(), lead3)
+				_spawn_flames(300.0)
 			if state_time >= 1.1 and state_time <= 1.4:
 				_ng_column_hit(1)
 			if state_time >= 1.55:

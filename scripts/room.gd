@@ -92,6 +92,7 @@ var save_stands: Array = []
 var warp_stands: Array = []      # 워프 석상 위치
 var door_stands: Dictionary = {} # 문 번호 -> 서는 위치
 var door_dest: Dictionary = {}   # 문 번호 -> {to, at, dir}
+var well_open: bool = false      # 숨겨진 진보스: 옛 우물 봉인이 풀렸는지 (main.gd 가 정한다. 문 정보에 "well": true 인 문을 우물로 그린다)
 var hints: Array = []            # 튜토리얼 안내문 [칸x, 칸y, "글"] 또는 [칸x, 칸y, "능력이 없을 때 글", 능력id, "능력이 있을 때 글"]
 var veil_tiles: Array = []       # 그림자 장막(Z) 칸: 대시(회피 중 대시 능력)로만 지나갈 수 있다
 var kind: String = ""            # "hub" (세이브 석상 + 워프 석상 방) / "" (일반)
@@ -137,6 +138,7 @@ var _shard_count: int = 0
 const ARENA_MARGIN := 6
 static var _arena_won: Dictionary = {}
 var arena: bool = false
+var dark: bool = false        # 어두운 방 (방 키 "dark": true): 불빛 반경 안만 보인다
 var _arena_state: int = 0     # 0 기다림, 1 싸우는 중, 2 끝남
 var _arena_bgm: String = ""   # 싸움이 끝나면 돌아갈 방 곡
 
@@ -144,7 +146,7 @@ var _arena_bgm: String = ""   # 싸움이 끝나면 돌아갈 방 곡
 # 지도를 고치지 않고 방마다 자동으로 놓는다 (방 이름으로 정한 난수라서 매번 같은 자리).
 # 부수면 하트/골드가 떨어지고, 방에 다시 들어오면 되살아난다.
 # 이 방들의 첫 번째 횃불은 서브웨폰을 한 번 떨어뜨린다 (main 이 "방:sub" 키로 기억)
-const SUB_ROOMS := {"tut2": "dagger", "hall1": "axe", "cata1": "holy_water", "clock1": "cross"}
+const SUB_ROOMS := {"tut2": "dagger", "hall1": "axe", "cata1": "holy_water", "clock1": "cross", "aq2": "shield", "lib2": "tome", "bar2": "stopwatch"}
 const PROP_KINDS := ["torch", "torch", "candle", "candle", "barrel", "crate"]
 var prop_spots: Array = []   # {pos(바닥 가운데), kind, sub}
 var sub_taken: bool = false  # 이 방의 서브웨폰을 이미 주웠는지 (main 이 add_child 전에 넣어 준다)
@@ -167,6 +169,7 @@ func setup(id: String, data: Dictionary, cleared: bool = false) -> void:
 	_chest_items = data.get("chests", [])
 	_secret_items = data.get("secrets", [])
 	arena = bool(data.get("arena", false))
+	dark = bool(data.get("dark", false))
 	_arena_state = 2 if _arena_won.has(id) else 0
 	_arena_bgm = bgm_for_room(data)
 	var zinfo: Dictionary = ZONE_ENEMIES.get(zone, ZONE_ENEMIES[1])
@@ -196,6 +199,8 @@ func _ready() -> void:
 	_place_props()
 	_build_traps()   # 함정: 가시 ^, 떨어지는 천장 K, 움직이는 발판 m/k, 독 늪 ~
 	_place_hub_fx()   # 휴식처 석상의 빛 (세이브 구슬, 워프 포털, pixelfx)
+	if dark:
+		_build_darkness()   # 어두운 방: 불빛 반경 밖을 덮는 어둠 + 등불
 	set_ability_gates(abilities)
 	queue_redraw()
 
@@ -547,6 +552,166 @@ func _arena_seal(closed: bool) -> void:
 		bgm(_arena_bgm, 2.0)
 		if game != null and game.has_method("_show_message"):
 			game._show_message("결투장의 문이 열렸다")
+
+
+# ---------------------------------------------------------------- 어두운 방 (방 키 "dark": true, 2026-12-16)
+# 방 전체를 어둠(셰이더)으로 덮고, 불빛 반경 안만 뚫어 보여 준다. 불빛: 캐릭터마다 하나(등불 장비면 넓어짐),
+# 벽 횃불·촛대(부수면 꺼짐). 등불 = 장신구(귀걸이 칸) ITEMS 키 "light" 1~3 (player.gd lantern_level).
+# 어둠은 2px 도트 단위로, 밝기 5단계 + 바이어 디더라서 도트 그림과 어울린다.
+const DARK_Z := 40              # 어둠 층 (캐릭터·적·이펙트 위, HUD 아래)
+const DARK_ALPHA := 0.96        # 불빛 밖 어둠의 진하기 (1 = 완전히 깜깜)
+const DARK_BASE := 120.0        # 등불 없는 캐릭터의 불빛 반경(px)
+const DARK_STEP := 60.0         # 등불 단계마다 늘어나는 반경 (1단계 180, 2단계 240, 3단계 300)
+const DARK_TORCH := 110.0       # 벽 횃불 불빛 반경
+const DARK_CANDLE := 70.0       # 촛대 불빛 반경
+const DARK_MAX_LIGHTS := 16
+const DARK_SHADER := """
+shader_type canvas_item;
+render_mode unshaded;
+uniform vec4 lights[16];
+uniform int light_count = 0;
+uniform float dark_alpha = 0.9;
+uniform vec3 dark_col : source_color = vec3(0.02, 0.015, 0.035);
+varying vec2 lp;
+void vertex() {
+	lp = VERTEX;
+}
+float bayer2(vec2 a) {
+	a = floor(a);
+	return fract(a.x / 2.0 + a.y * a.y * 0.75);
+}
+float bayer4(vec2 a) {
+	return bayer2(0.5 * a) * 0.25 + bayer2(a);
+}
+void fragment() {
+	vec2 cell = floor(lp / 2.0);
+	vec2 pc = cell * 2.0 + 1.0;
+	float lit = 0.0;
+	for (int i = 0; i < 16; i++) {
+		if (i >= light_count) {
+			break;
+		}
+		vec4 L = lights[i];
+		float d = length(pc - L.xy) / max(L.z, 1.0);
+		float k = clamp(1.0 - d, 0.0, 1.0);
+		k = k * k * (3.0 - 2.0 * k);
+		lit = max(lit, min(1.0, k * 1.35) * L.w);
+	}
+	float q = lit * 5.0;
+	float lo = floor(q);
+	float stepped = (lo + ((q - lo) > bayer4(cell) ? 1.0 : 0.0)) / 5.0;
+	COLOR = vec4(dark_col, dark_alpha * (1.0 - clamp(stepped, 0.0, 1.0)));
+}
+"""
+var _dark_node: Node2D = null       # 어둠을 그리는 노드 (방 크기 사각형 하나 + 셰이더)
+var _dark_mat: ShaderMaterial = null
+var _lantern_root: Node2D = null    # 손에 든 등불 그림 (어둠 위에 그린다)
+var _lanterns: Dictionary = {}      # 플레이어 인스턴스 id -> AnimatedSprite2D
+var _dark_told: bool = false
+var _dark_t: float = 0.0
+
+
+class DarkVeil extends Node2D:
+	var size: Vector2 = Vector2.ZERO
+
+	func _draw() -> void:
+		draw_rect(Rect2(Vector2.ZERO, size), Color.WHITE)
+
+
+func _build_darkness() -> void:
+	var sh := Shader.new()
+	sh.code = DARK_SHADER
+	_dark_mat = ShaderMaterial.new()
+	_dark_mat.shader = sh
+	_dark_mat.set_shader_parameter("dark_alpha", DARK_ALPHA)
+	var veil := DarkVeil.new()
+	veil.size = Vector2(width_px, height_px)
+	veil.material = _dark_mat
+	veil.z_index = DARK_Z
+	add_child(veil)
+	_dark_node = veil
+	_lantern_root = Node2D.new()
+	_lantern_root.z_index = DARK_Z + 1
+	add_child(_lantern_root)
+
+
+func _update_darkness() -> void:
+	if _dark_mat == null:
+		return
+	_dark_t += get_process_delta_time()
+	var arr := PackedVector4Array()
+	arr.resize(DARK_MAX_LIGHTS)
+	var n := 0
+	var seen := {}
+	var best_lvl := 0
+	for p in get_tree().get_nodes_in_group("players"):
+		if n >= DARK_MAX_LIGHTS:
+			break
+		var pl: Node2D = p as Node2D
+		if pl == null or not pl.visible:
+			continue
+		var lvl: int = int(p.lantern_level()) if p.has_method("lantern_level") else 0
+		best_lvl = maxi(best_lvl, lvl)
+		var down: bool = bool(p.get("is_down"))
+		var r: float = DARK_BASE + DARK_STEP * float(lvl)
+		if lvl > 0:
+			r *= 1.0 + 0.03 * sin(_dark_t * 9.0 + float(n) * 1.7)   # 등불이 살짝 일렁인다
+		var lp: Vector2 = to_local(pl.global_position) + Vector2(0.0, -6.0)
+		arr[n] = Vector4(lp.x, lp.y, r * (0.5 if down else 1.0), 1.0)
+		n += 1
+		var pid: int = pl.get_instance_id()
+		seen[pid] = true
+		_place_lantern(pid, pl, lvl > 0 and not down)
+	for pr in get_tree().get_nodes_in_group("props"):
+		if n >= DARK_MAX_LIGHTS:
+			break
+		if pr.get_parent() != self or pr.is_queued_for_deletion() or bool(pr.get("_done")):
+			continue
+		var k: String = String(pr.get("kind"))
+		if k != "torch" and k != "candle":
+			continue
+		var fr: float = DARK_TORCH if k == "torch" else DARK_CANDLE
+		fr *= 1.0 + 0.05 * sin(_dark_t * 7.0 + (pr as Node2D).position.x * 0.13)
+		var fp: Vector2 = (pr as Node2D).position + Vector2(0.0, -48.0 if k == "torch" else -24.0)
+		arr[n] = Vector4(fp.x, fp.y, fr, 0.85)
+		n += 1
+	_dark_mat.set_shader_parameter("lights", arr)
+	_dark_mat.set_shader_parameter("light_count", n)
+	for key in _lanterns.keys():
+		if not seen.has(key):
+			var old: AnimatedSprite2D = _lanterns[key]
+			if is_instance_valid(old):
+				old.queue_free()
+			_lanterns.erase(key)
+	if not _dark_told and n > 0:
+		_dark_told = true
+		var game = get_parent()
+		if game != null and game.has_method("_show_message"):
+			if best_lvl > 0:
+				game._show_message("어두운 방이다. 등불이 길을 비춘다")
+			else:
+				game._show_message("어두운 방이다... 등불(장신구)을 달면 더 멀리 보인다")
+
+
+# 등불을 단 캐릭터의 손에 등불 그림 (pixelfx pickups/hand-lantern). 기준점 = 손잡이 고리
+func _place_lantern(key: int, pl: Node2D, show: bool) -> void:
+	var spr: AnimatedSprite2D = _lanterns.get(key, null)
+	if spr != null and not is_instance_valid(spr):
+		spr = null
+	if not show:
+		if spr != null:
+			spr.visible = false
+		return
+	if spr == null:
+		spr = fx_make("lantern")
+		if spr == null:
+			return   # 시트가 없으면 등불 그림 없이 빛만
+		_lantern_root.add_child(spr)
+		spr.play()
+		_lanterns[key] = spr
+	spr.visible = true
+	var face: int = int(pl.get("facing")) if pl.get("facing") != null else 1
+	spr.position = to_local(pl.global_position) + Vector2(14.0 * float(face), 0.0)
 
 
 # 파티가 능력을 얻으면 해당 문이 열린다
@@ -2013,6 +2178,8 @@ func _process(delta: float) -> void:
 		_update_secret_walls()
 	if arena and _arena_state < 2:
 		_update_arena()
+	if dark:
+		_update_darkness()
 	if kind != "" or boss_id != "" or not door_stands.is_empty() or not veil_tiles.is_empty():
 		_t += delta
 		queue_redraw()
@@ -2198,6 +2365,9 @@ func _draw_doors() -> void:
 		var info: Dictionary = door_dest.get(d, {})
 		var up: bool = String(info.get("dir", "down")) == "up"
 		var pulse := 0.5 + 0.5 * sin(_t * 2.5)
+		if bool(info.get("well", false)):
+			_draw_well(s, fy)   # 숨겨진 진보스로 내려가는 옛 우물
+			continue
 		if _door_tex != null:
 			# 구역 문 도트 (아래 가운데가 바닥). 문틈으로 새는 빛과 문 위에 떠 있는 화살표
 			var dr: Rect2 = DOOR_ART["door"]
@@ -2223,6 +2393,41 @@ func _draw_doors() -> void:
 		draw_colored_polygon(PackedVector2Array([
 			Vector2(s.x, cy + sgn * 10.0), Vector2(s.x - 9.0, cy - sgn * 6.0), Vector2(s.x + 9.0, cy - sgn * 6.0)]),
 			Color(0.85, 0.8, 1.0, 0.65 + 0.3 * pulse))
+
+
+# 왕실 묘지의 옛 우물 (숨겨진 진보스 혼돈의 목소리로 내려가는 문). 봉인 중에는 사슬과 자홍 봉인 문양, 풀리면 검붉은 빛이 솟는다
+func _draw_well(s: Vector2, fy: float) -> void:
+	var stone := Color(0.32, 0.29, 0.36)
+	var dark := Color(0.16, 0.14, 0.2)
+	# 우물 지붕 기둥과 도르래 들보
+	draw_rect(Rect2(s.x - 44.0, fy - 96.0, 8.0, 96.0), dark)
+	draw_rect(Rect2(s.x + 36.0, fy - 96.0, 8.0, 96.0), dark)
+	draw_rect(Rect2(s.x - 50.0, fy - 102.0, 100.0, 8.0), stone)
+	draw_line(Vector2(s.x, fy - 94.0), Vector2(s.x, fy - 46.0), Color(0.45, 0.4, 0.35), 2.0)
+	# 돌 테두리
+	draw_rect(Rect2(s.x - 40.0, fy - 34.0, 80.0, 34.0), stone)
+	for i in range(4):
+		draw_line(Vector2(s.x - 40.0 + 20.0 * float(i), fy - 34.0), Vector2(s.x - 40.0 + 20.0 * float(i), fy), dark, 2.0)
+	draw_line(Vector2(s.x - 40.0, fy - 17.0), Vector2(s.x + 40.0, fy - 17.0), dark, 2.0)
+	draw_rect(Rect2(s.x - 44.0, fy - 40.0, 88.0, 8.0), stone.lightened(0.15))
+	draw_rect(Rect2(s.x - 34.0, fy - 46.0, 68.0, 6.0), Color(0.02, 0.0, 0.03))   # 검은 우물 입
+	var pulse := 0.5 + 0.5 * sin(_t * 2.0)
+	if well_open:
+		# 봉인이 풀렸다: 우물에서 검붉은 빛과 알갱이가 솟는다
+		draw_rect(Rect2(s.x - 30.0, fy - 130.0, 60.0, 84.0), Color(1.0, 0.25, 0.6, 0.06 + 0.06 * pulse))
+		for i in range(6):
+			var ph := fposmod(_t * 0.5 + float(i) / 6.0, 1.0)
+			draw_circle(Vector2(s.x - 24.0 + float(i) * 10.0, fy - 46.0 - ph * 90.0), 2.0, Color(1.0, 0.4, 0.75, sin(ph * PI) * 0.8))
+		var ay := fy - 120.0 + sin(_t * 3.0) * 3.0
+		draw_colored_polygon(PackedVector2Array([Vector2(s.x, ay + 6.0), Vector2(s.x - 7.0, ay - 5.0), Vector2(s.x + 7.0, ay - 5.0)]),
+			Color(1.0, 0.6, 0.85, 0.65 + 0.3 * pulse))
+	else:
+		# 봉인: 엇갈린 사슬과 희미하게 숨 쉬는 문양
+		var chain := Color(0.55, 0.52, 0.6)
+		draw_line(Vector2(s.x - 42.0, fy - 40.0), Vector2(s.x + 42.0, fy - 6.0), chain, 3.0)
+		draw_line(Vector2(s.x + 42.0, fy - 40.0), Vector2(s.x - 42.0, fy - 6.0), chain, 3.0)
+		draw_arc(Vector2(s.x, fy - 22.0), 12.0, 0.0, TAU, 20, Color(0.9, 0.2, 0.55, 0.25 + 0.35 * pulse), 2.0)
+		draw_arc(Vector2(s.x, fy - 22.0), 6.0, 0.0, TAU, 12, Color(0.9, 0.2, 0.55, 0.2 + 0.3 * pulse), 2.0)
 
 
 # ---------------------------------------------------------------- 보스방 장식: 보스의 성격에 맞는 배경
@@ -2326,6 +2531,23 @@ func _draw_boss_decor(pal: Dictionary) -> void:
 				var rx := fposmod(float(i) * 61.3 + _t * 260.0, w + 200.0) - 100.0
 				var ry := fposmod(float(i) * 97.1 + _t * 520.0, floor_y)
 				draw_line(Vector2(rx, ry), Vector2(rx - 10.0, ry + 26.0), Color(0.6, 0.75, 1.0, 0.25), 1.5)
+		"chaos":   # 혼돈의 목소리: 우물 밑바닥. 벽에 박힌 눈들, 천천히 도는 검붉은 소용돌이, 떠오르는 알갱이
+			var cx := w * 0.5
+			var cy := floor_y - 300.0
+			for ring in range(5):
+				var rr := 60.0 + float(ring) * 46.0
+				var a0 := _t * (0.25 + 0.08 * float(ring)) * (1.0 if ring % 2 == 0 else -1.0)
+				draw_arc(Vector2(cx, cy), rr, a0, a0 + PI * 1.3, 24, Color(0.55, 0.1, 0.35, 0.22 - 0.03 * float(ring)), 6.0)
+			for i in range(9):
+				var ex := w * (0.08 + 0.105 * float(i))
+				var ey := floor_y - 140.0 - float((i * 53) % 220)
+				var blink := clampf(sin(_t * 0.7 + float(i) * 1.9) * 4.0, 0.0, 1.0)
+				draw_circle(Vector2(ex, ey), 9.0, Color(0.15, 0.02, 0.1, 0.8))
+				draw_rect(Rect2(ex - 8.0, ey - 3.0 * blink, 16.0, 6.0 * blink), Color(1.0, 0.45, 0.7, 0.7))
+				draw_circle(Vector2(ex, ey), 2.5 * blink, Color(0.05, 0.0, 0.02))
+			for i in range(14):
+				var ph3 := fposmod(_t * 0.12 + float(i) * 0.071, 1.0)
+				draw_circle(Vector2(w * (0.04 + 0.068 * float(i)), floor_y - ph3 * 520.0), 2.5, Color(1.0, 0.35, 0.65, sin(ph3 * PI) * 0.6))
 
 
 # 그림자 장막: 검보라색 막 위로 흔들리는 빛줄기와 떠오르는 알갱이
@@ -2381,6 +2603,22 @@ const FX_SHEETS := {
 	"use_mp": [80, 104, 9, 58, 30, false, 40, 92],  # holy/heal 푸른 빛 (마나 물약)
 	"use_cure": [80, 104, 9, 58, 30, false, 40, 92],  # holy/heal 초록 빛 (해독제)
 	"revive": [192, 160, 11, 145, 45, false, 96, 140],  # holy/resurrection (부활의 영약, 조금 빠르게)
+	# 2026-12-16 물약 종류 늘리기 (pixelfx)
+	"item_mega_potion": [56, 72, 10, 72, 30, true, 28, 64],  # pickups/potion 진홍 (최상급 회복 물약)
+	"item_hi_ether": [56, 72, 10, 72, 30, true, 28, 64],  # pickups/potion 보랏빛 (고급 마나 물약)
+	"item_panacea": [56, 72, 10, 72, 30, true, 28, 64],  # pickups/potion 진줏빛 (만병통치약)
+	"item_might": [56, 72, 10, 72, 30, true, 28, 64],  # pickups/potion 주황 (힘의 물약)
+	"item_ironskin": [56, 72, 10, 72, 30, true, 28, 64],  # pickups/potion 강철 빛 (강철 피부 물약)
+	"item_haste": [56, 72, 10, 72, 30, true, 28, 64],  # pickups/potion 청록 (신속의 물약)
+	"item_party_heal": [56, 72, 10, 72, 30, true, 28, 64],  # pickups/potion 분홍 (생명의 향수)
+	"item_return_scroll": [72, 76, 9, 72, 30, true, 36, 70],  # pickups/return-scroll (pixelfx 새 효과, 떠 있는 귀환 두루마리)
+	"use_might": [80, 104, 9, 58, 30, false, 40, 92],  # holy/heal 주황 (힘의 물약을 마실 때)
+	"use_ironskin": [80, 104, 9, 58, 30, false, 40, 92],  # holy/heal 강철 빛 (강철 피부 물약)
+	"use_haste": [80, 104, 9, 58, 30, false, 40, 92],  # holy/heal 청록 (신속의 물약)
+	"buff_might": [56, 72, 7, 38, 24, true, 28, 64],  # status/buff-aura 칼 (pixelfx 새 효과, 힘의 물약이 도는 동안 발밑 고리·빛줄기)
+	"buff_ironskin": [56, 72, 7, 38, 24, true, 28, 64],  # status/buff-aura 방패 (강철 피부 물약)
+	"buff_haste": [56, 72, 7, 38, 24, true, 28, 64],  # status/buff-aura 날개 (신속의 물약)
+	"recall_out": [136, 96, 6, 49, 30, false, 68, 80],  # arcane/blink-out 푸른 빛 (귀환 두루마리: 빛으로 흩어짐)
 	"curse_aura": [56, 72, 9, 58, 24, true, 28, 64],  # status/curse-aura (새 효과, 저주 구역의 강해진 적 발밑 보랏빛 얼룩·연기·해골)
 	"curse_fall": [112, 124, 11, 103, 30, false, 56, 108],  # shadow/curse-fall (새 효과, 저주가 내릴 때 해골이 찍히고 부서짐)
 	"curse_purify": [224, 176, 9, 85, 30, false, 112, 148],  # holy/smite (저주 정화: 빛이 내리꽂힘)
@@ -2395,6 +2633,9 @@ const FX_SHEETS := {
 	"level_up": [176, 138, 8, 65, 20, false, 88, 114],  # ui/level-up
 	"record_best": [152, 120, 7, 46, 30, false, 76, 60],  # ui/crit-number 금빛 "NEW BEST!" (랭킹 1위)
 	"rush_clear": [204, 92, 6, 79, 30, false, 102, 46],  # ui/quest-complete "RUSH CLEAR" (보스 러시 결과 화면)
+	"maze_clear": [204, 92, 6, 79, 30, false, 102, 46],  # ui/quest-complete 보라 "FLOOR CLEAR" (그림자 미궁 층을 비웠을 때, 화면 위 가운데)
+	"maze_descend": [208, 150, 10, 115, 45, false, 104, 122],  # spawn/spawn-portal 핏빛 1.5배 빠르게 (그림자 미궁 새 층에 내려섰을 때 발밑 균열)
+	"maze_rift": [152, 116, 8, 72, 30, true, 76, 106],  # arcane/portal 핏빛 (그림자 미궁 아래층으로 가는 균열, 층을 비우면 출구 앞에 열린다)
 	"parry": [200, 112, 5, 31, 30, false, 100, 96],  # impacts/parry
 	"pickup": [112, 108, 7, 42, 30, false, 56, 94],  # pickups/collect-burst
 	"diary_page": [72, 76, 9, 72, 30, true, 36, 70],  # pickups/diary-page (pixelfx 새 효과, 떠 있는 왕의 일기장)
@@ -2423,7 +2664,13 @@ const FX_SHEETS := {
 	"wall_crumble": [224, 112, 7, 51, 30, false, 68, 90],
 	"gate_slam": [128, 96, 6, 43, 30, false, 64, 84],  # impacts/gate-slam (pixelfx 새 효과, 보스·결투장 쇠창살이 쾅 내려올 때)
 	"gate_rise": [128, 96, 6, 43, 30, false, 64, 84],  # impacts/gate-slam mode rise (창살이 걷히며 돌가루가 떨어질 때)  # ice/ice-shatter (돌 색, 부서지는 순간부터)
+	"lantern": [40, 40, 10, 90, 30, true, 20, 6],  # pickups/hand-lantern (새 효과, 어두운 방에서 등불을 단 캐릭터가 손에 든 등불)
 	"arena_seal": [200, 220, 10, 82, 30, false, 100, 192],  # arcane/magic-circle-cast 그림자 색, 36번 프레임부터 (결투장 문이 닫힐 때)
+	"trial_altar": [136, 100, 10, 60, 15, true, 68, 80],  # arcane/rune-circle 핏빛 (시련의 방 제단, 30fps 렌더의 한 칸 건너 프레임)
+	"trial_goal": [136, 100, 10, 60, 15, true, 68, 80],  # arcane/rune-circle 금빛 (시련의 방 룬: 밟으면 사라짐)
+	"trial_start": [208, 150, 7, 55, 30, false, 104, 124],  # arcane/mana-burst 핏빛 (시련 시작)
+	"trial_clear": [204, 92, 6, 79, 30, false, 102, 46],  # ui/quest-complete "TRIAL CLEAR" (시련 달성)
+	"trial_fail": [152, 120, 7, 46, 30, false, 76, 60],  # ui/crit-number 보랏빛 "TRIAL / FAILED" (시련 실패)
 	"anvil_strike": [264, 136, 5, 43, 30, false, 132, 104],  # impacts/anvil-strike (새 효과, 대장간 강화·제작. 원본 tools/pixelfx/impacts/)
 	"status_burn": [48, 56, 6, 29, 24, true, 24, 50],  # status/burn-overlay (화상: 몸에 붙는 불꽃)
 	"status_poison": [48, 56, 7, 38, 24, true, 24, 50],  # status/poison-overlay (독: 초록 거품)
@@ -2442,8 +2689,16 @@ const FX_SHEETS := {
 	"fish_geyser": [184, 168, 12, 151, 30, false, 92, 146],  # water/geyser (거대어의 물기둥, 1.15초에 솟는다)
 	"water_bubbles": [104, 112, 12, 120, 30, true, 52, 104],  # water/bubbles (물 바닥에서 올라오는 거품)
 	"storm_strike": [240, 264, 11, 91, 30, false, 120, 228],  # lightning/lightning-strike (폭풍의 여왕 낙뢰: 바닥 문양이 차오르다 0.76초에 번개가 내리꽂힌다)
+	"sub_shield": [96, 48, 3, 12, 30, true, 64, 24],  # projectiles/shield-throw (새 효과, 원본 tools/pixelfx/projectiles/shield-throw.js) 서브웨폰 날아가는 방패
+	"sub_timestop": [196, 136, 9, 109, 30, false, 98, 118],  # arcane/time-stop 금빛 (서브웨폰 시간 멈추는 시계)
+	"sub_thunder": [240, 264, 11, 91, 30, false, 120, 228],  # lightning/lightning-strike 보랏빛 (서브웨폰 번개 책, 18번 프레임부터 재생)
 	"storm_cyclone": [196, 168, 8, 60, 30, true, 98, 152],  # nature/tornado height 96 (폭풍의 여왕이 보내는 회오리, 바닥을 따라 간다)
 	"harpy_feathers": [160, 160, 10, 91, 30, false, 80, 60],  # holy/feather-burst 잿빛 푸른 깃털 (하피가 쓰러질 때, 여왕의 날갯짓)
+	# 숨겨진 진보스 혼돈의 목소리 (chaoswell 방). 팔레트는 검붉은 자홍 (#08020a ~ #ffd0e8)
+	"chaos_maw": [208, 130, 8, 97, 30, false, 104, 106],  # shadow/shadow-tendrils (바닥 웅덩이에서 촉수가 솟는다, 0.5초쯤 가장 높다)
+	"chaos_burst": [280, 248, 11, 115, 30, false, 140, 206],  # shadow/dark-explosion (끌어당긴 뒤 터지는 혼돈, 0.77초에 터진다)
+	"chaos_vortex": [168, 160, 10, 96, 30, true, 84, 150],  # shadow/void-orb (끌어당기는 동안 보스 몸에 붙는 소용돌이)
+	"chaos_seal": [168, 128, 10, 127, 30, false, 84, 112],  # shadow/hex-sigil (옛 우물의 봉인 문양: 깨어날 때, 조건이 모자랄 때)
 	# 근접 공격 (melee/*). 기준점은 공격하는 쪽 발밑, 오른쪽을 본다
 	"slash": [136, 104, 8, 24, 40, false, 44, 92],  # melee/sword-slash (기본 베기, 강철 푸른빛)
 	"slash_gold": [136, 104, 8, 24, 40, false, 44, 92],  # melee/sword-slash 금빛 (콤보 마무리)

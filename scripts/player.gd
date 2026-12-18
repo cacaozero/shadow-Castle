@@ -27,7 +27,7 @@ static var ITEMS: Dictionary = {
 	"wanderer_sword": {"name": "Wanderer's Sword", "slot": "weapon", "wtype": "sword", "atk": 2, "drop": 0},
 	"iron_sword": {"name": "Iron Sword", "slot": "weapon", "wtype": "sword", "atk": 5, "drop": 6},
 	"knight_blade": {"name": "Knight's Blade", "slot": "weapon", "wtype": "sword", "atk": 9, "drop": 0},
-	"silver_sword": {"name": "Silver Sword", "slot": "weapon", "wtype": "sword", "atk": 12, "drop": 0},
+	"silver_sword": {"name": "Silver Sword", "slot": "weapon", "wtype": "sword", "atk": 12, "drop": 0, "holy": true},
 	"arcane_blade": {"name": "Arcane Blade", "slot": "weapon", "wtype": "sword", "atk": 12, "mag": 6, "mp": 10, "int": 2, "drop": 0},
 	"royal_blade": {"name": "Royal Blade", "slot": "weapon", "wtype": "sword", "atk": 17, "str": 2, "drop": 0},
 	"dragon_fang": {"name": "Dragon Fang", "slot": "weapon", "wtype": "sword", "atk": 20, "str": 3, "drop": 0, "status": "burn"},
@@ -150,15 +150,18 @@ static var ITEMS: Dictionary = {
 	# 1 성 입구
 	"gatekeeper_sword": {"name": "Gatekeeper's Sword", "slot": "weapon", "wtype": "sword", "atk": 6, "con": 2, "drop": 0, "shop_zone": 1},
 	"watchman_helm": {"name": "Watchman's Helm", "slot": "helmet", "atype": "mail", "def": 2, "hp": 8, "con": 1, "drop": 0, "shop_zone": 1},
-	"lantern_charm": {"name": "Lantern Charm", "slot": "earring", "hp": 10, "mnd": 1, "lck": 3, "drop": 0, "shop_zone": 1},
+	"lantern_charm": {"name": "Lantern Charm", "slot": "earring", "hp": 10, "mnd": 1, "lck": 3, "drop": 0, "shop_zone": 1, "light": 1},
 	# 2 대연회장
-	"feast_knife": {"name": "Feast Knife", "slot": "weapon", "wtype": "dagger", "atk": 7, "str": 1, "lck": 3, "drop": 0, "shop_zone": 2},
+	"feast_knife": {"name": "Feast Knife", "slot": "weapon", "wtype": "dagger", "atk": 7, "str": 1, "lck": 3, "drop": 0, "shop_zone": 2, "status": "burn"},
 	"ballroom_robe": {"name": "Ballroom Robe", "slot": "armor", "atype": "cloth", "def": 1, "mp": 12, "int": 3, "mnd": 2, "drop": 0, "shop_zone": 2},
 	"waltz_ring": {"name": "Waltz Ring", "slot": "ring", "mp": 5, "str": 1, "lck": 4, "drop": 0, "shop_zone": 2},
 	# 3 지하 묘지
 	"grave_shovel": {"name": "Grave Shovel", "slot": "weapon", "wtype": "mace", "atk": 10, "str": 1, "con": 2, "drop": 0, "shop_zone": 3, "status": "poison"},
 	"bone_mail": {"name": "Bone Mail", "slot": "armor", "atype": "mail", "def": 5, "hp": 15, "con": 2, "mnd": 1, "drop": 0, "shop_zone": 3},
 	"ghostlight_wand": {"name": "Ghostlight Wand", "slot": "weapon", "wtype": "wand", "mag": 9, "mp": 10, "int": 3, "drop": 0, "shop_zone": 3, "status": "freeze"},
+	# "holy": true = 이 장비를 끼면 근접·원거리(K) 공격이 성스러움 약점에 들어간다 (_attack_tags / Wave.tags, 2026-12-16)
+	"saint_rosary": {"name": "Saint's Rosary", "slot": "ring", "hp": 10, "mnd": 3, "drop": 0, "shop_zone": 3, "holy": true},
+	"old_lantern": {"name": "Old Lantern", "slot": "earring", "hp": 10, "mnd": 2, "lck": 2, "drop": 0, "shop_zone": 3, "light": 2},   # 어두운 방 불빛 반경 2단계
 	# 4 시계탑 (지하 수로도 4구역)
 	"clockwork_axe": {"name": "Clockwork Axe", "slot": "weapon", "wtype": "axe", "atk": 12, "str": 2, "con": 1, "drop": 0, "shop_zone": 4},
 	"pendulum_shield": {"name": "Pendulum Shield", "slot": "shield", "def": 7, "hp": 10, "con": 2, "drop": 0, "shop_zone": 4},
@@ -221,6 +224,7 @@ static var ITEMS: Dictionary = {
 	"eclipse_aegis": {"name": "Eclipse Aegis", "slot": "shield", "def": 15, "hp": 30, "con": 5, "mnd": 2, "drop": 1, "zone_min": 8},
 	"eclipse_earring": {"name": "Eclipse Earring", "slot": "earring", "hp": 50, "con": 3, "lck": 5, "drop": 1, "zone_min": 8},
 	"starlight_earring": {"name": "Starlight Earring", "slot": "earring", "mp": 25, "int": 3, "mnd": 4, "lck": 3, "drop": 1, "zone_min": 8},
+	"sunstone_lantern": {"name": "Sunstone Lantern", "slot": "earring", "hp": 20, "int": 2, "mnd": 4, "lck": 4, "drop": 1, "zone_min": 6, "light": 3},   # 어두운 방 불빛 반경 3단계 (6구역부터 떨어짐)
 	# 몬스터 고유 전리품: 그 몬스터(enemy.gd KINDS 이름 = "monster")를 쓰러뜨렸을 때만 가끔 떨어진다 (main _on_enemy_unique_drop)
 	# drop 0 이라 다른 적·상점에서는 나오지 않는다. 능력치는 그 몬스터가 나오는 구역의 상점 장비 정도
 	"gate_badge": {"name": "Gate Guard's Badge", "slot": "earring", "hp": 12, "con": 2, "drop": 0, "monster": "grunt"},
@@ -251,6 +255,8 @@ static var ITEMS: Dictionary = {
 	"harpy_talons": {"name": "Harpy Talons", "slot": "gloves", "atype": "leather", "def": 5, "hp": 10, "str": 3, "lck": 5, "drop": 0, "monster": "harpy"},
 	# 폭풍의 여왕(7구역 곁가지 보스 tempest)이 떨어뜨리는 귀걸이. drop 0 이라 다른 데서는 나오지 않는다
 	"tempest_plume": {"name": "Tempest Plume", "slot": "earring", "hp": 30, "mp": 20, "str": 3, "int": 3, "lck": 6, "drop": 0},
+	# 혼돈의 목소리(숨겨진 진보스 chaos)가 떨어뜨리는 전설 반지. zone_min 8 은 주황 등급 표시용, drop 0 이라 다른 데서는 나오지 않는다
+	"chaos_heart": {"name": "Heart of Chaos", "slot": "ring", "hp": 45, "mp": 30, "str": 5, "con": 3, "int": 5, "mnd": 3, "lck": 6, "drop": 0, "zone_min": 8},
 }
 
 # 몬스터 고유 전리품 설명에 쓰는 몬스터 이름 (enemy.gd KINDS 키)
@@ -341,6 +347,17 @@ const SUBWEAPONS := {
 		"pierce": false, "size": 7.0, "shape": "flask", "gravity": 1200.0, "vy": -300.0, "flask": true, "color": Color(0.55, 0.75, 1.0)},
 	"cross": {"label": "Cross", "hearts": 3, "cd": 0.9, "damage": 16, "power": 0.6, "speed": 620.0, "life": 2.2,
 		"pierce": true, "size": 12.0, "shape": "cross", "boomerang": true, "walls": false, "color": Color(1.0, 0.85, 0.4)},
+	# ---- 새 서브웨폰 (2026-12-16). "rare": 장식에서 무작위로 떨어지지 않고 정해진 방에서만 얻는다 (room.gd SUB_ROOMS)
+	# 날아가는 방패: 앞으로 날아갔다 되돌아온다 (관통·벽 통과). 닿은 적의 탄을 막아 없앤다 (회오리는 못 막음)
+	"shield": {"label": "Flying Shield", "hearts": 2, "cd": 0.8, "damage": 14, "power": 0.6, "speed": 560.0, "life": 2.0,
+		"pierce": true, "size": 13.0, "shape": "shield", "boomerang": true, "walls": false, "blocker": true, "rare": true,
+		"color": Color(0.8, 0.84, 0.92)},
+	# 번개 책: 앞쪽 가까운 적 3마리(없으면 앞 바닥)에 낙뢰. 잠깐 굳힘. 약점 태그 ranged·magic
+	"tome": {"label": "Thunder Tome", "hearts": 2, "cd": 1.0, "damage": 18, "power": 0.7, "rare": true,
+		"kind": "thunder", "targets": 3, "range": 460.0, "stun": 0.45, "color": Color(0.75, 0.6, 1.0)},
+	# 시간 멈추는 시계: 방 안의 모든 적을 멈춘다 (보스는 멈추지 않고 빙결로 느려지기만 한다)
+	"stopwatch": {"label": "Stopwatch", "hearts": 5, "cd": 6.0, "damage": 0, "power": 0.0, "rare": true,
+		"kind": "timestop", "time": 2.6, "boss_time": 1.6, "color": Color(1.0, 0.85, 0.4)},
 }
 const HEART_MAX := 99
 const HEART_START := 5
@@ -362,7 +379,7 @@ static func add_hearts(n: int) -> void:
 # hp/mp: 최대치의 비율만큼 회복 (최소 *_min), cure: 상태 이상 치료, revive: 쓰러질 때 저절로 쓰여 되살아남
 # fx: 마실 때 이펙트 (room.gd FX_SHEETS), icon: 떨어진 물약 이펙트 시트
 const CONSUMABLES := {
-	"potion": {"name": "회복 물약", "hp": 0.35, "hp_min": 40, "price": 50, "max": 9, "fx": "use_hp", "icon": "item_potion",
+	"potion": {"name": "회복 물약", "hp": 0.35, "hp_min": 40, "price": 50, "price_zone": 0.25, "max": 9, "fx": "use_hp", "icon": "item_potion",
 		"desc": "체력을 35% 회복합니다 (최소 40)"},
 	"hi_potion": {"name": "고급 회복 물약", "hp": 0.75, "hp_min": 100, "price": 160, "max": 9, "fx": "use_hp", "icon": "item_hi_potion",
 		"desc": "체력을 75% 회복합니다 (최소 100)"},
@@ -372,8 +389,43 @@ const CONSUMABLES := {
 		"desc": "독을 치료합니다"},
 	"elixir": {"name": "부활의 영약", "revive": 0.5, "price": 600, "max": 3, "fx": "revive", "icon": "item_elixir",
 		"desc": "쓰러지는 순간 저절로 쓰여 체력 50%로 되살아납니다"},
+	# 2026-12-16 물약 종류 늘리기. "zone": 상점에 나오고 적·장식에서 떨어지기 시작하는 구역 (없으면 1)
+	# party: 파티 모두 회복, cure "all": 상태 이상 모두, buff: 시간제 강화(BUFFS), recall: 마지막 세이브 지점으로 (main use_return_scroll)
+	"mega_potion": {"name": "최상급 회복 물약", "hp": 1.0, "hp_min": 200, "price": 420, "max": 5, "zone": 5, "fx": "use_hp", "icon": "item_mega_potion",
+		"desc": "체력을 모두 회복합니다"},
+	"hi_ether": {"name": "고급 마나 물약", "mp": 1.0, "mp_min": 60, "price": 200, "max": 9, "zone": 4, "fx": "use_mp", "icon": "item_hi_ether",
+		"desc": "마나를 모두 회복합니다"},
+	"party_heal": {"name": "생명의 향수", "hp": 0.5, "hp_min": 60, "party": true, "price": 260, "max": 5, "zone": 4, "fx": "use_hp", "icon": "item_party_heal",
+		"desc": "파티 모두의 체력을 50% 회복합니다 (최소 60)"},
+	"panacea": {"name": "만병통치약", "cure": "all", "price": 90, "max": 9, "zone": 3, "fx": "use_cure", "icon": "item_panacea",
+		"desc": "독·화상·빙결을 모두 치료합니다"},
+	"might": {"name": "힘의 물약", "buff": "might", "price": 140, "max": 5, "zone": 2, "fx": "use_might", "icon": "item_might",
+		"desc": "60초 동안 공격력·마력이 25% 오릅니다"},
+	"ironskin": {"name": "강철 피부 물약", "buff": "ironskin", "price": 140, "max": 5, "zone": 2, "fx": "use_ironskin", "icon": "item_ironskin",
+		"desc": "60초 동안 받는 피해가 30% 줄어듭니다"},
+	"haste": {"name": "신속의 물약", "buff": "haste", "price": 110, "max": 5, "zone": 3, "fx": "use_haste", "icon": "item_haste",
+		"desc": "45초 동안 이동 속도가 25% 빨라집니다"},
+	"return_scroll": {"name": "귀환 두루마리", "recall": true, "price": 120, "max": 3, "fx": "recall_out", "icon": "item_return_scroll",
+		"desc": "마지막으로 저장한 휴식처로 돌아갑니다 (보스전·결투장 안에서는 못 씀)"},
 }
-const POUCH_ORDER := ["potion", "hi_potion", "ether", "antidote", "elixir"]
+const POUCH_ORDER := ["potion", "hi_potion", "mega_potion", "ether", "hi_ether", "party_heal", "antidote", "panacea",
+	"might", "ironskin", "haste", "return_scroll", "elixir"]
+# 시간제 강화 (힘/강철 피부/신속의 물약). 같은 것을 또 마시면 시간이 처음부터 다시 간다. 쓰러지면 사라진다
+# value: might 공격력·마력 배율 +, ironskin 받는 피해 -, haste 이동 속도 +.  fx: 도는 동안 발밑 이펙트 (pixelfx status/buff-aura)
+const BUFFS := {
+	"might": {"label": "힘", "time": 60.0, "value": 0.25, "fx": "buff_might"},
+	"ironskin": {"label": "강철", "time": 60.0, "value": 0.3, "fx": "buff_ironskin"},
+	"haste": {"label": "신속", "time": 45.0, "value": 0.25, "fx": "buff_haste"},
+}
+# 상점 값: "price" x (1 + "price_zone" x (구역-1)), 10 단위 (회복 물약 1구역 50 → 4구역 90 → 8구역 140, 2026-12-16)
+# 새 물약에 "price_zone" 을 적으면 같은 규칙으로 오른다. 없으면 어느 구역이든 "price"
+static func consumable_price(c: String, zone: int = 1) -> int:
+	var d: Dictionary = CONSUMABLES.get(c, {})
+	var base: float = float(d.get("price", 0))
+	var p: float = base * (1.0 + float(d.get("price_zone", 0.0)) * float(maxi(zone, 1) - 1))
+	return maxi(int(round(p / 10.0)) * 10, 10) if p > 0.0 else 0
+
+
 const POUCH_START := {"potion": 2}
 const ITEM_USE_CD := 0.6            # 물약을 연달아 마실 수 없게
 static var POUCH: Dictionary = POUCH_START.duplicate()   # 소모품 번호 -> 개수 (새 게임 때 main 이 reset_pouch 로 되돌린다)
@@ -388,6 +440,11 @@ static func reset_pouch() -> void:
 	POUCH = POUCH_START.duplicate()
 	MAX_UPS = {"hp": 0, "mp": 0}
 	MATS = {}
+
+
+# 이 구역의 상점·드롭에 나오는 소모품인가 (CONSUMABLES "zone")
+static func consumable_open(id: String, zone: int) -> bool:
+	return CONSUMABLES.has(id) and zone >= int(CONSUMABLES[id].get("zone", 1))
 
 
 static func pouch_count(id: String) -> int:
@@ -645,10 +702,153 @@ static func gear_of(char_id: String) -> Dictionary:
 	return GEAR[char_id]
 
 
+# ---------------------------------------------------------------- 장비 프리셋 (2026-12-16)
+# 캐릭터마다 장비 묶음 PRESET_COUNT 벌을 저장해 두고 인벤토리에서 한 번에 바꿔 입는다.
+# PRESETS[캐릭터] = [{칸: 아이템 번호}, ...] (빈 사전 = 저장 안 됨), PRESET_LAST[캐릭터] = 마지막으로 입은 번호
+const PRESET_COUNT := 2
+static var PRESETS: Dictionary = {}
+static var PRESET_LAST: Dictionary = {}
+
+
+static func presets_clear() -> void:
+	PRESETS.clear()
+	PRESET_LAST.clear()
+
+
+static func preset_of(char_id: String, idx: int) -> Dictionary:
+	if not PRESETS.has(char_id):
+		var arr: Array = []
+		for i in range(PRESET_COUNT):
+			arr.append({})
+		PRESETS[char_id] = arr
+	return PRESETS[char_id][idx]
+
+
+static func preset_last(char_id: String) -> int:
+	return int(PRESET_LAST.get(char_id, -1))
+
+
+# 지금 입은 장비를 프리셋 idx 에 저장
+static func preset_save(char_id: String, idx: int) -> void:
+	var p: Dictionary = preset_of(char_id, idx)
+	p.clear()
+	var g: Dictionary = gear_of(char_id)
+	for k in EQUIP_KEYS:
+		p[String(k)] = String(g.get(k, ""))
+	PRESET_LAST[char_id] = idx
+
+
+# 프리셋과 지금 장비가 같은가 (화면 표시용)
+static func preset_matches(char_id: String, idx: int) -> bool:
+	var p: Dictionary = preset_of(char_id, idx)
+	if p.is_empty():
+		return false
+	var g: Dictionary = gear_of(char_id)
+	for k in EQUIP_KEYS:
+		if String(p.get(k, "")) != String(g.get(k, "")):
+			return false
+	return true
+
+
+# 가방(+ 이 캐릭터가 입은 것)에서 프리셋 장비를 찾아 입는다. bag 은 그 자리에서 바뀐다.
+# 강화해서 번호가 바뀐 장비(번호+N)도 원래 번호로 찾는다. 없는 장비 칸은 지금 장비를 그대로 둔다.
+# 돌려주는 값: {"ok": bool, "missing": 못 찾은 개수, "why": 실패 이유}
+static func preset_wear(char_id: String, idx: int, bag: Array, bag_max: int) -> Dictionary:
+	var p: Dictionary = preset_of(char_id, idx)
+	if p.is_empty():
+		return {"ok": false, "missing": 0, "why": "비어 있음"}
+	var g: Dictionary = gear_of(char_id)
+	var pool: Array = bag.duplicate()
+	for k in EQUIP_KEYS:
+		if String(g.get(k, "")) != "":
+			pool.append(String(g[k]))
+	var newg := {}
+	var lost: Array = []
+	var missing: int = 0
+	for k in EQUIP_KEYS:
+		var ks: String = String(k)
+		newg[ks] = ""
+		var want: String = String(p.get(ks, ""))
+		if want == "":
+			continue
+		var at: int = pool.find(want)
+		if at < 0:   # 강화로 번호가 바뀐 같은 장비 (강화가 가장 높은 것)
+			var best: int = -1
+			for i in range(pool.size()):
+				var cand: String = String(pool[i])
+				if base_id(cand) == base_id(want) and (best < 0 or plus_of(cand) > plus_of(String(pool[best]))):
+					best = i
+			at = best
+		if at < 0 or can_use(char_id, String(pool[at])) != "":
+			missing += 1
+			lost.append(ks)
+			continue
+		newg[ks] = String(pool[at])
+		pool.remove_at(at)
+	# 찾지 못한 칸은 지금 입은 것을 그대로 (다른 칸에 쓰이지 않았으면)
+	for ks in lost:
+		var cur: String = String(g.get(ks, ""))
+		var ci: int = pool.find(cur)
+		if cur != "" and ci >= 0:
+			newg[ks] = cur
+			pool.remove_at(ci)
+	# 양손 무기면 방패는 가방으로
+	if is_two_handed(String(newg["weapon"])) and String(newg["shield"]) != "":
+		pool.append(String(newg["shield"]))
+		newg["shield"] = ""
+	if pool.size() > bag_max:
+		return {"ok": false, "missing": missing, "why": "가방이 가득 차서 바꿔 입을 수 없습니다"}
+	for k in EQUIP_KEYS:
+		g[String(k)] = String(newg[String(k)])
+	bag.clear()
+	bag.append_array(pool)
+	PRESET_LAST[char_id] = idx
+	return {"ok": true, "missing": missing, "why": ""}
+
+
+# 세이브용 / 불러오기 (없어진 아이템 번호는 빈칸)
+static func presets_save_data() -> Dictionary:
+	return {"sets": PRESETS.duplicate(true), "last": PRESET_LAST.duplicate()}
+
+
+static func presets_load(d) -> void:
+	presets_clear()
+	if not (d is Dictionary):
+		return
+	var sets = d.get("sets", {})
+	if sets is Dictionary:
+		for cid in sets.keys():
+			if not CHARS.has(String(cid)) or not (sets[cid] is Array):
+				continue
+			var arr: Array = sets[cid]
+			for i in range(mini(arr.size(), PRESET_COUNT)):
+				if not (arr[i] is Dictionary) or (arr[i] as Dictionary).is_empty():
+					continue
+				var dst: Dictionary = preset_of(String(cid), i)
+				for k in EQUIP_KEYS:
+					var item: String = String((arr[i] as Dictionary).get(k, ""))
+					dst[String(k)] = item if (item == "" or ensure_item(item)) else ""
+	var last = d.get("last", {})
+	if last is Dictionary:
+		for cid in last.keys():
+			if CHARS.has(String(cid)):
+				PRESET_LAST[String(cid)] = clampi(int(last[cid]), -1, PRESET_COUNT - 1)
+
+
 static func item_stat(id: String, k: String) -> int:
 	if id == "":
 		return 0
 	return int(ITEMS[id].get(k, 0))
+
+
+# 등불 단계 (어두운 방의 불빛 반경, ITEMS 키 "light"). 귀걸이 두 칸 중 가장 밝은 것
+func lantern_level() -> int:
+	var best := 0
+	for slot in equipment.keys():
+		var id: String = String(equipment[slot])
+		if id != "" and ITEMS.has(id):
+			best = maxi(best, int(ITEMS[id].get("light", 0)))
+	return best
 
 
 # 점수: 등급 색 / 정렬에 쓴다
@@ -661,6 +861,7 @@ static func item_score(id: String) -> float:
 	if ITEMS[id].has("ranged"):
 		s += 20.0   # 원거리 공격을 바꿔 주는 특수 장비
 	s += float(item_stat(id, "hp")) * 0.2 + float(item_stat(id, "mp")) * 0.2 + float(item_stat(id, "lck")) * 1.5
+	s += float(item_stat(id, "light")) * 6.0   # 등불 (어두운 방 불빛 반경)
 	return s
 
 
@@ -890,8 +1091,8 @@ const DIFFICULTIES := [
 		"desc": "받는 피해 -40%, 적·보스 체력 -25%. 함께 가볍게 즐기는 코옵에 알맞아요"},
 	{"name": "보통", "taken": 1.0, "enemy_hp": 1.0, "boss_hp": 1.0, "xp": 1.0,
 		"desc": "기본 난이도"},
-	{"name": "어려움", "taken": 1.4, "enemy_hp": 1.3, "boss_hp": 1.3, "xp": 1.2,
-		"desc": "받는 피해 +40%, 적·보스 체력 +30%, 경험치 +20%"},
+	{"name": "어려움", "taken": 1.4, "enemy_hp": 1.3, "boss_hp": 1.3, "xp": 1.2, "gold": 1.3, "drop": 1.25,
+		"desc": "받는 피해 +40%, 적·보스 체력 +30%, 경험치 +20%, 골드 +30%, 장비 드롭 +25%"},
 ]
 static var DIFFICULTY: int = 1
 
@@ -1180,6 +1381,7 @@ const CHARS := {
 
 const MAX_LEVEL := 30
 const MIN_DAMAGE_RATE := 0.25   # 방어력이 아무리 높아도 받는 피해의 25%는 들어온다 (2026-12-12 밸런스)
+const MIN_TOTAL_RATE := 0.2     # 난이도·세트·방어를 다 합쳐도 원래 피해의 20%는 들어온다 (2026-12-16)
 const DEF_SCALE := 80.0         # 받는 피해 = 피해 x 80 / (80 + 방어력). 방어력 80이면 절반 (2026-12-13 밸런스, 빼기 방식에서 비율 방식으로)
 const ARMOR_MDEF_RATE := 0.34   # 장비 방어력의 약 1/3이 마법 방어에도 더해진다
 const DROP_TIER2_ZONE := 2      # 2단계 장비(드롭 가중치 2)가 적에게서 떨어지기 시작하는 구역
@@ -1277,7 +1479,10 @@ var _sp_cd: Dictionary = {}
 var _mp_acc: float = 0.0
 var _spr: Sprite2D = null        # 도트 스프라이트 (시트가 있으면 도형 대신 사용)
 var _spr_char: String = ""
+var _pal_applied: int = -1   # 스프라이트에 씌운 팔레트 번호 (캐릭터 색 바꾸기)
 var _anim_t: float = 0.0
+var buffs: Dictionary = {}       # 물약 강화 (BUFFS 이름 -> 남은 초)
+var _buff_fx: Dictionary = {}    # 강화 이름 -> 발밑 이펙트 노드
 var statuses: Dictionary = {}    # 걸린 상태 이상 (room.gd STATUS_INFO). apply_status / clear_status / has_status
 var _status_fx: Dictionary = {}  # 상태 이상 이펙트 노드
 var _shoot_pose: float = 0.0     # 원거리 발사 자세를 보여 줄 남은 시간
@@ -1470,6 +1675,8 @@ func _physics_process(delta: float) -> void:
 		_sp_cd[k] = maxf(_sp_cd[k] - delta, 0.0)
 	_sub_cd = maxf(_sub_cd - delta, 0.0)
 	_item_cd = maxf(_item_cd - delta, 0.0)
+	if not buffs.is_empty():
+		_update_buffs(delta)
 
 	if dodge_time > 0.0:
 		modulate.a = 0.45
@@ -1664,6 +1871,8 @@ func _physics_process(delta: float) -> void:
 		speed *= SWAMP_SLOW   # 독 늪 안에서는 느리게 걷는다
 	if _water_time > 0.0:
 		speed *= WATER_SLOW   # 물속에서는 물살을 헤치느라 느리다
+	if buffs.has("haste"):
+		speed *= 1.0 + float(BUFFS["haste"]["value"])   # 신속의 물약
 	if _wall_lock > 0.0:
 		pass  # 벽 점프 직후에는 잠깐 입력을 무시하고 튕겨 나간다
 	elif attacking and atk_kind != "plunge":
@@ -2189,7 +2398,18 @@ func _attack_tags(breaker: bool) -> Array:
 	var st: String = String(STATUS_WEAK_TAG.get(String(it.get("status", "")), ""))
 	if st != "":
 		tags.append(st)
+	if has_holy():
+		tags.append("holy")
 	return tags
+
+
+# 성스러운 장비(ITEMS "holy")를 하나라도 끼고 있나: 근접과 원거리(K) 공격이 성스러움 약점에 들어간다
+func has_holy() -> bool:
+	for k in equipment.keys():
+		var eid: String = String(equipment[k])
+		if eid != "" and ITEMS.has(eid) and bool(ITEMS[eid].get("holy", false)):
+			return true
+	return false
 
 
 # 무기에 붙은 상태 이상 (ITEMS "status")을 확률로 건다
@@ -2297,7 +2517,54 @@ func _try_subweapon() -> void:
 	_sub_cd = float(sw["cd"])
 	RoomFx.sfx("shoot", 0.85)   # 효과음
 	var dmg: int = int(sw["damage"]) + int(round(float(maxi(atk, mag)) * float(sw["power"])))
-	_spawn_proj(sw, dmg, true)
+	match String(sw.get("kind", "")):
+		"thunder":
+			_sub_thunder(sw, dmg)
+		"timestop":
+			_sub_timestop(sw)
+		_:
+			_spawn_proj(sw, dmg, true)
+
+
+# 번개 책: 앞쪽(바라보는 쪽) 사거리 안에서 가까운 적부터 targets 마리에 낙뢰를 떨어뜨린다
+func _sub_thunder(sw: Dictionary, dmg: int) -> void:
+	_shoot_pose = 0.25
+	var rng_x: float = float(sw.get("range", 460.0))
+	var cands: Array = []
+	for e in get_tree().get_nodes_in_group("enemies"):
+		var dx: float = (e.global_position.x - global_position.x) * float(facing)
+		if dx < -24.0 or dx > rng_x or absf(e.global_position.y - global_position.y) > 280.0:
+			continue
+		cands.append(e)
+	cands.sort_custom(func(a, b): return a.global_position.distance_to(global_position) < b.global_position.distance_to(global_position))
+	var xs: Array = []
+	for i in range(mini(int(sw.get("targets", 3)), cands.size())):
+		xs.append(Vector2(cands[i].global_position.x, cands[i].global_position.y))
+	if xs.is_empty():
+		xs.append(global_position + Vector2(float(facing) * 150.0, 0.0))   # 적이 없으면 앞 바닥에
+	for i in range(xs.size()):
+		var b := SubBolt.new()
+		b.damage = dmg
+		b.shooter = self
+		b.stun = float(sw.get("stun", 0.4))
+		b.delay = float(i) * 0.08
+		b.start = xs[i]
+		get_parent().add_child(b)
+
+
+# 시간 멈추는 시계: 방 안의 적을 모두 멈춘다. 보스는 빙결(느려짐)만
+func _sub_timestop(sw: Dictionary) -> void:
+	_shoot_pose = 0.25
+	RoomFx.sfx("magic", 0.6, -2.0)
+	RoomFx.fx_spawn_at(get_parent(), "sub_timestop", global_position + Vector2(0.0, 30.0), facing < 0, 0.8)   # pixelfx arcane/time-stop 금빛
+	var t: float = float(sw.get("time", 2.6))
+	for e in get_tree().get_nodes_in_group("enemies"):
+		if e.has_method("apply_stun"):
+			e.apply_stun(t)
+			if e.has_method("apply_status"):
+				e.apply_status("freeze", t, 0)   # 굳은 모습 (빙결 색)
+		elif e.has_method("apply_status"):
+			e.apply_status("freeze", float(sw.get("boss_time", 1.6)), 0)
 
 
 # ---------------------------------------------------------------- 소모품 사용
@@ -2340,7 +2607,42 @@ func apply_consumable(id: String) -> bool:
 		return false
 	var c: Dictionary = CONSUMABLES[id]
 	var cname: String = String(c["name"])
-	if c.has("hp"):
+	if c.has("recall"):
+		# 귀환 두루마리: main 이 막을 이유가 없으면 화면을 어둡게 하고 세이브 지점으로 옮긴다 (이펙트·안내도 main 이)
+		var game = get_parent()
+		if game == null or not game.has_method("use_return_scroll"):
+			return false
+		return bool(game.call("use_return_scroll", self))
+	if c.has("buff"):
+		var bk: String = String(c["buff"])
+		var again: bool = buffs.has(bk)
+		buffs[bk] = float(BUFFS[bk]["time"])
+		if bk == "might":
+			recalc_stats()
+		if not _buff_fx.has(bk) or not is_instance_valid(_buff_fx[bk]):
+			var bf: AnimatedSprite2D = RoomFx.fx_attach(self, String(BUFFS[bk]["fx"]), 1.0)
+			if bf != null:
+				bf.position = Vector2(0.0, 28.0)
+				bf.z_index = -1
+				bf.modulate.a = 0.8
+				_buff_fx[bk] = bf
+		notice.emit("%s  %s" % [cname, "시간이 처음부터 다시 갑니다" if again else String(c["desc"])])
+	elif c.has("hp") and bool(c.get("party", false)):
+		# 생명의 향수: 파티 모두. 아무도 다치지 않았으면 쓰지 않는다
+		var hurt: Array = []
+		for p in get_tree().get_nodes_in_group("players"):
+			if not p.is_down and p.hp < p.max_hp:
+				hurt.append(p)
+		if hurt.is_empty():
+			notice.emit("모두 체력이 가득 찼습니다")
+			return false
+		for p in hurt:
+			var pa: int = maxi(int(round(float(p.max_hp) * float(c["hp"]))), int(c.get("hp_min", 0)))
+			p.heal(pa)
+			if p != self:
+				RoomFx.fx_spawn_at(p.get_parent(), String(c["fx"]), p.global_position + Vector2(0.0, 28.0))
+		notice.emit("%s  파티 %d명 회복" % [cname, hurt.size()])
+	elif c.has("hp"):
 		if hp >= max_hp:
 			notice.emit("체력이 가득 찼습니다")
 			return false
@@ -2355,6 +2657,12 @@ func apply_consumable(id: String) -> bool:
 		mp = mini(mp + amt2, max_mp)
 		mp_changed.emit(mp, max_mp)
 		notice.emit("%s  MP +%d" % [cname, amt2])
+	elif c.has("cure") and String(c["cure"]) == "all":
+		if statuses.is_empty():
+			notice.emit("지금은 상태 이상이 없습니다")
+			return false
+		clear_status()
+		notice.emit("%s  몸이 개운해졌다" % cname)
 	elif c.has("cure"):
 		# 상태 이상 훅: 상태 이상 기능이 has_status(종류) -> bool, clear_status(종류) 를 만들면 그대로 이어진다
 		var kind: String = String(c["cure"])
@@ -2405,6 +2713,7 @@ func _spawn_proj(p: Dictionary, dmg: int, special: bool) -> void:
 	w.status = String(p.get("status", ""))
 	w.status_time = float(p.get("status_time", 0.0))
 	w.stun_hit = float(p.get("stun_hit", 0.0))
+	w.blocker = bool(p.get("blocker", false))
 	var y := -4.0
 	if w.ground:
 		y = 20.0
@@ -2525,6 +2834,9 @@ func recalc_stats() -> void:
 	max_mp = int(stats["max_mp"])
 	atk = int(stats["atk"])
 	mag = int(stats["mag"])
+	if buffs.has("might"):   # 힘의 물약
+		atk = int(round(float(atk) * (1.0 + float(BUFFS["might"]["value"]))))
+		mag = int(round(float(mag) * (1.0 + float(BUFFS["might"]["value"]))))
 	defense = int(stats["def"])
 	mdef = int(stats["mdef"])
 	luck = int(stats["luck"])
@@ -2708,6 +3020,40 @@ func has_status(kind: String) -> bool:
 	return statuses.has(kind)
 
 
+# 물약 강화: 시간이 다 되면 끝나고 이펙트를 거둔다
+func _update_buffs(delta: float) -> void:
+	for k in buffs.keys():
+		var left: float = float(buffs[k]) - delta
+		if left > 0.0:
+			buffs[k] = left
+			continue
+		_end_buff(String(k))
+		notice.emit("%s 물약의 효과가 끝났다" % String(BUFFS[String(k)]["label"]))
+
+
+func _end_buff(k: String) -> void:
+	buffs.erase(k)
+	if _buff_fx.has(k):
+		if is_instance_valid(_buff_fx[k]):
+			_buff_fx[k].queue_free()
+		_buff_fx.erase(k)
+	if k == "might":
+		recalc_stats()
+
+
+func clear_buffs() -> void:
+	for k in buffs.keys():
+		_end_buff(String(k))
+
+
+# HUD 용 한 줄: "힘 42 · 신속 10"
+func buff_text() -> String:
+	var parts := PackedStringArray()
+	for k in buffs.keys():
+		parts.append("%s %d" % [String(BUFFS[String(k)]["label"]), int(ceil(float(buffs[k])))])
+	return " · ".join(parts)
+
+
 func _update_status(delta: float) -> void:
 	var dots: Dictionary = RoomFx.status_tick(statuses, delta)
 	RoomFx.status_fx_sync(self, statuses, _status_fx, Vector2(0.0, 28.0), 1.0)
@@ -2751,12 +3097,18 @@ func take_damage(amount: int, knock: Vector2, magic: bool = false, status: Strin
 		return
 
 	# 난이도(쉬움 0.6 / 어려움 1.4)와 판금 세트 5부위(-12%)
-	amount = maxi(int(round(float(amount) * diff("taken") * (1.0 - set_dmg_cut))), 1)
+	# 바닥값(MIN_DAMAGE_RATE)은 세트 감소 전 피해로 정하고, 모두 합쳐도 원래 피해의 MIN_TOTAL_RATE 아래로는 안 내려간다 (쉬움+판금 13% 막기, 2026-12-16)
+	var raw_amount: int = amount
+	var diff_amount: float = float(amount) * diff("taken")
+	amount = maxi(int(round(diff_amount * (1.0 - set_dmg_cut))), 1)
+	if buffs.has("ironskin"):   # 강철 피부 물약
+		amount = maxi(int(round(float(amount) * (1.0 - float(BUFFS["ironskin"]["value"])))), 1)
 	# 보호막: 받는 피해가 줄어든다
 	if guard_time > 0.0:
 		amount = int(ceil(float(amount) * guard_mult))
 	# 물리 피해는 방어력, 마법 피해는 마법 방어로 비율만큼 줄어든다: 피해 x DEF_SCALE / (DEF_SCALE + 방어) (최소 원래 피해의 MIN_DAMAGE_RATE, 1 이상)
-	var floor_amount: int = maxi(int(ceil(float(amount) * MIN_DAMAGE_RATE)), 1)
+	var floor_rate: float = MIN_DAMAGE_RATE * (guard_mult if guard_time > 0.0 else 1.0)
+	var floor_amount: int = maxi(int(ceil(maxf(diff_amount * floor_rate, float(raw_amount) * MIN_TOTAL_RATE * (guard_mult if guard_time > 0.0 else 1.0)))), 1)
 	var armor_val: float = float(maxi(mdef if magic else defense, 0))
 	var final_amount: int = maxi(int(round(float(amount) * DEF_SCALE / (DEF_SCALE + armor_val))), floor_amount)
 	hp = maxi(hp - final_amount, 0)
@@ -2862,6 +3214,7 @@ func _die() -> void:
 		notice.emit("부활의 영약!  다시 일어섰다  (남은 %d)" % pouch_count("elixir"))
 		return
 	RoomFx.sfx("player_die")   # 효과음
+	clear_buffs()   # 쓰러지면 물약 강화도 사라진다
 	# 부활 처리는 메인(마지막 세이브 위치)에서 한다
 	died.emit()
 
@@ -2939,6 +3292,149 @@ const SPRITE_COLS := 6
 const SPRITE_ROWS := 7
 
 
+# ---------------------------------------------------------------- 캐릭터 색 바꾸기 (팔레트 교체 셰이더)
+# 스프라이트는 make_sprites.py 의 정해진 색으로만 그려지므로, 옷 색(main)과 둘째 색(sub)을 정확한 색으로 찾아 바꾼다.
+# 무기 아이템 시트(player_<캐릭터>_<아이템>.png)도 옷 색이 같아 셰이더 하나로 모두 바뀐다. 무기 색은 건드리지 않는다
+# main: 아르덴 파란 겉옷·망토, 보르크 붉은 옷, 리젤 보라 로브·모자, 이안 붉은 목도리
+# sub: 아르덴 갑옷, 보르크 투구·망토, 리젤 머리카락, 이안 두건
+const PALETTE_SLOTS := {
+	"arden": {"main": ["24346e", "2e4a9a", "19244d", "3a5bbf", "2e4898"],
+		"sub": ["9aa4b4", "b8c0cc", "8890a0", "5a6070", "3a3e48", "737b87", "b3bac6", "80868e"]},
+	"borg": {"main": ["7a3a2a", "5b2b1f"], "sub": ["6e5238", "4d3927", "6a6e78", "4a4d54"]},
+	"lisel": {"main": ["54388e", "3e2a6e", "3f2a6a", "2b1d4d", "322155", "281e50", "2a1e3e", "1d152b"], "sub": ["c4b0e8"]},
+	"ian": {"main": ["b02a30"], "sub": ["3a4436", "282f25", "222820"]},
+}
+# 바꾸는 법: h 색상(도, 없으면 그대로) / s 채도 배율 / sa 채도 더하기(회색에 색 입히기) / v 밝기 배율
+# 캐릭터 번호 키가 있으면 그 캐릭터만 그 값으로 (원래 색과 겹치는 팔레트를 다르게 보이게)
+# unlock: 그 업적(main.gd 업적 번호)을 풀어야 고를 수 있음
+const PALETTES := [
+	{"name": "기본"},
+	{"name": "진홍", "main": {"h": 352.0, "v": 1.05},
+		"borg": {"main": {"h": 350.0, "s": 0.95, "v": 1.45}}, "ian": {"main": {"h": 350.0, "v": 1.2}, "sub": {"h": 355.0, "sa": 0.35, "v": 1.1}}},
+	{"name": "숲", "main": {"h": 130.0, "s": 0.8},
+		"ian": {"main": {"h": 130.0, "s": 0.8}, "sub": {"h": 30.0, "sa": 0.3, "v": 1.2}}},
+	{"name": "하늘", "main": {"h": 198.0, "s": 0.85, "v": 1.25},
+		"arden": {"main": {"h": 188.0, "s": 0.85, "v": 1.4}}},
+	{"name": "칠흑", "main": {"s": 0.15, "v": 0.45}, "sub": {"s": 0.5, "v": 0.5}, "unlock": "BOSS_KNIGHT"},
+	{"name": "백은", "main": {"s": 0.1, "v": 1.7}, "sub": {"s": 0.3, "v": 1.2}, "unlock": "ENDING_NORMAL"},
+	{"name": "황금", "main": {"h": 44.0, "s": 0.9, "v": 1.5}, "sub": {"h": 42.0, "sa": 0.4, "v": 1.1}, "unlock": "ALL_BOSSES"},
+	{"name": "그림자 왕", "main": {"h": 285.0, "s": 0.75, "v": 0.6}, "sub": {"h": 285.0, "sa": 0.25, "v": 0.6}, "unlock": "NG_START",
+		"lisel": {"main": {"h": 300.0, "s": 0.5, "v": 0.45}, "sub": {"s": 0.3, "v": 0.6}}},
+]
+const PALETTE_MAX := 16   # 셰이더가 바꾸는 색 개수 한도 (main + sub)
+const PALETTE_SHADER := "shader_type canvas_item;
+uniform vec4 src_col[16];
+uniform vec4 dst_col[16];
+uniform int n_cols = 0;
+varying vec4 tint;
+void vertex() {
+	tint = COLOR;
+}
+void fragment() {
+	vec4 t = texture(TEXTURE, UV);
+	for (int i = 0; i < 16; i++) {
+		if (i >= n_cols) {
+			break;
+		}
+		if (distance(t.rgb, src_col[i].rgb) < 0.02) {
+			t.rgb = dst_col[i].rgb;
+			break;
+		}
+	}
+	COLOR = t * tint;
+}
+"
+static var COLORS: Dictionary = {}     # 캐릭터 번호 -> 고른 팔레트 번호 (settings.cfg [colors] 에 저장, 세이브와 따로)
+static var ACH_DONE: Dictionary = {}   # main 의 업적 사전 (_ach) 을 그대로 가리킨다: 업적으로 풀리는 색
+static var _pal_shader: Shader = null
+static var _pal_mats: Dictionary = {}  # "캐릭터|번호" -> ShaderMaterial
+
+
+static func palette_unlocked(i: int) -> bool:
+	if i < 0 or i >= PALETTES.size():
+		return false
+	var need: String = String(PALETTES[i].get("unlock", ""))
+	return need == "" or ACH_DONE.has(need)
+
+
+static func palette_name(i: int) -> String:
+	if i < 0 or i >= PALETTES.size():
+		return ""
+	return String(PALETTES[i]["name"])
+
+
+# 지금 쓰는 팔레트 번호 (잠긴 색이 저장돼 있으면 기본)
+static func color_of(cid: String) -> int:
+	var i: int = int(COLORS.get(cid, 0))
+	return i if palette_unlocked(i) else 0
+
+
+# 풀린 팔레트 중 다음(step 1) / 앞(step -1) 것으로 바꾸고 그 번호를 돌려준다
+static func cycle_color(cid: String, step: int) -> int:
+	var n: int = PALETTES.size()
+	var i: int = color_of(cid)
+	for _k in range(n):
+		i = (i + step + n) % n
+		if palette_unlocked(i):
+			break
+	COLORS[cid] = i
+	return i
+
+
+static func palettes_locked() -> int:
+	var cnt := 0
+	for i in range(PALETTES.size()):
+		if not palette_unlocked(i):
+			cnt += 1
+	return cnt
+
+
+static func _pal_color(hex: String, p: Dictionary) -> Color:
+	var c := Color("#" + hex)
+	var h: float = c.h
+	if p.has("h"):
+		h = float(p["h"]) / 360.0
+	var s: float = clampf(c.s * float(p.get("s", 1.0)) + float(p.get("sa", 0.0)), 0.0, 1.0)
+	var v: float = clampf(c.v * float(p.get("v", 1.0)), 0.0, 1.0)
+	return Color.from_hsv(h, s, v, 1.0)
+
+
+# 캐릭터 + 팔레트 번호 -> 스프라이트에 씌울 재질 (기본 색이면 null)
+static func palette_material(cid: String, i: int) -> ShaderMaterial:
+	if i <= 0 or i >= PALETTES.size() or not PALETTE_SLOTS.has(cid):
+		return null
+	var key: String = "%s|%d" % [cid, i]
+	if _pal_mats.has(key):
+		return _pal_mats[key]
+	if _pal_shader == null:
+		_pal_shader = Shader.new()
+		_pal_shader.code = PALETTE_SHADER
+	var pal: Dictionary = PALETTES[i]
+	var own: Dictionary = pal.get(cid, {})
+	var src := PackedColorArray()
+	var dst := PackedColorArray()
+	for slot in ["main", "sub"]:
+		var p: Dictionary = own.get(slot, pal.get(slot, {}))
+		if p.is_empty():
+			continue
+		for hex in PALETTE_SLOTS[cid].get(slot, []):
+			if src.size() >= PALETTE_MAX:
+				break
+			src.append(Color("#" + String(hex)))
+			dst.append(_pal_color(String(hex), p))
+	var n: int = src.size()
+	while src.size() < PALETTE_MAX:
+		src.append(Color(-1.0, -1.0, -1.0, 1.0))
+		dst.append(Color(0.0, 0.0, 0.0, 1.0))
+	var m := ShaderMaterial.new()
+	m.shader = _pal_shader
+	m.set_shader_parameter("src_col", src)
+	m.set_shader_parameter("dst_col", dst)
+	m.set_shader_parameter("n_cols", n)
+	_pal_mats[key] = m
+	return m
+
+
 func _update_sprite(delta: float) -> void:
 	_anim_t += delta
 	_shoot_pose = maxf(_shoot_pose - delta, 0.0)
@@ -2960,6 +3456,7 @@ func _update_sprite(delta: float) -> void:
 				_spr.scale = Vector2(2.0, 2.0)
 				_spr.show_behind_parent = true   # 베기 궤적 같은 효과는 그림 위에
 				add_child(_spr)
+				_pal_applied = -1
 			_spr.texture = load(path)
 			_spr.hframes = SPRITE_COLS
 			_spr.vframes = SPRITE_ROWS
@@ -2969,6 +3466,10 @@ func _update_sprite(delta: float) -> void:
 		queue_redraw()
 	if _spr == null:
 		return
+	var pal_i: int = color_of(char_id)   # 캐릭터 색 바꾸기 (인벤토리 C)
+	if pal_i != _pal_applied:
+		_pal_applied = pal_i
+		_spr.material = palette_material(char_id, pal_i)
 	var row := 0
 	var col := 0
 	# 엎드린 동안은 구르기 그림을 납작하게 눌러서 쓴다 (발밑 위치는 그대로)
@@ -3131,6 +3632,7 @@ class Wave extends Node2D:
 	var status: String = ""      # 맞은 적에게 거는 상태 이상 (파이어볼 화상, 얼음 파편 빙결)
 	var status_time: float = 0.0
 	var stun_hit: float = 0.0    # 맞은 적을 잠깐 굳힌다 (라이트닝 볼)
+	var blocker: bool = false    # 서브웨폰 방패: 닿은 적의 탄을 막아 없앤다
 	var _dir0: float = 1.0
 	var _returning: bool = false
 	var _hit: Array = []
@@ -3147,9 +3649,9 @@ class Wave extends Node2D:
 			t.append("fire")
 		if shape == "ice" or status == "freeze":
 			t.append("frost")
-		if flask or shape == "cross":
+		if flask or shape == "cross" or (shooter != null and is_instance_valid(shooter) and shooter.has_method("has_holy") and shooter.has_holy()):
 			t.append("holy")
-		if shape == "axe":
+		if shape == "axe" or shape == "shield":
 			t.append("heavy")
 		return t
 
@@ -3165,6 +3667,8 @@ class Wave extends Node2D:
 				_fx = RoomFx.fx_attach(self, "proj_ice", 0.75)
 			"lightning":
 				_fx = RoomFx.fx_attach(self, "proj_lightning", clampf(radius / 10.0, 0.8, 1.5))
+			"shield":
+				_fx = RoomFx.fx_attach(self, "sub_shield", 0.75)   # pixelfx projectiles/shield-throw (새 효과)
 			"orb":
 				_fx = RoomFx.fx_attach(self, "proj_orb", clampf(radius / 10.0, 0.8, 1.5))
 				if _fx != null:
@@ -3252,9 +3756,31 @@ class Wave extends Node2D:
 				if not pierce:
 					queue_free()
 					return
+		if blocker:
+			_block_shots()
 		if _fx != null:
 			_fx.rotation = velocity.angle()
 		queue_redraw()
+
+	# 서브웨폰 방패: 가까이 온 적의 탄(enemy.gd Bolt, boss.gd Projectile)을 없앤다. 땅을 타는 회오리는 못 막는다
+	func _block_shots() -> void:
+		var main_node: Node = get_parent()
+		if main_node == null:
+			return
+		var rm = main_node.get("room")
+		if rm == null or not (rm is Node) or not is_instance_valid(rm):
+			return
+		for c in rm.get_children():
+			if not (c is Node2D) or c is CharacterBody2D or c.is_queued_for_deletion():
+				continue
+			if c.get("velocity") == null or c.get("damage") == null or c.get("status_time") == null:
+				continue
+			if c.get("cyclone") == true:
+				continue
+			if (c as Node2D).global_position.distance_to(global_position) <= radius * 2.0 + 10.0:
+				RoomFx.fx_spawn_at(rm, "shield_block", (c as Node2D).global_position + Vector2(0.0, 20.0), velocity.x < 0.0, 0.5)
+				RoomFx.sfx("hit", 1.5, -6.0)
+				c.queue_free()
 
 	# 성수가 깨진 자리 아래 바닥에 푸른 불길을 남긴다
 	func _burst(at: Vector2) -> void:
@@ -3342,6 +3868,13 @@ class Wave extends Node2D:
 				draw_rect(Rect2(-r * 1.1, -r * 0.28, r * 2.2, r * 0.56), color)
 				draw_rect(Rect2(-r * 0.12, -r * 0.9, r * 0.24, r * 1.8), Color(1, 1, 0.85))
 				draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+			"shield":
+				var sx: float = maxf(absf(cos(_rot * 0.5)), 0.2)
+				draw_set_transform(Vector2.ZERO, 0.0, Vector2(sx, 1.0))
+				draw_circle(Vector2.ZERO, r, Color(0.85, 0.65, 0.25))
+				draw_circle(Vector2.ZERO, r * 0.82, color)
+				draw_circle(Vector2.ZERO, r * 0.25, Color(1.0, 0.85, 0.4))
+				draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 			"flask":
 				draw_set_transform(Vector2.ZERO, _rot * 0.6, Vector2.ONE)
 				draw_circle(Vector2(0, 2), r, Color(0.75, 0.85, 1.0, 0.9))
@@ -3415,6 +3948,73 @@ class HolyFire extends Node2D:
 			var h: float = 26.0 + 10.0 * sin(life * 14.0 + float(i) * 1.7)
 			draw_colored_polygon(PackedVector2Array([Vector2(x - 7.0, 0.0), Vector2(x + 7.0, 0.0), Vector2(x, -h)]), Color(0.35, 0.6, 1.0, 0.75 * a))
 			draw_colored_polygon(PackedVector2Array([Vector2(x - 3.0, 0.0), Vector2(x + 3.0, 0.0), Vector2(x, -h * 0.6)]), Color(0.85, 0.95, 1.0, 0.85 * a))
+
+
+# ---------------------------------------------------------------- 번개 책의 낙뢰 (서브웨폰)
+# start 아래 바닥에 pixelfx 낙뢰(lightning/lightning-strike 보랏빛, sub_thunder)를 떨어뜨리고
+# 번개가 닿는 순간 그 줄(폭 STRIKE_W)에 있는 적에게 피해 + 잠깐 굳힘
+class SubBolt extends Node2D:
+	var damage: int = 18
+	var shooter = null
+	var stun: float = 0.45
+	var delay: float = 0.0
+	var start: Vector2 = Vector2.ZERO
+	var _t: float = 0.0
+	var _fired: bool = false
+	var _struck: bool = false
+	const STRIKE_W := 34.0     # 낙뢰 반 폭
+	const STRIKE_H := 260.0    # 바닥에서 위로 맞는 높이
+	const BOLT_FRAME := 18     # 시트 0.6초부터 재생 (번개는 0.76초 = 23번 프레임)
+	const BOLT_LAG := 0.17     # 재생을 시작하고 번개가 땅에 닿기까지
+
+	func _physics_process(delta: float) -> void:
+		_t += delta
+		if not _fired and _t >= delay:
+			_fired = true
+			global_position = _floor_below(start)
+			var sp: AnimatedSprite2D = RoomFx.fx_spawn_at(get_parent(), "sub_thunder", global_position, randf() < 0.5, 0.6)
+			if sp != null:
+				sp.frame = BOLT_FRAME
+			RoomFx.sfx("magic", 1.6, -4.0)
+		if _fired and not _struck and _t >= delay + BOLT_LAG:
+			_struck = true
+			_strike()
+		if _t >= delay + BOLT_LAG + 0.3:
+			queue_free()
+		if _struck and RoomFx.fx_frames("sub_thunder") == null:
+			queue_redraw()   # 시트가 없으면 도형으로
+
+	func _floor_below(at: Vector2) -> Vector2:
+		var q := PhysicsRayQueryParameters2D.create(at + Vector2(0.0, -10.0), at + Vector2(0.0, 400.0), 1 | PLATFORM_LAYER)
+		var hit: Dictionary = get_world_2d().direct_space_state.intersect_ray(q)
+		if hit.is_empty():
+			return at + Vector2(0.0, 28.0)
+		return hit["position"]
+
+	func _strike() -> void:
+		RoomFx.sfx("hit", 0.7, -2.0)
+		var box := Rect2(global_position - Vector2(STRIKE_W, STRIKE_H), Vector2(STRIKE_W * 2.0, STRIKE_H + 4.0))
+		for e in get_tree().get_nodes_in_group("enemies"):
+			if box.intersects(e.hurt_rect()):
+				var edmg: int = damage
+				if e.has_method("weak_mult"):
+					edmg = int(round(float(damage) * float(e.weak_mult(["ranged", "magic"]))))   # 약점 (낙뢰 = 원거리·마법)
+				e.take_damage(edmg, Vector2(0.0, -40.0))
+				if e.has_method("apply_stun"):
+					e.apply_stun(stun)
+				if shooter != null and is_instance_valid(shooter):
+					shooter._on_hit_landed()
+		for pr in get_tree().get_nodes_in_group("props"):
+			if box.intersects(pr.rect()):
+				pr.hit()
+
+	# 시트가 없을 때의 도형 낙뢰
+	func _draw() -> void:
+		if not _struck:
+			return
+		draw_line(Vector2(0, -STRIKE_H), Vector2(8, -STRIKE_H * 0.6), Color(0.85, 0.75, 1.0), 4.0)
+		draw_line(Vector2(8, -STRIKE_H * 0.6), Vector2(-6, -STRIKE_H * 0.3), Color(0.85, 0.75, 1.0), 4.0)
+		draw_line(Vector2(-6, -STRIKE_H * 0.3), Vector2(0, 0), Color(1, 1, 1), 4.0)
 
 
 # ---------------------------------------------------------------- 독 함정 (이안)

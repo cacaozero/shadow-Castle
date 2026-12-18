@@ -23,7 +23,8 @@ const ROSTER := ["arden", "borg", "lisel", "ian"]
 const BOSS_TITLES := {"knight": "성문을 지키는 기사", "captain": "진홍의 그림자 대장", "gravekeeper": "망자의 묘지기",
 	"clockwarden": "시계탑의 파수꾼", "librarian": "금서고의 사서", "warden": "지하 감옥의 간수",
 	"wyrm": "그림자 비룡", "king": "그림자 성의 주인",
-	"leviathan": "수로에 잠든 거대어", "commander": "흑기사단의 단장", "tempest": "폭풍 둥지의 여왕"}
+	"leviathan": "수로에 잠든 거대어", "commander": "흑기사단의 단장", "tempest": "폭풍 둥지의 여왕",
+	"chaos": "우물 밑바닥의 목소리"}
 const BOSS_BAR_W := 640.0   # 화면 아래 보스 체력 바 너비
 # 페이즈마다 체력 바 한 줄씩 색이 다르다 (1페이즈 빨강, 2페이즈 보라, 3페이즈 파랑). 한 줄이 다 닳으면 다음 색 줄이 드러난다
 const BOSS_PHASE_COLORS := [Color(0.85, 0.15, 0.2), Color(0.62, 0.2, 0.9), Color(0.2, 0.45, 1.0)]
@@ -97,6 +98,7 @@ var _inv_menu = null
 var _bag: Array = []   # 파티 공용 가방 (아이템 번호 목록)
 const BAG_MAX := 48
 var _map_view = null
+var _map_pins: Dictionary = {}   # 지도 핀과 메모: 방 번호 -> {"icon": 0~6, "note": 글}. 세이브 키 "map_pins"
 var _visited: Dictionary = {}    # 들어가 본 방 (지도에 표시된다)
 var _room_info: Dictionary = {}  # 방 번호 -> 지도용 정보 (세이브/워프/상자/숨은 상자/부서지는 벽/능력 게이트). 시작할 때 한 번 만든다
 var _minimap = null
@@ -183,6 +185,7 @@ func _ready() -> void:
 	_map_view = MapView.new()
 	add_child(_map_view)
 	_map_view.build(_font)
+	_map_view.game = self
 	_diary_view = DiaryView.new()   # 왕의 일기장 (B)
 	add_child(_diary_view)
 	_diary_view.build(_font)
@@ -200,9 +203,11 @@ func _ready() -> void:
 	_build_room_info()
 	_make_npc_menu()   # 생존자와 이야기할 때 고르는 창
 	_ach_load()   # 업적 (세이브와 따로)
+	PlayerScript.ACH_DONE = _ach   # 업적으로 풀리는 캐릭터 색
 
 	# 장비 보관함은 static 이라 장면을 다시 불러와도 남는다. 새로 시작할 때 비운다
 	PlayerScript.GEAR.clear()
+	PlayerScript.presets_clear()   # 장비 프리셋
 	_load_settings()
 	_load_records()
 	if _skip_title:
@@ -290,6 +295,7 @@ func _on_pause_action(action: String) -> void:
 		"title":
 			# 저장하지 않은 진행은 버리고 타이틀로 (장면을 다시 불러온다. 이어하기는 세이브 파일에서)
 			PlayerScript.GEAR.clear()
+			PlayerScript.presets_clear()
 			PlayerScript.SUBS.clear()
 			PlayerScript.HEARTS = PlayerScript.HEART_START
 			PlayerScript.reset_pouch()
@@ -559,6 +565,7 @@ func _physics_process(_delta: float) -> void:
 			if _rush_label.visible:
 				_rush_label.text = _rush_clock_text()
 		_curse_tick(_delta)   # 저주 구역 타이머
+		_trial_tick(_delta)   # 시련의 방
 	if _transitioning or room == null:
 		return
 	var alive: Array = _alive()
@@ -568,6 +575,8 @@ func _physics_process(_delta: float) -> void:
 	_update_camera(alive)
 	_constrain_players(alive)
 	_update_res_hud()   # 서브웨폰을 던지면 하트가 줄어든다
+	if current_room_id == MAZE_ROOM and _maze_tick(alive, _delta):
+		return   # 그림자 미궁: 층을 비웠는지 보고, 가장자리로 나가면 아래층으로
 
 	# 캐릭터 교체
 	for p in alive:
@@ -635,6 +644,18 @@ func _physics_process(_delta: float) -> void:
 			if p.wants_interact() and Time.get_ticks_msec() >= _warp_block_until:
 				_talk_npc(p, npc)
 				break
+		elif _trial_altar_near(p):
+			near_any = true
+			_prompt_label.text = _trial_prompt()
+			if p.wants_interact() and Time.get_ticks_msec() >= _warp_block_until:
+				_trial_start()
+				break
+		elif _maze_rift_near(p):
+			near_any = true
+			_prompt_label.text = "Press E (Enter / RB) - 아래층으로 / 미궁 나가기"
+			if p.wants_interact() and Time.get_ticks_msec() >= _warp_block_until:
+				_maze_open_menu()
+				break
 		else:
 			var dg := _door_near(p)
 			if dg != "":
@@ -690,11 +711,12 @@ func _load_room(id: String, entry: String) -> void:
 		_rematch.clear()
 	var cleared_now: bool = bool(_cleared.get(id, false)) and not rematch_here
 	room = RoomScript.new()
-	room.setup(id, RoomsData.ROOMS[id], cleared_now)
+	room.setup(id, _maze_data if id == MAZE_ROOM else RoomsData.ROOMS[id], cleared_now)   # 그림자 미궁은 층마다 새로 만든 방 데이터
 	room.broken_keys = _broken            # 같은 사전을 공유해서 부순 벽이 기억된다
 	room.abilities = _party_abilities     # 능력이 있으면 마법 봉인/잠긴 문이 열린다
 	room.prop_broken.connect(_on_prop_broken)   # 횃불/촛대/통/나무 상자 -> 하트·골드
 	room.sub_taken = _collected.has(id + ":sub")   # 이 방의 서브웨폰을 이미 주웠으면 금빛 횃불을 보통 횃불로
+	room.well_open = _chaos_open()   # 숨겨진 진보스로 내려가는 옛 우물
 	add_child(room)
 	move_child(room, 0)  # 맨 뒤에 그려지도록
 
@@ -711,6 +733,9 @@ func _load_room(id: String, entry: String) -> void:
 		var drop: String = BossScript.BOSSES[room.boss_id]["drop"]
 		if drop != "":
 			_spawn_pickup("item", drop, room.boss_spawn + Vector2(0, -10), id + ":boss_drop")
+	var bonus_mu: String = String(BossScript.BOSSES[room.boss_id].get("bonus_maxup", "")) if room.boss_id != "" else ""
+	if bonus_mu != "" and cleared_now and not _collected.has(id + ":boss_bonus"):
+		_spawn_pickup("maxup", bonus_mu, room.boss_spawn + Vector2(36, -10), id + ":boss_bonus")
 	for sp in room.pickup_spawns:
 		if not _collected.has(sp["key"]):
 			_spawn_pickup(sp["kind"], sp["id"], sp["pos"], sp["key"])
@@ -729,18 +754,21 @@ func _load_room(id: String, entry: String) -> void:
 	cam.reset_smoothing()
 
 	_room_label.text = room.display_name
-	_visited[id] = true
+	if id != MAZE_ROOM:
+		_visited[id] = true
 	# 배경 음악: 아직 안 쓰러뜨린 보스 방은 조용히(긴장감), 그 밖에는 구역/휴식처 곡
 	if room.boss_id != "" and not cleared_now:
 		RoomScript.bgm("", 2.0)
 	else:
-		RoomScript.bgm(RoomScript.bgm_for_room(RoomsData.ROOMS[id]))
+		RoomScript.bgm(RoomScript.bgm_for_room(_maze_data if id == MAZE_ROOM else RoomsData.ROOMS[id]))
 	if room.warp_stands.size() > 0 and not _warps.has(id):
 		_warps.append(id)
 		_show_message("Warp Room registered")
 	_place_merchant()
 	_place_npcs()   # 생존자 (처음 만나는 곳 / 은신처)
 	_curse_on_enter()
+	_trial_on_enter(id)   # 시련의 방 제단
+	_maze_on_load(id)   # 그림자 미궁: 새 층 연출, 미궁 밖으로 나가면 정리
 
 
 # 살아 있는 플레이어들을 입구 근처에 나란히 세운다
@@ -771,6 +799,7 @@ func _spawn_enemy(data: Dictionary) -> void:
 	enemy.killed.connect(_on_curse_kill.bind(enemy, String(data["variant"]), bool(data["elite"])))
 	enemy.killed.connect(_dex_on_kill.bind(String(data["variant"])))   # 몬스터 도감: 처치 수
 	enemy.weak_struck.connect(_dex_on_weak.bind(String(data["variant"])))   # 몬스터 도감: 약점 발견
+	_maze_buff(enemy)   # 그림자 미궁: 층이 깊을수록 세다
 	room.add_child(enemy)
 
 
@@ -790,6 +819,7 @@ func _spawn_boss(pos: Vector2) -> void:
 	boss.phase_changed.connect(_on_boss_phase_changed)
 	boss.defeated.connect(_dex_on_boss_kill.bind("boss:" + String(room.boss_id)))   # 몬스터 도감
 	boss.weak_struck.connect(_dex_on_weak.bind("boss:" + String(room.boss_id)))
+	_maze_buff(boss)   # 그림자 미궁 보스 층
 	room.add_child(boss)
 
 
@@ -997,6 +1027,9 @@ func _on_boss_defeated(pos: Vector2) -> void:
 	if not _rematch.is_empty():
 		_rematch_defeated(pos, fight_time, record_msg)
 		return
+	if current_room_id == MAZE_ROOM:
+		_maze_boss_defeated(pos)   # 그림자 미궁 보스 층: 보상만 받고 아래층 균열이 열린다 (능력·엔딩 없음)
+		return
 	_cleared[current_room_id] = true
 	var boss_id: String = room.boss_id
 	var cfg: Dictionary = BossScript.BOSSES[boss_id]
@@ -1015,6 +1048,7 @@ func _on_boss_defeated(pos: Vector2) -> void:
 	var drop: String = cfg["drop"]
 	if drop != "":
 		_spawn_pickup("item", drop, pos + Vector2(0, -10), current_room_id + ":boss_drop")
+	_spawn_boss_bonus(cfg, pos)   # 보상이 더 있는 보스 (BOSSES "bonus_maxup" / "bonus_loot")
 	# 보스는 큰 하트와 골드 무더기를 남긴다
 	_spawn_drop("big_heart", pos + Vector2(0, -20))
 	for i in range(6):
@@ -1040,6 +1074,21 @@ func _on_boss_defeated(pos: Vector2) -> void:
 	if current_room_id != "" and RoomsData.ROOMS.has(current_room_id):
 		RoomScript.bgm(RoomScript.bgm_for_room(RoomsData.ROOMS[current_room_id]), 3.0)
 	_transitioning = false
+
+
+# 보스 추가 보상 (2026-12-16, 폭풍의 여왕): 생명/마나의 결정과 그 구역 다음 단계 장비 굴림
+func _spawn_boss_bonus(cfg: Dictionary, pos: Vector2) -> void:
+	var mu: String = String(cfg.get("bonus_maxup", ""))
+	if mu != "":
+		_spawn_pickup("maxup", mu, pos + Vector2(36, -10), current_room_id + ":boss_bonus")
+	var rolls: int = int(cfg.get("bonus_loot", 0))
+	if rolls <= 0:
+		return
+	var party_chars: Array = []
+	for pp in _actives():
+		party_chars.append(pp.char_id)
+	for i in range(rolls):
+		_spawn_pickup("item", PlayerScript.roll_drop(party_chars, mini(_loot_zone() + 1, 8)), pos + Vector2(-36.0 - 30.0 * float(i), -10), "")
 
 
 # 파티 전체가 능력을 얻는다
@@ -1098,7 +1147,7 @@ func _on_enemy_killed(pos: Vector2, xp: int) -> void:
 		if not p.is_down:
 			best_luck = maxi(best_luck, p.luck)
 	# 행운이 높을수록 아이템이 더 자주 떨어진다
-	var chance := 0.15 + float(best_luck) * 0.005
+	var chance := (0.15 + float(best_luck) * 0.005) * PlayerScript.diff("drop")   # 난이도 (어려움 +25%)
 	if randf() < chance:
 		var party_chars: Array = []
 		for pp in _actives():
@@ -1136,8 +1185,20 @@ func _on_enemy_unique_drop(pos: Vector2, _xp: int, variant: String, is_elite: bo
 		_spawn_pickup("item", uid, pos + Vector2(10, -8), "")
 
 
+# 2026-12-16: 가끔(RARE_POTION_CHANCE) 이 구역에서 열린 특별한 소모품 (최상급·고급 마나·향수·만병통치약·강화 물약·귀환 두루마리)
+const RARE_POTION_CHANCE := 0.15
+const RARE_POTIONS := ["mega_potion", "hi_ether", "party_heal", "panacea", "might", "ironskin", "haste", "return_scroll"]
+
+
 func _roll_potion() -> String:
 	var z: int = room.zone if room != null else 1
+	if randf() < RARE_POTION_CHANCE:
+		var rare: Array = []
+		for cid in RARE_POTIONS:
+			if PlayerScript.consumable_open(String(cid), z):
+				rare.append(String(cid))
+		if not rare.is_empty():
+			return String(rare[randi() % rare.size()])
 	var r := randf()
 	if z >= 3 and r < 0.2:
 		return "hi_potion"
@@ -1155,7 +1216,7 @@ const GOLD_PER_ZONE := 1.0
 
 func _gold_amount(lo: int, hi: int) -> int:
 	var z: int = room.zone if room != null else 1
-	return int(round(float(randi_range(lo, hi)) * (1.0 + GOLD_PER_ZONE * float(z - 1)) * (1.0 + NG_GOLD_BONUS * float(_ng_level()))))
+	return int(round(float(randi_range(lo, hi)) * (1.0 + GOLD_PER_ZONE * float(z - 1)) * (1.0 + NG_GOLD_BONUS * float(_ng_level())) * PlayerScript.diff("gold")))   # 난이도 (어려움 +30%)
 
 
 # 하트 / 큰 하트 / 골드 / 서브웨폰을 튀어 오르게 떨어뜨린다 (바닥에 내려앉고, 서브웨폰 말고는 12초 뒤 사라짐)
@@ -1183,7 +1244,10 @@ func _on_prop_broken(pos: Vector2, kind: String, sub: String) -> void:
 		_spawn_drop("sub", pos, 0, sub, sub_key)
 		return
 	if randf() < SUB_DROP_CHANCE:
-		var all: Array = PlayerScript.SUBWEAPONS.keys()
+		var all: Array = []
+		for k in PlayerScript.SUBWEAPONS.keys():
+			if not bool(PlayerScript.SUBWEAPONS[k].get("rare", false)):   # 방패·번개 책·시계는 정해진 방에서만
+				all.append(k)
 		_spawn_drop("sub", pos, 0, String(all[randi() % all.size()]))
 		return
 	if randf() < PROP_POTION_CHANCE:
@@ -1267,6 +1331,7 @@ func _on_pickup_collected(pk, who) -> void:
 			_shards += 1
 			_shard_label.text = "Shadow Shards  %d / %d" % [_shards, SHARD_TOTAL]
 			msg = "Shadow Shard  %d / %d" % [_shards, SHARD_TOTAL]
+			_chaos_awaken_check.call_deferred()   # 숨겨진 진보스: 일기·조각을 다 모았으면 우물이 깨어난다
 		_:
 			msg = who.auto_equip(pk.id)
 			if msg == "":
@@ -1497,7 +1562,7 @@ func _curse_load(cd) -> void:
 
 # 지금 방이 저주 구역인가 (휴식처와 보스방은 아니다)
 func _is_curse_room() -> bool:
-	if _curse_zone <= 0 or room == null:
+	if _curse_zone <= 0 or room == null or current_room_id == MAZE_ROOM:
 		return false
 	var d: Dictionary = RoomsData.ROOMS.get(current_room_id, {})
 	return int(room.zone) == _curse_zone and String(d.get("kind", "")) != "hub" and String(d.get("boss", "")) == ""
@@ -1632,6 +1697,8 @@ func _use_door(dg: String) -> void:
 	var info: Dictionary = room.door_dest.get(dg, {})
 	if info.is_empty() or _transitioning:
 		return
+	if not _chaos_door_ok(info):
+		return   # 숨겨진 진보스: 우물 봉인 / 싸우는 동안 막힌 문
 	_warp_block_until = Time.get_ticks_msec() + 700
 	RoomScript.sfx("door")   # 효과음
 	_go(String(info["to"]), "d" + String(info["at"]))
@@ -1666,7 +1733,17 @@ func _map_state() -> Dictionary:
 		"curse_text": _curse_text(),
 		"dex_kills": _dex["kills"],   # 몬스터 도감 (수집률에 몬스터 종류도 센다)
 		"dex_kinds": EnemyScript.KINDS.keys(),
+		"pins": _map_pins,   # 지도 핀과 메모
 	}
+
+
+# 지도 핀 달기 / 바꾸기 / 지우기 (아이콘 0 이고 메모가 비면 지운다)
+func _set_map_pin(rid: String, icon: int, note: String) -> void:
+	note = note.strip_edges().left(MapPainter.PIN_NOTE_MAX)
+	if icon <= 0 and note == "":
+		_map_pins.erase(rid)
+	else:
+		_map_pins[rid] = {"icon": clampi(icon, 0, MapPainter.PIN_KINDS.size()), "note": note}
 
 
 # 방 지도 문자열을 한 번 훑어서 지도에 표시할 것들을 모아 둔다 (키 형식은 room.gd _parse 와 같다)
@@ -1771,6 +1848,9 @@ func _open_warp_menu() -> void:
 		entries.append({"id": id, "label": wlabel})
 	if _cleared_boss_rooms().size() > 0:
 		entries.append({"id": "@rematch", "label": "★ 보스 재도전  (기억의 회랑)"})
+	var maze_label: String = _maze_menu_label()
+	if maze_label != "":
+		entries.append({"id": "@maze", "label": maze_label})   # 그림자 미궁 (엔드 콘텐츠)
 	_prompt_label.visible = false
 	_warp_menu.open(entries, current_room_id)
 
@@ -1779,6 +1859,9 @@ func _on_warp_chosen(id: String) -> void:
 	_warp_block_until = Time.get_ticks_msec() + 500
 	if id == "@rematch":
 		_open_rematch_menu()
+		return
+	if id == "@maze":
+		_maze_start()
 		return
 	if id == "" or id == current_room_id or _transitioning:
 		return
@@ -1937,7 +2020,7 @@ func _load_records() -> void:
 		return
 	for k in d.keys():
 		var key: String = String(k)
-		if key != "rush" and not (key.begins_with("boss:") and BossScript.BOSSES.has(key.substr(5))):
+		if key != "rush" and key != "maze" and not (key.begins_with("boss:") and BossScript.BOSSES.has(key.substr(5))):
 			continue
 		var arr = d[k]
 		if not (arr is Array):
@@ -1959,6 +2042,11 @@ func _save_records() -> void:
 
 # a 가 b 보다 앞 순위인지. 보스 러시는 쓰러뜨린 보스 수가 많은 쪽, 같으면 빠른 쪽
 func _rank_better(key: String, a: Dictionary, b: Dictionary) -> bool:
+	if key == "maze":
+		var fa: int = int(a.get("f", 0))   # 그림자 미궁: 깊이 내려간 쪽, 같으면 빠른 쪽
+		var fb: int = int(b.get("f", 0))
+		if fa != fb:
+			return fa > fb
 	if key == "rush":
 		var na: int = int(a.get("n", 0))
 		var nb: int = int(b.get("n", 0))
@@ -1980,7 +2068,7 @@ func _rank_add(key: String, entry: Dictionary) -> int:
 	var pos := 0
 	while pos < arr.size() and not _rank_better(key, e, arr[pos]):
 		pos += 1   # 같은 기록이면 먼저 세운 기록이 앞
-	var limit: int = RANK_RUSH if key == "rush" else RANK_BOSS
+	var limit: int = RANK_RUSH if key == "rush" or key == "maze" else RANK_BOSS
 	if pos >= limit:
 		return 0
 	arr.insert(pos, e)
@@ -2102,7 +2190,8 @@ func _shop_stock() -> Array:
 	# 맨 위에 소모품 ("use:" 로 시작하는 번호. 사면 가방이 아니라 물약 주머니로 들어간다)
 	var uses: Array = []
 	for cid in PlayerScript.POUCH_ORDER:
-		uses.append("use:" + String(cid))
+		if PlayerScript.consumable_open(String(cid), zone):   # 좋은 물약은 깊은 구역 휴식처부터 (CONSUMABLES "zone")
+			uses.append("use:" + String(cid))
 	return uses + out
 
 
@@ -2131,6 +2220,7 @@ func _open_shop(p, stock: Array = []) -> void:
 			levels[id] = top_lv
 	_prompt_label.visible = false
 	RoomScript.sfx("ui_ok")   # 효과음
+	ShopMenu.zone = int(RoomsData.ROOMS[current_room_id].get("zone", 1))   # 물약 값 (구역마다 오름)
 	_shop_menu.open(self, stock if not stock.is_empty() else _shop_stock(), roster, String(p.char_id), levels, _actives(), _bag, BAG_MAX)
 
 
@@ -2173,11 +2263,14 @@ func _write_save_file() -> bool:
 		"pos": [_save_pos.x, _save_pos.y],
 		"p1": {"char": p1_char, "level": p1_level, "xp": p1_xp},
 		"gear": gear,
+		"presets": PlayerScript.presets_save_data(),   # 장비 프리셋
 		"bag": _bag.duplicate(),
 		"unlocked": _unlocked.duplicate(),
 		"abilities": _party_abilities.duplicate(),
 		"shards": _shards,
 		"diary": _diary.duplicate(),   # 왕의 일기장
+		"map_pins": _map_pins.duplicate(true),   # 지도 핀과 메모
+		"trials": _trials.duplicate(true),   # 시련의 방 기록
 		"visited": _visited.duplicate(),
 		"warps": _warps.duplicate(),
 		"collected": _collected.duplicate(),
@@ -2252,6 +2345,7 @@ func _read_save_file() -> bool:
 		for item in bd:
 			if PlayerScript.ensure_item(String(item)) and _bag.size() < BAG_MAX:
 				_bag.append(String(item))
+	PlayerScript.presets_load(d.get("presets", {}))   # 장비 프리셋
 
 	var ud = d.get("unlocked", [])
 	if ud is Array:
@@ -2269,6 +2363,15 @@ func _read_save_file() -> bool:
 
 	_shards = clampi(int(d.get("shards", 0)), 0, SHARD_TOTAL)
 	_diary = _true_set(d.get("diary", {}))   # 왕의 일기장 (옛 세이브에는 없다)
+	_map_pins = {}   # 지도 핀과 메모 (옛 세이브에는 없다)
+	var mp = d.get("map_pins", {})
+	if mp is Dictionary:
+		for pk in mp.keys():
+			var pv = mp[pk]
+			if pv is Dictionary and RoomsData.ROOMS.has(String(pk)):
+				_set_map_pin(String(pk), int(pv.get("icon", 0)), String(pv.get("note", "")))
+	var td = d.get("trials", {})
+	_trials = td if td is Dictionary else {}   # 시련의 방 기록
 	gold = maxi(int(d.get("gold", 0)), 0)
 	_visited = _true_set(d.get("visited", {}))
 	_collected = _true_set(d.get("collected", {}))
@@ -2360,6 +2463,7 @@ func _request_new_game() -> void:
 	if FileAccess.file_exists(SAVE_PATH):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE_PATH))
 	PlayerScript.GEAR.clear()
+	PlayerScript.presets_clear()
 	PlayerScript.SUBS.clear()
 	PlayerScript.HEARTS = PlayerScript.HEART_START
 	PlayerScript.reset_pouch()   # 물약 주머니, 생명/마나의 결정
@@ -2394,6 +2498,57 @@ func _revive_later(slot: int) -> void:
 	_show_message("P%d revived" % slot)
 
 
+# 귀환 두루마리 (player.gd CONSUMABLES "return_scroll"): 파티 모두 마지막 세이브 지점(휴식처)으로.
+# 보스전·결투장·보스 재도전 중, 방을 옮기는 중, 이미 그 방이면 쓰지 않는다 (false 면 두루마리가 줄지 않는다)
+func use_return_scroll(who) -> bool:
+	var why := ""
+	if _transitioning:
+		why = "지금은 쓸 수 없습니다"
+	elif _boss_clock_on:
+		why = "보스와 싸우는 중에는 쓸 수 없습니다"
+	elif not _rematch.is_empty():
+		why = "보스 재도전 중에는 쓸 수 없습니다"
+	elif room != null and int(room.get("_arena_state")) == 1:
+		why = "결투장이 닫혀 있어 쓸 수 없습니다"
+	elif current_room_id == _save_room_id:
+		why = "이미 마지막으로 저장한 휴식처입니다"
+	if why != "":
+		_show_message(_tag(who.player_id) + "귀환 두루마리: " + why)
+		return false
+	_recall_to_save()
+	return true
+
+
+func _recall_to_save() -> void:
+	_transitioning = true
+	_prompt_label.visible = false
+	for p in _actives():
+		p.set_physics_process(false)
+		if not p.is_down:
+			RoomScript.fx_spawn_at(room, "recall_out", p.global_position + Vector2(0, 28))   # 빛으로 흩어짐 (pixelfx arcane/blink-out 푸른 빛)
+	RoomScript.sfx("warp")
+	_show_message("귀환 두루마리  - %s(으)로 돌아갑니다" % String(RoomsData.ROOMS.get(_save_room_id, {}).get("name", "")))
+	await get_tree().create_timer(0.45).timeout
+	var tw := create_tween()
+	tw.tween_property(_fade, "color:a", 1.0, 0.35)
+	await tw.finished
+	_load_room(_save_room_id, "P")
+	if _save_pos != Vector2.ZERO:
+		_place_players(_save_pos)
+	var alive: Array = _alive()
+	if alive.size() > 0:
+		_update_camera(alive)
+	cam.reset_smoothing()
+	for p in alive:
+		RoomScript.fx_spawn_centered(room, "blink", p.global_position + Vector2(0, 20))   # 도착 반짝임
+	var tw2 := create_tween()
+	tw2.tween_property(_fade, "color:a", 0.0, 0.35)
+	await tw2.finished
+	for p in _alive():
+		p.set_physics_process(true)
+	_transitioning = false
+
+
 # 모두 쓰러지면 마지막 세이브 지점에서 다시 시작한다
 func _party_wipe() -> void:
 	if _transitioning:
@@ -2403,6 +2558,8 @@ func _party_wipe() -> void:
 	if not _rematch.is_empty():
 		_rematch.clear()   # 재도전 중 전멸: 잃는 것 없이 세이브 지점으로
 		_show_message("재도전 실패...  다시 도전해 보세요")
+	if current_room_id == MAZE_ROOM:
+		_show_message(_maze_end())   # 그림자 미궁에서 전멸: 주운 것은 그대로, 도달한 층을 기록하고 세이브 지점으로
 	_prompt_label.visible = false
 	for p in _actives():
 		p.set_physics_process(false)
@@ -2495,6 +2652,45 @@ func _collect_diary(pk, who) -> void:
 	RoomScript.sfx("level_up", 0.8, -4.0)
 	_show_message(_tag(who.player_id) + "King's Diary  %d / %d  -  \"%s\"   (B: read again)" % [_diary_count(), DIARY_PAGES.size(), String(DIARY_PAGES[idx]["title"])])
 	_open_diary.call_deferred(idx)
+	_chaos_awaken_check.call_deferred()   # 숨겨진 진보스: 일기·조각을 다 모았으면 우물이 깨어난다
+
+
+# ---------------------------------------------------------------- 숨겨진 진보스 (혼돈의 목소리)
+# 왕실 묘지(cata2)의 옛 우물(문 정보 "well": true)은 왕의 일기 12장과 그림자 조각 5개를 모두 모으면 열린다.
+# 우물 아래 chaoswell 방에 진보스 chaos(boss.gd). 처음 조건이 채워지면 한 번 알린다 (_seen "chaos_awake")
+func _chaos_open() -> bool:
+	return _diary_count() >= DIARY_PAGES.size() and _shards >= SHARD_TOTAL
+
+
+func _chaos_awaken_check() -> void:
+	if not _chaos_open() or _seen.has("chaos_awake"):
+		return
+	_seen["chaos_awake"] = true
+	if room != null:
+		room.well_open = true
+		room.queue_redraw()
+		var alive: Array = _alive()
+		if alive.size() > 0:
+			RoomScript.fx_spawn_at(room, "chaos_seal", alive[0].global_position + Vector2(0.0, -40.0), false, 1.0)   # 자홍 봉인 문양이 타오르다 부서진다 (pixelfx)
+	RoomScript.sfx("boss_roar", 0.6, -8.0)
+	_shake_camera(5.0, 0.8)
+	_show_message("어딘가 깊은 곳에서 목소리가 깨어났다…  왕실 묘지(Royal Crypt)의 옛 우물 봉인이 풀렸다")
+
+
+# 문을 지나도 되는지: 봉인된 우물이면 모자란 것을 알려 주고, 진보스와 싸우는 동안에는 돌아가는 문도 막는다
+func _chaos_door_ok(info: Dictionary) -> bool:
+	if bool(info.get("well", false)) and not _chaos_open():
+		RoomScript.sfx("ui_move", 0.6)
+		var alive: Array = _alive()
+		if room != null and alive.size() > 0:
+			RoomScript.fx_spawn_at(room, "chaos_seal", room.door_stands.get(_door_near(alive[0]), alive[0].global_position), false, 0.7)
+		_show_message("사슬로 봉인된 옛 우물. 밑바닥에서 무언가가 속삭인다…  (왕의 일기 %d / %d,  그림자 조각 %d / %d)" % [
+			_diary_count(), DIARY_PAGES.size(), _shards, SHARD_TOTAL])
+		return false
+	if room != null and room.boss_id == "chaos" and _boss_clock_on:
+		_show_message("목소리가 문을 붙들고 있다! 먼저 쓰러뜨려야 한다")
+		return false
+	return true
 
 
 # 일기장 창 열기. page 가 -1 이면 마지막으로 고른 장 (처음엔 가장 앞 장)
@@ -2503,6 +2699,274 @@ func _open_diary(page: int = -1) -> void:
 		return
 	RoomScript.sfx("ui_ok")
 	_diary_view.open(DIARY_PAGES, _diary, page, ZONE_NAMES, RoomsData.ROOMS)
+
+
+# ---------------------------------------------------------------- 시련의 방 (조건이 붙은 도전과 보상)
+# 성 곳곳의 방 바닥에 붉은 룬 제단이 있다. 제단 앞에서 E 를 누르면 시련이 시작된다.
+#   종류: "slay" 소환되는 적을 모두 쓰러뜨리기(웨이브), "runes" 방 곳곳의 금빛 룬을 모두 밟기
+#   조건: "time" 제한 시간(초, 0 이면 없음), "nohit" 한 대라도 맞으면 실패
+# 시련을 시작하면 그 방의 보통 적은 물러난다(방에 다시 들어오면 돌아온다). 방을 나가거나 전멸하면 실패.
+# 처음 깨면 제단 위에 보상(상자 또는 생명/마나의 결정, 키 "trial:<방>")이 놓이고, 다시 깨면 골드와 하트를 준다.
+# 기록은 세이브 키 "trials" (방 -> {"done": true, "best": 초}). 이펙트는 pixelfx 시트 trial_altar/trial_goal/trial_start/trial_clear/trial_fail.
+# cell 은 [칸x, 칸y] 로 바로 아래가 벽이나 발판인 빈칸. waves 는 웨이브마다 [몬스터 종류...], spawns 는 나올 칸 [칸x, 칸y] (돌아가며 쓴다)
+const TRIALS := {
+	"hall2": {"title": "칼날의 시련", "type": "slay", "time": 45.0, "nohit": false, "altar": [22, 18],
+		"waves": [["soldier", "soldier", "grunt"], ["soldier", "archer", "soldier", "thief"]],
+		"spawns": [[15, 18], [30, 18], [36, 18], [44, 18]], "reward": "mana_ring"},
+	"cata2": {"title": "무결의 시련", "type": "slay", "time": 0.0, "nohit": true, "altar": [30, 18],
+		"waves": [["skeleton", "skeleton"], ["ghoul", "bonethrower", "skeleton"]],
+		"spawns": [[12, 18], [42, 18], [26, 18], [36, 18]], "reward": "hp_up"},
+	"clock2": {"title": "질주의 시련", "type": "runes", "time": 40.0, "nohit": false, "altar": [32, 18],
+		"runes": [[40, 11], [18, 11], [6, 15], [11, 8], [16, 5]], "reward": "clock_gear"},
+	"lib2": {"title": "마도의 시련", "type": "slay", "time": 60.0, "nohit": false, "altar": [24, 18],
+		"waves": [["acolyte", "mage", "acolyte"], ["spellblade", "mage", "specter"], ["spellblade", "acolyte", "mage", "specter"]],
+		"spawns": [[10, 18], [42, 18], [22, 18], [32, 18]], "reward": "scholar_ring"},
+	"pris2": {"title": "철창의 시련", "type": "slay", "time": 75.0, "nohit": true, "altar": [34, 18],
+		"waves": [["guard", "prisoner"], ["crossbow", "guard", "shieldbearer"]],
+		"spawns": [[8, 18], [42, 18], [24, 18], [38, 18]], "reward": "phoenix_charm"},
+	"wall1": {"title": "폭풍의 시련", "type": "runes", "time": 50.0, "nohit": true, "altar": [11, 18],
+		"runes": [[9, 13], [22, 13], [44, 10], [33, 7], [3, 4]], "reward": "dragon_fang"},
+}
+const TRIAL_REPEAT_GOLD := 40   # 다시 깼을 때 골드 = 이것 x 구역
+const TRIAL_REPEAT_HEARTS := 3
+var _trials: Dictionary = {}       # 방 -> {"done": true, "best": 초}
+var _trial_id: String = ""         # 지금 이 방의 시련 ("" 이면 없음)
+var _trial_on: bool = false        # 진행 중
+var _trial_t: float = 0.0          # 흐른 시간
+var _trial_wave: int = 0
+var _trial_foes: int = 0           # 이번 웨이브에서 남은 적
+var _trial_marks: Array = []       # 남은 룬 [{"pos": 발밑, "spr": 스프라이트}]
+var _trial_hp: Dictionary = {}     # 플레이어 번호 -> 지난 체력 (맞았는지 보려고)
+var _trial_altar_spr = null
+var _trial_label: Label = null
+
+
+func _trial_cell_foot(cell: Array) -> Vector2:
+	# 칸 바닥 가운데 (그 칸 아래 줄이 바닥)
+	return Vector2(float(cell[0]) * RoomScript.TILE + RoomScript.TILE / 2.0, float(int(cell[1]) + 1) * RoomScript.TILE)
+
+
+func _trial_altar_pos() -> Vector2:
+	return _trial_cell_foot(TRIALS[_trial_id]["altar"])
+
+
+# 방에 들어올 때 (_load_room 끝). 이 방에 시련이 있으면 제단을 놓고, 진행 중이던 시련은 실패로 끝난다
+func _trial_on_enter(id: String) -> void:
+	if _trial_on:
+		_trial_on = false
+		_show_message("시련 실패...  (방을 떠났다)")
+	_trial_marks.clear()
+	_trial_altar_spr = null
+	_trial_id = id if TRIALS.has(id) else ""
+	if _trial_label == null and _hud_layer != null:
+		_trial_label = Label.new()
+		_trial_label.position = Vector2(336, 66)   # 저주 띠(40) 바로 아래
+		_trial_label.size = Vector2(480, 24)
+		_trial_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		_trial_label.add_theme_font_size_override("font_size", 16)
+		_trial_label.add_theme_color_override("font_color", Color(1.0, 0.82, 0.55))
+		_trial_label.add_theme_color_override("font_outline_color", Color(0.12, 0.0, 0.02))
+		_trial_label.add_theme_constant_override("outline_size", 4)
+		_hud_layer.add_child(_trial_label)
+	if _trial_label != null:
+		_trial_label.visible = false
+	if _trial_id == "":
+		return
+	_trial_altar_spr = RoomScript.fx_spawn_at(room, "trial_altar", _trial_altar_pos(), false, 0.6)   # 붉은 룬 제단 (pixelfx 고리)
+	if _trial_altar_spr != null:
+		_trial_altar_spr.z_index = 0   # 플레이어 뒤, 방 그림 위
+	# 처음 깼는데 보상을 아직 안 주웠으면 다시 놓아 둔다
+	var key: String = "trial:" + _trial_id
+	if bool(_trials.get(_trial_id, {}).get("done", false)) and not _collected.has(key):
+		_trial_place_reward()
+
+
+# 제단 앞에 서 있나
+func _trial_altar_near(p) -> bool:
+	if _trial_id == "" or _trial_on or room == null:
+		return false
+	var d: Vector2 = p.global_position - _trial_altar_pos()
+	return absf(d.x) < 44.0 and d.y > -72.0 and d.y < 8.0
+
+
+func _trial_prompt() -> String:
+	var t: Dictionary = TRIALS[_trial_id]
+	var goal: String = "적을 모두 쓰러뜨려라" if String(t["type"]) == "slay" else "룬 %d개를 모두 밟아라" % (t["runes"] as Array).size()
+	var cond := PackedStringArray()
+	if float(t["time"]) > 0.0:
+		cond.append("%d초 안에" % int(t["time"]))
+	if bool(t["nohit"]):
+		cond.append("한 대도 맞지 말고")
+	var best: String = ""
+	if _trials.has(_trial_id):
+		best = "   (최고 %s)" % _fmt_clock(float(_trials[_trial_id].get("best", 0.0)))
+	return "E: %s  -  %s%s%s" % [String(t["title"]), " ".join(cond) + " " if cond.size() > 0 else "", goal, best]
+
+
+func _trial_start() -> void:
+	var t: Dictionary = TRIALS[_trial_id]
+	_trial_on = true
+	_trial_t = 0.0
+	_trial_wave = 0
+	_trial_foes = 0
+	_trial_hp.clear()
+	for p in _actives():
+		_trial_hp[p.player_id] = p.hp
+	# 방의 보통 적은 물러난다 (방에 다시 들어오면 돌아온다)
+	for e in get_tree().get_nodes_in_group("enemies"):
+		if e.has_method("set_taunt") and not e.has_method("apply_stun"):
+			continue   # 보스는 건드리지 않는다
+		RoomScript.fx_spawn_centered(room, "enemy_death", e.global_position)
+		e.remove_from_group("enemies")
+		e.queue_free()
+	RoomScript.fx_spawn_at(room, "trial_start", _trial_altar_pos(), false, 0.7)   # 핏빛 마력 폭발 (pixelfx)
+	RoomScript.sfx("level_up", 0.6, -2.0)
+	_shake_camera(4.0, 0.25)
+	if String(t["type"]) == "slay":
+		_trial_spawn_wave()
+	else:
+		for c in t["runes"]:
+			var pos: Vector2 = _trial_cell_foot(c)
+			var spr = RoomScript.fx_spawn_at(room, "trial_goal", pos, false, 0.35)   # 금빛 룬 고리 (pixelfx)
+			if spr != null:
+				spr.z_index = 0
+			_trial_marks.append({"pos": pos, "spr": spr})
+	_show_message("%s 시작!" % String(t["title"]))
+
+
+func _trial_spawn_wave() -> void:
+	var t: Dictionary = TRIALS[_trial_id]
+	var wave: Array = t["waves"][_trial_wave]
+	var spawns: Array = t["spawns"]
+	for i in range(wave.size()):
+		var c: Array = spawns[i % spawns.size()]
+		var foot: Vector2 = _trial_cell_foot(c) + Vector2(floorf(float(i) / float(spawns.size())) * 24.0, -20.0)   # room.gd 적 자리와 같은 높이
+		_spawn_enemy({"pos": foot, "variant": String(wave[i]), "elite": false})
+		var e = room.get_child(room.get_child_count() - 1)   # 방금 _spawn_enemy 가 붙인 적
+		if e != null and e.has_signal("killed"):
+			e.killed.connect(_trial_on_foe_killed)
+			_trial_foes += 1
+		RoomScript.fx_spawn_centered(room, "blink", foot + Vector2(0, -16))
+	if _trial_wave > 0:
+		_show_message("웨이브 %d / %d" % [_trial_wave + 1, (t["waves"] as Array).size()])
+
+
+func _trial_on_foe_killed(_pos: Vector2, _xp: int) -> void:
+	if not _trial_on:
+		return
+	_trial_foes -= 1
+	if _trial_foes > 0:
+		return
+	_trial_wave += 1
+	if _trial_wave >= (TRIALS[_trial_id]["waves"] as Array).size():
+		_trial_end(true)
+	else:
+		_trial_spawn_wave.call_deferred()
+
+
+# 매 물리 프레임 (_physics_process). 시간, 맞았는지, 룬을 밟았는지 본다
+func _trial_tick(delta: float) -> void:
+	if not _trial_on or room == null or _transitioning:
+		return
+	var t: Dictionary = TRIALS[_trial_id]
+	_trial_t += delta
+	var limit: float = float(t["time"])
+	if limit > 0.0 and _trial_t >= limit:
+		_trial_end(false, "시간 초과")
+		return
+	for p in _actives():
+		var last: int = int(_trial_hp.get(p.player_id, p.hp))
+		if bool(t["nohit"]) and p.hp < last:
+			_trial_end(false, "맞고 말았다")
+			return
+		_trial_hp[p.player_id] = p.hp
+	if String(t["type"]) == "runes":
+		for i in range(_trial_marks.size() - 1, -1, -1):
+			var m: Dictionary = _trial_marks[i]
+			for p in _alive():
+				var d: Vector2 = p.global_position - (m["pos"] as Vector2)
+				if absf(d.x) < 30.0 and d.y > -64.0 and d.y < 12.0:
+					if m["spr"] != null and is_instance_valid(m["spr"]):
+						m["spr"].queue_free()
+					RoomScript.fx_spawn_centered(room, "pickup", (m["pos"] as Vector2) + Vector2(0, -14))
+					RoomScript.sfx("pickup", 1.3)
+					_trial_marks.remove_at(i)
+					break
+		if _trial_marks.is_empty():
+			_trial_end(true)
+			return
+	if _trial_label != null:
+		var left: String = ""
+		if limit > 0.0:
+			left = "남은 시간 %s" % _fmt_clock(maxf(limit - _trial_t, 0.0))
+		else:
+			left = "시간 %s" % _fmt_clock(_trial_t)
+		var goal: String = ""
+		if String(t["type"]) == "slay":
+			goal = "웨이브 %d / %d   남은 적 %d" % [_trial_wave + 1, (t["waves"] as Array).size(), _trial_foes]
+		else:
+			goal = "룬 %d / %d" % [(t["runes"] as Array).size() - _trial_marks.size(), (t["runes"] as Array).size()]
+		_trial_label.text = "%s   %s   %s%s" % [String(t["title"]), left, goal, "   무피격" if bool(t["nohit"]) else ""]
+		_trial_label.visible = true
+
+
+func _trial_end(won: bool, why: String = "") -> void:
+	_trial_on = false
+	if _trial_label != null:
+		_trial_label.visible = false
+	for m in _trial_marks:
+		if m["spr"] != null and is_instance_valid(m["spr"]):
+			m["spr"].queue_free()
+	_trial_marks.clear()
+	var t: Dictionary = TRIALS[_trial_id]
+	if not won:
+		# 남은 시련의 적은 물러난다
+		for e in get_tree().get_nodes_in_group("enemies"):
+			if e.has_signal("killed") and e.killed.is_connected(_trial_on_foe_killed):
+				RoomScript.fx_spawn_centered(room, "enemy_death", e.global_position)
+				e.remove_from_group("enemies")
+				e.queue_free()
+		_screen_fx("trial_fail", Vector2(576, 230))   # 보랏빛 "TRIAL FAILED" (pixelfx)
+		RoomScript.sfx("hurt", 0.6)
+		_show_message("%s 실패 - %s.  제단에서 다시 도전할 수 있다" % [String(t["title"]), why])
+		return
+	_screen_fx("trial_clear", Vector2(576, 200))   # 리본 "TRIAL CLEAR" (pixelfx)
+	RoomScript.sfx("level_up", 1.0, -2.0)
+	var rec: Dictionary = _trials.get(_trial_id, {})
+	var first: bool = not bool(rec.get("done", false))
+	var best: float = float(rec.get("best", 0.0))
+	var new_best: bool = first or _trial_t < best
+	rec["done"] = true
+	rec["best"] = _trial_t if new_best else best
+	_trials[_trial_id] = rec
+	var msg: String = "%s 달성!  %s" % [String(t["title"]), _fmt_clock(_trial_t)]
+	if first:
+		_trial_place_reward()
+		msg += "   제단에 보상이 나타났다"
+	else:
+		var z: int = maxi(int(room.zone), 1)
+		add_gold(TRIAL_REPEAT_GOLD * z)
+		PlayerScript.add_hearts(TRIAL_REPEAT_HEARTS)
+		_update_res_hud()
+		msg += "   골드 +%d, 하트 +%d" % [TRIAL_REPEAT_GOLD * z, TRIAL_REPEAT_HEARTS]
+		if new_best:
+			msg += "   최고 기록!"
+	_show_message(msg)
+
+
+func _trial_place_reward() -> void:
+	var rw: String = String(TRIALS[_trial_id]["reward"])
+	var kind: String = "maxup" if rw == "hp_up" or rw == "mp_up" else "chest"
+	_spawn_pickup(kind, rw, _trial_altar_pos() + Vector2(0, -RoomScript.TILE / 2.0), "trial:" + _trial_id)
+
+
+# 상태창(Tab)용 한 줄
+func _trial_summary() -> String:
+	var done: int = 0
+	for k in _trials:
+		if bool(_trials[k].get("done", false)):
+			done += 1
+	return "시련  %d / %d" % [done, TRIALS.size()]
 
 
 # ---------------------------------------------------------------- 엔딩
@@ -2588,6 +3052,11 @@ func _load_settings() -> void:
 					var code: int = int(cf.get_value("keys", k, 0))
 					if code > 0:
 						PlayerScript.set_key(pid, String(act), code)
+		# 캐릭터 색 (인벤토리 C / 패드 Back 으로 고른 팔레트 번호, 세이브와 상관없이 남는다)
+		if cf.has_section("colors"):
+			for cid in cf.get_section_keys("colors"):
+				if PlayerScript.CHARS.has(String(cid)):
+					PlayerScript.COLORS[String(cid)] = clampi(int(cf.get_value("colors", cid, 0)), 0, PlayerScript.PALETTES.size() - 1)
 	_apply_settings()
 
 
@@ -2602,6 +3071,8 @@ func _save_settings() -> void:
 		var binds: Dictionary = PlayerScript.KEY_BINDS[pid]
 		for act in binds.keys():
 			cf.set_value("keys", "p%d_%s" % [int(pid), String(act)], int(binds[act]))
+	for cid in PlayerScript.COLORS.keys():
+		cf.set_value("colors", String(cid), int(PlayerScript.COLORS[cid]))
 	cf.save(SETTINGS_PATH)
 
 
@@ -2921,6 +3392,8 @@ func _update_res_hud() -> void:
 	for p in _actives():
 		if not p.statuses.is_empty():
 			parts.append("P%d [%s]" % [p.player_id, RoomScript.status_text(p.statuses)])   # 상태 이상과 남은 초
+		if not p.buffs.is_empty():
+			parts.append("P%d <%s>" % [p.player_id, p.buff_text()])   # 물약 강화와 남은 초
 	var t: String = "    ".join(parts)
 	if t != _res_text:
 		_res_text = t
@@ -2980,7 +3453,7 @@ func _refresh_status() -> void:
 	if _status_label == null:
 		return
 	var lines := PackedStringArray()
-	lines.append("STATUS   (Tab to close)     I : Inventory / Equipment     B : King's Diary  %d / %d" % [_diary_count(), DIARY_PAGES.size()])
+	lines.append("STATUS   (Tab to close)     I : Inventory / Equipment     B : King's Diary  %d / %d     %s" % [_diary_count(), DIARY_PAGES.size(), _trial_summary()])
 	var count := 0
 	for p in _actives():
 		count += 1
@@ -3078,6 +3551,8 @@ const ACH_LIST := [
 	["DEX_ALL", "괴물 박사", "몬스터 도감: 모든 몬스터 종류를 쓰러뜨렸다"],
 	["DEX_WEAK_ALL", "약점을 꿰뚫는 눈", "몬스터 도감: 모든 몬스터와 보스의 약점을 밝혔다"],
 	["DEX_COMPLETE", "완벽한 도감", "몬스터 도감: 모든 기록, 고유 전리품, 재료를 채웠다"],
+	["MAZE_10", "그림자 속으로", "그림자 미궁 지하 10층에 닿았다"],
+	["MAZE_30", "끝없는 미궁", "그림자 미궁 지하 30층에 닿았다"],
 ]
 var _ng: int = 0                    # 지금 회차 - 1 (0 = 1회차)
 var _ach: Dictionary = {}           # 푼 업적 번호 -> 푼 시각(유닉스 초)
@@ -3329,6 +3804,7 @@ func _write_ngplus_file() -> void:
 		"ng": _ng + 1,
 		"p1": {"char": String(p1.char_id) if p1 != null else "arden", "level": int(p1.level) if p1 != null else 1, "xp": int(p1.xp) if p1 != null else 0},
 		"gear": gear,
+		"presets": PlayerScript.presets_save_data(),   # 장비 프리셋
 		"bag": _bag.duplicate(),
 		"unlocked": _unlocked.duplicate(),
 		"gold": gold,
@@ -3390,6 +3866,7 @@ func _apply_ngplus_carry() -> void:
 		for item in bd:
 			if PlayerScript.ensure_item(String(item)) and _bag.size() < BAG_MAX:
 				_bag.append(String(item))
+	PlayerScript.presets_load(d.get("presets", {}))   # 장비 프리셋
 	var ud = d.get("unlocked", [])
 	if ud is Array:
 		_unlocked.clear()
@@ -3865,6 +4342,11 @@ class InvMenu extends CanvasLayer:
 	var _msg_until: int = 0
 	var _armed: int = -1
 	var _stick_next: int = 0
+	var _parmed: int = -1   # 장비 프리셋 덮어쓰기 확인 (한 번 더 누르면 저장)
+	var _trig_down: Dictionary = {}   # 패드 LT/RT 를 한 번 누를 때 한 번만
+	var _preview: Sprite2D = null   # 가운데 캐릭터 그림 (고른 색으로)
+	var _preview_key: String = ""
+	var _preview_t: float = 0.0
 
 	func _init() -> void:
 		layer = 30
@@ -3876,6 +4358,12 @@ class InvMenu extends CanvasLayer:
 		_canvas = InvCanvas.new()
 		_canvas.menu = self
 		add_child(_canvas)
+		_preview = Sprite2D.new()
+		_preview.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		_preview.scale = Vector2(5.0, 5.0)
+		_preview.position = ORIGIN + Vector2(210.0, 96.0 + 258.0)
+		_preview.visible = false
+		_canvas.add_child(_preview)
 
 	func open(chars: Array, start_char: String, levels: Dictionary, actives: Array, bag: Array, bag_max: int) -> void:
 		_chars = chars
@@ -3888,6 +4376,7 @@ class InvMenu extends CanvasLayer:
 		_bi = 0
 		_ei = 0
 		_armed = -1
+		_parmed = -1
 		_msg = ""
 		_active = true
 		_opened_at = Time.get_ticks_msec()
@@ -3899,9 +4388,47 @@ class InvMenu extends CanvasLayer:
 		visible = false
 		get_tree().paused = false
 
-	func _process(_delta: float) -> void:
+	func _process(delta: float) -> void:
 		if _active:
+			_update_preview(delta)
 			_canvas.queue_redraw()
+
+	# 가운데 캐릭터 그림: 무기 아이템 시트 → 캐릭터 시트 (무기 종류 시트는 건너뜀), 고른 색으로
+	func _update_preview(delta: float) -> void:
+		var ch: String = _char()
+		var item_id: String = PS.base_id(String(_gear().get("weapon", "")))
+		var key: String = ch + "|" + item_id
+		if key != _preview_key:
+			_preview_key = key
+			var path := "res://assets/sprites/player_%s_%s.png" % [ch, item_id]
+			if item_id == "" or not ResourceLoader.exists(path):
+				path = "res://assets/sprites/player_%s.png" % ch
+			if ResourceLoader.exists(path):
+				_preview.texture = load(path)
+				_preview.hframes = PS.SPRITE_COLS
+				_preview.vframes = PS.SPRITE_ROWS
+			else:
+				_preview.texture = null
+		_preview.visible = _preview.texture != null
+		if not _preview.visible:
+			return
+		_preview_t += delta
+		_preview.frame = int(_preview_t * 5.0) % 4   # 서 있는 모습
+		_preview.material = PS.palette_material(ch, PS.color_of(ch))
+
+	# 캐릭터 색 바꾸기: 풀린 팔레트를 차례로 (user://settings.cfg [colors] 에 저장)
+	func _change_color(step: int) -> void:
+		var ch: String = _char()
+		var i: int = PS.cycle_color(ch, step)
+		var locked: int = PS.palettes_locked()
+		var text := "%s 색: %s" % [String(PS.CHARS[ch]["name"]), PS.palette_name(i)]
+		if locked > 0:
+			text += "   (잠긴 색 %d개는 업적으로 풀림)" % locked
+		_say(text)
+		RS.sfx("ui_move")
+		var host: Node = get_parent()
+		if host != null and host.has_method("_save_settings"):
+			host.call("_save_settings")
 
 	func _char() -> String:
 		return String(_chars[_ci])
@@ -3932,6 +4459,10 @@ class InvMenu extends CanvasLayer:
 		var row: int = int(floor(float(i) / float(COLS)))
 		return Rect2(ORIGIN + BAG_POS + Vector2(float(col) * 50.0, float(row) * 50.0), Vector2(46, 46))
 
+	# 장비 프리셋 칸 (무기·방패 칸 오른쪽)
+	func preset_rect(i: int) -> Rect2:
+		return Rect2(ORIGIN + Vector2(306, 492 + i * 40), Vector2(120, 32))
+
 	func selected_id() -> String:
 		if _zone == "equip":
 			return String(_gear().get(String(PS.EQUIP_KEYS[_ei]), ""))
@@ -3951,7 +4482,10 @@ class InvMenu extends CanvasLayer:
 		var cancel := false
 		var discard := false
 		var sort_it := false
+		var recolor := false
 		var step := 0
+		var preset := -1          # 장비 프리셋 번호 (0, 1)
+		var preset_store := false  # true 면 지금 장비를 저장, false 면 바꿔 입기
 		if event is InputEventKey and event.pressed:
 			if event.echo and event.keycode not in [KEY_UP, KEY_DOWN, KEY_LEFT, KEY_RIGHT, KEY_W, KEY_A, KEY_S, KEY_D]:
 				get_viewport().set_input_as_handled()
@@ -3973,10 +4507,15 @@ class InvMenu extends CanvasLayer:
 					discard = true
 				KEY_T:
 					sort_it = true
+				KEY_C:
+					recolor = true
 				KEY_Q, KEY_PAGEUP:
 					step = -1
 				KEY_E, KEY_PAGEDOWN:
 					step = 1
+				KEY_1, KEY_2:   # 1·2 프리셋 입기, Shift+1·2 지금 장비 저장
+					preset = 0 if event.keycode == KEY_1 else 1
+					preset_store = event.shift_pressed
 		elif event is InputEventJoypadButton and event.pressed:
 			match event.button_index:
 				JOY_BUTTON_DPAD_UP:
@@ -3989,16 +4528,30 @@ class InvMenu extends CanvasLayer:
 					dir = Vector2i(1, 0)
 				JOY_BUTTON_A:
 					ok = true
-				JOY_BUTTON_B, JOY_BUTTON_BACK, JOY_BUTTON_START, JOY_BUTTON_RIGHT_STICK:
+				JOY_BUTTON_B, JOY_BUTTON_START, JOY_BUTTON_RIGHT_STICK:
 					cancel = true
 				JOY_BUTTON_X:
 					discard = true
 				JOY_BUTTON_Y:
 					sort_it = true
+				JOY_BUTTON_BACK:
+					recolor = true   # 캐릭터 색 바꾸기 (Back/View 버튼)
 				JOY_BUTTON_LEFT_SHOULDER:
 					step = -1
 				JOY_BUTTON_RIGHT_SHOULDER:
 					step = 1
+				JOY_BUTTON_LEFT_STICK:   # L3: 다음 프리셋 입기
+					preset = (PS.preset_last(_char()) + 1) % PS.PRESET_COUNT
+		elif event is InputEventJoypadMotion and (event.axis == JOY_AXIS_TRIGGER_LEFT or event.axis == JOY_AXIS_TRIGGER_RIGHT):
+			# LT 프리셋 1에 저장, RT 프리셋 2에 저장 (끝까지 눌렀을 때 한 번)
+			var was: bool = bool(_trig_down.get(event.axis, false))
+			var now_down: bool = event.axis_value > 0.7
+			_trig_down[event.axis] = event.axis_value > 0.3 and (was or now_down)
+			get_viewport().set_input_as_handled()
+			if was or not now_down:
+				return
+			preset = 0 if event.axis == JOY_AXIS_TRIGGER_LEFT else 1
+			preset_store = true
 		elif event is InputEventJoypadMotion and absf(event.axis_value) > 0.7 \
 				and (event.axis == JOY_AXIS_LEFT_X or event.axis == JOY_AXIS_LEFT_Y):
 			if Time.get_ticks_msec() >= _stick_next:
@@ -4012,6 +4565,11 @@ class InvMenu extends CanvasLayer:
 				_armed = -1
 			get_viewport().set_input_as_handled()
 			return
+		elif event is InputEventMouseButton and event.pressed and _preset_hit(event.position) >= 0 \
+				and (event.button_index == MOUSE_BUTTON_LEFT or event.button_index == MOUSE_BUTTON_RIGHT):
+			# 프리셋 칸: 왼쪽 클릭 입기, 오른쪽 클릭 저장
+			preset = _preset_hit(event.position)
+			preset_store = event.button_index == MOUSE_BUTTON_RIGHT
 		elif event is InputEventMouseButton and event.pressed:
 			if _hit(event.position):
 				if event.button_index == MOUSE_BUTTON_LEFT:
@@ -4031,7 +4589,13 @@ class InvMenu extends CanvasLayer:
 		get_viewport().set_input_as_handled()
 		if cancel:
 			_close()
+		elif preset >= 0:
+			if preset_store:
+				_preset_store(preset)
+			else:
+				_preset_wear(preset)
 		elif step != 0:
+			_parmed = -1
 			if _chars.size() > 1:
 				_ci = (_ci + step + _chars.size()) % _chars.size()
 				_say("%s  (%s)" % [String(PS.CHARS[_char()]["name"]), String(PS.CHARS[_char()]["job"])])
@@ -4044,6 +4608,46 @@ class InvMenu extends CanvasLayer:
 		elif sort_it:
 			_bag.sort_custom(_sort_less)
 			_say("가방을 정리했습니다")
+		elif recolor:
+			_change_color(1)
+
+	func _preset_hit(pos: Vector2) -> int:
+		for i in range(PS.PRESET_COUNT):
+			if preset_rect(i).has_point(pos):
+				return i
+		return -1
+
+	# 지금 장비를 프리셋에 저장 (이미 다른 장비가 저장돼 있으면 한 번 더 눌러야 덮어씀)
+	func _preset_store(i: int) -> void:
+		var ch: String = _char()
+		if not PS.preset_of(ch, i).is_empty() and not PS.preset_matches(ch, i) and _parmed != i:
+			_parmed = i
+			RS.sfx("ui_move", 0.7)
+			_say("한 번 더 누르면 프리셋 %d에 덮어씁니다" % (i + 1))
+			return
+		_parmed = -1
+		PS.preset_save(ch, i)
+		RS.sfx("ui_ok")
+		_say("프리셋 %d에 지금 장비를 저장했습니다" % (i + 1))
+
+	func _preset_wear(i: int) -> void:
+		_parmed = -1
+		var r: Dictionary = PS.preset_wear(_char(), i, _bag, _bag_max)
+		if not bool(r["ok"]):
+			RS.sfx("ui_move", 0.7)
+			if String(r["why"]) == "비어 있음":
+				_say("프리셋 %d이 비어 있습니다  (Shift+%d / 오른쪽 클릭으로 저장)" % [i + 1, i + 1])
+			else:
+				_say(String(r["why"]))
+			return
+		RS.sfx("ui_ok")
+		_bi = clampi(_bi, 0, maxi(_bag.size() - 1, 0))
+		_armed = -1
+		if int(r["missing"]) > 0:
+			_say("프리셋 %d 착용  (없는 장비 %d개는 그대로)" % [i + 1, int(r["missing"])])
+		else:
+			_say("프리셋 %d 착용" % (i + 1))
+		_changed()
 
 	func _sort_less(a, b) -> bool:
 		var sa: int = SLOT_ORDER.find(String(PS.ITEMS[a]["slot"]))
@@ -4200,22 +4804,29 @@ class InvMenu extends CanvasLayer:
 		var top: float = ORIGIN.y + 96.0
 		var body: Color = kit["color"]
 		c.draw_circle(Vector2(cx, top + 190.0), 150.0, Color(body.r, body.g, body.b, 0.06))
+		var has_art: bool = _preview != null and _preview.visible   # 도트 그림이 있으면 _preview 가 고른 색으로 그린다
+		if has_art:
+			c.draw_string(font, Vector2(cx - 130.0, top + 360.0), "색: %s   (C / Back 바꾸기)" % PS.palette_name(PS.color_of(ch)),
+				HORIZONTAL_ALIGNMENT_CENTER, 260.0, 16, Color(0.85, 0.8, 1.0, 0.85))
 		var dark := Color(0.13, 0.11, 0.22)
 		var edge := Color(body.r, body.g, body.b, 0.8)
-		c.draw_circle(Vector2(cx, top + 44.0), 26.0, dark)
-		c.draw_arc(Vector2(cx, top + 44.0), 26.0, 0.0, TAU, 28, edge, 2.0)
+		if not has_art:
+			c.draw_circle(Vector2(cx, top + 44.0), 26.0, dark)
+			c.draw_arc(Vector2(cx, top + 44.0), 26.0, 0.0, TAU, 28, edge, 2.0)
 		var shapes := [Rect2(cx - 34.0, top + 76.0, 68.0, 120.0), Rect2(cx - 54.0, top + 80.0, 18.0, 100.0),
 			Rect2(cx + 36.0, top + 80.0, 18.0, 100.0), Rect2(cx - 32.0, top + 198.0, 28.0, 130.0),
 			Rect2(cx + 4.0, top + 198.0, 28.0, 130.0)]
 		for r in shapes:
+			if has_art:
+				break
 			c.draw_rect(r, dark)
 			c.draw_rect(r, edge, false, 2.0)
 		var wid: String = String(gear.get("weapon", ""))
-		if wid != "":
+		if wid != "" and not has_art:
 			if not RS.draw_item_icon(c, wid, Vector2(cx + 70.0, top + 150.0), 2):
 				_icon(c, Vector2(cx + 70.0, top + 150.0), "weapon", PS.rarity_color(wid), PS.is_two_handed(wid), 30.0, _wt(wid))
 		var sid: String = String(gear.get("shield", ""))
-		if sid != "":
+		if sid != "" and not has_art:
 			if not RS.draw_item_icon(c, sid, Vector2(cx - 70.0, top + 140.0), 2):
 				_icon(c, Vector2(cx - 70.0, top + 140.0), "shield", PS.rarity_color(sid), false, 26.0)
 
@@ -4282,6 +4893,26 @@ class InvMenu extends CanvasLayer:
 			c.draw_string(font, Vector2(sx, iy + 130.0), "5부위  " + PS.set_effect_text(smat, stier, "p5"), HORIZONTAL_ALIGNMENT_LEFT, -1, 13,
 				Color(0.55, 1.0, 0.8) if set_n >= 5 else Color(1, 1, 1, 0.4))
 
+		# 장비 프리셋 (마지막으로 입은 것은 금색 테두리, 지금 장비와 같으면 ●)
+		var plast: int = PS.preset_last(ch)
+		for i in range(PS.PRESET_COUNT):
+			var pr: Rect2 = preset_rect(i)
+			var pset: Dictionary = PS.preset_of(ch, i)
+			var same: bool = PS.preset_matches(ch, i)
+			c.draw_rect(pr, Color(0.09, 0.08, 0.16))
+			c.draw_rect(pr, Color(1.0, 0.85, 0.4) if i == plast else Color(0.35, 0.3, 0.55), false, 2.0)
+			if _parmed == i:
+				c.draw_rect(pr, Color(1.0, 0.6, 0.2, 0.25))
+			var ptxt: String = "%s프리셋 %d" % ["● " if same else "", i + 1]
+			c.draw_string(font, pr.position + Vector2(8, 21), ptxt, HORIZONTAL_ALIGNMENT_LEFT, -1, 14,
+				Color(1, 1, 1, 0.4) if pset.is_empty() else Color(1.0, 0.95, 0.75))
+			var pw: String = String(pset.get("weapon", ""))
+			if pw != "" and PS.ITEMS.has(pw):
+				RS.draw_item_icon(c, pw, pr.position + Vector2(pr.size.x - 17.0, pr.size.y * 0.5), 1)
+			elif pset.is_empty():
+				c.draw_string(font, pr.position + Vector2(0, 21), "비어 있음 ", HORIZONTAL_ALIGNMENT_RIGHT, pr.size.x, 12, Color(1, 1, 1, 0.3))
+		c.draw_string(font, preset_rect(PS.PRESET_COUNT - 1).end + Vector2(-120, 14), "1·2 입기  Shift 저장", HORIZONTAL_ALIGNMENT_CENTER, 120.0, 11, Color(1, 1, 1, 0.4))
+
 		# 가방
 		c.draw_string(font, ORIGIN + BAG_POS + Vector2(0, -12), "가방  %d / %d" % [_bag.size(), _bag_max], HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color(0.8, 0.75, 1.0))
 		for i in range(_bag_max):
@@ -4347,14 +4978,20 @@ class InvMenu extends CanvasLayer:
 			elif it.has("status"):
 				c.draw_string(font, Vector2(tx, ty + 48.0 + wsy + 3.0 * 21.0 + 6.0), "공격 시 가끔 %s" % String(PS.STATUS_LABELS.get(String(it["status"]), "")),
 					HORIZONTAL_ALIGNMENT_LEFT, 372.0, 15, Color(0.6, 1.0, 0.6))
+			elif it.has("holy"):
+				c.draw_string(font, Vector2(tx, ty + 48.0 + wsy + 3.0 * 21.0 + 6.0), "성스러움: 끼면 공격이 성스러움 약점에 들어감",
+					HORIZONTAL_ALIGNMENT_LEFT, 372.0, 15, Color(1.0, 0.95, 0.7))
+			elif it.has("light"):   # 등불: 어두운 방의 불빛 반경
+				c.draw_string(font, Vector2(tx, ty + 48.0 + wsy + 3.0 * 21.0 + 6.0), "등불 %d단계 · 어두운 방에서 더 멀리 보임" % int(it["light"]),
+					HORIZONTAL_ALIGNMENT_LEFT, 372.0, 15, Color(1.0, 0.82, 0.45))
 			if it.has("monster"):
-				var my: float = ty + 48.0 + 3.0 * 21.0 + (24.0 if it.has("ranged") or it.has("status") else 6.0)
+				var my: float = ty + 48.0 + 3.0 * 21.0 + (24.0 if it.has("ranged") or it.has("status") or it.has("holy") else 6.0)
 				c.draw_string(font, Vector2(tx, my), "고유 전리품 · %s만 떨어뜨림" % String(PS.MONSTER_NAMES.get(String(it["monster"]), "몬스터")),
 					HORIZONTAL_ALIGNMENT_LEFT, 372.0, 14, Color(0.5, 0.95, 0.9))
 			var piece: Dictionary = PS.set_piece(sel)
 			if it.has("zone_min"):
 				var zm: int = int(it["zone_min"])
-				var zy: float = ty + 48.0 + 3.0 * 21.0 + (24.0 if it.has("ranged") or it.has("status") else 6.0)
+				var zy: float = ty + 48.0 + 3.0 * 21.0 + (24.0 if it.has("ranged") or it.has("status") or it.has("holy") else 6.0)
 				var ztxt: String = ("전설 · " if zm >= 8 else "") + "%d구역부터 나오는 후반 전리품" % zm
 				if not piece.is_empty():
 					ztxt = "%d구역 전리품 · %s" % [zm, PS.armor_set_name(String(piece["mat"]), int(piece["tier"]))]   # 세트 방어구는 세트 이름을 함께
@@ -4393,7 +5030,7 @@ class InvMenu extends CanvasLayer:
 			c.draw_string(font, dbox.position + Vector2(14, 34), hint, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color(1, 1, 1, 0.45))
 		if Time.get_ticks_msec() < _msg_until:
 			c.draw_string(font, ORIGIN + Vector2(0, 598), _msg, HORIZONTAL_ALIGNMENT_CENTER, PANEL_SIZE.x, 18, Color(1.0, 0.92, 0.55))
-		c.draw_string(font, ORIGIN + Vector2(0, 614), "방향키 이동    Enter / J / A  착용·해제    X / Del  버리기(두 번)    T / Y  정렬    Q E / LB RB  캐릭터 전환    I / Esc / B  닫기    마우스 클릭도 가능",
+		c.draw_string(font, ORIGIN + Vector2(0, 614), "방향키 이동    Enter / J / A  착용·해제    X / Del  버리기(두 번)    T / Y  정렬    C / Back  색    Q E / LB RB  캐릭터 전환    1 2 / L3  프리셋 입기 (Shift / LT RT 저장)    I / Esc / B  닫기",
 			HORIZONTAL_ALIGNMENT_CENTER, PANEL_SIZE.x, 13, Color(1, 1, 1, 0.5))
 
 	func _slot_box(c: Control, r: Rect2, id: String, slot: String, blocked: bool, selected: bool) -> void:
@@ -4525,9 +5162,16 @@ class InvCanvas extends Control:
 
 
 class MapView extends CanvasLayer:
+	const RS := preload("res://scripts/room.gd")   # 효과음
 	var _canvas = null
 	var _active: bool = false
 	var _opened_at: int = 0
+	var game = null           # main (핀을 저장할 곳)
+	var _cursor: String = ""  # 핀을 달 방 (지도를 열면 지금 방)
+	var _mode: String = ""    # "" 둘러보기 / "icon" 아이콘 고르기 / "note" 메모 쓰기
+	var _pick: int = 0        # 고르는 아이콘 (0 = 없음)
+	var _note: LineEdit = null
+	var _stick_ready: bool = true
 
 	func _init() -> void:
 		layer = 32
@@ -4537,33 +5181,184 @@ class MapView extends CanvasLayer:
 	func build(font: Font) -> void:
 		_canvas = MapCanvas.new()
 		add_child(_canvas)
+		# 메모 입력 칸 (키보드, 한글 입력기 사용 가능)
+		_note = LineEdit.new()
+		_note.visible = false
+		_note.max_length = MapPainter.PIN_NOTE_MAX
+		_note.placeholder_text = "메모 (Enter 저장, Esc 취소)"
+		_note.add_theme_font_override("font", font)
+		_note.add_theme_font_size_override("font_size", 18)
+		_note.process_mode = Node.PROCESS_MODE_ALWAYS
+		_note.text_submitted.connect(_on_note_submitted)
+		add_child(_note)
 
 	func open(st: Dictionary) -> void:
+		_cursor = String(st["current"])
+		_mode = ""
+		_note.visible = false
 		_canvas.st = st
+		_sync()
 		_active = true
 		_opened_at = Time.get_ticks_msec()
 		visible = true
 		get_tree().paused = true
 
+	func _sync() -> void:
+		_canvas.st["cursor"] = _cursor
+		_canvas.st["pin_mode"] = _mode
+		_canvas.st["pin_pick"] = _pick
+
 	func _process(_delta: float) -> void:
 		if _active:
 			_canvas.queue_redraw()
 
+	func _close() -> void:
+		_active = false
+		visible = false
+		_mode = ""
+		_note.visible = false
+		_note.release_focus()
+		get_tree().paused = false
+
+	func _pin_of(rid: String) -> Dictionary:
+		var pins: Dictionary = _canvas.st.get("pins", {})
+		var pin: Dictionary = pins.get(rid, {})
+		return pin
+
+	# 방향으로 가장 가까운 아는 방으로 커서를 옮긴다
+	func _move(dir: Vector2) -> void:
+		var st: Dictionary = _canvas.st
+		var rooms: Dictionary = st["rooms"]
+		if not rooms.has(_cursor):
+			return
+		var c: Vector2 = MapPainter.pos_of(rooms[_cursor])
+		var best := ""
+		var best_score := 1e9
+		for rid in rooms.keys():
+			var id: String = String(rid)
+			if id == _cursor or not MapPainter.known(st, id):
+				continue
+			var v: Vector2 = MapPainter.pos_of(rooms[id]) - c
+			var along: float = v.dot(dir)
+			if along <= 0.0:
+				continue
+			var score: float = along + absf(v.cross(dir)) * 2.5
+			if score < best_score:
+				best_score = score
+				best = id
+		if best != "":
+			_cursor = best
+			RS.sfx("ui_move")
+			_sync()
+
+	func _start_edit() -> void:
+		if not MapPainter.known(_canvas.st, _cursor):
+			return
+		_pick = int(_pin_of(_cursor).get("icon", 0))
+		_mode = "icon"
+		RS.sfx("ui_ok")
+		_sync()
+
+	func _save_pin(note: String) -> void:
+		if game != null and game.has_method("_set_map_pin"):
+			game._set_map_pin(_cursor, _pick, note)
+		_mode = ""
+		_note.visible = false
+		_note.release_focus()
+		RS.sfx("ui_ok")
+		_sync()
+
+	func _start_note() -> void:
+		_mode = "note"
+		_note.text = String(_pin_of(_cursor).get("note", ""))
+		var vs: Vector2 = _canvas.get_viewport_rect().size
+		_note.size = Vector2(420, 36)
+		_note.position = Vector2(vs.x * 0.5 - 210.0, vs.y * 0.5 + 40.0)
+		_note.visible = true
+		_note.grab_focus()
+		_note.caret_column = _note.text.length()
+		_sync()
+
+	func _on_note_submitted(t: String) -> void:
+		if _mode == "note":
+			_save_pin(t)
+
 	func _input(event: InputEvent) -> void:
 		if not _active:
 			return
-		var close := false
+		# 메모 쓰는 중: 글자는 입력 칸이 받고, Esc 만 여기서 (메모는 그대로 두고 아이콘만 저장)
+		if _mode == "note":
+			if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_ESCAPE:
+				get_viewport().set_input_as_handled()
+				_save_pin(String(_pin_of(_cursor).get("note", "")))
+			return
+		var key := -1
+		var btn := -1
 		if event is InputEventKey and event.pressed and not event.echo:
-			close = event.keycode in [KEY_M, KEY_ESCAPE, KEY_ENTER, KEY_KP_ENTER, KEY_BACKSPACE, KEY_SPACE, KEY_TAB]
+			key = event.keycode
 		elif event is InputEventJoypadButton and event.pressed:
-			close = event.button_index in [JOY_BUTTON_START, JOY_BUTTON_B, JOY_BUTTON_BACK, JOY_BUTTON_A]
-		if close and Time.get_ticks_msec() - _opened_at > 200:
+			btn = event.button_index
+		elif event is InputEventJoypadMotion and event.axis in [JOY_AXIS_LEFT_X, JOY_AXIS_LEFT_Y]:
 			get_viewport().set_input_as_handled()
-			_active = false
-			visible = false
-			get_tree().paused = false
-		elif event is InputEventKey or event is InputEventJoypadButton:
-			get_viewport().set_input_as_handled()
+			if absf(event.axis_value) < 0.3:
+				_stick_ready = true
+			elif absf(event.axis_value) > 0.6 and _stick_ready:
+				_stick_ready = false
+				var sgn: float = signf(event.axis_value)
+				var sd: Vector2 = Vector2(sgn, 0) if event.axis == JOY_AXIS_LEFT_X else Vector2(0, sgn)
+				if _mode == "icon":
+					if sd.x != 0.0:
+						_cycle(int(sd.x))
+				else:
+					_move(sd)
+			return
+		if key < 0 and btn < 0:
+			return
+		get_viewport().set_input_as_handled()
+		var left: bool = key in [KEY_LEFT, KEY_A] or btn == JOY_BUTTON_DPAD_LEFT
+		var right: bool = key in [KEY_RIGHT, KEY_D] or btn == JOY_BUTTON_DPAD_RIGHT
+		var up: bool = key in [KEY_UP, KEY_W] or btn == JOY_BUTTON_DPAD_UP
+		var down: bool = key in [KEY_DOWN, KEY_S] or btn == JOY_BUTTON_DPAD_DOWN
+		var ok: bool = key in [KEY_ENTER, KEY_KP_ENTER, KEY_E, KEY_J] or btn in [JOY_BUTTON_A, JOY_BUTTON_X]
+		var back: bool = key in [KEY_ESCAPE, KEY_BACKSPACE] or btn in [JOY_BUTTON_B, JOY_BUTTON_BACK]
+		if _mode == "icon":
+			if left:
+				_cycle(-1)
+			elif right:
+				_cycle(1)
+			elif back:
+				_mode = ""
+				RS.sfx("ui_move", 0.8)
+				_sync()
+			elif key in [KEY_ENTER, KEY_KP_ENTER, KEY_E, KEY_J]:
+				_start_note()   # 키보드: 이어서 메모
+			elif ok:
+				_save_pin(String(_pin_of(_cursor).get("note", "")))   # 패드: 아이콘만
+			return
+		if Time.get_ticks_msec() - _opened_at <= 200:
+			return
+		if left:
+			_move(Vector2.LEFT)
+		elif right:
+			_move(Vector2.RIGHT)
+		elif up:
+			_move(Vector2.UP)
+		elif down:
+			_move(Vector2.DOWN)
+		elif ok:
+			_start_edit()
+		elif key in [KEY_DELETE, KEY_X] or btn == JOY_BUTTON_Y:
+			if not _pin_of(_cursor).is_empty():
+				_pick = 0
+				_save_pin("")
+		elif key in [KEY_M, KEY_SPACE, KEY_TAB] or back or btn == JOY_BUTTON_START:
+			_close()
+
+	func _cycle(d: int) -> void:
+		var n: int = MapPainter.PIN_KINDS.size() + 1
+		_pick = (_pick + d + n) % n
+		RS.sfx("ui_move")
+		_sync()
 
 
 class MapCanvas extends Control:
@@ -4588,12 +5383,13 @@ class MapCanvas extends Control:
 		var origin := Vector2((vs.x - total.x) * 0.5, 76.0 + maxf((vs.y - 190.0 - total.y) * 0.5, 0.0))
 
 		draw_string(font, Vector2(0, 40), "MAP", HORIZONTAL_ALIGNMENT_CENTER, vs.x, 26, Color(0.85, 0.8, 1.0))
-		draw_string(font, Vector2(0, 62), "M / Esc / Enter  닫기", HORIZONTAL_ALIGNMENT_CENTER, vs.x, 14, Color(1, 1, 1, 0.5))
+		draw_string(font, Vector2(0, 62), "방향키 방 고르기   Enter 핀·메모   Del 핀 지우기   M / Esc 닫기", HORIZONTAL_ALIGNMENT_CENTER, vs.x, 14, Color(1, 1, 1, 0.5))
 		var cz: int = int(st.get("curse_zone", 0))
 		if cz > 0:
 			draw_string(font, Vector2(0, vs.y - 112.0), "보랏빛 방 = 저주 구역 (%s)" % String(st.get("curse_text", "")), HORIZONTAL_ALIGNMENT_CENTER, vs.x, 16, Color(0.9, 0.6, 1.0, 0.95))
 
 		MapPainter.paint(self, st, origin, minp, cw, ch, Rect2(minp, maxp - minp + Vector2.ONE), false)
+		_draw_pin_cursor(font, origin, minp, cw, ch)
 
 		# 탐색 현황
 		var pr: Dictionary = MapPainter.progress(st)
@@ -4636,8 +5432,70 @@ class MapCanvas extends Control:
 			gx += 30.0 + font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x + 16.0
 
 
+	# 지도 핀: 고른 방 테두리, 왼쪽 위에 방 이름과 메모, 핀을 고치는 창
+	func _draw_pin_cursor(font: Font, origin: Vector2, base: Vector2, cw: float, ch: float) -> void:
+		var rooms: Dictionary = st["rooms"]
+		var cur: String = String(st.get("cursor", ""))
+		if not rooms.has(cur):
+			return
+		var vs := get_viewport_rect().size
+		var pv: Vector2 = MapPainter.pos_of(rooms[cur])
+		var r := Rect2(origin + (pv - base) * Vector2(cw, ch), Vector2(cw, ch))
+		var blink := 0.6 + 0.4 * sin(float(Time.get_ticks_msec()) * 0.01)
+		draw_rect(r.grow(1.0), Color(1.0, 0.85, 0.35, blink), false, 3.0)
+		var pins: Dictionary = st.get("pins", {})
+		var pin: Dictionary = pins.get(cur, {})
+		var visited: Dictionary = st["visited"]
+		var title: String = String(rooms[cur].get("name", cur)) if visited.has(cur) else "가 보지 않은 방"
+		draw_string(font, Vector2(40, 40), title, HORIZONTAL_ALIGNMENT_LEFT, 360, 18, Color(1.0, 0.9, 0.6))
+		if not pin.is_empty():
+			var ic: int = int(pin.get("icon", 0))
+			var nx := 40.0
+			if ic > 0:
+				MapPainter.pin_icon(self, font, Vector2(48, 58), ic, false)
+				nx = 62.0
+			draw_string(font, Vector2(nx, 64), String(pin.get("note", "")), HORIZONTAL_ALIGNMENT_LEFT, 380, 15, Color(1, 1, 1, 0.9))
+		var mode: String = String(st.get("pin_mode", ""))
+		if mode == "":
+			return
+		# 핀 고치는 창
+		var box := Rect2(vs.x * 0.5 - 240.0, vs.y * 0.5 - 70.0, 480.0, 160.0)
+		draw_rect(box.grow(3.0), Color(0, 0, 0, 0.7))
+		draw_rect(box, Color(0.07, 0.06, 0.12, 0.97))
+		draw_rect(box, Color(0.8, 0.65, 0.35), false, 2.0)
+		draw_string(font, Vector2(box.position.x, box.position.y + 26.0), "핀 달기 : " + title, HORIZONTAL_ALIGNMENT_CENTER, box.size.x, 17, Color(1.0, 0.9, 0.6))
+		var pick: int = int(st.get("pin_pick", 0))
+		var n: int = MapPainter.PIN_KINDS.size() + 1
+		var step := 56.0
+		var x0: float = box.position.x + box.size.x * 0.5 - step * float(n - 1) * 0.5
+		var iy: float = box.position.y + 62.0
+		for i in range(n):
+			var c := Vector2(x0 + step * float(i), iy)
+			if i == pick:
+				draw_rect(Rect2(c - Vector2(22, 22), Vector2(44, 44)), Color(1.0, 0.85, 0.35, 0.25 if mode == "note" else 0.45))
+				draw_rect(Rect2(c - Vector2(22, 22), Vector2(44, 44)), Color(1.0, 0.85, 0.35), false, 2.0)
+			if i == 0:
+				draw_string(font, c + Vector2(-20, 6), "없음", HORIZONTAL_ALIGNMENT_CENTER, 40, 14, Color(1, 1, 1, 0.7))
+			else:
+				MapPainter.pin_icon(self, font, c, i, false, 1.6)
+		var label: String = "없음 (메모만)" if pick == 0 else String(MapPainter.PIN_KINDS[pick - 1]["name"])
+		draw_string(font, Vector2(box.position.x, iy + 38.0), label, HORIZONTAL_ALIGNMENT_CENTER, box.size.x, 15, Color(1, 1, 1, 0.85))
+		if mode == "icon":
+			draw_string(font, Vector2(box.position.x, box.end.y - 12.0), "←→ 아이콘   Enter 메모 쓰기   패드 A 저장   Esc 취소", HORIZONTAL_ALIGNMENT_CENTER, box.size.x, 13, Color(1, 1, 1, 0.55))
+
+
 # 큰 지도(M)와 미니맵이 같이 쓰는 그리기 함수들
 class MapPainter:
+	# 지도 핀 종류 (번호 = 1부터, 0 은 아이콘 없음). 세이브에는 번호만 남는다: 순서를 바꾸지 말고 뒤에 더할 것
+	const PIN_KINDS := [
+		{"name": "중요", "color": Color(0.95, 0.3, 0.25)},
+		{"name": "수상한 곳", "color": Color(0.35, 0.65, 1.0)},
+		{"name": "보물", "color": Color(1.0, 0.8, 0.25)},
+		{"name": "위험", "color": Color(0.85, 0.85, 0.85)},
+		{"name": "즐겨찾기", "color": Color(1.0, 0.95, 0.4)},
+		{"name": "나중에 다시", "color": Color(0.45, 0.9, 0.45)},
+	]
+	const PIN_NOTE_MAX := 24
 	const ITEM_COLOR := Color(1.0, 0.82, 0.3)
 	const SECRET_COLOR := Color(0.85, 0.45, 1.0)
 	const GATE_COLORS := {
@@ -4662,6 +5520,8 @@ class MapPainter:
 			return true
 		var rooms: Dictionary = st["rooms"]
 		var d: Dictionary = rooms[id]
+		if bool(d.get("hidden", false)):
+			return false   # 숨겨진 방(진보스 우물)은 들어가 보기 전에는 지도에 나오지 않는다
 		for side in d["exits"].keys():
 			if visited.has(String(d["exits"][side])):
 				return true
@@ -4733,6 +5593,23 @@ class MapPainter:
 		out["percent"] = int(floor(100.0 * float(got) / float(maxi(total_n, 1))))
 		return out
 
+	# 방 칸 왼쪽 위에 핀 (메모만 있으면 작은 글 표시)
+	static func _paint_pin(ci: CanvasItem, font: Font, st: Dictionary, id: String, r: Rect2, small: bool) -> void:
+		var pins: Dictionary = st.get("pins", {})
+		if not pins.has(id):
+			return
+		var pin: Dictionary = pins[id]
+		var icon: int = int(pin.get("icon", 0))
+		var c: Vector2 = r.position + (Vector2(4.0, 4.0) if small else Vector2(10.0, 10.0))
+		if icon > 0:
+			pin_icon(ci, font, c, icon, small)
+		elif small:
+			ci.draw_circle(c, 2.0, Color(1, 1, 1, 0.9))
+		else:
+			ci.draw_rect(Rect2(c - Vector2(6, 5), Vector2(12, 10)), Color(0.95, 0.92, 0.8))
+			for ln in range(3):
+				ci.draw_line(c + Vector2(-4, -3 + ln * 3), c + Vector2(4, -3 + ln * 3), Color(0.3, 0.25, 0.2), 1.0)
+
 	static func diamond(ci: CanvasItem, c: Vector2, r: float, col: Color) -> void:
 		ci.draw_colored_polygon(PackedVector2Array([c + Vector2(0, -r), c + Vector2(r, 0), c + Vector2(0, r), c + Vector2(-r, 0)]), col)
 
@@ -4743,6 +5620,49 @@ class MapPainter:
 		if not small:
 			ci.draw_string(font, Vector2(r.position.x, r.position.y + r.size.y - 3.0), String(GATE_LETTERS.get(ab, "?")),
 				HORIZONTAL_ALIGNMENT_CENTER, r.size.x, int(r.size.y) - 3, Color(0.02, 0.02, 0.06))
+
+	# 지도 핀 아이콘 (c = 가운데). small 이면 색 점만
+	static func pin_icon(ci: CanvasItem, font: Font, c: Vector2, icon: int, small: bool, k: float = 1.0) -> void:
+		if icon < 1 or icon > PIN_KINDS.size():
+			return
+		var col: Color = PIN_KINDS[icon - 1]["color"]
+		var dark := Color(0.04, 0.03, 0.08)
+		if small:
+			ci.draw_circle(c, 3.0, dark)
+			ci.draw_circle(c, 2.2, col)
+			return
+		var r: float = 7.0 * k
+		match icon:
+			1, 2:   # ! / ? 둥근 배지
+				ci.draw_circle(c, r + 1.0, dark)
+				ci.draw_circle(c, r, col)
+				var fs: int = int(12.0 * k)
+				ci.draw_string(font, c + Vector2(-r, fs * 0.38), "!" if icon == 1 else "?", HORIZONTAL_ALIGNMENT_CENTER, r * 2.0, fs, dark)
+			3:   # 보물 상자
+				var b := Rect2(c - Vector2(r, r * 0.7), Vector2(r * 2.0, r * 1.4))
+				ci.draw_rect(b.grow(1.0), dark)
+				ci.draw_rect(b, Color(0.6, 0.35, 0.15))
+				ci.draw_rect(Rect2(b.position, Vector2(b.size.x, b.size.y * 0.4)), col)
+				ci.draw_rect(Rect2(c - Vector2(1.5, 0.5) * k, Vector2(3.0, 3.0) * k), dark)
+			4:   # 해골
+				ci.draw_circle(c - Vector2(0, r * 0.15), r + 1.0, dark)
+				ci.draw_circle(c - Vector2(0, r * 0.15), r, col)
+				ci.draw_rect(Rect2(c + Vector2(-r * 0.55, r * 0.45), Vector2(r * 1.1, r * 0.6)), col)
+				ci.draw_circle(c + Vector2(-r * 0.38, -r * 0.15), r * 0.28, dark)
+				ci.draw_circle(c + Vector2(r * 0.38, -r * 0.15), r * 0.28, dark)
+			5:   # 별
+				var pts := PackedVector2Array()
+				for i in range(10):
+					var rr: float = (r + 1.5) if i % 2 == 0 else (r + 1.5) * 0.45
+					var a: float = -PI * 0.5 + PI * 0.2 * float(i)
+					pts.append(c + Vector2(cos(a), sin(a)) * rr)
+				ci.draw_colored_polygon(pts, col)
+				pts.append(pts[0])
+				ci.draw_polyline(pts, dark, 1.0)
+			_:   # 나중에 다시: 원 안 화살표
+				ci.draw_circle(c, r + 1.0, dark)
+				ci.draw_circle(c, r, col)
+				ci.draw_colored_polygon(PackedVector2Array([c + Vector2(-r * 0.35, -r * 0.55), c + Vector2(r * 0.55, 0), c + Vector2(-r * 0.35, r * 0.55)]), dark)
 
 	# 방 칸과 연결선, 아이콘을 그린다. view(방 좌표) 안의 방만 그린다
 	static func paint(ci: CanvasItem, st: Dictionary, origin: Vector2, base: Vector2, cw: float, ch: float, view: Rect2, small: bool) -> void:
@@ -4793,6 +5713,7 @@ class MapPainter:
 			if not visited.has(id):
 				ci.draw_rect(r, Color(0.12, 0.12, 0.2))
 				ci.draw_rect(r, Color(0.3, 0.3, 0.5), false, 1.0)
+				_paint_pin(ci, font, st, id, r, small)
 				continue
 			if String(d2.get("kind", "")) == "hub":
 				ci.draw_rect(Rect2(r.position, Vector2(r.size.x, r.size.y * 0.5)), Color(0.9, 0.15, 0.15))
@@ -4829,6 +5750,7 @@ class MapPainter:
 			if found_secret(st, id):
 				diamond(ci, Vector2(r.position.x + (4.0 if small else 9.0), r.end.y - (4.0 if small else 9.0)), 2.5 if small else 5.5, SECRET_COLOR)
 
+			_paint_pin(ci, font, st, id, r, small)
 			if id == current:
 				var blink := 0.55 + 0.45 * sin(float(Time.get_ticks_msec()) * 0.008)
 				ci.draw_rect(r.grow(2.0), Color(1, 1, 1, blink), false, 2.0 if small else 3.0)
@@ -5000,6 +5922,20 @@ class SubFrame extends Control:
 				draw_rect(Rect2(c + Vector2(-3, -12) * k, Vector2(6, 24) * k), Color(1.0, 0.85, 0.4) * tint)
 				draw_rect(Rect2(c + Vector2(-12, -3) * k, Vector2(24, 6) * k), Color(1.0, 0.85, 0.4) * tint)
 				draw_rect(Rect2(c + Vector2(-1, -10) * k, Vector2(2, 20) * k), Color(1, 1, 0.85) * tint)
+			"shield":
+				draw_circle(c, 12.0 * k, Color(0.85, 0.65, 0.25) * tint)
+				draw_circle(c, 10.0 * k, Color(0.72, 0.76, 0.86) * tint)
+				draw_circle(c, 3.0 * k, Color(1.0, 0.85, 0.4) * tint)
+			"tome":
+				draw_rect(Rect2(c + Vector2(-10, -12) * k, Vector2(20, 24) * k), Color(0.35, 0.22, 0.5) * tint)
+				draw_rect(Rect2(c + Vector2(-10, -12) * k, Vector2(3, 24) * k), Color(0.85, 0.7, 0.35) * tint)
+				draw_colored_polygon(PackedVector2Array([c + Vector2(2, -9) * k, c + Vector2(-3, 1) * k, c + Vector2(2, 1) * k, c + Vector2(-1, 9) * k, c + Vector2(6, -2) * k, c + Vector2(1, -2) * k]), Color(1.0, 0.95, 0.5) * tint)
+			"stopwatch":
+				draw_circle(c + Vector2(0, 2) * k, 11.0 * k, Color(0.85, 0.65, 0.25) * tint)
+				draw_circle(c + Vector2(0, 2) * k, 8.5 * k, Color(0.95, 0.92, 0.82) * tint)
+				draw_rect(Rect2(c + Vector2(-2, -13) * k, Vector2(4, 4) * k), Color(0.85, 0.65, 0.25) * tint)
+				draw_line(c + Vector2(0, 2) * k, c + Vector2(0, -4) * k, Color(0.2, 0.15, 0.1) * tint, 2.0 * k)
+				draw_line(c + Vector2(0, 2) * k, c + Vector2(5, 2) * k, Color(0.2, 0.15, 0.1) * tint, 2.0 * k)
 
 
 # ---------------------------------------------------------------- 워프 메뉴
@@ -5227,7 +6163,7 @@ class RecordBoard extends CanvasLayer:
 	# page_key: 처음 보여 줄 쪽 ("rush" 또는 "boss:<번호>"), hl_rank: 빛낼 순위(0 = 없음), splits: [[보스 번호, 초], ...], note: 제목 아래 한 줄
 	func open(records: Dictionary, page_key: String, hl_rank: int, splits: Array, note: String) -> void:
 		_records = records
-		_pages = ["rush"]
+		_pages = ["rush", "maze"]   # 보스 러시, 그림자 미궁, 보스별
 		for bid in BS.BOSSES.keys():
 			_pages.append("boss:" + String(bid))
 		_page = maxi(_pages.find(page_key), 0)
@@ -5246,6 +6182,11 @@ class RecordBoard extends CanvasLayer:
 			if hl_rank == 1:
 				_play_fx("record_best", Vector2(576, 330))
 			RS.sfx("level_up")   # 효과음
+		elif hl_rank > 0 and page_key == "maze":
+			_play_fx("maze_clear", Vector2(576, 44))   # 그림자 미궁 결과 화면
+			if hl_rank == 1:
+				_play_fx("record_best", Vector2(576, 330))
+			RS.sfx("level_up")
 
 	func _play_fx(id: String, pos: Vector2) -> void:
 		var spr: AnimatedSprite2D = RS.fx_make(id)
@@ -5263,14 +6204,18 @@ class RecordBoard extends CanvasLayer:
 	func _refresh() -> void:
 		var key: String = String(_pages[_page])
 		var rush: bool = key == "rush"
+		var maze: bool = key == "maze"
 		if rush:
 			_title.text = "기록 랭킹  -  보스 러시"
+		elif maze:
+			_title.text = "기록 랭킹  -  그림자 미궁 (도달한 층)"
 		else:
 			_title.text = "기록 랭킹  -  %s" % String(BS.BOSSES[key.substr(5)]["name"])
 		_title.text += "      (%d / %d)" % [_page + 1, _pages.size()]
-		_head[2].visible = rush
+		_head[2].visible = rush or maze
+		_head[2].text = "층" if maze else "보스"
 		var arr: Array = _records.get(key, [])
-		var limit: int = ROWS if rush else 5
+		var limit: int = ROWS if rush or maze else 5
 		for r in range(ROWS):
 			var row: Array = _cells[r]
 			var has: bool = r < arr.size() and r < limit
@@ -5294,7 +6239,7 @@ class RecordBoard extends CanvasLayer:
 				continue
 			var e: Dictionary = arr[r]
 			row[1].text = _fmt(float(e.get("t", 0.0)))
-			row[2].text = ("%d명" % int(e.get("n", 0))) if rush else ""
+			row[2].text = ("%d명" % int(e.get("n", 0))) if rush else (("B%dF" % int(e.get("f", 0))) if maze else "")
 			row[3].text = "Lv %d" % int(e.get("lv", 1))
 			row[4].text = String(e.get("party", ""))
 			row[5].text = String(e.get("date", ""))
@@ -6726,6 +7671,20 @@ class Pickup extends Node2D:
 				draw_rect(Rect2(c + Vector2(-3, -12), Vector2(6, 24)), Color(1.0, 0.85, 0.4))
 				draw_rect(Rect2(c + Vector2(-12, -3), Vector2(24, 6)), Color(1.0, 0.85, 0.4))
 				draw_rect(Rect2(c + Vector2(-1, -10), Vector2(2, 20)), Color(1, 1, 0.85))
+			"shield":
+				draw_circle(c, 12.0, Color(0.85, 0.65, 0.25))
+				draw_circle(c, 10.0, Color(0.72, 0.76, 0.86))
+				draw_circle(c, 3.0, Color(1.0, 0.85, 0.4))
+			"tome":
+				draw_rect(Rect2(c + Vector2(-10, -12), Vector2(20, 24)), Color(0.35, 0.22, 0.5))
+				draw_rect(Rect2(c + Vector2(-10, -12), Vector2(3, 24)), Color(0.85, 0.7, 0.35))
+				draw_colored_polygon(PackedVector2Array([c + Vector2(2, -9), c + Vector2(-3, 1), c + Vector2(2, 1), c + Vector2(-1, 9), c + Vector2(6, -2), c + Vector2(1, -2)]), Color(1.0, 0.95, 0.5))
+			"stopwatch":
+				draw_circle(c + Vector2(0, 2), 11.0, Color(0.85, 0.65, 0.25))
+				draw_circle(c + Vector2(0, 2), 8.5, Color(0.95, 0.92, 0.82))
+				draw_rect(Rect2(c + Vector2(-2, -13), Vector2(4, 4)), Color(0.85, 0.65, 0.25))
+				draw_line(c + Vector2(0, 2), c + Vector2(0, -4), Color(0.2, 0.15, 0.1), 2.0)
+				draw_line(c + Vector2(0, 2), c + Vector2(5, 2), Color(0.2, 0.15, 0.1), 2.0)
 
 # ---------------------------------------------------------------- 상점 창 (사기 / 팔기)
 # ←→ 사기/팔기 탭, ↑↓ 고르기, Enter/A 사기(팔기는 한 번 더 눌러 확인), Q/E 또는 LB/RB 비교할 캐릭터, Esc/B 닫기
@@ -6778,9 +7737,11 @@ class ShopMenu extends CanvasLayer:
 		add_child(_canvas)
 
 	# 값 (골드). 점수가 높을수록 비싸진다
+	static var zone: int = 1   # 지금 상점이 있는 구역 (물약 값이 구역마다 오른다, main _open_shop)
+
 	static func price_of(id: String) -> int:
 		if id.begins_with("use:"):
-			return int(PS.CONSUMABLES[id.substr(4)]["price"])
+			return PS.consumable_price(id.substr(4), zone)
 		var s: float = PS.item_score(id)
 		var p: float = 20.0 + s * 8.0 + s * s * PRICE_CURVE
 		return maxi(int(round(p / 10.0)) * 10, 10)
@@ -6992,6 +7953,22 @@ class ShopMenu extends CanvasLayer:
 				return Color(0.45, 0.85, 0.45)
 			"elixir":
 				return Color(1.0, 0.8, 0.3)
+			"mega_potion":
+				return Color(0.9, 0.2, 0.25)
+			"hi_ether":
+				return Color(0.6, 0.5, 1.0)
+			"party_heal":
+				return Color(1.0, 0.55, 0.8)
+			"panacea":
+				return Color(0.85, 0.95, 1.0)
+			"might":
+				return Color(1.0, 0.55, 0.2)
+			"ironskin":
+				return Color(0.6, 0.72, 0.85)
+			"haste":
+				return Color(0.3, 0.85, 0.9)
+			"return_scroll":
+				return Color(0.45, 0.7, 1.0)
 		return Color(1, 1, 1)
 
 	func _item_kind(id: String) -> String:
@@ -7138,6 +8115,10 @@ class ShopMenu extends CanvasLayer:
 				c.draw_string(font, Vector2(dx + 14, y + 6.0), "원거리 공격(K)이 바뀝니다", HORIZONTAL_ALIGNMENT_LEFT, 330.0, 14, Color(0.8, 0.7, 1.0))
 			elif it.has("status"):
 				c.draw_string(font, Vector2(dx + 14, y + 6.0), "공격 시 가끔 %s" % String(PS.STATUS_LABELS.get(String(it["status"]), "")), HORIZONTAL_ALIGNMENT_LEFT, 330.0, 14, Color(0.6, 1.0, 0.6))
+			elif it.has("holy"):
+				c.draw_string(font, Vector2(dx + 14, y + 6.0), "성스러움 약점 공격", HORIZONTAL_ALIGNMENT_LEFT, 330.0, 14, Color(1.0, 0.95, 0.7))
+			elif it.has("light"):   # 등불: 어두운 방의 불빛 반경
+				c.draw_string(font, Vector2(dx + 14, y + 6.0), "등불 %d단계 · 어두운 방에서 더 멀리 보임" % int(it["light"]), HORIZONTAL_ALIGNMENT_LEFT, 330.0, 14, Color(1.0, 0.82, 0.45))
 
 		# 가방 칸 수 / 메시지 / 조작 안내
 		c.draw_string(font, ORIGIN + Vector2(24, PANEL_SIZE.y - 46.0), "가방  %d / %d" % [_bag.size(), _bag_max], HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(0.75, 0.75, 0.8))
@@ -7201,6 +8182,387 @@ class Merchant extends Node2D:
 		var f: Font = ThemeDB.fallback_font
 		draw_string(f, Vector2(-44, -132), "SHOP", HORIZONTAL_ALIGNMENT_CENTER, 120.0, 18, Color(1.0, 0.82, 0.45, 0.95))
 		draw_string(f, Vector2(-44, -150), "E : Shop", HORIZONTAL_ALIGNMENT_CENTER, 120.0, 13, Color(1, 1, 1, 0.55))
+
+
+# ================================================================ 그림자 미궁 (엔드 콘텐츠)
+# 워프 석상 메뉴의 "그림자 미궁"(보스를 MAZE_UNLOCK_BOSSES 명 쓰러뜨리면 보임)에서 들어간다.
+# 층마다 이미 가 본 방 하나를 골라(가끔 좌우를 뒤집어) 미궁 층으로 바꿔 쓴다: 상자·조각·오브·석상·문은 지우고,
+# 능력 문(M L Z)과 숨은 벽(f b x O R Y)은 빈칸으로, 왼쪽 가장자리는 벽으로, 오른쪽 가장자리는 쇠창살 문(G)으로 막는다.
+# 방 안의 적을 모두 쓰러뜨리면 창살이 걷히고 출구 앞에 핏빛 균열이 열린다 (가장자리로 걸어 나가도 아래층).
+# MAZE_BOSS_EVERY 층마다 쓰러뜨린 보스 하나가 기다리는 보스 층. 층이 깊을수록 적이 세지고(구역, 체력, 정예) 보상이 커진다.
+# 균열에서 E: 아래층으로 / 미궁을 나가기. 전멸해도 주운 것은 그대로이고, 도달한 층이 기록 랭킹(records.json "maze")에 남는다
+const MAZE_ROOM := "maze"            # 미궁 층의 방 번호 (rooms_data 에는 없고, 층마다 _maze_data 를 새로 만든다)
+const MAZE_UNLOCK_BOSSES := 3        # 이만큼 보스를 쓰러뜨리면 워프 메뉴에 미궁이 보인다
+const MAZE_BOSS_EVERY := 5           # 이 층마다 보스 층
+const MAZE_ZONE_STEP := 3            # 이 층마다 적이 한 구역만큼 세진다
+const MAZE_HP_STEP := 0.04           # 층마다 적·보스 체력 +4%
+const MAZE_ELITE_STEP := 0.04        # 층마다 E 자리가 정예로 바뀔 확률 +4%
+const MAZE_ELITE_MAX := 0.45
+const MAZE_STALL_TIME := 120.0       # 이 시간이 지나고 남은 적이 2마리 이하면 층을 비운 것으로 친다 (닿을 수 없는 적 대비)
+const MAZE_CHEST_BASE := 0.35        # 층을 비우면 보물 상자가 나올 확률 (+ 층 x MAZE_CHEST_STEP, 최대 MAZE_CHEST_MAX). 보스 층은 반드시
+const MAZE_CHEST_STEP := 0.02
+const MAZE_CHEST_MAX := 0.8
+const MAZE_LOOT_STEP := 5            # 이 층마다 상자 장비가 한 구역 좋아진다 (최대 8구역)
+const MAZE_BOSS_XP := 0.6            # 보스 층 경험치 (처음 처치의 60%)
+const MAZE_BOSS_HEAL := 0.5          # 보스 층을 깨면 최대 체력의 50% 회복 (쓰러진 동료는 일어난다)
+const MAZE_STRIP := {"C": ".", "T": ".", "H": ".", "D": ".", "J": ".", "U": ".", "V": ".", "S": ".", "W": ".",
+	"M": ".", "L": ".", "Z": ".", "f": ".", "b": ".", "x": ".", "O": ".", "R": ".", "Y": ".", "/": ".", "\\": ".",
+	"1": ".", "2": ".", "3": ".", "4": ".", "5": ".", "6": ".", "7": ".", "8": ".", "9": "."}
+var _maze_floor: int = 0             # 지금 층 (0 = 미궁 밖)
+var _maze_data: Dictionary = {}      # 지금 층의 방 데이터 (room.gd setup 에 넘긴다)
+var _maze_entry: String = "l"        # 이 층에 들어서는 입구
+var _maze_cleared: bool = false      # 이 층의 적을 모두 쓰러뜨렸는지
+var _maze_base_zone: int = 1         # 미궁 1층 적의 구역 (들어가 본 가장 깊은 구역)
+var _maze_time: float = 0.0          # 이번 도전 시간 (메뉴로 멈춘 동안은 세지 않는다)
+var _maze_floor_time: float = 0.0
+var _maze_return: String = ""        # 미궁을 나가면 돌아갈 방 (들어온 워프 룸)
+var _maze_last: String = ""          # 바로 전 층에 쓴 방 (연달아 같은 방이 나오지 않게)
+var _maze_rift_pos: Vector2 = Vector2.INF   # 아래층 균열 (서는 자리)
+var _maze_menu = null
+var _maze_label: Label = null
+
+
+func _maze_best() -> int:
+	var arr: Array = _records.get("maze", [])
+	return int(arr[0].get("f", 0)) if arr.size() > 0 and arr[0] is Dictionary else 0
+
+
+# 워프 메뉴 줄 (아직 열리지 않았으면 "")
+func _maze_menu_label() -> String:
+	if _cleared_boss_rooms().size() < MAZE_UNLOCK_BOSSES:
+		return ""
+	var best: int = _maze_best()
+	return "◈ 그림자 미궁  (최고 %s)" % (("B%dF" % best) if best > 0 else "-")
+
+
+# 미궁 층으로 쓸 수 있는 방: 들어가 본 방 가운데 양쪽 입구(l, r)와 적이 있는 보통 방 / 보스 층은 쓰러뜨린 보스방
+func _maze_templates(boss: bool) -> Array:
+	if boss:
+		return _cleared_boss_rooms()
+	var out: Array = []
+	for rid in RoomsData.ROOMS.keys():
+		var id: String = String(rid)
+		var d: Dictionary = RoomsData.ROOMS[id]
+		if not _visited.has(id) or String(d.get("kind", "")) == "hub" or String(d.get("boss", "")) != "" or bool(d.get("arena", false)):
+			continue
+		var m: String = "".join(PackedStringArray(d.get("map", [])))
+		if m.contains("l") and m.contains("r") and (m.contains("E") or m.contains("e") or m.contains("a")):
+			out.append(id)
+	return out
+
+
+func _maze_zone() -> int:
+	return _maze_base_zone + int(float(_maze_floor - 1) / float(MAZE_ZONE_STEP))
+
+
+func _maze_start() -> void:
+	if _transitioning or _maze_templates(false).is_empty():
+		return
+	var deepest := 1
+	for rid in _visited.keys():
+		var d: Dictionary = RoomsData.ROOMS.get(String(rid), {})
+		if not d.is_empty() and String(d.get("kind", "")) != "hub":
+			deepest = maxi(deepest, int(d.get("zone", 1)))
+	_maze_base_zone = deepest
+	_maze_return = current_room_id
+	_maze_floor = 1
+	_maze_time = 0.0
+	_maze_last = ""
+	_maze_make_floor()
+	RoomScript.sfx("warp")
+	_go(MAZE_ROOM, _maze_entry)
+
+
+# 이번 층의 방 데이터를 만든다
+func _maze_make_floor() -> void:
+	var bosses: Array = _maze_templates(true)
+	var boss_floor: bool = _maze_floor % MAZE_BOSS_EVERY == 0 and bosses.size() > 0
+	var pool: Array = bosses if boss_floor else _maze_templates(false)
+	if pool.size() > 1:
+		pool.erase(_maze_last)
+	var tid: String = String(pool[randi() % pool.size()])
+	_maze_last = tid
+	var src: Dictionary = RoomsData.ROOMS[tid]
+	var lines: Array = src["map"]
+	var joined: String = "".join(PackedStringArray(lines))
+	# 움직이는 발판(m k)은 방향이 정해져 있어서 뒤집지 않는다. 보스방도 그대로
+	var mirror: bool = not boss_floor and not joined.contains("m") and not joined.contains("k") and randf() < 0.5
+	var elite_rate: float = minf(MAZE_ELITE_STEP * float(_maze_floor - 1), MAZE_ELITE_MAX)
+	var rows: Array = []
+	for line in lines:
+		var s: String = String(line)
+		if mirror:
+			var rev := ""
+			for i in range(s.length() - 1, -1, -1):
+				rev += s[i]
+			s = rev
+		var out := ""
+		for i in range(s.length()):
+			var ch: String = s[i]
+			if MAZE_STRIP.has(ch):
+				ch = String(MAZE_STRIP[ch])
+			elif mirror and ch == "l":
+				ch = "r"
+			elif mirror and ch == "r":
+				ch = "l"
+			elif ch == "E" and randf() < elite_rate:
+				ch = "e"
+			elif not boss_floor and (ch == "g" or ch == "G"):
+				ch = "."
+			out += ch
+		rows.append(out)
+	if not boss_floor:
+		# 왼쪽 가장자리는 벽, 오른쪽 가장자리는 층을 비우면 걷히는 쇠창살 문
+		for r in range(rows.size()):
+			var row: String = rows[r]
+			var last: int = row.length() - 1
+			if row[0] != "#" and row[0] != "l" and row[0] != "r":
+				row = "#" + row.substr(1)
+			if row[last] != "#" and row[last] != "l" and row[last] != "r":
+				row = row.substr(0, last) + "G"
+			rows[r] = row
+	var d: Dictionary = src.duplicate(true)
+	d["name"] = "Shadow Labyrinth  B%dF" % _maze_floor
+	d["map"] = rows
+	d["kind"] = ""
+	d["exits"] = {}
+	d["doors"] = {}
+	d["chests"] = []
+	d["secrets"] = []
+	d["hints"] = []
+	d["intro"] = []
+	d["outro"] = []
+	d["unlock"] = ""
+	d.erase("arena")
+	d.erase("haven")
+	if not boss_floor:
+		d["boss"] = ""
+	_maze_data = d
+	if boss_floor:
+		_maze_entry = "l" if Dictionary(src.get("exits", {})).has("left") else "r"
+	else:
+		_maze_entry = "l"
+
+
+# 방을 불러온 뒤 (main _load_room 끝)
+func _maze_on_load(id: String) -> void:
+	if id != MAZE_ROOM:
+		if _maze_floor > 0:
+			_maze_floor = 0   # 미궁 밖으로 (불러오기 등): 조용히 끝낸다
+		if _maze_label != null:
+			_maze_label.visible = false
+		return
+	_maze_cleared = false
+	_maze_floor_time = 0.0
+	_maze_rift_pos = Vector2.INF
+	var at: Vector2 = room.get_entry(_maze_entry)
+	RoomScript.fx_spawn_at(room, "maze_descend", at + Vector2(0, 28), false, 1.0)   # 발밑 핏빛 균열 (pixelfx spawn-portal)
+	if room.boss_id != "":
+		_show_message("그림자 미궁 B%dF  -  보스 층" % _maze_floor)
+	else:
+		_show_message("그림자 미궁 B%dF  -  적을 모두 쓰러뜨리면 아래층 균열이 열린다" % _maze_floor)
+	if _maze_floor >= 10:
+		_ach_unlock("MAZE_10")
+	if _maze_floor >= 30:
+		_ach_unlock("MAZE_30")
+	_maze_hud()
+
+
+# 적·보스가 방에 들어가기 전에 미궁 층만큼 세게 만든다 (미궁 밖에서는 아무 것도 안 함)
+func _maze_buff(n) -> void:
+	if current_room_id != MAZE_ROOM or _maze_floor <= 0:
+		return
+	n.zone = _ng_zone(_maze_zone())
+	n.hp_scale *= 1.0 + MAZE_HP_STEP * float(_maze_floor - 1)
+
+
+func _maze_foes() -> int:
+	var n := 0
+	for e in get_tree().get_nodes_in_group("enemies"):
+		if is_instance_valid(e) and not e.is_queued_for_deletion():
+			n += 1
+	return n
+
+
+# 매 프레임 (미궁 층에서만). 아래층으로 넘어가면 true
+func _maze_tick(alive: Array, delta: float) -> bool:
+	_maze_time += delta
+	_maze_floor_time += delta
+	var left: int = _maze_foes()
+	if not _maze_cleared and room.boss_id == "":
+		if left == 0:
+			_maze_clear_floor()
+		elif _maze_floor_time > MAZE_STALL_TIME and left <= 2:
+			_maze_clear_floor()
+			_show_message("남은 적이 그림자 속으로 흩어졌다  -  아래층 균열이 열렸다")
+	_maze_hud(left)
+	for p in alive:
+		var px: float = p.global_position.x
+		if px < 6.0 or px > room.width_px - 6.0:
+			if _maze_cleared:
+				_maze_descend()
+				return true
+			# 아직 층을 비우지 않았다: 가장자리 밖으로 못 나간다
+			p.global_position.x = clampf(px, 8.0, room.width_px - 8.0)
+			p.velocity.x = 0.0
+	return false
+
+
+func _maze_hud(left: int = -1) -> void:
+	if _maze_label == null:
+		if _hud_layer == null:
+			return
+		_maze_label = Label.new()
+		_maze_label.position = Vector2(326, 122)
+		_maze_label.size = Vector2(500, 32)
+		_maze_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		_maze_label.add_theme_font_size_override("font_size", 22)
+		_maze_label.add_theme_color_override("font_outline_color", Color(0, 0, 0))
+		_maze_label.add_theme_constant_override("outline_size", 6)
+		_maze_label.modulate = Color(1.0, 0.55, 0.55)
+		_hud_layer.add_child(_maze_label)
+	_maze_label.visible = true
+	var txt: String = "그림자 미궁  B%dF     %s" % [_maze_floor, _fmt_clock(_maze_time)]
+	if _maze_cleared:
+		txt += "     균열이 열렸다"
+	elif left >= 0 and room != null and room.boss_id == "":
+		txt += "     남은 적 %d" % left
+	_maze_label.text = txt
+
+
+# 층을 비웠다: 창살이 걷히고, 보상이 떨어지고, 출구 앞에 아래층 균열이 열린다
+func _maze_clear_floor() -> void:
+	_maze_cleared = true
+	room.set_gate("left", false)
+	room.set_gate("right", false)
+	var boss_floor: bool = room.boss_id != ""
+	var stand: Vector2 = room.get_entry(_maze_entry if boss_floor else "r")
+	_maze_rift_pos = stand
+	var rift: AnimatedSprite2D = RoomScript.fx_make("maze_rift")   # 핏빛 균열 (pixelfx arcane/portal, 계속 돈다)
+	if rift != null:
+		rift.position = stand + Vector2(0, 28)
+		rift.z_index = -1
+		room.add_child(rift)
+		rift.play()
+	_screen_fx("maze_clear", Vector2(576, 178))   # "FLOOR CLEAR" 리본 (pixelfx ui/quest-complete)
+	RoomScript.sfx("level_up", 0.8)
+	var inward: float = -1.0 if stand.x > room.width_px * 0.5 else 1.0
+	_maze_reward(stand + Vector2(inward * 56.0, -24.0), boss_floor)
+
+
+func _maze_reward(at: Vector2, boss: bool) -> void:
+	var f: int = _maze_floor
+	for i in range(2 + mini(int(f / 3.0), 6)):
+		_spawn_drop("gold", at, _gold_amount(5, 10) + f * 2)
+	if randf() < 0.5:
+		_spawn_drop("heart", at)
+	if randf() < 0.3:
+		_spawn_drop("potion", at, 0, _roll_potion())
+	if boss:
+		_spawn_drop("big_heart", at)
+		_drop_boss_mats(at)
+	if boss or randf() < minf(MAZE_CHEST_BASE + MAZE_CHEST_STEP * float(f), MAZE_CHEST_MAX):
+		var chars: Array = []
+		for p in _actives():
+			chars.append(p.char_id)
+		var lz: int = mini(_maze_base_zone + int(float(f) / float(MAZE_LOOT_STEP)) + NG_LOOT_SHIFT * _ng_level(), 8)
+		var pk := Pickup.new()   # 보물 상자: 위에서 떨어져 바닥에 내려앉는다
+		pk.kind = "chest"
+		pk.id = PlayerScript.roll_drop(chars, lz)
+		pk.key = ""
+		pk.falls = true
+		pk.vel = Vector2(0.0, -200.0)
+		pk.position = at
+		pk.collected.connect(_on_pickup_collected)
+		room.add_child(pk)
+
+
+# 보스 층의 보스를 쓰러뜨렸다: 경험치·회복·보상, 능력·엔딩·보스방 기록은 없다
+func _maze_boss_defeated(pos: Vector2) -> void:
+	var cfg: Dictionary = BossScript.BOSSES[room.boss_id]
+	_boss_root.visible = false
+	RoomScript.bgm(RoomScript.bgm_for_room(_maze_data), 3.0)
+	for p in _actives():
+		p.gain_xp(int(float(cfg["xp"]) * MAZE_BOSS_XP))
+		if p.is_down:
+			p.revive_at(pos, MAZE_BOSS_HEAL)
+		else:
+			p.heal(int(float(p.max_hp) * MAZE_BOSS_HEAL))
+	_show_message("%s 처치!  아래층 균열이 열렸다" % String(cfg["name"]))
+	_maze_clear_floor()
+
+
+func _maze_rift_near(p) -> bool:
+	if current_room_id != MAZE_ROOM or _maze_rift_pos == Vector2.INF:
+		return false
+	return absf(p.global_position.x - _maze_rift_pos.x) < 40.0 and absf(p.global_position.y - _maze_rift_pos.y) < 60.0
+
+
+func _maze_open_menu() -> void:
+	if _maze_menu == null:
+		_maze_menu = WarpMenu.new()   # 워프 메뉴와 같은 모양
+		add_child(_maze_menu)
+		_maze_menu.build(_font)
+		_maze_menu.set_title("그림자 미궁 B%dF  -  어디로 갈까요?" % _maze_floor, 600.0)
+		_maze_menu.chosen.connect(_on_maze_chosen)
+	_maze_menu.set_title("그림자 미궁 B%dF  -  어디로 갈까요?" % _maze_floor, 600.0)
+	var entries: Array = [
+		{"id": "@down", "label": "▼ 아래층으로  (B%dF%s)" % [_maze_floor + 1, "  보스 층" if (_maze_floor + 1) % MAZE_BOSS_EVERY == 0 else ""]},
+		{"id": "@home", "label": "▲ 미궁을 나가기  (기록 B%dF)" % _maze_floor},
+	]
+	_prompt_label.visible = false
+	_maze_menu.open(entries, "")
+
+
+func _on_maze_chosen(id: String) -> void:
+	_warp_block_until = Time.get_ticks_msec() + 500
+	if _transitioning or current_room_id != MAZE_ROOM:
+		return
+	if id == "@down":
+		_maze_descend()
+	elif id == "@home":
+		_maze_leave()
+
+
+func _maze_descend() -> void:
+	if _transitioning:
+		return
+	_maze_floor += 1
+	_maze_make_floor()
+	RoomScript.sfx("warp")
+	_go(MAZE_ROOM, _maze_entry)
+
+
+# 도전을 끝내고 기록을 남긴다. 처치 메시지에 쓸 말을 돌려준다
+var _maze_last_rank: int = 0
+func _maze_end() -> String:
+	var reached: int = _maze_floor
+	var old_best: int = _maze_best()
+	_maze_last_rank = _rank_add("maze", {"t": _maze_time, "f": reached})
+	_maze_floor = 0
+	if _maze_label != null:
+		_maze_label.visible = false
+	var msg: String = "그림자 미궁 B%dF 까지   %s" % [reached, _fmt_clock(_maze_time)]
+	if reached > old_best:
+		msg += "   최고 기록!"
+	if _maze_last_rank > 0:
+		msg += "   랭킹 %d위" % _maze_last_rank
+	return msg
+
+
+func _maze_leave() -> void:
+	var reached: int = _maze_floor
+	var t: float = _maze_time
+	var msg: String = _maze_end()
+	var rank: int = _maze_last_rank
+	var back: String = _maze_return
+	if not RoomsData.ROOMS.has(back):
+		back = _save_room_id
+	RoomScript.sfx("warp")
+	await _go(back, "P")
+	_write_save_file()   # 미궁에서 얻은 것을 바로 남긴다 (세이브 지점은 그대로)
+	_show_message(msg)
+	_record_board.open(_records, "maze", rank, [], "이번 기록  B%dF   %s" % [reached, _fmt_clock(t)] + (("   랭킹 %d위!" % rank) if rank > 0 else "   (랭킹 밖)"))
 
 
 # ================================================================ 생존자 · 은신처 · 의뢰 · 보스 등장 대사
@@ -7342,6 +8704,7 @@ const BOSS_TAUNTS := {
 	"warden": [["감옥의 간수장", "새 죄수들이군. 쇠사슬이 마침 남아돈다. 평생 묶여 지내라!"]],
 	"wyrm": [["그림자 비룡", "…작은 것들이 성벽 끝까지 기어 올라왔구나. 왕께 바칠 마지막 제물로 삼아 주마."]],
 	"tempest": [["폭풍의 여왕", "비룡도 왕도 내 하늘을 다스리지 못했다. 이 둥지에선 바람이 곧 법이다!"]],
+	"chaos": [["혼돈의 목소리", "들리느냐, 이 우물 밑바닥의 메아리가. 너희가 쓰러뜨린 자들도 모두 내 목소리로 노래한다!"]],
 	"king": [["그림자 왕", "잘 왔다, 기사여. 내 성, 내 백성, 내 그림자… 모두 네 발자국을 지켜보았다."],
 		["그림자 왕", "이 왕좌에 앉아 본 자만이 안다. 빛보다 어둠이 얼마나 정직한지."],
 		["아르덴", "그 왕관을 벗겨 드리지. 성을 돌려받으러 왔다."]],
@@ -7644,7 +9007,14 @@ func _npc_stock(nid: String) -> Array:
 	var uses: Array = []
 	match kind:
 		"marta":
-			uses = PlayerScript.POUCH_ORDER.duplicate()
+			# 은신처 약초상: 쓰러뜨린 보스 수 + 1 구역까지 열린 소모품 (상점과 같은 "zone" 기준)
+			var mz := 1
+			for bk in _cleared.keys():
+				if RoomsData.ROOMS.has(String(bk)) and String(RoomsData.ROOMS[String(bk)].get("boss", "")) != "":
+					mz += 1
+			for cid in PlayerScript.POUCH_ORDER:
+				if PlayerScript.consumable_open(String(cid), mz):
+					uses.append(String(cid))
 		"nina":
 			uses = ["ether"]
 		"leo":
@@ -8812,6 +10182,9 @@ class ForgeMenu extends CanvasLayer:
 			y += 18.0
 		elif it.has("status"):
 			c.draw_string(font, Vector2(dx + 14, y), "공격 시 가끔 %s" % String(PS.STATUS_LABELS.get(String(it["status"]), "")), HORIZONTAL_ALIGNMENT_LEFT, 330.0, 13, Color(0.6, 1.0, 0.6))
+			y += 18.0
+		elif it.has("holy"):
+			c.draw_string(font, Vector2(dx + 14, y), "성스러움 약점 공격", HORIZONTAL_ALIGNMENT_LEFT, 330.0, 13, Color(1.0, 0.95, 0.7))
 			y += 18.0
 		y += 10.0
 		c.draw_string(font, Vector2(dx + 14, y), "필요한 것", HORIZONTAL_ALIGNMENT_LEFT, 300.0, 14, Color(1.0, 0.75, 0.5))
