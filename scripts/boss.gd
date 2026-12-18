@@ -111,6 +111,7 @@ const BOSSES := {
 		"drop": "knight_armor", "reward": "dash", "status": "poison", "status_time": 4.0},
 	# 사령술사: 거대한 묘지기. 땅에서 손이 솟고 해골을 부른다
 	"gravekeeper": {"name": "Gravekeeper", "style": "necro", "hp": 700, "tempo": 1.2, "scale": 1.4, "dmg": 1.3, "xp": 420, "walk": 70.0,
+		"size": Vector2(90.0, 190.0), "sprite_scale": 1.0,   # 뼈의 거상 그림 (tools/make_colossus.py, 프레임 288x320 원래 크기)
 		"color": Color(0.55, 0.62, 0.48), "rage": Color(0.75, 0.55, 0.45), "orb": Color(0.6, 1.0, 0.55), "phases": [0.5],
 		"skills": [["smash", 1], ["leap", 1], ["quake", 1], ["pillar", 1], ["summon", 2], ["charge", 2]],
 		"drop": "grave_charm", "reward": "double_jump", "status": "poison", "status_time": 6.0},
@@ -244,6 +245,9 @@ func _ready() -> void:
 	body_size = BASE_SIZE * float(cfg["scale"])
 	if cfg.has("size"):
 		body_size = cfg["size"]   # 거대어처럼 가로로 긴 몸
+		if cfg.has("sprite_scale"):
+			# 키 큰 몸(뼈의 거상): 발밑이 원래 보스와 같은 높이가 되게 올려 둔다
+			position.y -= (body_size.y - BASE_SIZE.y * _s()) / 2.0
 	style = String(cfg.get("style", "knight"))
 	hover = float(cfg.get("hover", 0.0))
 	_home_y = global_position.y
@@ -2233,6 +2237,8 @@ func _setup_sprite() -> void:
 	_spr.vframes = SPRITE_ROWS
 	_spr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	_spr.scale = Vector2(2.0, 2.0) * _s()
+	if cfg.has("sprite_scale"):
+		_spr.scale = Vector2.ONE * float(cfg["sprite_scale"])   # 큰 그림을 원래 크기로 (뼈의 거상)
 	_spr.show_behind_parent = true   # 예고 표시와 기둥 같은 효과는 그림 위에
 	add_child(_spr)
 

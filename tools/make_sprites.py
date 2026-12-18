@@ -4,6 +4,8 @@
 # 플레이어 시트: 6열 x 7행 (idle4, run6, jump2, attack4, hurt2, dodge4, shoot2)
 # 적 시트:      4열 x 4행 (walk4, windup2, attack2, hurt1)
 import math, os, sys
+import numpy as np
+from scipy import ndimage   # pip install numpy scipy
 from PIL import Image, ImageDraw
 
 F = 48
@@ -21,6 +23,11 @@ def dark(c, k=0.7):
 
 def light(c, k=0.35):
     return tuple(int(v + (255 - v) * k) for v in c[:3]) + (c[3],)
+
+
+def tones3(c):
+    """한 색에서 밝음·중간·어둠 세 단계 (명암 팔다리용)"""
+    return (light(c, 0.22), c, dark(c, 0.68))
 
 
 def vec(ang, length):
@@ -42,7 +49,39 @@ def poly(d, pts, col):
     d.polygon([(round(x), round(y)) for x, y in pts], fill=col)
 
 
-def outline(img):
+RIM_LIGHT = (-0.6, -0.8)
+def rim_shade(img):
+    """2026-12-18: 같은 색 덩어리마다 왼쪽 위는 밝게, 오른쪽 아래는 어둡게 (부피감). 빛나는 작은 점은 그대로"""
+    a = np.array(img.convert('RGBA')).astype(np.float32)
+    A = a[:, :, 3] > 0
+    if not A.any(): return img
+    rgb = a[:, :, :3]
+    key = (rgb[:,:,0].astype(np.int64) << 16) | (rgb[:,:,1].astype(np.int64) << 8) | rgb[:,:,2].astype(np.int64)
+    sil = ndimage.gaussian_filter(A.astype(float), 2.0)
+    sgy, sgx = np.gradient(sil)
+    out = a.copy()
+    warm = np.array([255, 238, 200.]); cool = np.array([40, 30, 80.])
+    for k in np.unique(key[A]):
+        M = A & (key == k)
+        if M.sum() <= 3: continue
+        c = np.array([(k >> 16) & 255, (k >> 8) & 255, k & 255], float)
+        if c.max() < 36: continue
+        if c.max() > 200 and c.max() - c.min() > 120 and M.sum() < 14: continue
+        f = ndimage.gaussian_filter(M.astype(float), 0.9)
+        gy, gx = np.gradient(f)
+        nx = -(gx * 0.5 + sgx * 0.5); ny = -(gy * 0.5 + sgy * 0.5)
+        ln = np.hypot(nx, ny) + 1e-6
+        lam = (nx * RIM_LIGHT[0] + ny * RIM_LIGHT[1]) / ln * np.clip(ln * 6, 0, 1)
+        hi = M & (lam > 0.35); lo = M & (lam < -0.3); lo2 = M & (lam < -0.7)
+        out[hi, :3] = c + (warm - c) * 0.22
+        out[lo, :3] = c * 0.74 + cool * 0.08
+        out[lo2, :3] = c * 0.56 + cool * 0.14
+    return Image.fromarray(np.clip(out, 0, 255).astype(np.uint8), 'RGBA')
+
+
+def outline(img, shade=True):
+    if shade:
+        img = rim_shade(img)
     W, H = img.size
     src = img.load()
     out = img.copy()
@@ -65,6 +104,8 @@ def humanoid(spec, pose):
     img = Image.new('RGBA', (fs, fs), (0, 0, 0, 0))
     d = ImageDraw.Draw(img)
     s = spec
+    if 'hero' in s:
+        return hero_draw(s, pose)
     if 'body_fn' in s:
         s['body_fn'](d, s, pose)
         return outline(img)
@@ -89,7 +130,7 @@ def humanoid(spec, pose):
         bh = (_fsh[0] + _av[0] + _gv[0], _fsh[1] + _av[1] + _gv[1])
     lw = s.get('limb', 2)
     if not pose.get('archer'):
-        line(d, bsh, bh, dark(s['sleeve'], 0.6), lw)
+        limb(img, bsh, bh, lw + 0.9, tones3(dark(s['sleeve'], 0.6)))
         rect(d, bh[0] - 1, bh[1] - 1, lw, lw, dark(s['hand'], 0.7))
     if 'back_fn' in s:
         s['back_fn'](d, s, (tx, sh_y, tw, hip_y, g, cx), pose)
@@ -123,10 +164,12 @@ def humanoid(spec, pose):
             continue
         knee = ((hip[0] + foot[0]) / 2 + 1, (hip[1] + foot[1]) / 2)
         lg = s.get('legw', 3)
-        line(d, hip, knee, col, lg)
-        line(d, knee, foot, col, lg)
+        limb(img, hip, knee, lg + 0.8, tones3(col))
+        limb(img, knee, foot, lg + 0.5, tones3(col))
         rect(d, foot[0] - 1, foot[1], lg + 1, 2, boot)
         rect(d, foot[0] - 1, foot[1] - 2, lg, 2, boot)
+        rect(d, foot[0] - 1, foot[1] - 2, 1, 2, light(boot, 0.25))
+        rect(d, foot[0] - 1, foot[1] + 1, lg + 1, 1, dark(boot, 0.7))
 
     # 몸통
     if s.get('robe'):
@@ -138,7 +181,10 @@ def humanoid(spec, pose):
             rect(d, cx + dx - 1, g - 2 - lift // 2, 3, 2, dark(s['boots'], 0.7) if i == 0 else s['boots'])
     rect(d, tx, sh_y, tw, s['torso'] + 1, s['body'])
     rect(d, tx, sh_y, 1, s['torso'] + 1, dark(s['body'], 0.75))
+    rect(d, tx + tw - 1, sh_y + 1, 1, s['torso'], dark(s['body'], 0.82))
+    rect(d, tx + 1, sh_y + 1, 1, s['torso'] - 1, light(s['body'], 0.18))
     rect(d, tx + 1, sh_y, tw - 2, 1, light(s['body'], 0.25))
+    rect(d, tx + 1, hip_y - 2, tw - 2, 1, dark(s['body'], 0.85))
     if 'tabard' in s:
         rect(d, tx + tw // 2 - 1, sh_y + 2, 3, s['torso'] - 1, s['tabard'])
     rect(d, tx, hip_y - 1, tw, 1, s['belt'])
@@ -164,7 +210,7 @@ def humanoid(spec, pose):
     if pose.get('weapon', True):
         wfn = pose.get('weapon_override', s['weapon_fn'])   # 원거리 자세에서 활처럼 다른 무기를 들 때
         wfn(d, s, hand, pose.get('wpn', pose.get('arm', 20) + 50), pose)
-    line(d, fsh, hand, s['sleeve'], lw)
+    limb(img, fsh, hand, lw + 0.9, tones3(s['sleeve']))
     rect(d, hand[0] - 1, hand[1] - 1, lw, lw, s['hand'])
     if 'front_fn' in s:
         s['front_fn'](d, s, hand, pose)
@@ -870,6 +916,426 @@ CHARS = {
                 legs=C('34302e'), boots=C('2a2018'), sleeve=C('3a4436'), hand=C('6a5040'), blade=C('e0e6f0'),
                 guard=C('707070')),
 }
+
+
+# ================================================================== 2026-12-18 새 플레이어 도트
+# 손으로 찍은 머리·몸통 격자(14칸 x 20줄) + 빛(왼쪽 위)에 맞춰 명암을 넣은 팔다리·망토·로브.
+# 자세 사전(legs/arm/barm/wpn/lean/crouch/two/archer ...)은 예전 humanoid 와 같아서 무기 종류·아이템 시트도 그대로 만든다.
+# 캐릭터 스펙에 'hero' 키가 있으면 humanoid 가 이쪽으로 그린다. 옷 색을 바꾸면 player.gd PALETTE_SLOTS 도 고칠 것
+
+LIGHT = (-0.6, -0.8)
+
+
+def _px(img, x, y, c):
+    x, y = int(round(x)), int(round(y))
+    if 0 <= x < img.width and 0 <= y < img.height and c is not None:
+        img.putpixel((x, y), c)
+
+
+def limb(img, p0, p1, w, tones):
+    """p0 → p1 굵은 마디. tones = (밝음, 중간, 어둠). 빛은 왼쪽 위"""
+    hi, mid, lo = tones
+    dx, dy = p1[0] - p0[0], p1[1] - p0[1]
+    L = math.hypot(dx, dy) or 1e-6
+    ux, uy = dx / L, dy / L
+    nx, ny = -uy, ux
+    lit = nx * LIGHT[0] + ny * LIGHT[1]
+    r = w / 2.0
+    for y in range(int(min(p0[1], p1[1]) - r - 1), int(max(p0[1], p1[1]) + r + 2)):
+        for x in range(int(min(p0[0], p1[0]) - r - 1), int(max(p0[0], p1[0]) + r + 2)):
+            vx, vy = x - p0[0], y - p0[1]
+            t = max(0.0, min(L, vx * ux + vy * uy))
+            ex, ey = vx - t * ux, vy - t * uy
+            if ex * ex + ey * ey <= r * r + 0.2:
+                side = (ex * nx + ey * ny) * (1 if lit > 0 else -1)
+                c = hi if side > r * 0.35 else (lo if side < -r * 0.3 else mid)
+                _px(img, x, y, c)
+
+
+def ik(hip, foot, l1, l2, fwd=1):
+    dx, dy = foot[0] - hip[0], foot[1] - hip[1]
+    D = math.hypot(dx, dy)
+    D2 = min(D, l1 + l2 - 0.01)
+    a = (l1 * l1 - l2 * l2 + D2 * D2) / (2 * D2) if D2 > 0 else 0
+    h = math.sqrt(max(0.0, l1 * l1 - a * a))
+    ux, uy = (dx / D, dy / D) if D > 0 else (0, 1)
+    mx, my = hip[0] + ux * a, hip[1] + uy * a
+    # 무릎은 앞(+x)으로
+    px, py = -uy, ux
+    if px * fwd < 0:
+        px, py = -px, -py
+    knee = (mx + px * h, my + py * h)
+    return knee, (hip[0] + ux * D2, hip[1] + uy * D2)
+
+
+def grid(img, rows, legend, ox, oy):
+    for j, row in enumerate(rows):
+        for i, ch in enumerate(row):
+            c = legend.get(ch)
+            if c is not None:
+                _px(img, ox + i, oy + j, c)
+
+
+def ramp(c, k=(1.25, 1.0, 0.72)):
+    return tuple((min(255, int(c[0] * f)), min(255, int(c[1] * f)), min(255, int(c[2] * f)), 255) for f in k)
+
+
+def boot(img, ankle, tones, back=False):
+    hi, mid, lo = tones
+    x, y = int(round(ankle[0])), int(round(ankle[1]))
+    pts = [(-1, 0, hi), (0, 0, mid), (1, 0, lo),
+           (-1, 1, hi), (0, 1, mid), (1, 1, mid), (2, 1, lo),
+           (-1, 2, mid), (0, 2, mid), (1, 2, mid), (2, 2, mid), (3, 2, lo)]
+    for dx, dy, c in pts:
+        _px(img, x + dx, y + dy, c)
+
+
+def hero_draw(s, pose):
+    fs = s.get('F', F)
+    img = Image.new('RGBA', (fs, fs), (0, 0, 0, 0))
+    d = ImageDraw.Draw(img)
+    H = s['hero']
+    g = s['ground'] - pose.get('hover', 0)
+    cx = fs // 2 + pose.get('x', 0)
+    bob = pose.get('bob', 0)
+    crouch = pose.get('crouch', 0)
+    lean = pose.get('lean', 0)
+    hip_y = g - H.get('leg_h', 13) + bob + crouch
+    rows = H['grid']
+    gx = cx - 7 + lean
+    gy = hip_y - (len(rows) - 1)
+    fsh = (gx + H['fsh'][0], gy + H['fsh'][1])
+    bsh = (gx + H['bsh'][0], gy + H['bsh'][1])
+    arm_len = H.get('arm_len', 8.5)
+
+    # 뒤쪽 팔
+    bh = vec_to(bsh, pose.get('barm', -15), arm_len)
+    if pose.get('two'):
+        av = vec(pose.get('arm', 20), arm_len)
+        gv = vec(pose.get('wpn', 0) + 180, 2.5)
+        bh = (fsh[0] + av[0] + gv[0], fsh[1] + av[1] + gv[1])
+    if not pose.get('archer'):
+        arm(img, bsh, bh, H, back=True)
+
+    # 망토
+    if 'cape' in H:
+        cape(img, H, gx, gy, g, pose)
+
+    # 다리
+    legs = pose.get('legs', [(-2, 0), (2, 0)])
+    if not H.get('is_robe'):
+        for i, (dx, lift) in enumerate(legs):
+            back = i == 0
+            hip = (cx - 1.5 + (0 if back else 2.5) + lean * 0.5, hip_y + 0.5)
+            ankle = (cx + dx, g - 3 - lift)
+            l1, l2 = H.get('thigh', 5.6), H.get('shin', 5.4)
+            knee, ank = ik(hip, ankle, l1, l2)
+            pal = H['leg_back'] if back else H['leg']
+            limb(img, hip, knee, H.get('thigh_w', 3.6), pal)
+            limb(img, knee, ank, H.get('shin_w', 3.1), pal)
+            boot(img, ank, H['boot_back'] if back else H['boot'])
+            if 'knee' in H and not back:
+                _px(img, knee[0] + 1, knee[1], H['knee'])
+    else:
+        robe(img, H, gx, gy, g, legs, pose)
+
+    # 몸통과 머리
+    tip = pose.get('hat_tip', 0)
+    if tip and H.get('hat_rows'):
+        n = H['hat_rows']
+        grid(img, rows[:n], H['L'], gx - tip // 2, gy)
+        grid(img, rows[n:], H['L'], gx, gy + n)
+    else:
+        grid(img, rows, H['L'], gx, gy)
+    if 'scarf' in H:
+        scarf(img, H, gx, gy, pose)
+
+    if pose.get('archer'):
+        hx = gx + H['face'][0] - 5
+        hy = gy + H['face'][1] - 5
+        tw = 8
+        archer_arms(d, archer_spec(s), pose, fsh[0] - tw + 2, tw, fsh[1] - 2, hx, hy)
+        return outline(img, False)
+
+    av = vec(pose.get('arm', 20), arm_len)
+    hand = (fsh[0] + av[0], fsh[1] + av[1])
+    if pose.get('weapon', True):
+        wfn = pose.get('weapon_override', s['weapon_fn'])
+        wfn(d, s, hand, pose.get('wpn', pose.get('arm', 20) + 50), pose)
+    if pose.get('two'):
+        _hand(img, bh, H['skin_back'])
+    arm(img, fsh, hand, H, back=False)
+    if 'front_fn' in s and s['front_fn']:
+        s['front_fn'](d, s, hand, pose)
+    return outline(img, False)
+
+
+def archer_spec(s):
+    H = s['hero']
+    q = dict(s)
+    q['sleeve'] = H['arm'][1]
+    q['hand'] = H['skin']
+    q['limb'] = 3
+    return q
+
+
+def vec_to(p, ang, ln):
+    v = vec(ang, ln)
+    return (p[0] + v[0], p[1] + v[1])
+
+
+def _hand(img, p, c):
+    for dx, dy in ((0, 0), (1, 0), (0, 1), (1, 1)):
+        _px(img, p[0] + dx - 0.5, p[1] + dy - 0.5, c)
+
+
+def arm(img, sh, hand, H, back):
+    pal = H['arm_back'] if back else H['arm']
+    dx, dy = hand[0] - sh[0], hand[1] - sh[1]
+    L = math.hypot(dx, dy) or 1
+    # 팔꿈치는 아래·뒤로 살짝 굽힌다
+    mx, my = sh[0] + dx * 0.52, sh[1] + dy * 0.52
+    px, py = -dy / L, dx / L
+    if py < 0 or (abs(py) < 0.2 and px > 0):
+        px, py = -px, -py
+    el = (mx + px * 1.0, my + py * 1.0)
+    limb(img, sh, el, H.get('arm_w', 3.2), pal)
+    cuff = H.get('cuff_back' if back else 'cuff')
+    limb(img, el, hand, H.get('fore_w', 2.9), H['fore_back'] if back else H['fore'])
+    if cuff:
+        _px(img, hand[0] - dx / L * 1.5, hand[1] - dy / L * 1.5, cuff)
+    _hand(img, hand, H['skin_back'] if back else H['skin'])
+
+
+def cape(img, H, gx, gy, g, pose):
+    hi, mid, lo, deep = H['cape']
+    sway = pose.get('cape', 0)
+    top = gy + H['cape_top']
+    x0 = gx + H['cape_x']
+    bot = g - 2 - max(0, sway) // 2
+    hgt = bot - top
+    for j in range(hgt + 1):
+        t = j / max(1, hgt)
+        left = x0 - 1 - t * (3 + sway * 0.9) + math.sin(t * 3 + pose.get('phase', 0)) * 0.6 * t
+        right = x0 + 4 - t * 1.0 - sway * 0.25 * t
+        for x in range(int(round(left)), int(round(right)) + 1):
+            c = mid
+            if x <= left + 0.6:
+                c = deep
+            elif x <= left + 1.6:
+                c = lo
+            elif x >= right - 0.5 and j < 3:
+                c = hi
+            if j == hgt:
+                c = deep
+            # 주름 하나
+            if abs(x - (left + (right - left) * 0.55)) < 0.5 and j > 3:
+                c = lo
+            _px(img, x, top + j, c)
+
+
+def robe(img, H, gx, gy, g, legs, pose):
+    hi, mid, lo, deep = H['robe']
+    trim = H.get('trim')
+    top = gy + H['robe_top']
+    sw = pose.get('hem', 0)
+    hgt = g - 1 - top
+    for j in range(hgt + 1):
+        t = j / max(1, hgt)
+        left = gx + 4 - t * 2.6 + sw * t
+        right = gx + 10 + t * 2.4 + sw * t
+        for x in range(int(round(left)), int(round(right)) + 1):
+            u = (x - left) / max(1, right - left)
+            c = mid
+            if u < 0.18:
+                c = deep
+            elif u < 0.36:
+                c = lo
+            elif u > 0.8 and j < hgt * 0.6:
+                c = hi
+            if abs(u - 0.6) < 0.07 and j > 2:
+                c = lo
+            if j >= hgt - 1 and trim:
+                c = trim if j == hgt - 1 else dark(trim, 0.7)
+            _px(img, x, top + j, c)
+    # 치맛자락 아래로 발끝
+    for i, (dx, lift) in enumerate(legs):
+        bt = H['boot_back'] if i == 0 else H['boot']
+        x = gx + 7 + dx
+        _px(img, x + 1, g - 1 - lift // 2, bt[1])
+        _px(img, x + 2, g - 1 - lift // 2, bt[2])
+
+
+def scarf(img, H, gx, gy, pose):
+    a, b = H['scarf']
+    ox, oy = gx + H['scarf_at'][0], gy + H['scarf_at'][1]
+    ph = pose.get('phase', 0)
+    cp = pose.get('cape', 0)
+    for i in range(7):
+        x = ox - i - (cp * i) // 6
+        droop = max(0.3, 1.2 - cp * 0.25)
+        y = oy + int(round(math.sin(ph + i * 0.9) * 1.0 + i * droop * 0.55))
+        _px(img, x, y, a if i % 2 else b)
+        _px(img, x, y + 1, b)
+        if i < 3:
+            _px(img, x, y - 1, a)
+
+
+def T(*hexes):
+    return tuple(C(h) for h in hexes)
+
+
+# ---------------- 아르덴: 푸른 깃 투구의 기사
+ARDEN = dict(
+    grid=[
+        "...uttppp.....",
+        ".quttpp.hWh...",
+        "qutt..mhWhhh..",
+        "qut..kmhhhhhh.",
+        "qu...kmhhvvvv.",
+        "q....kmhhhhvh.",
+        ".....knmhhhhh.",
+        ".....Kknmmmmk.",
+        "......KkkkkK..",
+        ".....KknmmkK..",
+        "...Kkmhhhmhh..",
+        "..Kkmhtppmhhh.",
+        "..kmhutppmhhk.",
+        "..kmnutppnmk..",
+        "..knnutppnk...",
+        "..Kn.utpptk...",
+        "..K..utpptK...",
+        "...BbbbgGbbB..",
+        "...kuttpptk...",
+        "...KGuttpGk...",
+    ],
+    L={'W': C('eef2f8'), 'h': C('b8c0cc'), 'm': C('9aa4b4'), 'n': C('8890a0'), 'k': C('5a6070'), 'K': C('3a3e48'),
+       'v': C('140f1a'), 'p': C('3a5bbf'), 't': C('2e4a9a'), 'u': C('24346e'), 'q': C('19244d'),
+       'g': C('e8c050'), 'G': C('a07828'), 'b': C('6a4428'), 'B': C('3e2616')},
+    fsh=(10, 11), bsh=(5, 11), face=(11, 4),
+    leg=T('9aa4b4', '737b87', '4a5060'), leg_back=T('737b87', '5a6070', '3a3e48'),
+    boot=T('80868e', '5a6070', '3a3e48'), boot_back=T('5a6070', '3a3e48', '262830'),
+    arm=T('b8c0cc', '8890a0', '5a6070'), arm_back=T('737b87', '5a6070', '3a3e48'),
+    fore=T('b3bac6', '80868e', '5a6070'), fore_back=T('737b87', '5a6070', '3a3e48'),
+    skin=C('80868e'), skin_back=C('5a6070'), cuff=C('e8c050'), knee=C('eef2f8'),
+    cape=T('3a5bbf', '2e4898', '24346e', '19244d'), cape_top=10, cape_x=3,
+)
+
+# ---------------- 보르크: 뿔 투구와 털 망토의 전사
+BORG = dict(
+    grid=[
+        ".o..........o.",
+        ".Oo........oO.",
+        "..OP..mhhW.P..",
+        "...PkmhhhhhP..",
+        ".....Kkmmmmmk.",
+        ".....RzsSSekS.",
+        ".....RzssssSs.",
+        "......Rrrrrrs.",
+        "......Rrrrrry.",
+        "...fFf.Rrrry..",
+        "..fFFfffRrfF..",
+        ".xFfFxcttcxFf.",
+        ".xFxccctccct..",
+        "..uccttttccu..",
+        "..ucttttcctu..",
+        "..utttttttcu..",
+        "..utt.tttcu...",
+        "..bbbbgGbbbb..",
+        "..uttctcttu...",
+        "..utt.uttu....",
+    ],
+    L={'S': C('e8b48c'), 's': C('c08a64'), 'z': C('9a6a4a'), 'Z': C('6e4632'), 'e': C('1e1418'),
+       'r': C('9a5630'), 'R': C('6a3a20'), 'y': C('4a2414'),
+       'W': C('c4c8d0'), 'h': C('8a8e98'), 'm': C('6a6e78'), 'k': C('4a4d54'), 'K': C('30323a'),
+       'o': C('f4ead0'), 'O': C('e0d4b0'), 'P': C('a89a78'),
+       'f': C('8e7050'), 'F': C('6e5238'), 'x': C('4d3927'),
+       'c': C('9a4a36'), 't': C('7a3a2a'), 'u': C('5b2b1f'), 'b': C('3a2414'), 'g': C('d8b048'), 'G': C('8a6a28')},
+    fsh=(10, 11), bsh=(4, 11), face=(11, 5), arm_w=3.8, fore_w=3.4,
+    leg=T('6e5442', '4e3a2a', '33251a'), leg_back=T('4e3a2a', '3a2a1e', '24180f'),
+    boot=T('6e5238', '4d3927', '2e2016'), boot_back=T('4d3927', '33251a', '1e140c'),
+    arm=T('e0a880', 'c08a64', '8a5a3a'), arm_back=T('a07050', '8a5a3a', '5e3a24'),
+    fore=T('e0a880', 'c08a64', '8a5a3a'), fore_back=T('a07050', '8a5a3a', '5e3a24'),
+    skin=C('6e5238'), skin_back=C('4d3927'), cuff=C('6e5238'),
+)
+
+# ---------------- 리젤: 고깔모자의 마법사
+LISEL = dict(
+    grid=[
+        "..wA..........",
+        "...wAa........",
+        "....wAAa......",
+        "....wAAAa.....",
+        "...wAggggA....",
+        ".wwAAAAAAAAAa.",
+        "...HhhlhhsSs..",
+        "..HHhhhssesS..",
+        "..HHhh.sssSs..",
+        "..Hhh..cSs....",
+        "..HHRrcccrp...",
+        "..HhRrrcrppp..",
+        "..HRRrrjrrpp..",
+        "...RRrrrrrp...",
+        "...qRrrrrrp...",
+        "...qRggGgRp...",
+        "..............",
+        "..............",
+        "..............",
+        "..............",
+    ],
+    L={'a': C('5a3e9e'), 'A': C('3e2a6e'), 'w': C('2b1d4d'), 'g': C('d4aa40'), 'G': C('8a6a20'),
+       'l': C('ece0fc'), 'h': C('c4b0e8'), 'H': C('9a84c8'), 's': C('f6dcc8'), 'S': C('e0b8a0'), 'e': C('3a2a70'),
+       'c': C('e8e0f0'), 'p': C('7454b8'), 'r': C('54388e'), 'R': C('3f2a6a'), 'q': C('2b1d4d'), 'j': C('50e0ff')},
+    fsh=(9, 11), bsh=(5, 11), face=(10, 7), hat_rows=4, is_robe=True, robe_top=15,
+    robe_c=None,
+    leg=T('54388e', '3f2a6a', '2b1d4d'), leg_back=T('3f2a6a', '2b1d4d', '1d152b'),
+    boot=T('4a3a5e', '2a1e3e', '1d152b'), boot_back=T('2a1e3e', '1d152b', '120c1c'),
+    arm=T('7454b8', '54388e', '3f2a6a'), arm_back=T('3f2a6a', '322155', '1d152b'),
+    fore=T('7454b8', '54388e', '3f2a6a'), fore_back=T('3f2a6a', '322155', '1d152b'),
+    skin=C('f6dcc8'), skin_back=C('c8a088'), cuff=C('d4aa40'),
+    robe=T('7454b8', '54388e', '3f2a6a', '2b1d4d'), trim=C('d4aa40'),
+)
+
+# ---------------- 이안: 두건과 붉은 목도리의 도적
+IAN = dict(
+    grid=[
+        "..............",
+        "......OOo.....",
+        ".....QOOoo....",
+        "....QOOOooo...",
+        "...QQOOffffo..",
+        "...QOOffefeO..",
+        "...QOOffffO...",
+        "...QQORRrrr...",
+        "..QQQRRRrrR...",
+        "..QQ.yRRRy....",
+        "..QQCcccccc...",
+        "..QQCcDccbcc..",
+        "...QCcDcbccC..",
+        "...XCcDbcccC..",
+        "...XCcbDccC...",
+        "...XCbcDccC...",
+        "...XCcccccC...",
+        "...bbbgbbbb...",
+        "...CDccccDC...",
+        "...DD.cccD....",
+    ],
+    L={'o': C('56644e'), 'O': C('3a4436'), 'Q': C('282f25'), 'X': C('1a1f18'), 'f': C('201820'), 'e': C('f0e070'),
+       'r': C('d03a40'), 'R': C('b02a30'), 'y': C('7a1a22'),
+       'c': C('7a5a40'), 'C': C('5a4030'), 'D': C('3e2c20'), 'b': C('2a1a12'), 'g': C('a0a0a8')},
+    fsh=(9, 11), bsh=(5, 11), face=(10, 5),
+    leg=T('4a4642', '34302e', '221f1e'), leg_back=T('34302e', '262322', '161413'),
+    boot=T('4a3828', '2a2018', '1a130e'), boot_back=T('2a2018', '1a130e', '100b08'),
+    arm=T('56644e', '3a4436', '282f25'), arm_back=T('3a4436', '282f25', '1a1f18'),
+    fore=T('7a5a40', '5a4030', '3e2c20'), fore_back=T('5a4030', '3e2c20', '2a1e14'),
+    skin=C('6a5040'), skin_back=C('4a3628'), cuff=C('3e2c20'),
+    scarf=(C('d03a40'), C('8a1e26')), scarf_at=(5, 8),
+)
+
+CHAR_HERO = {'arden': ARDEN, 'borg': BORG, 'lisel': LISEL, 'ian': IAN}
+
+for _k, _h in CHAR_HERO.items():
+    CHARS[_k]['hero'] = _h
 
 ENEMIES = {
     # 1구역: 성문의 기사들
@@ -2040,6 +2506,8 @@ BOSSES.update({
 CHAOS_BOSSES = ['chaos']
 
 
+COLOSSUS_BOSSES = ['gravekeeper']
+
 if __name__ == '__main__':
     out = sys.argv[1] if len(sys.argv) > 1 else 'assets/sprites'
     os.makedirs(out, exist_ok=True)
@@ -2073,6 +2541,8 @@ if __name__ == '__main__':
     for k, s in ENEMIES.items():
         make_enemy(s, os.path.join(out, 'enemy_%s.png' % k))
     for k, s in BOSSES.items():
+        if k in COLOSSUS_BOSSES:   # 뼈의 거상은 tools/make_colossus.py 가 그린다
+            continue
         if k in STORM_BOSSES:
             make_harpy_boss(s, os.path.join(out, 'boss_%s.png' % k))
         elif k in CHAOS_BOSSES:
