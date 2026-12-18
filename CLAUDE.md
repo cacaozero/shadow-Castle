@@ -97,6 +97,14 @@
 - 보스 `chaos` "Voice of Chaos"(boss.gd, style mage, hover 40, 3페이즈 [0.66, 0.33], hp 2100): maw(발밑 촉수, 독·화상·빙결 중 하나 `CHAOS_STATUS`, pixelfx `chaos_maw` `MAW_ERUPT`), echo(쓰러진 보스 기술 흉내: 불길/톱니/회오리/충격파/부채 `_echo_kind`), voidpull(2페이즈~, `VOID_PULL` 150으로 끌어당긴 뒤 몸 둘레 폭발, pixelfx `chaos_vortex`/`chaos_burst`, 회피 중엔 안 끌려감), 2회차 ng_chaos(방 전체 아가리 2줄 + 불길). 약점 holy. 드롭 Heart of Chaos(`chaos_heart` 반지, 주황 등급), 능력 보상 없음. 졸개 shade
 - 이펙트 pixelfx 자홍 팔레트: chaos_maw(shadow-tendrils), chaos_burst(dark-explosion), chaos_vortex(void-orb), chaos_seal(hex-sigil, 봉인 안내·깨어남). 곡 `boss_chaos.ogg`(make_bgm.py), 배경 `_draw_boss_decor` "chaos", 스프라이트 `python3 tools/make_sprites.py assets/sprites chaos`(`body_chaos`)
 
+## 그림자 미궁 (엔드 콘텐츠, 2026-12-16)
+- main.gd "그림자 미궁" 구역(생존자 구역 바로 앞). 워프 메뉴 "◈ 그림자 미궁"(`@maze`, 보스 `MAZE_UNLOCK_BOSSES` 3명 처치 후) → `_maze_start`
+- 방 번호 `MAZE_ROOM` "maze"는 rooms_data에 없음: 층마다 `_maze_make_floor`가 들어가 본 방(양쪽 l·r 입구 + 적, 휴식처·보스·결투장 제외)을 복사해 `_maze_data`로 만듦. 상자·조각·오브·석상·문 숫자 지움, M/L/Z와 숨은 벽(f b x O R Y)은 빈칸, 50% 좌우 뒤집기(m/k 발판 방 제외), 왼쪽 가장자리 벽·오른쪽 가장자리 `G` 창살. `_load_room`은 `id == MAZE_ROOM`이면 `_maze_data`를 씀, `_visited`에 안 넣음
+- `MAZE_BOSS_EVERY` 5층마다 쓰러뜨린 보스방 하나(보스 층, `_maze_boss_defeated`: 경험치 60%·체력 50% 회복·재료·상자, 능력/엔딩/_cleared 없음)
+- 세기: 적·보스 구역 = 들어가 본 가장 깊은 구역 + (층-1)/3(`_maze_buff`, `_spawn_enemy`/`_spawn_boss`에서), 체력 +4%/층, E가 정예 e로 바뀔 확률 4%/층(최대 45%)
+- 층 비우기(`_maze_tick`): 적 0(또는 120초 뒤 2마리 이하) → 창살 열림, 출구 앞 핏빛 균열(pixelfx `maze_rift`), "FLOOR CLEAR"(`maze_clear`), 보상(`_maze_reward`: 골드·하트·물약·상자 35%+2%/층, 상자 장비 구역 +1/5층). 균열에서 E → 아래층 / 미궁 나가기(`_maze_menu`), 가장자리로 나가도 아래층. 들어설 때 발밑 `maze_descend`
+- 기록: records.json "maze"(도달 층 f, 시간 t, 10위, `_rank_better`), 기록 랭킹 화면 2쪽, 전멸(`_party_wipe`)·나가기(`_maze_leave`) 때 `_maze_end`. 업적 MAZE_10·MAZE_30. 화면 위 가운데 `_maze_label`(층·시간·남은 적)
+
 ## 왕의 일기장 (수집)
 - main.gd `DIARY_PAGES` 12장(room, cell [칸x, 칸y], title, text 영어), 지도 문자 없이 방+칸으로 배치(`_spawn_diary_pages`, Pickup kind "diary"). 세이브 키 "diary", 변수 `_diary`
 - B 키 `DiaryView`(목록+읽기), 주우면 바로 열림. 12장 다 모으면 엔딩 뒤 `DIARY_ENDING`. 이펙트 diary_page/diary_collect (pixelfx)
