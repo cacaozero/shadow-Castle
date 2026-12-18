@@ -3282,6 +3282,10 @@ func _start_grapple() -> void:
 	_jump_buffer = 0.0
 	RoomFx.fx_spawn_at(get_parent(), "hook_latch", _hook_pos, _hook_pos.x < global_position.x, 0.6)
 	RoomFx.sfx("parry", 1.5, -8.0)
+	# 고리 옆 사슬 셔터(n)가 있으면 끌어당겨 연다 (room.gd grapple_pull)
+	var rm = _hook_node.get_parent()
+	if rm != null and rm.has_method("grapple_pull"):
+		rm.grapple_pull(_hook_pos)
 
 
 func _end_grapple() -> void:

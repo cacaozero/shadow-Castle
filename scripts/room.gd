@@ -129,7 +129,8 @@ const SECRET_POCKET_MAX := 24      # 이보다 큰 빈 공간은 숨은 구멍�
 #   b 보르크: 무거운 근접 공격(breaker)으로 두 번 쳐서 부순다      x 누구나: 아무 공격(근접·원거리)으로 두 번 쳐서 부순다
 #   O 아르덴: 아르덴이 쏜 화살(원거리)로 숨은 과녁을 맞히면 열린다   R 리젤: 리젤의 마법탄이 닿으면 봉인 룬이 풀린다
 #   Y 이안: 이안이 붙어 서서 E(상호작용)를 누르면 숨은 손잡이를 당겨 열린다
-const SECRET_WALLS := {"b": "borg", "x": "any", "O": "arden", "R": "lisel", "Y": "ian"}
+const SECRET_WALLS := {"b": "borg", "x": "any", "O": "arden", "R": "lisel", "Y": "ian", "n": "hook"}   # n = 사슬 셔터 (옆 고리에 갈고리를 걸면 열림)
+const HOOK_PULL_REACH := 132.0   # 갈고리를 건 고리에서 이만큼(px) 안의 사슬 셔터(n)가 열린다
 const SECRET_SENSE := 136.0    # 여는 캐릭터가 이만큼(px) 가까이 오면 표시가 보인다
 var _shard_count: int = 0
 
@@ -252,7 +253,7 @@ func _parse() -> void:
 					ability_tiles["key"].append(Vector2i(c, r))
 				"Z":
 					veil_tiles.append(Vector2i(c, r))
-				"b", "x", "O", "R", "Y":
+				"b", "x", "O", "R", "Y", "n":
 					# 숨은 벽: 세이브 기록 키는 종류와 상관없이 b 를 쓴다 (main.gd 지도 정보와 같은 형식)
 					var key := "%s:b%d_%d" % [room_id, c, r]
 					if not broken_keys.has(key):
@@ -778,6 +779,16 @@ func open_wall_group(start: Vector2i) -> void:
 		if w != null and is_instance_valid(w) and w.need == need:
 			_secret_walls.erase(t)
 			w.shatter()
+
+
+# 갈고리를 고리에 걸었다 (player.gd _start_grapple). 가까운 사슬 셔터(n)를 끌어당겨 연다
+func grapple_pull(hook_global: Vector2) -> void:
+	for t in _secret_walls.keys():
+		var w = _secret_walls.get(t)
+		if w == null or not is_instance_valid(w) or w.need != "hook":
+			continue
+		if (w.global_position - hook_global).length() <= HOOK_PULL_REACH:
+			open_wall_group(t)
 
 
 # 여는 캐릭터가 가까이 있으면 숨은 벽에 표시를 띄우고, 이안의 손잡이는 E 로 연다
@@ -1489,10 +1500,15 @@ class Breakable extends StaticBody2D:
 			rs.sfx("magic", 0.7 if need == "lisel" else 1.3, -4.0)   # 룬이 풀리는 / 장치가 풀리는 소리
 		elif need == "ian":
 			rs.sfx("door", 1.2, -3.0)   # 손잡이를 당기는 소리
+		elif need == "hook":
+			rs.sfx("door", 0.7, -2.0)   # 사슬에 끌려 셔터가 뜯겨 나가는 소리
 		broken.emit(key)
 		queue_free()
 
 	func _draw() -> void:
+		if need == "hook":
+			_draw_shutter()
+			return
 		# 맞기 전에는 보통 벽과 똑같다. 한 번 맞으면 금이 가서 부서지는 벽인 걸 알 수 있다
 		if room != null and room.has_wall_art():
 			room.draw_wall_tile(self, tile.x, tile.y, Vector2(-16, -16))
@@ -1511,6 +1527,30 @@ class Breakable extends StaticBody2D:
 			draw_line(Vector2(-2, 0), Vector2(6, 8), crack, 2.0)
 		if sense > 0.0:
 			_draw_sense()
+
+	# 사슬 셔터(n): 숨지 않는다. 리벳 박힌 녹슨 쇠판에 굵은 사슬 고리 (고리에 갈고리를 걸면 뜯겨 나간다)
+	func _draw_shutter() -> void:
+		var dark := Color(0.13, 0.12, 0.14)
+		var iron := Color(0.30, 0.29, 0.33)
+		var light := Color(0.47, 0.46, 0.52)
+		var rust := Color(0.45, 0.25, 0.14)
+		draw_rect(Rect2(-16, -16, 32, 32), dark)
+		draw_rect(Rect2(-14, -16, 28, 32), iron)
+		# 세로 홈 3줄
+		for x in [-8, 0, 8]:
+			draw_rect(Rect2(x - 1, -16, 2, 32), dark)
+			draw_rect(Rect2(x + 1, -16, 2, 32), light.darkened(0.25))
+		# 가로 띠와 리벳 (2px 도트)
+		draw_rect(Rect2(-14, -4, 28, 4), dark)
+		draw_rect(Rect2(-14, -2, 28, 2), rust)
+		for x in [-12, -4, 4, 12]:
+			draw_rect(Rect2(x - 1, -11, 2, 2), light)
+			draw_rect(Rect2(x - 1, 9, 2, 2), light)
+		# 녹 얼룩
+		draw_rect(Rect2(-12, 4, 4, 2), rust)
+		draw_rect(Rect2(6, -14, 2, 4), rust)
+		if _flash > 0.0:
+			draw_rect(Rect2(-16, -16, 32, 32), Color(1, 1, 1, 0.6))
 
 	# 여는 캐릭터에게만 보이는 작은 표시 (멀리서는 안 보이고 가까울수록 진해진다)
 	func _draw_sense() -> void:
@@ -1873,10 +1913,19 @@ func _build_water() -> void:
 		n += 1
 		if n % 3 != 1:
 			continue
+		# 거품 그림(약 3.6칸 높이)은 물 6칸 웅덩이에 맞춰져 있다. 더 깊은 물(심연 잠수 웅덩이)은 수면 바로 밑에 둔다
+		var top_r: int = tv.y
+		while water_tiles.has(Vector2i(tv.x, top_r - 1)):
+			top_r -= 1
+		var bottom_r: int = tv.y + 1
+		if bottom_r - top_r < 4:
+			continue   # 벽 밑 좁은 물길에는 거품을 두지 않는다
+		if bottom_r - top_r > 6:
+			bottom_r = top_r + 4
 		var spr: AnimatedSprite2D = fx_make("water_bubbles", rng.randf() < 0.5, 0.6)
 		if spr == null:
 			break
-		spr.position = Vector2(tv.x * TILE + TILE / 2.0, (tv.y + 1) * TILE)
+		spr.position = Vector2(tv.x * TILE + TILE / 2.0, bottom_r * TILE)
 		spr.modulate.a = 0.7
 		wn.add_child(spr)
 		spr.play()

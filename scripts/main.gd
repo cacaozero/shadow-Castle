@@ -1820,6 +1820,15 @@ func _build_room_info() -> void:
 						items.append("%s:V" % id)
 					"b", "x", "O", "R", "Y":
 						breaks.append("%s:b%d_%d" % [id, c, r])   # 숨은 벽 (room.gd SECRET_WALLS)
+					"n":
+						breaks.append("%s:b%d_%d" % [id, c, r])   # 사슬 셔터 (갈고리로 연다)
+						if not gates.has("grapple"):
+							gates.append("grapple")
+					"v":
+						if not gates.has("dive"):
+							gates.append("dive")
+					"Q", "N":
+						items.append("%s:%s" % [id, ch])
 					"Z":
 						if not gates.has("dash"):
 							gates.append("dash")
