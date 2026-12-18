@@ -1412,9 +1412,19 @@ def boss_tempest():   # 폭풍의 여왕(7구역 곁가지 선택 보스): E단�
 		drums="gallop", flavors=("harpsi", "celesta", "choir"), intro="hits")
 
 
+def boss_chaos():   # 혼돈의 목소리(숨겨진 진보스): C단조 128bpm 하프타임, 조종으로 시작, 나폴리 Db 화음, 오르간·합창·종
+	return boss_tune(128, "Cm Cm Db G  Cm Ab Db G Cm Ab Fm G  Ab Bb Cm Cm Db Ab G G  Cm Ab Db G Fm Db G G  Cm Db Cm G", 913, C_MINOR,
+		"C6:1 Eb6:1 G6:1.5 F6:.5  Eb6:1 C6:1 Ab5:2  Db6:1 F6:1 Ab6:1.5 G6:.5  G6:2 B5:1 D6:1  "
+		"C6:1 Eb6:1 G6:1 C7:1  Bb6:1.5 Ab6:.5 C6:2  Ab6:1 G6:1 F6:1 Eb6:1  D6:1 B5:1 G5:2",
+		"Eb6:3 C6:1  F6:3 D6:1  G6:2 Eb6:1 C6:1  G6:3 r:1  Ab6:2 F6:1 Db6:1  C6:2 Eb6:1 F6:1  G6:1 F6:1 D6:1 B5:1  C6:3 r:1",
+		leadA="violin", leadB="guitar", riff=[0, None, 0, 1, 0, None, 0, 0, 0, None, 1, 0, 7, None, 6, 1], home="Cm",
+		drums="half", flavors=("organ", "choir", "bells"), intro="toll")
+
+
 BOSS_TRACKS = dict(boss_captain=boss_captain, boss_gravekeeper=boss_gravekeeper, boss_clockwarden=boss_clockwarden,
 	boss_librarian=boss_librarian, boss_warden=boss_warden, boss_wyrm=boss_wyrm, boss_king=boss_king,
-	boss_leviathan=boss_leviathan, boss_commander=boss_commander, boss_tempest=boss_tempest)
+	boss_leviathan=boss_leviathan, boss_commander=boss_commander, boss_tempest=boss_tempest,
+	boss_chaos=boss_chaos)
 
 
 # 구역 곡 배치: 성 입구=푸른 쇠의 맹세, 대연회장=서약의 기사, 지하 묘지=잠든 유적, 성벽=무너진 성벽 위에서, 옥좌로 가는 길=성문을 넘어

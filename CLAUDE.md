@@ -87,6 +87,12 @@
 - 새 적 `harpy`(enemy.gd ai "harpy", FLOATERS): 플레이어 비스듬히 위(`HARPY_HOVER`)에 떠서 조준 깃털 3발(shot "aim": true), 가까우면 내리꽂기(`HARPY_DIVE`). 약점 ranged, 재료 용비늘, 고유 전리품 Harpy Talons(장갑), 쓰러질 때 pixelfx `harpy_feathers`
 - 선택 보스 `tempest` 폭풍의 여왕(boss.gd, style mage, hover 44): swoop(땅까지 활강 후 잠깐 머묾, `_dive_drop`), thunder(플레이어 발밑 낙뢰, pixelfx `storm_strike`, `STORM_BOLT` 0.76초에 맞춰 중간부터 재생), gust(밀어내기 + 깃털 부채), cyclone(바닥을 가는 회오리 Projectile `cyclone`, pixelfx `storm_cyclone`, 2페이즈 양쪽), 2페이즈 rain·teleport. 2회차 ng_tempest(방 전체 낙뢰 2줄 + 양쪽 회오리). 약점 ranged. 드롭 Tempest Plume(귀걸이) + 생명의 결정(BOSSES `bonus_maxup`) + 장비 굴림 2(`bonus_loot`, main `_spawn_boss_bonus`), 능력 보상 없음. 곡 `boss_tempest.ogg`(make_bgm.py), 배경 room.gd `_draw_boss_decor` "tempest", 스프라이트 make_sprites.py `body_harpy`(`python3 tools/make_sprites.py assets/sprites storm`)
 
+## 숨겨진 진보스: 혼돈의 목소리 (2026-12-16)
+- 왕실 묘지 cata2 바닥 문 2 = 옛 우물(문 정보 `"well": true`, room.gd `_draw_well`, `well_open`) → chaoswell "Abyssal Well" (8,3, 구역 8, 방 키 `"hidden": true` = 들어가기 전엔 지도에 안 나옴). 돌아가는 문 1
+- 열리는 조건: 왕의 일기 12장 + 그림자 조각 5개 (main.gd "숨겨진 진보스" 구역 `_chaos_open`/`_chaos_awaken_check`/`_chaos_door_ok`). 처음 채워지면 알림 한 번(`_seen` "chaos_awake"), 모자라면 우물에서 개수 안내. 싸우는 동안(`_boss_clock_on`)은 문 1을 막음
+- 보스 `chaos` "Voice of Chaos"(boss.gd, style mage, hover 40, 3페이즈 [0.66, 0.33], hp 2100): maw(발밑 촉수, 독·화상·빙결 중 하나 `CHAOS_STATUS`, pixelfx `chaos_maw` `MAW_ERUPT`), echo(쓰러진 보스 기술 흉내: 불길/톱니/회오리/충격파/부채 `_echo_kind`), voidpull(2페이즈~, `VOID_PULL` 150으로 끌어당긴 뒤 몸 둘레 폭발, pixelfx `chaos_vortex`/`chaos_burst`, 회피 중엔 안 끌려감), 2회차 ng_chaos(방 전체 아가리 2줄 + 불길). 약점 holy. 드롭 Heart of Chaos(`chaos_heart` 반지, 주황 등급), 능력 보상 없음. 졸개 shade
+- 이펙트 pixelfx 자홍 팔레트: chaos_maw(shadow-tendrils), chaos_burst(dark-explosion), chaos_vortex(void-orb), chaos_seal(hex-sigil, 봉인 안내·깨어남). 곡 `boss_chaos.ogg`(make_bgm.py), 배경 `_draw_boss_decor` "chaos", 스프라이트 `python3 tools/make_sprites.py assets/sprites chaos`(`body_chaos`)
+
 ## 왕의 일기장 (수집)
 - main.gd `DIARY_PAGES` 12장(room, cell [칸x, 칸y], title, text 영어), 지도 문자 없이 방+칸으로 배치(`_spawn_diary_pages`, Pickup kind "diary"). 세이브 키 "diary", 변수 `_diary`
 - B 키 `DiaryView`(목록+읽기), 주우면 바로 열림. 12장 다 모으면 엔딩 뒤 `DIARY_ENDING`. 이펙트 diary_page/diary_collect (pixelfx)

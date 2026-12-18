@@ -23,7 +23,8 @@ const ROSTER := ["arden", "borg", "lisel", "ian"]
 const BOSS_TITLES := {"knight": "성문을 지키는 기사", "captain": "진홍의 그림자 대장", "gravekeeper": "망자의 묘지기",
 	"clockwarden": "시계탑의 파수꾼", "librarian": "금서고의 사서", "warden": "지하 감옥의 간수",
 	"wyrm": "그림자 비룡", "king": "그림자 성의 주인",
-	"leviathan": "수로에 잠든 거대어", "commander": "흑기사단의 단장", "tempest": "폭풍 둥지의 여왕"}
+	"leviathan": "수로에 잠든 거대어", "commander": "흑기사단의 단장", "tempest": "폭풍 둥지의 여왕",
+	"chaos": "우물 밑바닥의 목소리"}
 const BOSS_BAR_W := 640.0   # 화면 아래 보스 체력 바 너비
 # 페이즈마다 체력 바 한 줄씩 색이 다르다 (1페이즈 빨강, 2페이즈 보라, 3페이즈 파랑). 한 줄이 다 닳으면 다음 색 줄이 드러난다
 const BOSS_PHASE_COLORS := [Color(0.85, 0.15, 0.2), Color(0.62, 0.2, 0.9), Color(0.2, 0.45, 1.0)]
@@ -707,6 +708,7 @@ func _load_room(id: String, entry: String) -> void:
 	room.abilities = _party_abilities     # 능력이 있으면 마법 봉인/잠긴 문이 열린다
 	room.prop_broken.connect(_on_prop_broken)   # 횃불/촛대/통/나무 상자 -> 하트·골드
 	room.sub_taken = _collected.has(id + ":sub")   # 이 방의 서브웨폰을 이미 주웠으면 금빛 횃불을 보통 횃불로
+	room.well_open = _chaos_open()   # 숨겨진 진보스로 내려가는 옛 우물
 	add_child(room)
 	move_child(room, 0)  # 맨 뒤에 그려지도록
 
@@ -1302,6 +1304,7 @@ func _on_pickup_collected(pk, who) -> void:
 			_shards += 1
 			_shard_label.text = "Shadow Shards  %d / %d" % [_shards, SHARD_TOTAL]
 			msg = "Shadow Shard  %d / %d" % [_shards, SHARD_TOTAL]
+			_chaos_awaken_check.call_deferred()   # 숨겨진 진보스: 일기·조각을 다 모았으면 우물이 깨어난다
 		_:
 			msg = who.auto_equip(pk.id)
 			if msg == "":
@@ -1667,6 +1670,8 @@ func _use_door(dg: String) -> void:
 	var info: Dictionary = room.door_dest.get(dg, {})
 	if info.is_empty() or _transitioning:
 		return
+	if not _chaos_door_ok(info):
+		return   # 숨겨진 진보스: 우물 봉인 / 싸우는 동안 막힌 문
 	_warp_block_until = Time.get_ticks_msec() + 700
 	RoomScript.sfx("door")   # 효과음
 	_go(String(info["to"]), "d" + String(info["at"]))
@@ -2555,6 +2560,45 @@ func _collect_diary(pk, who) -> void:
 	RoomScript.sfx("level_up", 0.8, -4.0)
 	_show_message(_tag(who.player_id) + "King's Diary  %d / %d  -  \"%s\"   (B: read again)" % [_diary_count(), DIARY_PAGES.size(), String(DIARY_PAGES[idx]["title"])])
 	_open_diary.call_deferred(idx)
+	_chaos_awaken_check.call_deferred()   # 숨겨진 진보스: 일기·조각을 다 모았으면 우물이 깨어난다
+
+
+# ---------------------------------------------------------------- 숨겨진 진보스 (혼돈의 목소리)
+# 왕실 묘지(cata2)의 옛 우물(문 정보 "well": true)은 왕의 일기 12장과 그림자 조각 5개를 모두 모으면 열린다.
+# 우물 아래 chaoswell 방에 진보스 chaos(boss.gd). 처음 조건이 채워지면 한 번 알린다 (_seen "chaos_awake")
+func _chaos_open() -> bool:
+	return _diary_count() >= DIARY_PAGES.size() and _shards >= SHARD_TOTAL
+
+
+func _chaos_awaken_check() -> void:
+	if not _chaos_open() or _seen.has("chaos_awake"):
+		return
+	_seen["chaos_awake"] = true
+	if room != null:
+		room.well_open = true
+		room.queue_redraw()
+		var alive: Array = _alive()
+		if alive.size() > 0:
+			RoomScript.fx_spawn_at(room, "chaos_seal", alive[0].global_position + Vector2(0.0, -40.0), false, 1.0)   # 자홍 봉인 문양이 타오르다 부서진다 (pixelfx)
+	RoomScript.sfx("boss_roar", 0.6, -8.0)
+	_shake_camera(5.0, 0.8)
+	_show_message("어딘가 깊은 곳에서 목소리가 깨어났다…  왕실 묘지(Royal Crypt)의 옛 우물 봉인이 풀렸다")
+
+
+# 문을 지나도 되는지: 봉인된 우물이면 모자란 것을 알려 주고, 진보스와 싸우는 동안에는 돌아가는 문도 막는다
+func _chaos_door_ok(info: Dictionary) -> bool:
+	if bool(info.get("well", false)) and not _chaos_open():
+		RoomScript.sfx("ui_move", 0.6)
+		var alive: Array = _alive()
+		if room != null and alive.size() > 0:
+			RoomScript.fx_spawn_at(room, "chaos_seal", room.door_stands.get(_door_near(alive[0]), alive[0].global_position), false, 0.7)
+		_show_message("사슬로 봉인된 옛 우물. 밑바닥에서 무언가가 속삭인다…  (왕의 일기 %d / %d,  그림자 조각 %d / %d)" % [
+			_diary_count(), DIARY_PAGES.size(), _shards, SHARD_TOTAL])
+		return false
+	if room != null and room.boss_id == "chaos" and _boss_clock_on:
+		_show_message("목소리가 문을 붙들고 있다! 먼저 쓰러뜨려야 한다")
+		return false
+	return true
 
 
 # 일기장 창 열기. page 가 -1 이면 마지막으로 고른 장 (처음엔 가장 앞 장)
@@ -5377,6 +5421,8 @@ class MapPainter:
 			return true
 		var rooms: Dictionary = st["rooms"]
 		var d: Dictionary = rooms[id]
+		if bool(d.get("hidden", false)):
+			return false   # 숨겨진 방(진보스 우물)은 들어가 보기 전에는 지도에 나오지 않는다
 		for side in d["exits"].keys():
 			if visited.has(String(d["exits"][side])):
 				return true
@@ -8151,6 +8197,7 @@ const BOSS_TAUNTS := {
 	"warden": [["감옥의 간수장", "새 죄수들이군. 쇠사슬이 마침 남아돈다. 평생 묶여 지내라!"]],
 	"wyrm": [["그림자 비룡", "…작은 것들이 성벽 끝까지 기어 올라왔구나. 왕께 바칠 마지막 제물로 삼아 주마."]],
 	"tempest": [["폭풍의 여왕", "비룡도 왕도 내 하늘을 다스리지 못했다. 이 둥지에선 바람이 곧 법이다!"]],
+	"chaos": [["혼돈의 목소리", "들리느냐, 이 우물 밑바닥의 메아리가. 너희가 쓰러뜨린 자들도 모두 내 목소리로 노래한다!"]],
 	"king": [["그림자 왕", "잘 왔다, 기사여. 내 성, 내 백성, 내 그림자… 모두 네 발자국을 지켜보았다."],
 		["그림자 왕", "이 왕좌에 앉아 본 자만이 안다. 빛보다 어둠이 얼마나 정직한지."],
 		["아르덴", "그 왕관을 벗겨 드리지. 성을 돌려받으러 왔다."]],

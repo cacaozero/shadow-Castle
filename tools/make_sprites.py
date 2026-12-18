@@ -1938,6 +1938,108 @@ STORM_ENEMIES = ['harpy']
 STORM_BOSSES = ['tempest']
 
 
+# ================================================================== 6차: 숨겨진 진보스 혼돈의 목소리 (chaoswell 방)
+# 우물 밑바닥의 검붉은 덩어리: 여러 개의 눈, 이빨 난 아가리, 아래로 늘어진 촉수, 머리 위에 떠 있는 금 간 왕관(왕이 판 "영원")
+def body_chaos(d, s, pose):
+    F2 = s.get('F', F)
+    cx = F2 // 2
+    i = pose.get('i', 0)
+    kind = pose.get('kind', 'idle')
+    bob = [0, -1, -2, -1][i % 4] if kind in ('idle', 'walk') else 0
+    cy = 44 + bob
+    mass, rim, glow, eye_c, tooth = s['mass'], s['rim'], s['glow'], s['eye'], s['tooth']
+    swell = 2 if kind == 'wind' else (1 if kind == 'atk' else 0)
+    # 촉수: 아래로 늘어져 흔들린다 (예고 때는 위로 치켜든다)
+    for k in range(6):
+        bx = cx - 15 + k * 6
+        sway = [-2, -1, 1, 2][(i + k) % 4]
+        pts = [(bx, cy + 10)]
+        for seg in range(1, 5):
+            if kind == 'wind':
+                px_ = bx + (k - 2.5) * seg * 1.8 + sway
+                py_ = cy + 10 + seg * 3 - max(seg - 2, 0) * 5   # 벌어지며 끝이 위로 말려 올라간다
+            elif kind == 'atk':
+                px_ = bx + (k - 2.5) * seg * 1.6
+                py_ = cy + 10 + seg * 4
+            else:
+                px_ = bx + sway * seg * 0.6 + (k - 2.5) * seg * 0.5
+                py_ = cy + 10 + seg * 4
+            pts.append((px_, py_))
+        for a, b in zip(pts, pts[1:]):
+            line(d, a, b, dark(mass, 0.8), 3 if pts.index(a) < 2 else 2)
+        tip = pts[-1]
+        rect(d, tip[0], tip[1], 1, 1, rim)
+    # 몸 덩어리 (뒤 그림자 -> 몸 -> 위쪽 빛)
+    w = 21 + swell
+    h = 17 + swell
+    d.ellipse([cx - w - 1, cy - h + 1, cx + w - 1, cy + h + 1], fill=dark(mass, 0.6))
+    d.ellipse([cx - w, cy - h, cx + w, cy + h], fill=mass)
+    d.ellipse([cx - w + 3, cy - h + 2, cx + w - 6, cy - 2], fill=light(mass, 0.12))
+    # 몸 둘레의 꿈틀거리는 혹
+    for k in range(7):
+        ang = -150 + k * 50 + i * 7
+        v = vec(ang, w - 1)
+        r = 4 + (k + i) % 3
+        d.ellipse([cx + v[0] - r, cy + v[1] * (h / w) - r, cx + v[0] + r, cy + v[1] * (h / w) + r], fill=mass)
+    # 자홍 테두리 빛
+    d.arc([cx - w, cy - h, cx + w, cy + h], 200, 340, fill=rim, width=1)
+    # 작은 눈들 (깜빡인다)
+    smalls = [(-13, -6), (12, -8), (-8, 6), (15, 4), (-17, 2), (4, -12)]
+    for k, (ex, ey) in enumerate(smalls):
+        shut = (k + i) % 5 == 0 and kind in ('idle', 'walk')
+        if shut:
+            rect(d, cx + ex - 2, cy + ey, 4, 1, dark(rim, 0.6))
+        else:
+            rect(d, cx + ex - 2, cy + ey - 1, 4, 3, eye_c)
+            rect(d, cx + ex, cy + ey - 1, 1, 3, (20, 0, 10, 255))
+    # 가운데 큰 눈 (예고 때 크게 뜨고 빛난다), 오른쪽을 본다
+    ew = 7 if kind in ('wind', 'atk') else 6
+    eh = 5 if kind in ('wind', 'atk') else 3
+    d.ellipse([cx - ew, cy - 6 - eh, cx + ew, cy - 6 + eh], fill=light(eye_c, 0.5))
+    d.ellipse([cx - 3 + 2, cy - 6 - min(eh, 3), cx + 3 + 2, cy - 6 + min(eh, 3)], fill=glow)
+    rect(d, cx + 1, cy - 8, 2, 5, (16, 0, 8, 255))
+    rect(d, cx + 3, cy - 8, 1, 1, (255, 255, 255, 255))
+    # 아가리 (공격 때 크게 벌린다)
+    mo = {'atk': 6, 'wind': 3}.get(kind, 2)
+    mw = 10
+    poly(d, [(cx - mw, cy + 4), (cx + mw, cy + 4), (cx + mw - 2, cy + 4 + mo), (cx - mw + 2, cy + 4 + mo)], (14, 0, 8, 255))
+    for k in range(5):
+        tx = cx - mw + 2 + k * 4
+        poly(d, [(tx, cy + 4), (tx + 2, cy + 4), (tx + 1, cy + 6)], tooth)
+        poly(d, [(tx + 1, cy + 4 + mo), (tx + 3, cy + 4 + mo), (tx + 2, cy + 2 + mo)], tooth)
+    if kind == 'atk':
+        d.ellipse([cx - 4, cy + 5, cx + 4, cy + 3 + mo], fill=glow)
+    # 금 간 왕관: 머리 위에 기울어져 떠 있다
+    crown = s['crown']
+    ky = cy - h - 8 + [0, -1, -1, 0][i % 4]
+    kx = cx - 7
+    rect(d, kx, ky + 3, 14, 3, crown)
+    for k in range(4):
+        poly(d, [(kx + k * 4, ky + 3), (kx + 1 + k * 4, ky - 1 - (k % 2) * 2), (kx + 3 + k * 4, ky + 3)], crown)
+    rect(d, kx, ky + 3, 14, 1, light(crown, 0.4))
+    line(d, (kx + 6, ky), (kx + 8, ky + 5), (30, 10, 20, 255), 1)   # 금
+    rect(d, kx + 10, ky + 4, 2, 1, s['glow'])
+    # 예고: 몸 둘레로 튀는 자홍 불꽃
+    if kind == 'wind':
+        for k in range(6):
+            v = vec(k * 60 + i * 30, w + 6)
+            rect(d, cx + v[0], cy + v[1] * 0.85, 2, 2, rim)
+
+
+def make_chaos_boss(spec, path):
+    rows = []
+    for kind, n in (('idle', 4), ('walk', 4), ('wind', 2), ('atk', 2)):
+        rows.append([humanoid(spec, dict(kind=kind, i=i)) for i in range(n)])
+    build_sheet(rows, 4).save(path)
+
+
+BOSSES.update({
+    'chaos': dict(BOSS, body_fn=body_chaos, mass=C('3a0a2e'), rim=C('ff4a9a'), glow=C('ffd0e8'), eye=C('ff7ab8'),
+                  tooth=C('e8dcd0'), crown=C('c8a040')),
+})
+CHAOS_BOSSES = ['chaos']
+
+
 if __name__ == '__main__':
     out = sys.argv[1] if len(sys.argv) > 1 else 'assets/sprites'
     os.makedirs(out, exist_ok=True)
@@ -1945,6 +2047,11 @@ if __name__ == '__main__':
         for k, s in CHARS.items():
             make_player(s, os.path.join(out, 'player_%s.png' % k))
         print('ok', make_player_grips(out))
+        sys.exit(0)
+    if len(sys.argv) > 2 and sys.argv[2] == 'chaos':   # 숨겨진 진보스 혼돈의 목소리만 다시 그린다
+        for k in CHAOS_BOSSES:
+            make_chaos_boss(BOSSES[k], os.path.join(out, 'boss_%s.png' % k))
+        print('ok', CHAOS_BOSSES)
         sys.exit(0)
     if len(sys.argv) > 2 and sys.argv[2] == 'storm':   # 7구역 곁가지(폭풍 둥지)의 하피와 폭풍의 여왕만 다시 그린다
         for k in STORM_ENEMIES:
@@ -1968,6 +2075,8 @@ if __name__ == '__main__':
     for k, s in BOSSES.items():
         if k in STORM_BOSSES:
             make_harpy_boss(s, os.path.join(out, 'boss_%s.png' % k))
+        elif k in CHAOS_BOSSES:
+            make_chaos_boss(s, os.path.join(out, 'boss_%s.png' % k))
         else:
             make_boss(s, os.path.join(out, 'boss_%s.png' % k))
     print('ok', sorted(os.listdir(out)))
