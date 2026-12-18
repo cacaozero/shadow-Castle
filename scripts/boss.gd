@@ -72,7 +72,7 @@ const SKILL_DEFS := {
 # 2회차(main.gd _ng > 0)에서만 보스가 쓰는 특수 패턴. 1페이즈부터 쓴다. 새 보스는 여기에 넣지 않으면 특수 패턴 없음
 const NG_SKILLS := {"knight": "ng_blades", "captain": "ng_shadowstep", "gravekeeper": "ng_gravefield", "clockwarden": "ng_timestop",
 	"librarian": "ng_tomestorm", "warden": "ng_chainprison", "wyrm": "ng_meteor", "king": "ng_eclipse",
-	"leviathan": "ng_maelstrom", "commander": "ng_legion", "tempest": "ng_tempest",
+	"leviathan": "ng_maelstrom", "commander": "ng_legion", "tempest": "ng_tempest", "undertaker": "ng_gravefield",
 	"chaos": "ng_chaos"}
 
 # 보스 정의. skills: [기술, 쓸 수 있는 최소 페이즈], phases: 체력 비율이 이 값 이하로 내려가면 다음 페이즈
@@ -161,6 +161,13 @@ const BOSSES := {
 		"drop": "tempest_plume", "reward": "",
 		# 2026-12-16 보상 추가: 생명의 결정 하나 + 8구역 장비 굴림 2번 (bonus_maxup / bonus_loot, main _on_boss_defeated)
 		"bonus_maxup": "hp_up", "bonus_loot": 2},
+	# 금서의 묘지기 (5구역 곁가지 "봉인된 납골당"의 선택 보스, undercrypt 방, 2026-12-18): 예전 묘지기 그림(두건 쓴 해골 사령술사)을 다시 쓴다.
+	# 묘지기와 같은 사령술 기술에 금서의 마법(seeker, rain)을 더했다. 능력 보상은 없고 전용 귀걸이와 마나의 결정·장비 굴림
+	"undertaker": {"name": "Forbidden Undertaker", "style": "necro", "hp": 820, "tempo": 1.35, "scale": 1.4, "dmg": 1.45, "xp": 720, "walk": 80.0,
+		"color": Color(0.42, 0.40, 0.55), "rage": Color(0.65, 0.45, 0.85), "orb": Color(0.75, 0.6, 1.0), "phases": [0.5],
+		"skills": [["smash", 1], ["leap", 1], ["pillar", 1], ["seeker", 1], ["quake", 1], ["summon", 2], ["rain", 2], ["charge", 2]],
+		"drop": "undertaker_bell", "reward": "", "status": "poison", "status_time": 6.0,
+		"song": "boss_gravekeeper", "bonus_maxup": "mp_up", "bonus_loot": 2},
 	# 혼돈의 목소리 (숨겨진 진보스): 왕실 묘지 밑 옛 우물에 사는 목소리. 왕과 계약한 존재.
 	# 왕의 일기 12장 + 그림자 조각 5개를 모두 모아야 우물 봉인이 풀린다 (main.gd "숨겨진 진보스" 구역). 3페이즈, 능력 보상 없음
 	"chaos": {"name": "Voice of Chaos", "style": "mage", "hp": 2100, "tempo": 1.5, "scale": 1.5, "dmg": 2.0, "xp": 2400, "walk": 95.0,
@@ -1459,7 +1466,7 @@ func _update_status(delta: float) -> void:
 # 새 보스를 BOSSES 에 넣으면 여기에도 추가
 const WEAK_MULT := 1.2
 const BOSS_WEAKNESS := {"knight": "heavy", "captain": "frost", "gravekeeper": "holy", "clockwarden": "magic", "librarian": "fire",
-	"warden": "magic", "wyrm": "frost", "king": "holy", "leviathan": "magic", "commander": "fire", "tempest": "ranged",
+	"warden": "magic", "wyrm": "frost", "king": "holy", "leviathan": "magic", "commander": "fire", "tempest": "ranged", "undertaker": "holy",
 	"chaos": "holy"}
 var _weak_fx_cd: int = 0
 

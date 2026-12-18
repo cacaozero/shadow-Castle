@@ -254,6 +254,8 @@ static var ITEMS: Dictionary = {
 	"dread_greatsword": {"name": "Dread Greatsword", "slot": "weapon", "wtype": "greatsword", "atk": 24, "str": 5, "con": 2, "drop": 0, "hands": 2, "monster": "dread_knight", "status": "burn"},
 	"harpy_talons": {"name": "Harpy Talons", "slot": "gloves", "atype": "leather", "def": 5, "hp": 10, "str": 3, "lck": 5, "drop": 0, "monster": "harpy"},
 	# 폭풍의 여왕(7구역 곁가지 보스 tempest)이 떨어뜨리는 귀걸이. drop 0 이라 다른 데서는 나오지 않는다
+	# 금서의 묘지기(5구역 곁가지 보스 undertaker)가 떨어뜨리는 귀걸이. drop 0
+	"undertaker_bell": {"name": "Undertaker's Bell", "slot": "earring", "hp": 30, "mp": 30, "int": 3, "mnd": 4, "con": 2, "drop": 0},
 	"tempest_plume": {"name": "Tempest Plume", "slot": "earring", "hp": 30, "mp": 20, "str": 3, "int": 3, "lck": 6, "drop": 0},
 	# 혼돈의 목소리(숨겨진 진보스 chaos)가 떨어뜨리는 전설 반지. zone_min 8 은 주황 등급 표시용, drop 0 이라 다른 데서는 나오지 않는다
 	"chaos_heart": {"name": "Heart of Chaos", "slot": "ring", "hp": 45, "mp": 30, "str": 5, "con": 3, "int": 5, "mnd": 3, "lck": 6, "drop": 0, "zone_min": 8},

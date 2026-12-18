@@ -2449,7 +2449,7 @@ func _draw_boss_decor(pal: Dictionary) -> void:
 				draw_rect(Rect2(x2 + sw - 8, 150, 16, 22), Color(1.0, 0.75, 0.35))
 			for i in range(3):
 				draw_rect(Rect2(w * (0.2 + 0.3 * float(i)), floor_y - 36, 44, 36), Color(0.22, 0.15, 0.12))
-		"gravekeeper":   # 사령술사: 비석과 떠다니는 안개, 도깨비불
+		"gravekeeper", "undertaker":   # 사령술사: 비석과 떠다니는 안개, 도깨비불 (금서의 묘지기도 같은 묘지)
 			for i in range(7):
 				var x3 := w * (0.06 + 0.14 * float(i))
 				var hh := 56.0 + float(i % 3) * 16.0

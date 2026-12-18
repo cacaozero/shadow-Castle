@@ -2507,6 +2507,8 @@ CHAOS_BOSSES = ['chaos']
 
 
 COLOSSUS_BOSSES = ['gravekeeper']
+# 예전 묘지기 그림(두건 쓴 해골 사령술사)은 5구역 곁가지 선택 보스 '금서의 묘지기'(undertaker)로 쓴다
+BOSSES['undertaker'] = dict(BOSSES['gravekeeper'])
 
 if __name__ == '__main__':
     out = sys.argv[1] if len(sys.argv) > 1 else 'assets/sprites'

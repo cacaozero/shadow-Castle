@@ -91,6 +91,10 @@
 - 새 적 `harpy`(enemy.gd ai "harpy", FLOATERS): 플레이어 비스듬히 위(`HARPY_HOVER`)에 떠서 조준 깃털 3발(shot "aim": true), 가까우면 내리꽂기(`HARPY_DIVE`). 약점 ranged, 재료 용비늘, 고유 전리품 Harpy Talons(장갑), 쓰러질 때 pixelfx `harpy_feathers`
 - 선택 보스 `tempest` 폭풍의 여왕(boss.gd, style mage, hover 44): swoop(땅까지 활강 후 잠깐 머묾, `_dive_drop`), thunder(플레이어 발밑 낙뢰, pixelfx `storm_strike`, `STORM_BOLT` 0.76초에 맞춰 중간부터 재생), gust(밀어내기 + 깃털 부채), cyclone(바닥을 가는 회오리 Projectile `cyclone`, pixelfx `storm_cyclone`, 2페이즈 양쪽), 2페이즈 rain·teleport. 2회차 ng_tempest(방 전체 낙뢰 2줄 + 양쪽 회오리). 약점 ranged. 드롭 Tempest Plume(귀걸이) + 생명의 결정(BOSSES `bonus_maxup`) + 장비 굴림 2(`bonus_loot`, main `_spawn_boss_bonus`), 능력 보상 없음. 곡 `boss_tempest.ogg`(make_bgm.py), 배경 room.gd `_draw_boss_decor` "tempest", 스프라이트 make_sprites.py `body_harpy`(`python3 tools/make_sprites.py assets/sprites storm`)
 
+## 5구역 곁가지: 봉인된 납골당 (선택 보스, 2026-12-18)
+- 독서 지하실 A(loop3a) 왼쪽 끝 → undercrypt "Sealed Ossuary" (8,7, 구역 5, 오른쪽에서 들어옴, 오른쪽 끝 `g`). 선택 보스 `undertaker` 금서의 묘지기(boss.gd, style necro, 예전 묘지기 그림 = make_sprites.py BOSSES['undertaker']). 묘지기 기술 + seeker·rain, 약점 holy, 2회차 ng_gravefield, 곡은 BOSSES "song" boss_gravekeeper(main `_on_boss_fight_started`가 "song" 키를 먼저 봄). 드롭 Undertaker's Bell(귀걸이) + 마나의 결정 + 장비 굴림 2, 능력 보상 없음. 배경은 묘지기와 같은 묘지 장식
+- 보르크 도끼(2026-12-18): 큰 도끼 그림과 아이콘은 모두 양날(make_sprites.py `wl_double` 기본 True, make_items.py `double` 기본 True). Rusty Double Axe / Double Axe
+
 ## 숨겨진 진보스: 혼돈의 목소리 (2026-12-16)
 - 왕실 묘지 cata2 바닥 문 2 = 옛 우물(문 정보 `"well": true`, room.gd `_draw_well`, `well_open`) → chaoswell "Abyssal Well" (8,3, 구역 8, 방 키 `"hidden": true` = 들어가기 전엔 지도에 안 나옴). 돌아가는 문 1
 - 열리는 조건: 왕의 일기 12장 + 그림자 조각 5개 (main.gd "숨겨진 진보스" 구역 `_chaos_open`/`_chaos_awaken_check`/`_chaos_door_ok`). 처음 채워지면 알림 한 번(`_seen` "chaos_awake"), 모자라면 우물에서 개수 안내. 싸우는 동안(`_boss_clock_on`)은 문 1을 막음
