@@ -980,9 +980,13 @@ def ramp(c, k=(1.25, 1.0, 0.72)):
     return tuple((min(255, int(c[0] * f)), min(255, int(c[1] * f)), min(255, int(c[2] * f)), 255) for f in k)
 
 
-def boot(img, ankle, tones, back=False):
+def boot(img, ankle, tones, small=False):
     hi, mid, lo = tones
     x, y = int(round(ankle[0])), int(round(ankle[1]))
+    if small:
+        for dx, dy, c in ((-1, 0, hi), (0, 0, mid), (-1, 1, mid), (0, 1, mid), (1, 1, mid), (2, 1, lo)):
+            _px(img, x + dx, y + dy + 1, c)
+        return
     pts = [(-1, 0, hi), (0, 0, mid), (1, 0, lo),
            (-1, 1, hi), (0, 1, mid), (1, 1, mid), (2, 1, lo),
            (-1, 2, mid), (0, 2, mid), (1, 2, mid), (2, 2, mid), (3, 2, lo)]
@@ -1002,7 +1006,8 @@ def hero_draw(s, pose):
     lean = pose.get('lean', 0)
     hip_y = g - H.get('leg_h', 13) + bob + crouch
     rows = H['grid']
-    gx = cx - 7 + lean
+    gw = H.get('gw', 14)
+    gx = cx - gw // 2 + lean
     gy = hip_y - (len(rows) - 1)
     fsh = (gx + H['fsh'][0], gy + H['fsh'][1])
     bsh = (gx + H['bsh'][0], gy + H['bsh'][1])
@@ -1017,6 +1022,8 @@ def hero_draw(s, pose):
     if not pose.get('archer'):
         arm(img, bsh, bh, H, back=True)
 
+    if 'back_fn' in s and s['back_fn']:
+        s['back_fn'](d, s, (gx + 3, gy + H['bsh'][1] - 1, gw - 5, hip_y, g, cx), pose)
     # 망토
     if 'cape' in H:
         cape(img, H, gx, gy, g, pose)
@@ -1033,7 +1040,7 @@ def hero_draw(s, pose):
             pal = H['leg_back'] if back else H['leg']
             limb(img, hip, knee, H.get('thigh_w', 3.6), pal)
             limb(img, knee, ank, H.get('shin_w', 3.1), pal)
-            boot(img, ank, H['boot_back'] if back else H['boot'])
+            boot(img, ank, H['boot_back'] if back else H['boot'], H.get('small_boot', False))
             if 'knee' in H and not back:
                 _px(img, knee[0] + 1, knee[1], H['knee'])
     else:
@@ -1142,8 +1149,8 @@ def robe(img, H, gx, gy, g, legs, pose):
     hgt = g - 1 - top
     for j in range(hgt + 1):
         t = j / max(1, hgt)
-        left = gx + 4 - t * 2.6 + sw * t
-        right = gx + 10 + t * 2.4 + sw * t
+        left = gx + H.get('robe_l', 4) - t * 2.6 + sw * t
+        right = gx + H.get('robe_r', 10) + t * 2.4 + sw * t
         for x in range(int(round(left)), int(round(right)) + 1):
             u = (x - left) / max(1, right - left)
             c = mid
@@ -1161,7 +1168,7 @@ def robe(img, H, gx, gy, g, legs, pose):
     # 치맛자락 아래로 발끝
     for i, (dx, lift) in enumerate(legs):
         bt = H['boot_back'] if i == 0 else H['boot']
-        x = gx + 7 + dx
+        x = gx + H.get('gw', 14) // 2 + dx
         _px(img, x + 1, g - 1 - lift // 2, bt[1])
         _px(img, x + 2, g - 1 - lift // 2, bt[2])
 
@@ -1348,6 +1355,167 @@ ENEMIES = {
                    legs=C('3a3a30'), boots=C('2a2018'), sleeve=C('2e5a3a'), hand=C('7a6050'), cape=C('22442c')),
 }
 
+
+
+# ================================================================== 2026-12-18 새 사람형 적 도트
+# 예전 적 스펙(색 키: helm/hood/bone/skin, body, tabard, belt, legs, boots, sleeve, hand, eye, mask ...)에서
+# 머리 틀(EH_HEADS) + 몸통 틀(EH_TORSOS) 격자(12칸 x 13줄)를 골라 hero_draw 로 그린다. 시트 배치는 그대로 (make_enemy)
+# 격자 글자: 1 밝음 2 중간 3 어둠 (머리 색) / F 그늘 E 눈 M 입·가리개 K 장식(깃털·뿔) / a b c 몸통 밝음·중간·어둠
+#            T t 겉옷(tabard) 밝음·어둠 / B 허리띠 X 버클 / r 갈비 틈
+EH_HEADS = {
+    'helm': ["....K11.....",
+             "...1112223..",
+             "...12FFEF3..",
+             "...1222223..",
+             "...3222233..",
+             "....33333..."],
+    'hood': ["....1122....",
+             "...1122223..",
+             "..1122FFF2..",
+             "..122FEFE2..",
+             "..1222MMM3..",
+             "..3332MM3..."],
+    'skull': ["....1112....",
+              "...1111223..",
+              "...12FE1FE..",
+              "...122212F..",
+              "....2M2M2...",
+              "....3M3M3..."],
+    'bald': ["....1112....",
+             "...1112223..",
+             "...112E22E..",
+             "...1222222..",
+             "....222MM3..",
+             "....3333...."],
+    'cage': ["....K11.....",
+             "...1112223..",
+             "...1F2F2F3..",
+             "...1FEF2F3..",
+             "...3F2F2F3..",
+             "....33333..."],
+    'hat': ["....KK......",
+            "...K1K......",
+            "..K111K.....",
+            "KK11111KKK..",
+            "....FFSSE...",
+            "....FSSSS..."],
+    'ragged': ["...KKKKK....",
+               "..KK1112....",
+               "..K112E2E...",
+               "..K12222M...",
+               "...1222M3...",
+               "....333....."],
+}
+EH_TORSOS = {
+    'armor': ["...1122223..",
+              "..aabTTbbc..",
+              "..abbTtbbc..",
+              "..abbTtbc...",
+              "..cbbTtbc...",
+              "..BBBBXBB...",
+              "..cbTtbbc..."],
+    'tunic': ["...aabbbc...",
+              "..aabbbbbc..",
+              "..abbbbbbc..",
+              "..abbbbbc...",
+              "..cbbbbbc...",
+              "..BBBBXBB...",
+              "..cbbbbbc..."],
+    'ribs': ["....a1b1....",
+             "...a1r1r1...",
+             "...arararc..",
+             "...a1r1r1...",
+             "....rarb....",
+             "....BBBB....",
+             "....b..b...."],
+    'robe': ["...aabbbc...",
+             "..aabbTbbc..",
+             "..abbbTbbc..",
+             "..abbbTbc...",
+             "..cbbBXBc...",
+             "............",
+             "............"],
+}
+_HEAD_OF = {'head_knight': 'helm', 'head_skull_helm': 'helm', 'head_hood': 'hood', 'head_cowl': 'hood',
+            'head_skull': 'skull', 'head_bald': 'bald', 'head_cage': 'cage', 'head_mage': 'hat', 'head_witch': 'hat',
+            'head_ragged': 'ragged', 'head_horned': 'helm'}
+
+
+def _tri(c, hi=0.28, lo=0.66):
+    return (light(c, hi), c, dark(c, lo))
+
+
+def enemy_hero(s):
+    hk = _HEAD_OF.get(s['head_fn'].__name__)
+    if hk is None:
+        return None
+    if s.get('robe'):
+        tk = 'robe'
+    elif s.get('torso_fn') is torso_ribs:
+        tk = 'ribs'
+    elif 'tabard' in s:
+        tk = 'armor'
+    else:
+        tk = 'tunic'
+    head_c = s.get('helm') or s.get('hood') or s.get('bone') or s.get('skin') or s.get('hat')
+    if hk == 'hat':
+        head_c = s['hat']
+    h1, h2, h3 = _tri(head_c)
+    body = s['body']
+    a, b, c = _tri(body, 0.22, 0.7)
+    tab = s.get('tabard', s.get('trim', body))
+    eye = s.get('eye', C('ff4030'))
+    mask = s.get('mask', s.get('scarf', dark(head_c, 0.5)))
+    if hk == 'skull':
+        mask = dark(head_c, 0.45)
+    if hk in ('bald', 'ragged'):
+        mask = dark(head_c, 0.55)
+    acc = s.get('plume', s.get('horn', s.get('hair', s.get('trim', h3))))
+    if hk == 'hat':
+        acc = s['hat']
+        h1, h2, h3 = _tri(s.get('trim', s['hat']), 0.2, 0.7)
+    L = {'1': h1, '2': h2, '3': h3, 'F': C('16101a'), 'E': eye, 'M': mask, 'K': acc,
+         'a': a, 'b': b, 'c': c, 'T': light(tab, 0.15), 't': dark(tab, 0.78), 'B': s.get('belt', C('2a1a14')),
+         'X': s.get('guard', C('b09040')), 'r': C('1a1418'), 'S': s.get('skin', C('d8c0b0'))}
+    if tk == 'ribs':
+        L['a'], L['b'], L['c'] = _tri(s['bone'] if 'bone' in s else body, 0.2, 0.7)
+        L['1'] = light(s.get('bone', body), 0.3)
+    grid = EH_HEADS[hk] + EH_TORSOS[tk]
+    if s.get('cape') and tk != 'robe':
+        cape = s['cape']
+    else:
+        cape = None
+    legs = s['legs']
+    boots = s['boots']
+    sl = s['sleeve']
+    thin = tk == 'ribs'
+    H = dict(grid=grid, L=L, gw=12, fsh=(8, 7), bsh=(4, 7), face=(8, 3), arm_len=7.0,
+             leg_h=10, thigh=4.6, shin=4.4, thigh_w=2.2 if thin else 3.2, shin_w=1.8 if thin else 2.8,
+             arm_w=2.0 if thin else 2.8, fore_w=1.8 if thin else 2.5,
+             leg=_tri(legs, 0.25, 0.68), leg_back=_tri(dark(legs, 0.72), 0.2, 0.68),
+             boot=_tri(boots, 0.3, 0.6), boot_back=_tri(dark(boots, 0.7), 0.25, 0.6),
+             arm=_tri(sl, 0.25, 0.66), arm_back=_tri(dark(sl, 0.7), 0.2, 0.66),
+             fore=_tri(sl, 0.25, 0.66), fore_back=_tri(dark(sl, 0.7), 0.2, 0.66),
+             skin=s['hand'], skin_back=dark(s['hand'], 0.7), small_boot=True)
+    if cape is not None:
+        H.update(cape=(light(cape, 0.2), cape, dark(cape, 0.72), dark(cape, 0.5)), cape_top=7, cape_x=2)
+    if tk == 'robe':
+        H.update(is_robe=True, robe_top=11, robe=(light(body, 0.22), body, dark(body, 0.72), dark(body, 0.5)),
+                 trim=s.get('trim'), robe_l=3, robe_r=8)
+    if 'scarf' in s and hk == 'hood':
+        H.update(scarf=(s['scarf'], dark(s['scarf'], 0.65)), scarf_at=(4, 6))
+    return H
+
+
+ENEMY_HERO_READY = True
+
+
+def _enemy_heroes():
+    for _k, _s in ENEMIES.items():
+        if 'head_fn' in _s and 'body_fn' not in _s and 'hero' not in _s:
+            _h = enemy_hero(_s)
+            if _h is not None:
+                _s['hero'] = _h
 
 # ================================================================== 생존자 NPC (은신처)
 # 사용법: python3 tools/make_sprites.py assets/sprites npc   (NPC 시트만 다시 그린다)
@@ -2505,6 +2673,8 @@ BOSSES.update({
 })
 CHAOS_BOSSES = ['chaos']
 
+
+_enemy_heroes()   # 사람형 적은 새 격자 그림으로 (2026-12-18)
 
 COLOSSUS_BOSSES = ['gravekeeper']
 # 예전 묘지기 그림(두건 쓴 해골 사령술사)은 5구역 곁가지 선택 보스 '금서의 묘지기'(undertaker)로 쓴다
