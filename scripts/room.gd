@@ -40,15 +40,9 @@ const WALL_DEEP_MOD := Color(0.78, 0.78, 0.84)   # 사방이 벽인 깊은 칸�
 const BG_FAR_SCROLL := 0.1    # 먼 배경이 카메라를 따라 움직이는 정도 (0 = 화면에 붙음, 1 = 벽과 같이 움직임)
 const BG_MID_SCROLL := 0.5
 # mid 배경 그림 위 촛대 자리 (그림 좌표, tools/make_tiles.py 가 출력하는 값과 같아야 한다)
-const BG_FLAMES := {
-	1: [Vector2(69, 200), Vector2(187, 200)],
-	2: [Vector2(40, 252), Vector2(50, 252), Vector2(60, 252), Vector2(196, 252), Vector2(206, 252), Vector2(216, 252)],
-	3: [Vector2(30, 230), Vector2(158, 230)],
-	4: [Vector2(112, 250)],
-	5: [Vector2(96, 110), Vector2(224, 110)],
-	6: [Vector2(125, 230)],
-	7: [Vector2(49, 230), Vector2(113, 230)],
-	8: [Vector2(54, 242), Vector2(64, 242), Vector2(74, 242), Vector2(182, 242), Vector2(192, 242), Vector2(202, 242)],
+const BG_FLAMES := {   # 새 그림체 배경(tools/hd_bg.py)에 그려진 촛불 자리 (mid 그림 좌표, 불꽃 밑동)
+	1: [Vector2(174, 326)],
+	3: [Vector2(34, 348), Vector2(221, 346)],
 }
 # 배경 불꽃 pixelfx 시트 (없는 구역은 candle). 부술 수 있는 촛대보다 작고 어둡게 그려서 배경인 걸 알 수 있게
 const BG_FLAME_ID := {3: "bg_wisp", 5: "bg_arcane", 7: "bg_brazier"}
@@ -2449,7 +2443,7 @@ func _draw_boss_decor(pal: Dictionary) -> void:
 				draw_rect(Rect2(x2 + sw - 8, 150, 16, 22), Color(1.0, 0.75, 0.35))
 			for i in range(3):
 				draw_rect(Rect2(w * (0.2 + 0.3 * float(i)), floor_y - 36, 44, 36), Color(0.22, 0.15, 0.12))
-		"gravekeeper":   # 사령술사: 비석과 떠다니는 안개, 도깨비불
+		"gravekeeper", "undertaker":   # 사령술사: 비석과 떠다니는 안개, 도깨비불 (금서의 묘지기도 같은 묘지)
 			for i in range(7):
 				var x3 := w * (0.06 + 0.14 * float(i))
 				var hh := 56.0 + float(i % 3) * 16.0
@@ -2713,9 +2707,15 @@ const FX_SHEETS := {
 	"smash_dark": [208, 112, 8, 57, 30, false, 80, 92],  # melee/hammer-smash 어둠 보라 (보스 내려찍기/도약 착지)
 	"cleave": [208, 116, 8, 28, 40, false, 68, 96],  # melee/heavy-cleave 8~35프레임 (대검: 머리 위에서 바닥까지 내려찍는 불씨 궤적)
 	"staff_sweep": [216, 84, 8, 24, 40, false, 104, 70],  # melee/spear-sweep 1~24프레임 보라 (지팡이: 낮고 넓게 쓸어내기)
+	"slash_arcane": [136, 104, 5, 24, 40, false, 44, 92],  # melee/sword-slash 보라 마력 (리젤의 지팡이·완드 베기)
+	"dagger_flurry": [148, 104, 5, 30, 40, false, 36, 86],  # melee/dagger-flurry 핏빛 (이안 단검 콤보 마무리: 잔칼질 뒤 큰 한 번)
+	"crit_hit": [216, 136, 5, 28, 30, false, 84, 106],  # impacts/crit-hit (치명타가 터진 자리 금빛 섬광)
+	"slash_h": [156, 48, 8, 24, 40, false, 40, 17],  # melee/sword-slash 뒤집어 납작하게 = 가로베기 (기준점 = 가슴 높이, 새 그림체 가로 휘두르기)
+	"slash_h_ember": [156, 48, 8, 24, 36, false, 40, 17],  # 가로베기 불씨 색 (보르크)
+	"slash_h_arcane": [156, 48, 5, 24, 40, false, 40, 17],  # 가로베기 보라 마력 (리젤)
 }
 # 효과 중심이 기준점보다 얼마나 위에 있는지 (시트 픽셀). 맞은 자리 한가운데에 띄울 때 쓴다
-const FX_CENTER_UP := {"boss_rage": 30.0, "hit_spark": 20.0, "blink": 30.0, "pickup": 30.0, "diary_collect": 30.0, "enemy_death": 17.0, "parry": 30.0}
+const FX_CENTER_UP := {"boss_rage": 30.0, "hit_spark": 20.0, "blink": 30.0, "pickup": 30.0, "diary_collect": 30.0, "enemy_death": 17.0, "parry": 30.0, "crit_hit": 8.0}
 
 static var _fx_cache: Dictionary = {}
 

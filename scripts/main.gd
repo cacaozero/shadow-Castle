@@ -23,7 +23,7 @@ const ROSTER := ["arden", "borg", "lisel", "ian"]
 const BOSS_TITLES := {"knight": "성문을 지키는 기사", "captain": "진홍의 그림자 대장", "gravekeeper": "망자의 묘지기",
 	"clockwarden": "시계탑의 파수꾼", "librarian": "금서고의 사서", "warden": "지하 감옥의 간수",
 	"wyrm": "그림자 비룡", "king": "그림자 성의 주인",
-	"leviathan": "수로에 잠든 거대어", "commander": "흑기사단의 단장", "tempest": "폭풍 둥지의 여왕",
+	"leviathan": "수로에 잠든 거대어", "commander": "흑기사단의 단장", "tempest": "폭풍 둥지의 여왕", "undertaker": "금서를 묻는 묘지기",
 	"chaos": "우물 밑바닥의 목소리"}
 const BOSS_BAR_W := 640.0   # 화면 아래 보스 체력 바 너비
 # 페이즈마다 체력 바 한 줄씩 색이 다르다 (1페이즈 빨강, 2페이즈 보라, 3페이즈 파랑). 한 줄이 다 닳으면 다음 색 줄이 드러난다
@@ -835,7 +835,7 @@ func _on_boss_fight_started() -> void:
 	_boss_bar["phase"].text = ""
 	_place_boss_ticks(BossScript.BOSSES[room.boss_id]["phases"])
 	_prompt_label.visible = false
-	var boss_song: String = "boss_" + String(room.boss_id)   # 보스마다 전용 곡 (assets/bgm/boss_<id>.ogg)
+	var boss_song: String = String(BossScript.BOSSES[room.boss_id].get("song", "boss_" + String(room.boss_id)))   # 보스마다 전용 곡 (assets/bgm/boss_<id>.ogg, BOSSES "song" 으로 다른 보스 곡을 빌려 쓸 수 있음)
 	if not ResourceLoader.exists(RoomScript.BGM_DIR + boss_song + ".ogg"):
 		boss_song = "boss"   # 전용 곡이 없으면 공용 보스 곡 (문지기 기사)
 	RoomScript.bgm(boss_song, 0.4)
@@ -8704,6 +8704,7 @@ const BOSS_TAUNTS := {
 	"warden": [["감옥의 간수장", "새 죄수들이군. 쇠사슬이 마침 남아돈다. 평생 묶여 지내라!"]],
 	"wyrm": [["그림자 비룡", "…작은 것들이 성벽 끝까지 기어 올라왔구나. 왕께 바칠 마지막 제물로 삼아 주마."]],
 	"tempest": [["폭풍의 여왕", "비룡도 왕도 내 하늘을 다스리지 못했다. 이 둥지에선 바람이 곧 법이다!"]],
+	"undertaker": [["금서의 묘지기", "읽어서는 안 될 책은 묻어야 한다. 그 책을 읽은 자도 함께."]],
 	"chaos": [["혼돈의 목소리", "들리느냐, 이 우물 밑바닥의 메아리가. 너희가 쓰러뜨린 자들도 모두 내 목소리로 노래한다!"]],
 	"king": [["그림자 왕", "잘 왔다, 기사여. 내 성, 내 백성, 내 그림자… 모두 네 발자국을 지켜보았다."],
 		["그림자 왕", "이 왕좌에 앉아 본 자만이 안다. 빛보다 어둠이 얼마나 정직한지."],
@@ -9143,13 +9144,17 @@ class Npc extends Node2D:
 	func _ready() -> void:
 		z_index = 1
 		var path := "res://assets/sprites/npc_%s.png" % npc_id
+		var hd_path := "res://assets/sprites/hd/npc_%s.png" % npc_id   # 새 그림체 (96칸, 1배, 같은 자리)
+		var hd := ResourceLoader.exists(hd_path)
+		if hd:
+			path = hd_path
 		if ResourceLoader.exists(path):
 			_spr = Sprite2D.new()
 			_spr.texture = load(path)
 			_spr.hframes = 4
 			_spr.vframes = 3
 			_spr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-			_spr.scale = Vector2(2.0, 2.0)
+			_spr.scale = Vector2(1.0, 1.0) if hd else Vector2(2.0, 2.0)
 			_spr.position = Vector2(0.0, -28.0)   # 시트의 발 위치는 가운데에서 14픽셀 아래
 			_spr.flip_h = face_left
 			add_child(_spr)
