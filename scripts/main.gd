@@ -6343,6 +6343,17 @@ class TitleScreen extends CanvasLayer:
 	var _confirm_action: String = "new"   # 확인 창에서 "예"를 고르면 할 일 (new / ngplus)
 	var diff: int = 1                     # 난이도 (새 게임을 고르면 쉬움 / 보통 / 어려움을 먼저 묻는다)
 	var _diff_desc: Label
+	# 도트 타이틀 (assets/title/*.png, tools/make_title.py). 그림이 없으면 옛 도형 타이틀
+	const ART_DIR := "res://assets/title/"
+	const ART_SCALE := 3.0                 # 384x216 그림을 화면 1152x648 로
+	const PIX_FONT := "res://assets/fonts/Galmuri11-Bold.ttf"   # 갈무리11 Bold (OFL), 12의 배수 크기로만 쓴다
+	const PIX_MENU_Y := 330.0
+	var _pix: bool = false                 # 도트 타이틀을 쓰는 중
+	var _menu_y: float = MENU_Y
+	var _logo: TextureRect
+	var _panel: NinePatchRect
+	var _cursors: Array = []               # 고른 줄 양옆의 작은 칼
+	var _bats: Array = []                  # [박쥐, 속도, 기준 y, 흔들림 위상]
 
 	func _init() -> void:
 		layer = 45
@@ -6358,36 +6369,153 @@ class TitleScreen extends CanvasLayer:
 		bg.color = Color(0.035, 0.03, 0.07)
 		bg.set_anchors_preset(Control.PRESET_FULL_RECT)
 		add_child(bg)
-		# 밤하늘 (시트가 없으면 어두운 배경만)
-		var sky: AnimatedSprite2D = RS.fx_make("title_sky", false, 2.0)
-		if sky != null:
-			sky.position = Vector2(576, 648)
-			add_child(sky)
-			sky.play()
-		_add_castle()
+		_pix = ResourceLoader.exists(ART_DIR + "title_bg.png") and ResourceLoader.exists(ART_DIR + "title_logo.png")
+		if _pix:
+			_build_pixel_art()
+		else:
+			# 옛 타이틀: 밤하늘 (시트가 없으면 어두운 배경만) + 도형 성
+			var sky: AnimatedSprite2D = RS.fx_make("title_sky", false, 2.0)
+			if sky != null:
+				sky.position = Vector2(576, 648)
+				add_child(sky)
+				sky.play()
+			_add_castle()
 		var n: int = 0
-		for x in [330.0, 822.0]:
+		for x in ([333.0, 825.0] if _pix else [330.0, 822.0]):
 			var torch: AnimatedSprite2D = RS.fx_make("title_torch")
 			if torch != null:
-				torch.position = Vector2(x, 500)
+				torch.position = Vector2(x, 548.0 if _pix else 500.0)
 				add_child(torch)
 				torch.frame = n * 17   # 두 횃불이 똑같이 흔들리지 않게
 				torch.play()
 			n += 1
+		if _pix:
+			_add_heroes()
+			# 불씨와 재가 화면 아래에서 올라온다 (pixelfx weather/ember-drift, 화면 3배)
+			var embers: AnimatedSprite2D = RS.fx_make("title_embers", false, 1.5)
+			if embers != null:
+				embers.position = Vector2(576, 648)
+				add_child(embers)
+				embers.play()
 
-		_title_label = _make_label("그림자 성", Vector2(0, 88), 76, Color(0.86, 0.8, 1.0))
-		_make_label("SHADOW CASTLE", Vector2(0, 186), 22, Color(0.75, 0.68, 0.95, 0.85))
-		_prompt = _make_label("", Vector2(0, 262), 18, Color(1.0, 0.6, 0.55))
+		if _pix:
+			_menu_y = PIX_MENU_Y
+			var pf: Font = _pixel_font()
+			if pf != null:
+				_font = pf
+			_prompt = _make_label("", Vector2(0, PIX_MENU_Y - 58.0), 24, Color(1.0, 0.62, 0.55))
+		else:
+			_title_label = _make_label("그림자 성", Vector2(0, 88), 76, Color(0.86, 0.8, 1.0))
+			_make_label("SHADOW CASTLE", Vector2(0, 186), 22, Color(0.75, 0.68, 0.95, 0.85))
+			_prompt = _make_label("", Vector2(0, 262), 18, Color(1.0, 0.6, 0.55))
 		_menu = Control.new()
 		_menu.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		add_child(_menu)
-		var hint := _make_label("W/S · ↑/↓  고르기      Enter · J · A  결정      Esc · B  뒤로", Vector2(0, 612), 15, Color(1, 1, 1, 0.5))
-		hint.add_theme_constant_override("outline_size", 4)
+		if _pix:
+			_panel = NinePatchRect.new()
+			_panel.texture = load(ART_DIR + "title_panel.png")
+			_panel.patch_margin_left = 16
+			_panel.patch_margin_top = 16
+			_panel.patch_margin_right = 16
+			_panel.patch_margin_bottom = 16
+			_panel.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+			_panel.scale = Vector2(ART_SCALE, ART_SCALE)
+			_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			_menu.add_child(_panel)
+			if ResourceLoader.exists(ART_DIR + "title_cursor.png"):
+				var ctex: Texture2D = load(ART_DIR + "title_cursor.png")
+				for i in range(2):
+					var cur := Sprite2D.new()
+					cur.texture = ctex
+					cur.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+					cur.scale = Vector2(-ART_SCALE if i == 1 else ART_SCALE, ART_SCALE)   # 오른쪽 칼은 뒤집어 안쪽을 가리킨다
+					cur.z_index = 1
+					_menu.add_child(cur)
+					_cursors.append(cur)
+		var hint_text: String = "W/S · ↑/↓  고르기      Enter · J · A  결정      Esc · B  뒤로"
+		var hint: Label
+		if _pix:
+			hint = _make_label(hint_text, Vector2(0, 618), 12, Color(1, 1, 1, 0.6))
+		else:
+			hint = _make_label(hint_text, Vector2(0, 612), 15, Color(1, 1, 1, 0.5))
+			hint.add_theme_constant_override("outline_size", 4)
 
 		_set_mode("main", 0)
 		_active = true
 		_opened_at = Time.get_ticks_msec()
 		get_tree().paused = true
+
+	# 도트 타이틀 배경 + 로고 (3배로 키워 그린다) + 하늘을 나는 박쥐
+	func _build_pixel_art() -> void:
+		var bgt := TextureRect.new()
+		bgt.texture = load(ART_DIR + "title_bg.png")
+		bgt.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		bgt.scale = Vector2(ART_SCALE, ART_SCALE)
+		bgt.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		add_child(bgt)
+		# 박쥐 두 마리가 달 앞을 천천히 가로지른다 (pixelfx critters/bat)
+		var bat_info: Array = [[Vector2(-80, 170), 46.0], [Vector2(1300, 238), -34.0]]
+		for b in bat_info:
+			var bat: AnimatedSprite2D = RS.fx_make("title_bat", float(b[1]) < 0.0, 1.0 if float(b[1]) > 0.0 else 0.5)
+			if bat == null:
+				continue
+			var start: Vector2 = b[0]
+			bat.position = start
+			bat.modulate = Color(0.75, 0.7, 0.85, 1.0) if float(b[1]) > 0.0 else Color(0.5, 0.45, 0.6, 1.0)   # 먼 박쥐는 어둡게
+			add_child(bat)
+			bat.frame = _bats.size() * 11
+			bat.play()
+			_bats.append([bat, float(b[1]), start.y, float(_bats.size()) * 2.0])
+		_logo = TextureRect.new()
+		_logo.texture = load(ART_DIR + "title_logo.png")
+		_logo.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		_logo.scale = Vector2(ART_SCALE, ART_SCALE)
+		_logo.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var lsz: Vector2 = _logo.texture.get_size() * ART_SCALE
+		_logo.position = Vector2(roundf((1152.0 - lsz.x) / 2.0 / ART_SCALE) * ART_SCALE, 18.0)
+		add_child(_logo)
+
+	# 주인공 4명 (새 그림체 서기 동작): 왼쪽 둘은 오른쪽을, 오른쪽 둘은 왼쪽을 본다
+	func _add_heroes() -> void:
+		var path: String = ART_DIR + "title_heroes.png"
+		if not ResourceLoader.exists(path):
+			return
+		var tex: Texture2D = load(path)
+		var spots: Array = [[130.0, false], [262.0, false], [890.0, true], [1022.0, true]]
+		for r in range(4):
+			var sf := SpriteFrames.new()
+			sf.add_animation("idle")
+			sf.set_animation_loop("idle", true)
+			sf.set_animation_speed("idle", 6.0)
+			for i in range(4):
+				var at := AtlasTexture.new()
+				at.atlas = tex
+				at.region = Rect2(float(i) * 96.0, float(r) * 96.0, 96.0, 96.0)
+				sf.add_frame("idle", at)
+			if sf.has_animation("default"):
+				sf.remove_animation("default")
+			var spr := AnimatedSprite2D.new()
+			spr.sprite_frames = sf
+			spr.centered = false
+			spr.offset = Vector2(-48.0, -78.0)   # 발밑 (시트 foot 78)
+			spr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+			spr.scale = Vector2(-2.0 if bool(spots[r][1]) else 2.0, 2.0)
+			spr.position = Vector2(float(spots[r][0]), 600.0)
+			add_child(spr)
+			spr.play("idle")
+			spr.frame = r   # 넷이 똑같이 숨 쉬지 않게
+
+	# 도트 글꼴 (안티에일리어싱 끔). 없으면 null
+	func _pixel_font() -> Font:
+		if not ResourceLoader.exists(PIX_FONT):
+			return null
+		var f: FontFile = load(PIX_FONT)
+		if f == null:
+			return null
+		f.antialiasing = TextServer.FONT_ANTIALIASING_NONE
+		f.hinting = TextServer.HINTING_NONE
+		f.subpixel_positioning = TextServer.SUBPIXEL_POSITIONING_DISABLED
+		return f
 
 	# 성 그림자: 가운데 높은 탑과 양옆 탑들, 창문 몇 개에 불빛
 	func _add_castle() -> void:
@@ -6424,11 +6552,23 @@ class TitleScreen extends CanvasLayer:
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		l.add_theme_font_override("font", _font)
 		l.add_theme_font_size_override("font_size", size)
-		l.add_theme_color_override("font_outline_color", Color(0.02, 0.01, 0.05))
-		l.add_theme_constant_override("outline_size", 8)
+		if _pix:
+			_pixel_style(l, size)
+		else:
+			l.add_theme_color_override("font_outline_color", Color(0.02, 0.01, 0.05))
+			l.add_theme_constant_override("outline_size", 8)
 		l.modulate = color
 		add_child(l)
 		return l
+
+	# 도트 글자: 부드러운 외곽선 대신 오른쪽 아래 도트 그림자
+	func _pixel_style(l: Label, size: int) -> void:
+		var d: int = 3 if size >= 24 else 2
+		l.add_theme_color_override("font_shadow_color", Color(0.04, 0.01, 0.07, 0.95))
+		l.add_theme_constant_override("shadow_offset_x", d)
+		l.add_theme_constant_override("shadow_offset_y", d)
+		l.add_theme_constant_override("shadow_outline_size", 0)
+		l.add_theme_constant_override("outline_size", 0)
 
 	func _set_mode(mode: String, sel: int) -> void:
 		_mode = mode
@@ -6467,24 +6607,32 @@ class TitleScreen extends CanvasLayer:
 		_labels.clear()
 		for i in range(_rows.size()):
 			var lb := Label.new()
-			lb.position = Vector2(0, MENU_Y + float(i) * (ROW_H if _rows.size() <= 4 else 44.0))   # 메뉴가 많으면 줄 간격을 좁힌다
+			lb.position = Vector2(0, _menu_y + float(i) * _row_step())   # 메뉴가 많으면 줄 간격을 좁힌다
 			lb.size = Vector2(1152, 40)
 			lb.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			lb.add_theme_font_override("font", _font)
-			lb.add_theme_font_size_override("font_size", 28)
-			lb.add_theme_color_override("font_outline_color", Color(0.02, 0.01, 0.05))
-			lb.add_theme_constant_override("outline_size", 8)
+			if _pix:
+				lb.add_theme_font_size_override("font_size", 24)
+				_pixel_style(lb, 24)
+			else:
+				lb.add_theme_font_size_override("font_size", 28)
+				lb.add_theme_color_override("font_outline_color", Color(0.02, 0.01, 0.05))
+				lb.add_theme_constant_override("outline_size", 8)
 			_menu.add_child(lb)
 			_labels.append(lb)
 		if mode == "difficulty":
 			_diff_desc = Label.new()
-			_diff_desc.position = Vector2(0, MENU_Y + float(_rows.size()) * ROW_H + 8.0)
+			_diff_desc.position = Vector2(0, _menu_y + float(_rows.size()) * _row_step() + 8.0)
 			_diff_desc.size = Vector2(1152, 24)
 			_diff_desc.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			_diff_desc.add_theme_font_override("font", _font)
-			_diff_desc.add_theme_font_size_override("font_size", 16)
-			_diff_desc.add_theme_color_override("font_outline_color", Color(0.02, 0.01, 0.05))
-			_diff_desc.add_theme_constant_override("outline_size", 5)
+			if _pix:
+				_diff_desc.add_theme_font_size_override("font_size", 12)
+				_pixel_style(_diff_desc, 12)
+			else:
+				_diff_desc.add_theme_font_size_override("font_size", 16)
+				_diff_desc.add_theme_color_override("font_outline_color", Color(0.02, 0.01, 0.05))
+				_diff_desc.add_theme_constant_override("outline_size", 5)
 			_diff_desc.modulate = Color(0.85, 0.85, 1.0, 0.85)
 			_menu.add_child(_diff_desc)
 			_labels.append(_diff_desc)
@@ -6492,20 +6640,51 @@ class TitleScreen extends CanvasLayer:
 		if mode == "main" and _has_save and _summary != "":
 			var info := Label.new()
 			info.text = _summary
-			info.position = Vector2(0, MENU_Y + 34.0)
+			info.position = Vector2(0, _menu_y + (30.0 if _pix else 34.0))
 			info.size = Vector2(1152, 20)
 			info.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			info.add_theme_font_override("font", _font)
-			info.add_theme_font_size_override("font_size", 13)
-			info.add_theme_color_override("font_outline_color", Color(0.02, 0.01, 0.05))
-			info.add_theme_constant_override("outline_size", 5)
+			if _pix:
+				info.add_theme_font_size_override("font_size", 12)
+				_pixel_style(info, 12)
+			else:
+				info.add_theme_font_size_override("font_size", 13)
+				info.add_theme_color_override("font_outline_color", Color(0.02, 0.01, 0.05))
+				info.add_theme_constant_override("outline_size", 5)
 			info.modulate = Color(1, 1, 1, 0.55)
 			_menu.add_child(info)
 			_labels.append(info)
 			for i in range(1, _rows.size()):
 				var row_lb: Label = _labels[i]
 				row_lb.position.y += 14.0   # 요약 줄 자리만큼 아래로
+		_fit_panel()
 		_refresh()
+
+	func _row_step() -> float:
+		if _pix:
+			return 44.0 if _rows.size() <= 5 else 40.0
+		return ROW_H if _rows.size() <= 4 else 44.0
+
+	# 메뉴 액자를 줄 수에 맞춘다 (액자는 3배로 그려지므로 크기는 1/3 로)
+	func _fit_panel() -> void:
+		if _panel == null:
+			return
+		var bottom: float = _menu_y
+		var widest: float = 0.0
+		for i in range(_labels.size()):
+			var lb: Label = _labels[i]
+			bottom = maxf(bottom, lb.position.y + 30.0)
+		for i in range(_rows.size()):
+			widest = maxf(widest, _font.get_string_size(_row_text(i), HORIZONTAL_ALIGNMENT_LEFT, -1, 24).x)
+		if _mode == "difficulty":
+			for d in PS.DIFFICULTIES:
+				widest = maxf(widest, _font.get_string_size(String(d["desc"]), HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x)
+		var w: float = maxf(330.0, widest + 150.0)   # 양옆 칼 자리까지
+		w = ceilf(w / (ART_SCALE * 2.0)) * ART_SCALE * 2.0
+		var top: float = _menu_y - 24.0
+		var h: float = ceilf((bottom - top + 18.0) / ART_SCALE) * ART_SCALE
+		_panel.position = Vector2((1152.0 - w) / 2.0, top)
+		_panel.size = Vector2(w / ART_SCALE, h / ART_SCALE)
 
 	func _row_text(i: int) -> String:
 		var key: String = String(_rows[i][0])
@@ -6526,8 +6705,15 @@ class TitleScreen extends CanvasLayer:
 			var lb: Label = _labels[i]
 			var txt: String = _row_text(i)
 			if i == _sel:
-				lb.text = "▶  " + txt + "  ◀"
+				lb.text = txt if (_pix and _cursors.size() == 2) else "▶  " + txt + "  ◀"
 				lb.modulate = SEL_COLOR
+				if _pix and _cursors.size() == 2:
+					var half: float = _font.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 24).x / 2.0
+					var cy: float = lb.position.y + 21.0
+					var c0: Sprite2D = _cursors[0]
+					var c1: Sprite2D = _cursors[1]
+					c0.position = Vector2(roundf(576.0 - half - 30.0), cy)
+					c1.position = Vector2(roundf(576.0 + half + 30.0), cy)
 			else:
 				lb.text = txt
 				lb.modulate = ROW_COLOR
@@ -6538,6 +6724,26 @@ class TitleScreen extends CanvasLayer:
 		_t += delta
 		if _title_label != null:
 			_title_label.modulate.a = 0.82 + 0.18 * sin(_t * 1.6)
+		if _logo != null:
+			var g: float = 0.92 + 0.08 * sin(_t * 1.6)
+			_logo.modulate = Color(g, g, g, 1.0)
+		# 고른 줄의 칼이 살짝 안쪽으로 찌른다 (3px = 그림 한 도트)
+		if _cursors.size() == 2:
+			var poke: float = 3.0 if fmod(_t, 0.8) < 0.4 else 0.0
+			var c0: Sprite2D = _cursors[0]
+			var c1: Sprite2D = _cursors[1]
+			c0.offset.x = poke / ART_SCALE
+			c1.offset.x = poke / ART_SCALE
+		for b in _bats:
+			var bat: AnimatedSprite2D = b[0]
+			if not is_instance_valid(bat):
+				continue
+			bat.position.x += float(b[1]) * delta
+			bat.position.y = float(b[2]) + 14.0 * sin(_t * 0.7 + float(b[3]))
+			if float(b[1]) > 0.0 and bat.position.x > 1260.0:
+				bat.position.x = -120.0
+			elif float(b[1]) < 0.0 and bat.position.x < -120.0:
+				bat.position.x = 1300.0
 		for i in range(_windows.size()):
 			var win: ColorRect = _windows[i]
 			win.color.a = 0.6 + 0.25 * sin(_t * (2.0 + float(i) * 0.7) + float(i))
