@@ -50,7 +50,7 @@ ACTIONS = {
 		"throw": "side view facing right: long clear overhand throw. The sword is lowered and held far back behind the hip, away from the body, the whole time. The other arm, the near arm, swings far back behind the head, pauses, then whips forward over the shoulder and releases with the arm fully extended forward, body leaning into the throw, then follows through",
 		"cast": "the right hand keeps the sword pointing down at the side the whole time, the empty left hand rises high above the head with a glowing palm, then pushes forward releasing light",
 		"idle": "calm breathing idle in a ready stance, sword held low, cape swaying slightly",
-		"run": "continuous running cycle in profile, legs alternating with long strides, knees lifting, arms pumping, cape streaming behind, looping",
+		"run": "fast sprinting run cycle in profile, free arm pumping hard, sword held low behind, cape flying straight back horizontally, body leaning far forward, both feet off the ground in the middle of each stride, very long leaping strides, back knee raised high, clearly a sprint not a walk, looping",
 		"jump": "airborne jump in mid-air, feet never touching the ground: rising upward with knees tucked up and cape trailing below, reaching the top of the jump, then falling down with legs stretched below and cape and hair blowing upward, sword in hand",
 		"attack": "quick forward horizontal sword slash: wind up behind, swing the sword forward, follow through, recover",
 		"hit": "struck hard in the chest: torso bends backward, head snaps back, staggers one step backward with the sword lowered, then recovers",
@@ -65,7 +65,7 @@ ACTIONS = {
 		"throw": "side view facing right: long clear overhand throw. The double axe is lowered and held far back behind the hip, away from the body, the whole time. The other arm, the near arm, swings far back behind the head, pauses, then whips forward over the shoulder and releases with the arm fully extended forward, body leaning into the throw, then follows through",
 		"cast": "spell casting: holding the double axe low in one hand, raise the free hand high above the head with an open glowing palm, hold it, then bring it down forward releasing the magic",
 		"idle": "heavy breathing idle holding the double-bladed axe with both hands",
-		"run": "continuous heavy running cycle, legs alternating with stomping strides, fur cloak bouncing, looping",
+		"run": "powerful charging sprint cycle, axe carried across the body with both hands, fur cloak flying back, body leaning far forward, both feet off the ground in the middle of each stride, very long leaping strides, back knee raised high, clearly a sprint not a walk, looping",
 		"jump": "airborne jump in mid-air, feet never touching the ground: rising upward with knees tucked up and cape trailing below, reaching the top of the jump, then falling down with legs stretched below and cape and hair blowing upward, double axe in both hands",
 		"attack": "powerful overhead two-handed axe chop: raise the axe high, slam it down in front, recover",
 		"hit": "getting hit: stagger backward, then recover",
@@ -80,7 +80,7 @@ ACTIONS = {
 		"throw": "side view facing right: long clear overhand throw. The staff is lowered and held far back behind the hip, away from the body, the whole time. The other arm, the near arm, swings far back behind the head, pauses, then whips forward over the shoulder and releases with the arm fully extended forward, body leaning into the throw, then follows through",
 		"cast": "spell casting: holding the staff low in one hand, raise the free hand high above the head with an open glowing palm, hold it, then bring it down forward releasing the magic",
 		"idle": "idle breathing, staff crystal glowing softly, hair and cape swaying",
-		"run": "continuous running cycle holding the staff, legs alternating with light strides, cape flowing, looping",
+		"run": "fast sprinting run cycle holding the staff angled forward, long silver hair and cape flying straight back, body leaning far forward, both feet off the ground in the middle of each stride, very long leaping strides, back knee raised high, clearly a sprint not a walk, looping",
 		"jump": "airborne jump in mid-air, feet never touching the ground: rising upward with knees tucked up and cape trailing below, reaching the top of the jump, then falling down with legs stretched below and cape and hair blowing upward, staff in hand",
 		"attack": "swing the staff forward in a wide arc, crystal flashing",
 		"hit": "getting hit: flinch backward, then recover",
@@ -95,7 +95,7 @@ ACTIONS = {
 		"throw": "side view facing right: long clear overhand throw. The daggers is lowered and held far back behind the hip, away from the body, the whole time. The other arm, the near arm, swings far back behind the head, pauses, then whips forward over the shoulder and releases with the arm fully extended forward, body leaning into the throw, then follows through",
 		"cast": "spell casting: holding the daggers low in one hand, raise the free hand high above the head with an open glowing palm, hold it, then bring it down forward releasing the magic",
 		"idle": "low crouched guard stance breathing, daggers ready",
-		"run": "continuous fast low running cycle, legs alternating, cloak fluttering, looping",
+		"run": "very fast low ninja sprint cycle, daggers held back, hood cloak flying straight back, body leaning far forward, both feet off the ground in the middle of each stride, very long leaping strides, back knee raised high, clearly a sprint not a walk, looping",
 		"jump": "airborne jump in mid-air, feet never touching the ground: rising upward with knees tucked up and cape trailing below, reaching the top of the jump, then falling down with legs stretched below and cape and hair blowing upward, daggers in hands",
 		"attack": "two quick dagger slashes forward, left then right",
 		"hit": "getting hit: flinch backward, then recover",
@@ -713,9 +713,11 @@ if __name__ == "__main__":
 		for cid in (sys.argv[2:] or list(ACTIONS)):
 			run_loop(cid, 17, "walk"); sheet(cid)
 		sys.exit()
-	if mode == "runloop":
-		for cid in (sys.argv[2:] or list(ACTIONS)):
-			run_loop(cid); sheet(cid)
+	if mode == "runloop":   # runloop [시드] [캐릭터 ...]
+		args = sys.argv[2:]
+		seed = int(args.pop(0)) if args and args[0].isdigit() else 13
+		for cid in (args or list(ACTIONS)):
+			run_loop(cid, seed); sheet(cid)
 		sys.exit()
 	if mode == "redo":   # redo <캐릭터> <동작> [시드]: 그 동작 프레임을 지우고 다시 뽑는다
 		cid, name = sys.argv[2], sys.argv[3]

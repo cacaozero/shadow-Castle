@@ -1749,8 +1749,8 @@ func _physics_process(delta: float) -> void:
 		_running = int(dir) == _last_tap_dir and now - _last_tap_at <= DOUBLE_TAP
 		_last_tap_dir = int(dir)
 		_last_tap_at = now
-	if dir == 0.0 and is_on_floor():
-		_running = false   # 방향키를 떼면 걷기로 (공중에서는 달리던 속도 유지)
+	if is_on_floor() and (dir == 0.0 or (absf(velocity.x) < 20.0 and dodge_time <= 0.0 and not attacking)):
+		_running = false   # 방향키를 떼거나 벽에 막혀 멈추면 걷기로 (공중에서는 달리던 속도 유지)
 	_prev_dir = dir
 	_tap_timer = maxf(_tap_timer - delta, 0.0)
 
@@ -3392,12 +3392,14 @@ const HD_COLS := 8
 const HD_ROWS := 14
 const HD_SCALE := 1.0
 const HD_ANIMS := {
-	"idle": [0, 4, 6], "run": [1, 8, 12], "jump": [2, 8, 12], "attack": [3, 8, 16],
+	"idle": [0, 4, 6], "run": [1, 8, 15], "jump": [2, 8, 12], "attack": [3, 8, 16],
 	"hit": [4, 4, 12], "dodge": [5, 8, 16], "shoot": [6, 6, 16],
 	"attack2": [7, 8, 16], "attack3": [8, 8, 16],
 	"dash": [9, 8, 16], "throw": [10, 6, 16], "cast": [11, 6, 12], "uplift": [12, 8, 16],
 	"walk": [13, 8, 10],
 }
+var _move_anim := ""   # 지금 땅에서 재생 중인 이동 동작 (walk/run)
+var _move_t := 0.0
 # 원거리 자세 종류: shoot 기본 원거리(K), throw 서브웨폰 던지기, cast 번개 책·시계
 var _shoot_kind := "shoot"
 var _shoot_len := 0.25        # 이번 원거리 자세 길이 (진행도 계산용)
@@ -3710,6 +3712,7 @@ func _hd_loop(anim: String) -> int:
 
 func _update_sprite_hd() -> void:
 	var f := 0
+	var moving := false
 	var air := not is_on_floor()
 	if _was_air and not air and velocity.y >= 0.0 and dodge_time <= 0.0:
 		_land_pose = 0.08
@@ -3770,10 +3773,18 @@ func _update_sprite_hd() -> void:
 	elif _land_pose > 0.0:
 		f = _hd_frame("dodge", 7)   # 착지 순간 살짝 웅크림
 	elif absf(velocity.x) > 20.0:
+		moving = true
 		var mv: String = "run" if _running or not _hd_has("walk") else "walk"
-		f = _hd_frame(mv, _hd_loop(mv))
+		if mv != _move_anim:   # 걷기 ↔ 달리기가 바뀌거나 새로 움직이기 시작하면 첫 장부터
+			_move_anim = mv
+			_move_t = 0.0
+		_move_t += get_physics_process_delta_time()
+		var ma: Array = HD_ANIMS[mv]
+		f = _hd_frame(mv, int(_move_t * float(ma[2])) % int(ma[1]))
 	else:
 		f = _hd_frame("idle", _hd_loop("idle"))
+	if not moving:
+		_move_anim = ""   # 멈추거나 뛰어오르거나 공격하면 다음 걸음은 처음부터
 	_spr.frame = f
 	_spr.flip_h = facing < 0
 	_spr.self_modulate = RoomFx.status_tint(statuses, _anim_t)
