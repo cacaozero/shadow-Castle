@@ -40,10 +40,7 @@ const WALL_DEEP_MOD := Color(0.78, 0.78, 0.84)   # 사방이 벽인 깊은 칸�
 const BG_FAR_SCROLL := 0.1    # 먼 배경이 카메라를 따라 움직이는 정도 (0 = 화면에 붙음, 1 = 벽과 같이 움직임)
 const BG_MID_SCROLL := 0.5
 # mid 배경 그림 위 촛대 자리 (그림 좌표, tools/make_tiles.py 가 출력하는 값과 같아야 한다)
-const BG_FLAMES := {   # 새 그림체 배경(tools/hd_bg.py)에 그려진 촛불 자리 (mid 그림 좌표, 불꽃 밑동)
-	1: [Vector2(174, 326)],
-	3: [Vector2(34, 348), Vector2(221, 346)],
-}
+const BG_FLAMES := {}   # 새 배경 v2(tools/hd_bg.py v2)는 그림 안에 횃불이 있어 불꽃 시트를 얹지 않는다. 얹으려면 {구역: [mid 그림 좌표(불꽃 밑동)]}
 # 배경 불꽃 pixelfx 시트 (없는 구역은 candle). 부술 수 있는 촛대보다 작고 어둡게 그려서 배경인 걸 알 수 있게
 const BG_FLAME_ID := {3: "bg_wisp", 5: "bg_arcane", 7: "bg_brazier"}
 const BG_FLAME_SIZE := {"candle": 0.35, "bg_arcane": 0.35, "bg_wisp": 0.3, "bg_brazier": 0.4}
@@ -1129,6 +1126,7 @@ class BgLayer extends Node2D:
 
 	func _ready() -> void:
 		texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		process_mode = Node.PROCESS_MODE_ALWAYS   # 대화·메뉴로 멈춘 동안에도 배경이 비지 않게 (처음 들어온 방에서 까맣게 보이던 것)
 
 	func _process(_delta: float) -> void:
 		if room == null or tex == null:
@@ -2181,11 +2179,16 @@ func _process(delta: float) -> void:
 
 # 휴식처 석상 그림 한 장을 발밑 가운데(foot) 기준으로 2배로 그린다. 그림이 없으면 false
 func _draw_statue(id: String, foot: Vector2, flip: bool = false) -> bool:
-	var tex: Texture2D = _art_tex(STATUE_DIR + id + ".png")
+	var k: float = STATUE_PIXEL
+	var tex: Texture2D = _art_tex(STATUE_DIR + "hd/" + id + ".png")   # 새 그림체(PixelLab, 1배)가 있으면 먼저
+	if tex != null:
+		k = 1.0
+	else:
+		tex = _art_tex(STATUE_DIR + id + ".png")
 	if tex == null:
 		return false
-	var w: float = float(tex.get_width()) * STATUE_PIXEL
-	var h: float = float(tex.get_height()) * STATUE_PIXEL
+	var w: float = float(tex.get_width()) * k
+	var h: float = float(tex.get_height()) * k
 	var dst := Rect2(foot.x - w * 0.5, foot.y - h, w, h)
 	if flip:
 		draw_set_transform(Vector2(foot.x * 2.0, 0.0), 0.0, Vector2(-1.0, 1.0))
@@ -2220,6 +2223,12 @@ func _draw_statue_pillar(cx: float, top_y: float, floor_y: float) -> bool:
 # 석상의 빛: 세이브 여신상이 받쳐 든 푸른 구슬, 워프 문 안의 포털 (pixelfx 시트, 계속 재생)
 const SAVE_ORB_UP := 104.0    # 바닥에서 구슬 이펙트 기준점까지 (구슬 한가운데는 그보다 52 위 = 여신상의 모은 손)
 const WARP_PORTAL_SIZE := 1.0
+const HD_SAVE_ORB_UP := 128.0   # 새 여신상(hd/statue_save.png): 모은 두 손 바로 위
+const HD_WARP_PORTAL := Vector2(0.62, 22.0)   # 새 아치 문(hd/statue_warp.png): 포털 크기, 바닥에서 띄우는 높이
+func _statue_hd(id: String) -> bool:
+	return _art_tex(STATUE_DIR + "hd/" + id + ".png") != null
+
+
 func _place_hub_fx() -> void:
 	if kind != "hub":
 		return
@@ -2227,14 +2236,15 @@ func _place_hub_fx() -> void:
 		var s: Vector2 = save_stands[0]
 		var orb: AnimatedSprite2D = fx_make("save_orb", false, 0.5)
 		if orb != null:
-			orb.position = Vector2(s.x, s.y + 28.0 - SAVE_ORB_UP)
+			orb.position = Vector2(s.x, s.y + 28.0 - (HD_SAVE_ORB_UP if _statue_hd("statue_save") else SAVE_ORB_UP))
 			add_child(orb)
 			orb.play()
 	if warp_stands.size() > 0 and _art_tex(STATUE_DIR + "statue_warp.png") != null:
 		var w: Vector2 = warp_stands[0]
-		var portal: AnimatedSprite2D = fx_make("warp_portal", false, WARP_PORTAL_SIZE)
+		var hd_arch: bool = _statue_hd("statue_warp")
+		var portal: AnimatedSprite2D = fx_make("warp_portal", false, HD_WARP_PORTAL.x if hd_arch else WARP_PORTAL_SIZE)
 		if portal != null:
-			portal.position = Vector2(w.x, w.y + 28.0 - 6.0)
+			portal.position = Vector2(w.x, w.y + 28.0 - (HD_WARP_PORTAL.y if hd_arch else 6.0))
 			add_child(portal)
 			portal.play()
 
@@ -2245,8 +2255,9 @@ func _draw_save_decor() -> void:
 	var floor_y := s.y + 28.0
 	# 도트 그림이 있으면 그것으로 (기둥 둘 + 여신상, 빛은 pixelfx 구슬)
 	if _draw_statue("statue_save", Vector2(s.x, floor_y)):
-		for dx in [-250.0, 250.0]:
-			_draw_statue_pillar(s.x + dx, 120.0, floor_y)
+		if not _statue_hd("statue_save"):   # 새 여신상은 옛 기둥과 그림체가 달라 기둥을 뺌
+			for dx in [-250.0, 250.0]:
+				_draw_statue_pillar(s.x + dx, 120.0, floor_y)
 		draw_string(ThemeDB.fallback_font, Vector2(s.x - 60.0, floor_y - 282.0), "SAVE", HORIZONTAL_ALIGNMENT_CENTER, 120.0, 20, Color(0.6, 0.85, 1.0, 0.9))
 		return
 	var stone := Color(0.16, 0.18, 0.28)
@@ -2288,8 +2299,9 @@ func _draw_warp_decor() -> void:
 	var floor_y := s.y + 28.0
 	# 도트 그림이 있으면 그것으로: 작아진 아치 문(128x184) + 그리핀 둘, 문 안의 빛은 pixelfx 포털
 	if _draw_statue("statue_warp", Vector2(s.x, floor_y)):
-		_draw_statue("statue_griffin", Vector2(s.x - 112.0, floor_y))
-		_draw_statue("statue_griffin", Vector2(s.x + 112.0, floor_y), true)
+		if not _statue_hd("statue_warp"):   # 새 아치 문은 옛 그리핀과 그림체가 달라 뺌
+			_draw_statue("statue_griffin", Vector2(s.x - 112.0, floor_y))
+			_draw_statue("statue_griffin", Vector2(s.x + 112.0, floor_y), true)
 		draw_string(ThemeDB.fallback_font, Vector2(s.x - 60.0, floor_y - 196.0), "WARP", HORIZONTAL_ALIGNMENT_CENTER, 120.0, 20, Color(0.8, 0.7, 1.0, 0.9))
 		return
 	var stone := Color(0.20, 0.17, 0.12)

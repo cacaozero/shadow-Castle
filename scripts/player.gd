@@ -1404,6 +1404,13 @@ const SLIDE_SPEED := 620.0          # 슬라이드 능력: S + 회피로 낮게 
 const SLIDE_DURATION := 0.42
 const CRAWL_SPEED := 140.0          # 낮은 통로 안에서 기어가는 속도 (일어설 자리가 없으면 계속 엎드려 있다)
 const TAP_TIME := 0.25              # 방향키를 누른 직후 이 시간 안에 공격하면 '방향 + 공격'
+# 걷기 / 달리기: 방향키를 그냥 누르면 걷고, 같은 방향을 빠르게 두 번 누르면(두 번째는 누른 채로) 달린다
+const WALK_RATE := 0.72             # 걷기 속도 = move_speed x 이 값
+const RUN_RATE := 1.12              # 달리기 속도
+const DOUBLE_TAP := 0.3             # 두 번 누르기 사이 최대 시간
+var _running := false
+var _last_tap_dir := 0
+var _last_tap_at := -10.0
 const BUFFER_TIME := 0.15           # 공격 입력 선행
 const ASSIST_RANGE := 160.0         # 공격 시작 시 이 거리 안의 적 쪽으로 자동으로 돌아봄
 const COMBO_TIMEOUT := 1.5          # 이 시간 동안 못 맞히면 콤보가 끊긴다
@@ -1737,6 +1744,13 @@ func _physics_process(delta: float) -> void:
 	if dir != 0.0 and dir != _prev_dir:
 		_tap_timer = TAP_TIME
 		_tap_dir = int(dir)
+		# 같은 방향 두 번 → 달리기
+		var now := float(Time.get_ticks_msec()) / 1000.0
+		_running = int(dir) == _last_tap_dir and now - _last_tap_at <= DOUBLE_TAP
+		_last_tap_dir = int(dir)
+		_last_tap_at = now
+	if dir == 0.0 and is_on_floor():
+		_running = false   # 방향키를 떼면 걷기로 (공중에서는 달리던 속도 유지)
 	_prev_dir = dir
 	_tap_timer = maxf(_tap_timer - delta, 0.0)
 
@@ -1870,6 +1884,7 @@ func _physics_process(delta: float) -> void:
 
 	# 좌우 이동 (공격 중에는 느려지고, 공격 초반에는 바라보는 방향으로 전진한다)
 	var speed := move_speed * float(_kit.get("speed", 1.0)) * RoomFx.status_speed(statuses)   # 빙결이면 느려진다
+	speed *= RUN_RATE if _running else WALK_RATE
 	if _swamp_time > 0.0:
 		speed *= SWAMP_SLOW   # 독 늪 안에서는 느리게 걷는다
 	if _water_time > 0.0:
@@ -2509,7 +2524,7 @@ func _try_special(which: String) -> void:
 	match String(sp["type"]):
 		"proj":
 			RoomFx.sfx("magic" if bool(sp.get("magic", false)) else "shoot")   # 효과음 (마법탄 / 활·도끼·단검)
-			_spawn_proj(sp, int(sp["damage"]) + _power(sp), true)
+			_launch_proj(sp, int(sp["damage"]) + _power(sp), true, "shoot")
 		"guard":
 			RoomFx.sfx("parry", 0.7, -4.0)   # 효과음
 			_cast_guard(sp)
@@ -2568,11 +2583,12 @@ func _try_subweapon() -> void:
 		"timestop":
 			_sub_timestop(sw)
 		_:
-			_spawn_proj(sw, dmg, true)
-	# 서브웨폰은 활·마탄이 아니라 손으로 던지거나(단검·도끼·성수·십자가·방패) 주문을 거는 자세(번개 책·시계)
-	_shoot_kind = "cast" if String(sw.get("kind", "")) in ["thunder", "timestop"] else "throw"
-	_shoot_pose = 0.3
-	_shoot_len = 0.3
+			_launch_proj(sw, dmg, true, "throw")   # 손으로 던짐: 팔을 앞으로 뻗는 순간 손에서 나감
+	# 번개 책·시계는 손을 들어 주문을 거는 자세
+	if String(sw.get("kind", "")) in ["thunder", "timestop"]:
+		_shoot_kind = "cast"
+		_shoot_len = float(SHOOT_LEN["cast"])
+		_shoot_pose = _shoot_len
 
 
 # 번개 책: 앞쪽(바라보는 쪽) 사거리 안에서 가까운 적부터 targets 마리에 낙뢰를 떨어뜨린다
@@ -2741,10 +2757,31 @@ func on_max_up(stat: String, amount: int) -> void:
 
 
 # 탄 발사. special이면 sp 딕셔너리(damage는 이미 계산됨), 기본 공격이면 proj 딕셔너리를 쓴다.
-func _spawn_proj(p: Dictionary, dmg: int, special: bool) -> void:
-	_shoot_pose = 0.25
-	_shoot_len = 0.25
-	_shoot_kind = "shoot"
+# 원거리 자세 길이와 탄이 나가는 순간(자세 시작부터 초). 활은 당겨 겨눈 뒤, 던지기는 팔을 뻗을 때 나간다
+const SHOOT_LEN := {"shoot": 0.6, "throw": 0.52, "cast": 0.5}
+const SHOOT_RELEASE := {"shoot": 0.36, "throw": 0.34}
+
+
+# 자세를 먼저 시작하고, 놓는 순간에 탄을 만든다
+func _launch_proj(p: Dictionary, dmg: int, special: bool, kind: String) -> void:
+	_shoot_kind = kind
+	_shoot_len = float(SHOOT_LEN.get(kind, 0.25))
+	_shoot_pose = _shoot_len
+	var wait: float = float(SHOOT_RELEASE.get(kind, 0.0))
+	if not _hd or wait <= 0.0:
+		_spawn_proj(p, dmg, special, kind)
+		return
+	await get_tree().create_timer(wait, false).timeout
+	if not is_instance_valid(self) or is_down or get_parent() == null:
+		return
+	_spawn_proj(p, dmg, special, kind)
+
+
+func _spawn_proj(p: Dictionary, dmg: int, special: bool, kind: String = "") -> void:
+	if kind == "":
+		_shoot_pose = 0.25
+		_shoot_len = 0.25
+		_shoot_kind = "shoot"
 	var w := Wave.new()
 	w.shooter = self
 	w.velocity = Vector2(facing * float(p["speed"]), 0.0)
@@ -2766,9 +2803,13 @@ func _spawn_proj(p: Dictionary, dmg: int, special: bool) -> void:
 	w.stun_hit = float(p.get("stun_hit", 0.0))
 	w.blocker = bool(p.get("blocker", false))
 	var y := -4.0
+	var fx := 28.0
+	if kind == "throw" and _hd:
+		y = -16.0   # 뻗은 손 높이, 몸 앞에서 (들고 있는 무기와 겹치지 않게)
+		fx = 40.0
 	if w.ground:
 		y = 20.0
-	w.position = global_position + Vector2(facing * 28.0, y)
+	w.position = global_position + Vector2(facing * fx, y)
 	get_parent().add_child(w)
 
 
@@ -3348,13 +3389,14 @@ const SPRITE_ROWS := 7
 # 행: [행, 프레임 수, 초당 프레임]. pixellab_hd.py 의 ANIMS 와 같아야 함
 # 무기마다 다른 그림과 캐릭터 색 바꾸기는 새 시트에는 아직 없음 (새 시트를 쓰면 꺼짐)
 const HD_COLS := 8
-const HD_ROWS := 13
+const HD_ROWS := 14
 const HD_SCALE := 1.0
 const HD_ANIMS := {
 	"idle": [0, 4, 6], "run": [1, 8, 12], "jump": [2, 8, 12], "attack": [3, 8, 16],
 	"hit": [4, 4, 12], "dodge": [5, 8, 16], "shoot": [6, 6, 16],
 	"attack2": [7, 8, 16], "attack3": [8, 8, 16],
 	"dash": [9, 8, 16], "throw": [10, 6, 16], "cast": [11, 6, 12], "uplift": [12, 8, 16],
+	"walk": [13, 8, 10],
 }
 # 원거리 자세 종류: shoot 기본 원거리(K), throw 서브웨폰 던지기, cast 번개 책·시계
 var _shoot_kind := "shoot"
@@ -3728,7 +3770,8 @@ func _update_sprite_hd() -> void:
 	elif _land_pose > 0.0:
 		f = _hd_frame("dodge", 7)   # 착지 순간 살짝 웅크림
 	elif absf(velocity.x) > 20.0:
-		f = _hd_frame("run", _hd_loop("run"))
+		var mv: String = "run" if _running or not _hd_has("walk") else "walk"
+		f = _hd_frame(mv, _hd_loop(mv))
 	else:
 		f = _hd_frame("idle", _hd_loop("idle"))
 	_spr.frame = f

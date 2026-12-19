@@ -40,12 +40,14 @@ ANIMS = [
 	["throw", 6, 16, False],    # 서브웨폰 던지기 (단검·도끼·성수·십자가·방패), 빈손으로 머리 위에서 던짐
 	["cast", 6, 12, False],     # 서브웨폰 주문 (번개 책·시간 시계), 빈손을 높이 들어 올림
 	["uplift", 8, 16, False],   # 올려베기 (W+공격): 예전 3타로 뽑은 아래→위 베기 프레임
+	["walk", 8, 10, True],      # 보통 걷기 (방향키를 두 번 누르면 run 으로 달림)
 ]
 
 # 캐릭터별 동작 설명 (모양이 아니라 움직임만 적는다)
 ACTIONS = {
 	"arden": {
-		"throw": "side view facing right the whole time: a quick overhand toss like throwing a ball, the free hand goes up beside the head then snaps forward and opens, the sword stays lowered in the other hand",
+		"walk": "continuous calm walking cycle in profile, relaxed steady steps, legs alternating, sword held low at his side, cape swaying, looping",
+		"throw": "side view facing right: long clear overhand throw. The sword is lowered and held far back behind the hip, away from the body, the whole time. The other arm, the near arm, swings far back behind the head, pauses, then whips forward over the shoulder and releases with the arm fully extended forward, body leaning into the throw, then follows through",
 		"cast": "the right hand keeps the sword pointing down at the side the whole time, the empty left hand rises high above the head with a glowing palm, then pushes forward releasing light",
 		"idle": "calm breathing idle in a ready stance, sword held low, cape swaying slightly",
 		"run": "continuous running cycle in profile, legs alternating with long strides, knees lifting, arms pumping, cape streaming behind, looping",
@@ -59,7 +61,8 @@ ACTIONS = {
 		"dash": "very fast dash forward: body leaning far forward and low, legs in a long stretched sprinting stride, sword held low behind, cape streaming straight back, his short blond hair stays short and neat, no ponytail",
 	},
 	"borg": {
-		"throw": "overhand throw: holding the double axe low in one hand, reach the free hand back behind the head with a small object, then hurl it forward hard with the arm fully extended, follow through, recover",
+		"walk": "continuous calm walking cycle in profile, relaxed steady steps, legs alternating, double axe held across the body in both hands, cloak swaying, looping",
+		"throw": "side view facing right: long clear overhand throw. The double axe is lowered and held far back behind the hip, away from the body, the whole time. The other arm, the near arm, swings far back behind the head, pauses, then whips forward over the shoulder and releases with the arm fully extended forward, body leaning into the throw, then follows through",
 		"cast": "spell casting: holding the double axe low in one hand, raise the free hand high above the head with an open glowing palm, hold it, then bring it down forward releasing the magic",
 		"idle": "heavy breathing idle holding the double-bladed axe with both hands",
 		"run": "continuous heavy running cycle, legs alternating with stomping strides, fur cloak bouncing, looping",
@@ -73,7 +76,8 @@ ACTIONS = {
 		"dash": "very fast heavy charge forward: body leaning far forward and low like a shoulder tackle, long stretched strides, axe held across the body, cloak streaming straight back",
 	},
 	"lisel": {
-		"throw": "overhand throw: holding the staff low in one hand, reach the free hand back behind the head with a small object, then hurl it forward hard with the arm fully extended, follow through, recover",
+		"walk": "continuous calm walking cycle in profile, relaxed steady steps, legs alternating, staff held upright in one hand, robe and long hair swaying, looping",
+		"throw": "side view facing right: long clear overhand throw. The staff is lowered and held far back behind the hip, away from the body, the whole time. The other arm, the near arm, swings far back behind the head, pauses, then whips forward over the shoulder and releases with the arm fully extended forward, body leaning into the throw, then follows through",
 		"cast": "spell casting: holding the staff low in one hand, raise the free hand high above the head with an open glowing palm, hold it, then bring it down forward releasing the magic",
 		"idle": "idle breathing, staff crystal glowing softly, hair and cape swaying",
 		"run": "continuous running cycle holding the staff, legs alternating with light strides, cape flowing, looping",
@@ -87,7 +91,8 @@ ACTIONS = {
 		"dash": "very fast magical dash forward: body leaning far forward, gliding low with feet together, staff held back, hat brim, long hair and cape streaming straight back",
 	},
 	"ian": {
-		"throw": "overhand throw: holding the daggers low in one hand, reach the free hand back behind the head with a small object, then hurl it forward hard with the arm fully extended, follow through, recover",
+		"walk": "continuous calm walking cycle in profile, relaxed steady steps, legs alternating, daggers held low, hood and cloak swaying, looping",
+		"throw": "side view facing right: long clear overhand throw. The daggers is lowered and held far back behind the hip, away from the body, the whole time. The other arm, the near arm, swings far back behind the head, pauses, then whips forward over the shoulder and releases with the arm fully extended forward, body leaning into the throw, then follows through",
 		"cast": "spell casting: holding the daggers low in one hand, raise the free hand high above the head with an open glowing palm, hold it, then bring it down forward releasing the magic",
 		"idle": "low crouched guard stance breathing, daggers ready",
 		"run": "continuous fast low running cycle, legs alternating, cloak fluttering, looping",
@@ -597,13 +602,13 @@ def walk_loop(kind, seed=23, boss=False):
 	print(kind, "걷기 한 바퀴", i, "~", i + L - 1, "->", pick)
 
 
-def run_loop(cid, seed=13):
+def run_loop(cid, seed=13, name="run"):
 	"""달리기를 16장 뽑아 뒤쪽(이미 달리는 중)에서 처음과 끝이 이어지는 한 바퀴를 골라 run_00.. 으로 저장."""
 	import numpy as np
 	d = os.path.join(SRC, cid)
-	raw = [os.path.join(d, "runraw_%02d.png" % k) for k in range(16)]
+	raw = [os.path.join(d, "%sraw_%02d.png" % (name, k)) for k in range(16)]
 	if not os.path.exists(raw[-1]):
-		fr = _imgs(_post_job("/animate-with-text-v3", {"first_frame": _b64(padded_base(cid)), "action": ACTIONS[cid]["run"], "frame_count": 16, "no_background": True, "seed": seed}))
+		fr = _imgs(_post_job("/animate-with-text-v3", {"first_frame": _b64(padded_base(cid)), "action": ACTIONS[cid][name], "frame_count": 16, "no_background": True, "seed": seed}))
 		if len(fr) == 17: fr = fr[1:]
 		for k, f in enumerate(fr[:16]): f.save(raw[k])
 	ims = [Image.open(p).convert("RGBA") for p in raw]
@@ -617,8 +622,8 @@ def run_loop(cid, seed=13):
 			if best is None or dd < best[0]: best = (dd, i, L)
 	_, i, L = best
 	for f in os.listdir(d):
-		if f.startswith("run_"): os.remove(os.path.join(d, f))
-	for k in range(L): ims[i + k].save(os.path.join(d, "run_%02d.png" % k))
+		if f.startswith(name + "_"): os.remove(os.path.join(d, f))
+	for k in range(L): ims[i + k].save(os.path.join(d, "%s_%02d.png" % (name, k)))
 	print(cid, "달리기 한 바퀴", i, "~", i + L - 1, "어긋남 %.2f" % best[0])
 
 
@@ -703,6 +708,10 @@ if __name__ == "__main__":
 		for p in (sys.argv[2:] or sorted(glob.glob(os.path.join(OUT, "enemy_*.png")) + glob.glob(os.path.join(OUT, "boss_*.png")))):
 			e = "enemy_" in os.path.basename(p)
 			print(os.path.basename(p), unshadow(p, 96 if e else 192, E_FOOT_Y if e else 134))
+		sys.exit()
+	if mode == "herowalk":   # 보통 걷기 한 바퀴
+		for cid in (sys.argv[2:] or list(ACTIONS)):
+			run_loop(cid, 17, "walk"); sheet(cid)
 		sys.exit()
 	if mode == "runloop":
 		for cid in (sys.argv[2:] or list(ACTIONS)):
