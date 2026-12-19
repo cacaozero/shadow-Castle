@@ -2289,6 +2289,8 @@ func _update_sprite() -> void:
 			if absf(velocity.x) > 5.0:
 				row = 1
 				col = int(_anim * 8.0) % 4
+				if velocity.x * float(facing) < -5.0:
+					col = 3 - int(_anim * 6.0) % 4   # 보며 물러날 때는 뒷걸음질
 	_spr.frame = row * SPRITE_COLS + col
 	_spr.flip_h = facing < 0
 	var pk: float = clampf(1.0 - state_time / PUNCH_TIME, 0.0, 1.0) if state == "active" else 0.0

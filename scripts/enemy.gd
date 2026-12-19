@@ -1040,6 +1040,8 @@ func _update_sprite() -> void:
 		col = int(_t * 6.0) % 2
 	elif absf(velocity.x) > 5.0 or ai == "specter":
 		col = int(_t * 8.0) % 4
+		if velocity.x * float(facing) < -5.0:
+			col = 3 - int(_t * 6.0) % 4   # 플레이어를 보며 물러날 때는 걷기를 거꾸로 = 뒷걸음질
 	_spr.frame = row * SPRITE_COLS + col
 	_spr.flip_h = facing < 0
 	if row == 2 and _punch_row != 2:

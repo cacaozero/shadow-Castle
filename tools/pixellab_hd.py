@@ -29,60 +29,76 @@ FOOT_Y = 78     # 칸 가운데(48)에서 30px 아래 = 예전 시트(48칸 2배
 ANIMS = [
 	["idle", 4, 6, True],
 	["run", 8, 12, True],
-	["jump", 8, 12, False],    # 앞 4장 오름, 뒤 4장 내림
+	["jump", 8, 12, False],    # 모두 공중: 0~2 오름, 3~4 꼭대기, 5~7 떨어짐 (땅 자세 없음)
 	["attack", 8, 16, False],  # 게임이 공격 진행도에 맞춰 고름
 	["hit", 4, 12, False],
 	["dodge", 8, 16, True],
-	["shoot", 4, 12, False],
+	["shoot", 6, 16, False],   # 기본 원거리(K): 아르덴 활, 보르크 투척 도끼, 리젤 마탄, 이안 단검
 	["attack2", 8, 16, False],  # 콤보 2타 (캐릭터마다 attack 과 다른 방향: 세로/가로)
-	["attack3", 8, 16, False],  # 콤보 마무리·올려베기 (아래에서 위로)
+	["attack3", 8, 16, False],  # 콤보 마무리 = 한 바퀴 도는 회전 베기 (올려베기도 이 행)
+	["dash", 8, 16, True],      # 대시 능력 회피·공중 대시: 몸을 앞으로 숙이고 내달림
+	["throw", 6, 16, False],    # 서브웨폰 던지기 (단검·도끼·성수·십자가·방패), 빈손으로 머리 위에서 던짐
+	["cast", 6, 12, False],     # 서브웨폰 주문 (번개 책·시간 시계), 빈손을 높이 들어 올림
+	["uplift", 8, 16, False],   # 올려베기 (W+공격): 예전 3타로 뽑은 아래→위 베기 프레임
 ]
 
 # 캐릭터별 동작 설명 (모양이 아니라 움직임만 적는다)
 ACTIONS = {
 	"arden": {
+		"throw": "side view facing right the whole time: a quick overhand toss like throwing a ball, the free hand goes up beside the head then snaps forward and opens, the sword stays lowered in the other hand",
+		"cast": "the right hand keeps the sword pointing down at the side the whole time, the empty left hand rises high above the head with a glowing palm, then pushes forward releasing light",
 		"idle": "calm breathing idle in a ready stance, sword held low, cape swaying slightly",
 		"run": "continuous running cycle in profile, legs alternating with long strides, knees lifting, arms pumping, cape streaming behind, looping",
-		"jump": "jumping: crouch, leap upward, tuck at the top, then fall down",
+		"jump": "airborne jump in mid-air, feet never touching the ground: rising upward with knees tucked up and cape trailing below, reaching the top of the jump, then falling down with legs stretched below and cape and hair blowing upward, sword in hand",
 		"attack": "quick forward horizontal sword slash: wind up behind, swing the sword forward, follow through, recover",
 		"hit": "struck hard in the chest: torso bends backward, head snaps back, staggers one step backward with the sword lowered, then recovers",
 		"dodge": "tucks into a ball and does a full forward somersault roll along the ground, then springs back up",
-		"shoot": "draw a short bow and shoot an arrow forward",
+		"shoot": "archery: raise a short bow level in front with the left hand, pull the string back to the cheek with the right hand, hold aim, release the arrow forward with a small recoil, then lower the bow",
 		"attack2": "overhead vertical sword slash: raise the sword high above the head, then slash straight down in front, follow through low",
-		"attack3": "rising upward sword slash: crouch low, then swing the sword from the ground up over the head",
+		"attack3": "powerful spinning finisher: spin the whole body around once with the sword held out level at chest height, then finish with a big wide horizontal slash forward, cape flaring out",
+		"dash": "very fast dash forward: body leaning far forward and low, legs in a long stretched sprinting stride, sword held low behind, cape and hair streaming straight back",
 	},
 	"borg": {
+		"throw": "overhand throw: holding the double axe low in one hand, reach the free hand back behind the head with a small object, then hurl it forward hard with the arm fully extended, follow through, recover",
+		"cast": "spell casting: holding the double axe low in one hand, raise the free hand high above the head with an open glowing palm, hold it, then bring it down forward releasing the magic",
 		"idle": "heavy breathing idle holding the double-bladed axe with both hands",
 		"run": "continuous heavy running cycle, legs alternating with stomping strides, fur cloak bouncing, looping",
-		"jump": "heavy jump: crouch, leap up, then drop down",
+		"jump": "airborne jump in mid-air, feet never touching the ground: rising upward with knees tucked up and cape trailing below, reaching the top of the jump, then falling down with legs stretched below and cape and hair blowing upward, double axe in both hands",
 		"attack": "powerful overhead two-handed axe chop: raise the axe high, slam it down in front, recover",
 		"hit": "getting hit: stagger backward, then recover",
 		"dodge": "forward shoulder roll along the ground",
 		"shoot": "throw a hand axe forward with one arm",
 		"attack2": "wide horizontal two-handed axe swing at waist height from behind to the front, follow through",
-		"attack3": "rising upward two-handed axe swing from the ground up over the head",
+		"attack3": "powerful spinning finisher: whirl the whole body around once with the double axe held out level at chest height in both hands, then a heavy wide horizontal cleave forward",
+		"dash": "very fast heavy charge forward: body leaning far forward and low like a shoulder tackle, long stretched strides, axe held across the body, cloak streaming straight back",
 	},
 	"lisel": {
+		"throw": "overhand throw: holding the staff low in one hand, reach the free hand back behind the head with a small object, then hurl it forward hard with the arm fully extended, follow through, recover",
+		"cast": "spell casting: holding the staff low in one hand, raise the free hand high above the head with an open glowing palm, hold it, then bring it down forward releasing the magic",
 		"idle": "idle breathing, staff crystal glowing softly, hair and cape swaying",
 		"run": "continuous running cycle holding the staff, legs alternating with light strides, cape flowing, looping",
-		"jump": "light jump: crouch, float upward, then fall down",
+		"jump": "airborne jump in mid-air, feet never touching the ground: rising upward with knees tucked up and cape trailing below, reaching the top of the jump, then falling down with legs stretched below and cape and hair blowing upward, staff in hand",
 		"attack": "swing the staff forward in a wide arc, crystal flashing",
 		"hit": "getting hit: flinch backward, then recover",
 		"dodge": "quick forward roll dodge",
 		"shoot": "thrust the staff forward and cast a magic bolt",
 		"attack2": "overhead staff smash: raise the staff high, bring it straight down in front, crystal flashing",
-		"attack3": "rising upward staff swing from low to high over the head, crystal flashing",
+		"attack3": "spinning staff finisher: twirl the staff in a full circle around the body with the robe flaring, then thrust the glowing crystal forward releasing a burst of light",
+		"dash": "very fast magical dash forward: body leaning far forward, gliding low with feet together, staff held back, hat brim, long hair and cape streaming straight back",
 	},
 	"ian": {
+		"throw": "overhand throw: holding the daggers low in one hand, reach the free hand back behind the head with a small object, then hurl it forward hard with the arm fully extended, follow through, recover",
+		"cast": "spell casting: holding the daggers low in one hand, raise the free hand high above the head with an open glowing palm, hold it, then bring it down forward releasing the magic",
 		"idle": "low crouched guard stance breathing, daggers ready",
 		"run": "continuous fast low running cycle, legs alternating, cloak fluttering, looping",
-		"jump": "agile jump: crouch, leap up with a flip, then fall down",
+		"jump": "airborne jump in mid-air, feet never touching the ground: rising upward with knees tucked up and cape trailing below, reaching the top of the jump, then falling down with legs stretched below and cape and hair blowing upward, daggers in hands",
 		"attack": "two quick dagger slashes forward, left then right",
 		"hit": "getting hit: flinch backward, then recover",
 		"dodge": "fast low forward roll",
 		"shoot": "throw a dagger forward with a flick of the wrist",
 		"attack2": "downward diagonal dagger slash from above the shoulder to the hip, quick and sharp",
-		"attack3": "rising upward dagger slash with a small hop, blade sweeping from low to high",
+		"attack3": "spinning finisher: quick full-body spin with both daggers extended slashing in a full circle, then land in a low wide stance",
+		"dash": "very fast low dash forward: body crouched and leaning far forward, long sprinting stride, both daggers held back, hood and cloak streaming straight back",
 	},
 }
 
@@ -434,6 +450,7 @@ def sheet_enemy(kind):
 	sh.alpha_composite(hit, (0, FRAME * 3))
 	os.makedirs(OUT, exist_ok=True)
 	sh.save(os.path.join(OUT, "enemy_%s.png" % kind))
+	unshadow(os.path.join(OUT, "enemy_%s.png" % kind), FRAME, E_FOOT_Y)
 	print("시트", kind)
 
 
@@ -508,7 +525,45 @@ def sheet_boss(bid):
 	sh.alpha_composite(_pose(fr("attack", hit_[1]), -4, 8, B_FOOT_Y), (C, C * 3))
 	os.makedirs(OUT, exist_ok=True)
 	sh.save(os.path.join(OUT, "boss_%s.png" % bid))
+	unshadow(os.path.join(OUT, "boss_%s.png" % bid), 192, 134)
 	print("시트", bid)
+
+
+# ================================================================ 발밑 그림자 지우기
+# PixelLab 이 몬스터·보스 발밑에 그려 넣은 바닥 그림자(납작한 회색·검은 타원)를 지운다.
+# 발 줄 근처에서 위 칸이 비어 있는 채도 낮은 점 = 그림자. python3 tools/pixellab_hd.py unshadow [파일 ...]
+import numpy as np
+def unshadow(path, cell, foot, out=None):
+    a=np.array(Image.open(path).convert('RGBA')).astype(int)
+    H,W=a.shape[:2]; removed=0
+    for cy in range(0,H,cell):
+        for cx in range(0,W,cell):
+            c=a[cy:cy+cell,cx:cx+cell]
+            rgb=c[...,:3]; al=c[...,3]
+            sat=rgb.max(-1)-rgb.min(-1); lum=rgb.mean(-1)
+            cand=(al>0)&(sat<45)&(lum>72)
+            dark=(al>0)&(sat<34)&(lum<=72)
+            rows=np.arange(cell)[:,None]
+            cand|=dark&(rows>=foot-3)
+            # gold/yellow puddle glow: very saturated warm low pixels also count when wide
+            kill=np.zeros(al.shape,bool)
+            y0=foot-9; y1=min(cell,foot+7)
+            for y in range(y0,y1):
+                for x in range(cell):
+                    if not cand[y,x]: continue
+                    up=y-2
+                    if al[up,x]==0 or kill[up,x] or kill[y-1,x]:
+                        kill[y,x]=True
+            # spread sideways along rows to neighbours that are candidates
+            for _ in range(3):
+                k2=kill.copy()
+                k2[:,1:]|=kill[:,:-1]&cand[:,1:]; k2[:,:-1]|=kill[:,1:]&cand[:,:-1]
+                k2[:y0]=False; kill=k2
+            # also semi-transparent junk in band
+            kill[y0:y1]|=(al[y0:y1]>0)&(al[y0:y1]<160)
+            removed+=int(kill.sum()); c[kill]=0
+    Image.fromarray(a.astype(np.uint8)).save(out or path)
+    return removed
 
 
 def walk_loop(kind, seed=23, boss=False):
@@ -642,6 +697,12 @@ if __name__ == "__main__":
 		for k in sys.argv[2:]:
 			walk_loop(k, boss=(mode == "bosswalk"))
 			(sheet_boss if mode == "bosswalk" else sheet_enemy)(k)
+		sys.exit()
+	if mode == "unshadow":
+		import glob
+		for p in (sys.argv[2:] or sorted(glob.glob(os.path.join(OUT, "enemy_*.png")) + glob.glob(os.path.join(OUT, "boss_*.png")))):
+			e = "enemy_" in os.path.basename(p)
+			print(os.path.basename(p), unshadow(p, 96 if e else 192, E_FOOT_Y if e else 134))
 		sys.exit()
 	if mode == "runloop":
 		for cid in (sys.argv[2:] or list(ACTIONS)):

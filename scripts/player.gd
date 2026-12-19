@@ -2141,6 +2141,7 @@ func _spawn_melee_fx(data: Dictionary) -> void:
 	var id: String = "slash"
 	var mul: float = clampf((reach + 10.0) / 112.0, 0.5, 0.85)
 	var pos: Vector2 = Vector2(0.0, 28.0)   # 발밑 (몸 높이 56)
+	var spin_back := false
 	match atk_kind:
 		"uplift":
 			id = "slash_up"
@@ -2192,6 +2193,12 @@ func _spawn_melee_fx(data: Dictionary) -> void:
 					"up":
 						id = "slash_up"
 						pos = Vector2(0.0, 28.0 - 150.0 * mul)
+					"spin":
+						# 회전 베기 마무리: 앞쪽 큰 가로 궤적 + 등 뒤 궤적 (아래 _spin_back)
+						id = "slash_h" + tone
+						pos = Vector2(0.0, -4.0)
+						mul = clampf((reach + 10.0) / 112.0, 0.45, 0.85) * 1.3
+						spin_back = true
 					_:
 						if char_id == "borg":
 							id = "cleave"
@@ -2209,6 +2216,14 @@ func _spawn_melee_fx(data: Dictionary) -> void:
 	add_child(spr)
 	spr.play()
 	_melee_fx_on = true
+	if spin_back:
+		var back: AnimatedSprite2D = RoomFx.fx_make(id, facing > 0, mul * 0.8)
+		if back != null:
+			back.z_index = 4
+			back.position = pos + Vector2(0.0, 4.0)
+			back.modulate = Color(1, 1, 1, 0.75)
+			add_child(back)
+			back.play()
 
 
 func _weapon_wtype() -> String:
@@ -2554,6 +2569,10 @@ func _try_subweapon() -> void:
 			_sub_timestop(sw)
 		_:
 			_spawn_proj(sw, dmg, true)
+	# 서브웨폰은 활·마탄이 아니라 손으로 던지거나(단검·도끼·성수·십자가·방패) 주문을 거는 자세(번개 책·시계)
+	_shoot_kind = "cast" if String(sw.get("kind", "")) in ["thunder", "timestop"] else "throw"
+	_shoot_pose = 0.3
+	_shoot_len = 0.3
 
 
 # 번개 책: 앞쪽(바라보는 쪽) 사거리 안에서 가까운 적부터 targets 마리에 낙뢰를 떨어뜨린다
@@ -2724,6 +2743,8 @@ func on_max_up(stat: String, amount: int) -> void:
 # 탄 발사. special이면 sp 딕셔너리(damage는 이미 계산됨), 기본 공격이면 proj 딕셔너리를 쓴다.
 func _spawn_proj(p: Dictionary, dmg: int, special: bool) -> void:
 	_shoot_pose = 0.25
+	_shoot_len = 0.25
+	_shoot_kind = "shoot"
 	var w := Wave.new()
 	w.shooter = self
 	w.velocity = Vector2(facing * float(p["speed"]), 0.0)
@@ -3327,23 +3348,32 @@ const SPRITE_ROWS := 7
 # 행: [행, 프레임 수, 초당 프레임]. pixellab_hd.py 의 ANIMS 와 같아야 함
 # 무기마다 다른 그림과 캐릭터 색 바꾸기는 새 시트에는 아직 없음 (새 시트를 쓰면 꺼짐)
 const HD_COLS := 8
-const HD_ROWS := 9
+const HD_ROWS := 13
 const HD_SCALE := 1.0
 const HD_ANIMS := {
 	"idle": [0, 4, 6], "run": [1, 8, 12], "jump": [2, 8, 12], "attack": [3, 8, 16],
-	"hit": [4, 4, 12], "dodge": [5, 8, 16], "shoot": [6, 4, 12],
+	"hit": [4, 4, 12], "dodge": [5, 8, 16], "shoot": [6, 6, 16],
 	"attack2": [7, 8, 16], "attack3": [8, 8, 16],
+	"dash": [9, 8, 16], "throw": [10, 6, 16], "cast": [11, 6, 12], "uplift": [12, 8, 16],
 }
-# 콤보 1·2·3타 행과 베기 방향 (h 가로 / v 세로 / up 올려베기). 이펙트도 이 방향으로 맞춘다
+# 원거리 자세 종류: shoot 기본 원거리(K), throw 서브웨폰 던지기, cast 번개 책·시계
+var _shoot_kind := "shoot"
+var _shoot_len := 0.25        # 이번 원거리 자세 길이 (진행도 계산용)
+var _was_air := false
+var _land_pose := 0.0         # 착지 순간 잠깐 웅크리는 시간
+var _trail_t := 0.0           # 대시 잔상 간격
+# 콤보 1·2·3타 행과 베기 방향 (h 가로 / v 세로 / spin 한 바퀴 회전 베기 마무리). 올려베기는 uplift 행 + up. 이펙트도 이 방향으로 맞춘다
 const HD_ATK_ROWS := ["attack", "attack2", "attack3"]
 const HD_ATK_DIR := {
-	"arden": ["h", "v", "up"], "borg": ["v", "h", "up"], "lisel": ["h", "v", "up"], "ian": ["h", "v", "up"],
+	"arden": ["h", "v", "spin"], "borg": ["v", "h", "spin"], "lisel": ["h", "v", "spin"], "ian": ["h", "v", "spin"],
 }
 var _hd_rows := 7   # 시트에 실제로 있는 행 수 (옛 7행 시트면 2·3타도 1타 그림)
 
 
 # 지금 공격이 쓰는 시트 행 (콤보 번호, 올려베기)
 func _hd_atk_row() -> String:
+	if atk_kind == "uplift" and _hd_has("uplift"):
+		return "uplift"
 	var i: int = 2 if atk_kind == "uplift" else clampi(atk_index - 1, 0, 2)
 	var row: String = HD_ATK_ROWS[i]
 	if int(HD_ANIMS[row][0]) >= _hd_rows:
@@ -3352,11 +3382,40 @@ func _hd_atk_row() -> String:
 
 
 func _hd_atk_dir() -> String:
-	var dirs: Array = HD_ATK_DIR.get(char_id, ["h", "v", "up"])
-	var i: int = 2 if atk_kind == "uplift" else clampi(atk_index - 1, 0, 2)
+	if atk_kind == "uplift":
+		return "up"
+	var dirs: Array = HD_ATK_DIR.get(char_id, ["h", "v", "spin"])
+	var i: int = clampi(atk_index - 1, 0, 2)
 	if _hd_rows < 9:
 		i = 0
 	return String(dirs[i])
+
+
+# 시트에 그 행이 있는지 (옛 시트면 false)
+func _hd_has(anim: String) -> bool:
+	return int(HD_ANIMS[anim][0]) < _hd_rows
+
+
+# 대시 잔상: 지금 프레임을 그 자리에 남겨 흐려지게 한다
+func _dash_ghost() -> void:
+	if _spr == null or get_parent() == null:
+		return
+	var g := Sprite2D.new()
+	g.texture = _spr.texture
+	g.hframes = _spr.hframes
+	g.vframes = _spr.vframes
+	g.frame = _spr.frame
+	g.flip_h = _spr.flip_h
+	g.scale = _spr.scale
+	g.offset = _spr.offset
+	g.centered = _spr.centered
+	g.global_position = _spr.global_position
+	g.z_index = z_index - 1
+	g.modulate = Color(0.55, 0.75, 1.0, 0.45)
+	get_parent().add_child(g)
+	var tw := g.create_tween()
+	tw.tween_property(g, "modulate:a", 0.0, 0.22)
+	tw.tween_callback(g.queue_free)
 
 
 # ---------------------------------------------------------------- 캐릭터 색 바꾸기 (팔레트 교체 셰이더)
@@ -3609,10 +3668,25 @@ func _hd_loop(anim: String) -> int:
 
 func _update_sprite_hd() -> void:
 	var f := 0
+	var air := not is_on_floor()
+	if _was_air and not air and velocity.y >= 0.0 and dodge_time <= 0.0:
+		_land_pose = 0.08
+	_was_air = air
+	_land_pose = maxf(_land_pose - get_physics_process_delta_time(), 0.0)
 	_spr.scale = Vector2(HD_SCALE, HD_SCALE * (0.65 if _crouched else 1.0))
 	_spr.position.y = 10.0 if _crouched else 0.0
 	if _crouched:
 		f = _hd_frame("dodge", 6)   # 낮게 웅크린 자세
+	elif dodge_time > 0.0 and bool(abilities.get("dash", false)) and _dodge_dir == facing and _hd_has("dash"):
+		# 대시(능력): 몸을 앞으로 숙이고 내달림 + 잔상
+		# 앞 세 장은 서 있는 그림이라 건너뜀: 3~4 숙이며 출발, 그다음 5~7 내달림 반복
+		var prog_d: float = clampf(1.0 - dodge_time / maxf(DASH_DURATION, 0.01), 0.0, 0.999)
+		var dcol: int = 3 + int(prog_d * 8.0) if prog_d < 0.25 else 5 + int(_anim_t * 16.0) % 3
+		f = _hd_frame("dash", dcol)
+		_trail_t -= get_physics_process_delta_time()
+		if _trail_t <= 0.0:
+			_trail_t = 0.045
+			_dash_ghost()
 	elif dodge_time > 0.0:
 		# 구르기는 처음부터 끝까지 한 번: 뛰어듦 → 몸을 말아 구름 → 웅크려 착지 (시트 8장을 회피 시간에 나눠 씀)
 		var total: float = DASH_DURATION if bool(abilities.get("dash", false)) else DODGE_DURATION
@@ -3637,10 +3711,22 @@ func _update_sprite_hd() -> void:
 			col = 5 + int((t - a1) / (dur - a1) * 3.0)
 		f = _hd_frame(_hd_atk_row(), col)
 	elif _shoot_pose > 0.0:
-		f = _hd_frame("shoot", int((0.25 - _shoot_pose) / 0.25 * 4.0))
+		var sk: String = _shoot_kind if _hd_has(_shoot_kind) else "shoot"
+		var sp: float = clampf(1.0 - _shoot_pose / maxf(_shoot_len, 0.01), 0.0, 0.999)
+		f = _hd_frame(sk, int(sp * float(HD_ANIMS[sk][1])))
 	elif not is_on_floor():
-		# 앞 4장 오름, 뒤 4장 내림: 세로 속도로 고른다
-		f = _hd_frame("jump", int((velocity.y + 480.0) / 120.0))
+		# 앞 두 장은 땅에서 뛰어오르는 그림이라 쓰지 않는다: 2~3 오름, 4~5 꼭대기, 6~7 떨어짐(펄럭임)
+		var vy := velocity.y
+		var jf := 0
+		if vy < -100.0:
+			jf = 2 if vy < -320.0 else 3
+		elif vy < 320.0:
+			jf = 4 if vy < 120.0 else 5
+		else:
+			jf = 6 + int(_anim_t * 8.0) % 2
+		f = _hd_frame("jump", jf)
+	elif _land_pose > 0.0:
+		f = _hd_frame("dodge", 7)   # 착지 순간 살짝 웅크림
 	elif absf(velocity.x) > 20.0:
 		f = _hd_frame("run", _hd_loop("run"))
 	else:
