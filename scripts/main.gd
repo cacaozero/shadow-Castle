@@ -725,6 +725,7 @@ func _load_room(id: String, entry: String) -> void:
 	room.well_open = _chaos_open()   # 숨겨진 진보스로 내려가는 옛 우물
 	room.collected_keys = _collected   # 조건 상자(기도 자리 h / 전멸 상자 t)를 이미 열었는지
 	room.secret_appear.connect(_on_cond_secret)
+	room.decor_avoid = _decor_avoid_cells(id)   # 방 꾸밈이 일기장·시련 제단·NPC 자리를 비우게
 	add_child(room)
 	move_child(room, 0)  # 맨 뒤에 그려지도록
 
@@ -2645,6 +2646,28 @@ func _party_wipe() -> void:
 # 성 곳곳에 빛의 왕이 남긴 일기장 12장이 떠 있다. 주우면 바로 읽기 창이 열리고, B 키로 언제든 다시 읽는다.
 # 장 번호는 이야기 순서. room = 놓인 방, cell = [칸x, 칸y] (빈칸, 바로 아래가 벽이나 발판). 세이브 키 "diary" (장 번호 문자열 -> true)
 # 모두 모으면 엔딩 대화 뒤에 일기의 마지막 이야기가 이어진다 (DIARY_ENDING)
+# 방 꾸밈(room.gd "방 꾸밈")을 두지 않을 칸: 일기장 쪽, 시련 제단·룬·적 나오는 자리, NPC 자리
+func _decor_avoid_cells(id: String) -> Array:
+	var out: Array = []
+	for pg in DIARY_PAGES:
+		if String(pg.get("room", "")) == id:
+			out.append(pg["cell"])
+	if TRIALS.has(id):
+		var tr: Dictionary = TRIALS[id]
+		if tr.has("altar"):
+			out.append(tr["altar"])
+		for k in ["runes", "spawns"]:
+			for cell in tr.get(k, []):
+				out.append(cell)
+	for nid in NPCS:
+		var npc: Dictionary = NPCS[nid]
+		if String(npc.get("room", "")) == id:
+			out.append(npc["cell"])
+		if id == "haven" and npc.has("haven"):
+			out.append(npc["haven"])
+	return out
+
+
 const DIARY_PAGES := [
 	{"room": "tut3", "cell": [38, 3], "title": "The First Week",
 		"text": "Spring, the first year of the Grey Blight.\n\nThree villages fell silent this week. The sickness takes the breath first, then the color, then the name.\n\nMy physicians speak of patience. I have none left. I have ordered the gates opened to all who flee. No one will be turned away from this castle while I am king."},
