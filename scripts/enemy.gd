@@ -330,6 +330,8 @@ func _decide_direction(player, delta: float) -> float:
 		var dx: float = player.global_position.x - global_position.x
 		var dy: float = player.global_position.y - global_position.y
 		var dy_limit := 150.0 if hover <= 0.0 else 220.0
+		if _barrel != null:
+			dy_limit = 340.0   # 돔형 포탑은 위아래로도 조준
 		if absf(dx) < detect_range and absf(dy) < dy_limit:
 			_chasing = true
 			dir = signf(dx) if absf(dx) > 10.0 else 0.0
@@ -344,6 +346,8 @@ func _decide_direction(player, delta: float) -> float:
 				elif absf(dx) < kmax:
 					dir = 0.0
 					var aim_dy := 90.0 if hover <= 0.0 else 150.0
+					if _barrel != null:
+						aim_dy = 340.0
 					if _shoot_cd <= 0.0 and absf(dy) < aim_dy and _burst_left <= 0:
 						_start_shot()
 						_shoot_cd = float(cfg["shot"]["cd"])
@@ -714,7 +718,11 @@ func _fire_one() -> void:
 	b.position = global_position + Vector2(facing * 18.0, -4.0)
 	var spd: float = float(sh.get("speed", 360.0))
 	var dir := Vector2(float(facing), 0.0)
-	if bool(sh.get("aim", false)):
+	if _barrel != null:   # 돔형 포탑: 포구에서 포신이 가리키는 쪽으로
+		b.position = _turret_muzzle()
+		dir = Vector2.from_angle(_aim)
+		RoomFx.fx_spawn_centered(get_parent(), "hit_spark", b.position, cos(_aim) < 0.0, 0.35)   # 포구 불꽃
+	if bool(sh.get("aim", false)) and _barrel == null:
 		var tp = _find_player()   # 하피 깃털: 가장 가까운 플레이어를 노린다
 		if tp != null and tp.global_position.distance_to(b.position) > 1.0:
 			dir = (tp.global_position - b.position).normalized()
@@ -913,7 +921,71 @@ var _punch_row := -1
 var _punch_at := -10.0
 
 
+# 돔형 포탑 (새 그림체): 움직이지 않는 돔 위에서 포신이 플레이어를 따라 돌며 조준해 쏜다
+const TURRET_DOME := "res://assets/sprites/hd/turret_dome.png"
+const TURRET_BARREL := "res://assets/sprites/hd/turret_barrel.png"
+const TURRET_PIVOT_UP := 39.0      # 발에서 포신 축까지 높이 (돔 가운데)
+const TURRET_BARREL_PIVOT := Vector2(10.0, 9.0)   # 포신 그림에서 도는 축 (뒤쪽 끝)
+const TURRET_MUZZLE := 38.0        # 축에서 포구까지 거리
+const TURRET_TURN := 3.5           # 조준 회전 속도 (초당 라디안)
+var _barrel: Sprite2D = null
+var _aim := 0.0
+
+
+func _setup_turret() -> bool:
+	if variant != "turret" or not ResourceLoader.exists(TURRET_DOME) or not ResourceLoader.exists(TURRET_BARREL):
+		return false
+	_spr = Sprite2D.new()
+	_spr.texture = load(TURRET_DOME)
+	_spr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_spr.position = Vector2(0.0, SIZE.y / 2.0 - _spr.texture.get_height() / 2.0)   # 돔 바닥 = 발
+	_spr.show_behind_parent = true
+	_barrel = Sprite2D.new()
+	_barrel.texture = load(TURRET_BARREL)
+	_barrel.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_barrel.centered = false
+	_barrel.offset = -TURRET_BARREL_PIVOT
+	_barrel.position = Vector2(0.0, SIZE.y / 2.0 - TURRET_PIVOT_UP)
+	_barrel.scale = Vector2(0.8, 0.8)
+	_barrel.show_behind_parent = true
+	add_child(_barrel)   # 포신이 먼저 = 돔 뒤에서 튀어나옴
+	add_child(_spr)
+	_spr_scale0 = _spr.scale
+	_spr_pos0 = _spr.position
+	_aim = 0.0 if facing > 0 else PI
+	return true
+
+
+func _turret_muzzle() -> Vector2:
+	return global_position + _barrel.position + Vector2.from_angle(_aim) * TURRET_MUZZLE
+
+
+func _update_turret(delta: float) -> void:
+	var tp = _find_player()
+	if tp != null:
+		var want: float = (tp.global_position - (global_position + _barrel.position)).angle()
+		var diff: float = wrapf(want - _aim, -PI, PI)
+		_aim += clampf(diff, -TURRET_TURN * delta, TURRET_TURN * delta)
+	facing = 1 if cos(_aim) >= 0.0 else -1
+	_barrel.rotation = _aim
+	_barrel.flip_v = cos(_aim) < 0.0
+	_barrel.offset = Vector2(-TURRET_BARREL_PIVOT.x, -TURRET_BARREL_PIVOT.y if not _barrel.flip_v else -(float(_barrel.texture.get_height()) - TURRET_BARREL_PIVOT.y))
+	var recoil: float = clampf(_pose_atk / 0.3, 0.0, 1.0) * 5.0   # 쏠 때 포신이 뒤로 밀림
+	_barrel.position = Vector2(0.0, SIZE.y / 2.0 - TURRET_PIVOT_UP) - Vector2.from_angle(_aim) * recoil
+	var m := Color(1, 1, 1)
+	if elite:
+		m = Color(1.25, 1.15, 0.9)
+	if flash > 0.0:
+		m = Color(2.6, 2.6, 2.6)
+	elif _shoot_cd < 0.35:
+		m = m.lightened(0.15 + 0.15 * sin(_t * 40.0))   # 쏘기 직전 달아오름
+	_spr.self_modulate = m
+	_barrel.self_modulate = m
+
+
 func _setup_sprite() -> void:
+	if _setup_turret():
+		return
 	# 새 그림체 시트(assets/sprites/hd, 96칸 1배, tools/pixellab_hd.py enemy)가 있으면 먼저 쓴다. 행 순서와 발 위치는 같음
 	var path := "res://assets/sprites/hd/enemy_%s.png" % variant
 	var hd := ResourceLoader.exists(path)
@@ -937,6 +1009,9 @@ func _setup_sprite() -> void:
 
 func _update_sprite() -> void:
 	if _spr == null:
+		return
+	if _barrel != null:
+		_update_turret(get_physics_process_delta_time())
 		return
 	var row := 0
 	var col := 0

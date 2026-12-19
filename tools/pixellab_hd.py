@@ -34,45 +34,55 @@ ANIMS = [
 	["hit", 4, 12, False],
 	["dodge", 8, 16, True],
 	["shoot", 4, 12, False],
+	["attack2", 8, 16, False],  # 콤보 2타 (캐릭터마다 attack 과 다른 방향: 세로/가로)
+	["attack3", 8, 16, False],  # 콤보 마무리·올려베기 (아래에서 위로)
 ]
 
 # 캐릭터별 동작 설명 (모양이 아니라 움직임만 적는다)
 ACTIONS = {
 	"arden": {
 		"idle": "calm breathing idle in a ready stance, sword held low, cape swaying slightly",
-		"run": "sprinting fast in profile with long strides, knees lifting high, both feet off the ground mid-stride, arms pumping, cape streaming behind",
+		"run": "continuous running cycle in profile, legs alternating with long strides, knees lifting, arms pumping, cape streaming behind, looping",
 		"jump": "jumping: crouch, leap upward, tuck at the top, then fall down",
 		"attack": "quick forward horizontal sword slash: wind up behind, swing the sword forward, follow through, recover",
 		"hit": "struck hard in the chest: torso bends backward, head snaps back, staggers one step backward with the sword lowered, then recovers",
 		"dodge": "tucks into a ball and does a full forward somersault roll along the ground, then springs back up",
 		"shoot": "draw a short bow and shoot an arrow forward",
+		"attack2": "overhead vertical sword slash: raise the sword high above the head, then slash straight down in front, follow through low",
+		"attack3": "rising upward sword slash: crouch low, then swing the sword from the ground up over the head",
 	},
 	"borg": {
 		"idle": "heavy breathing idle holding the double-bladed axe with both hands",
-		"run": "heavy running forward, stomping strides, fur cloak bouncing",
+		"run": "continuous heavy running cycle, legs alternating with stomping strides, fur cloak bouncing, looping",
 		"jump": "heavy jump: crouch, leap up, then drop down",
 		"attack": "powerful overhead two-handed axe chop: raise the axe high, slam it down in front, recover",
 		"hit": "getting hit: stagger backward, then recover",
 		"dodge": "forward shoulder roll along the ground",
 		"shoot": "throw a hand axe forward with one arm",
+		"attack2": "wide horizontal two-handed axe swing at waist height from behind to the front, follow through",
+		"attack3": "rising upward two-handed axe swing from the ground up over the head",
 	},
 	"lisel": {
 		"idle": "idle breathing, staff crystal glowing softly, hair and cape swaying",
-		"run": "running forward lightly holding the staff, cape flowing",
+		"run": "continuous running cycle holding the staff, legs alternating with light strides, cape flowing, looping",
 		"jump": "light jump: crouch, float upward, then fall down",
 		"attack": "swing the staff forward in a wide arc, crystal flashing",
 		"hit": "getting hit: flinch backward, then recover",
 		"dodge": "quick forward roll dodge",
 		"shoot": "thrust the staff forward and cast a magic bolt",
+		"attack2": "overhead staff smash: raise the staff high, bring it straight down in front, crystal flashing",
+		"attack3": "rising upward staff swing from low to high over the head, crystal flashing",
 	},
 	"ian": {
 		"idle": "low crouched guard stance breathing, daggers ready",
-		"run": "fast low sprint forward, cloak fluttering",
+		"run": "continuous fast low running cycle, legs alternating, cloak fluttering, looping",
 		"jump": "agile jump: crouch, leap up with a flip, then fall down",
 		"attack": "two quick dagger slashes forward, left then right",
 		"hit": "getting hit: flinch backward, then recover",
 		"dodge": "fast low forward roll",
 		"shoot": "throw a dagger forward with a flick of the wrist",
+		"attack2": "downward diagonal dagger slash from above the shoulder to the hip, quick and sharp",
+		"attack3": "rising upward dagger slash with a small hop, blade sweeping from low to high",
 	},
 }
 
@@ -501,6 +511,116 @@ def sheet_boss(bid):
 	print("시트", bid)
 
 
+def walk_loop(kind, seed=23, boss=False):
+	"""걷기를 여러 장 뽑아 이미 걷는 중인 뒤쪽에서 이어지는 한 바퀴를 찾고, 그중 고르게 4장을 walk_00..03 으로."""
+	import numpy as np
+	d = os.path.join(SRC, "boss" if boss else "enemy", kind)
+	n = 12 if boss else 16   # 192칸은 한 번에 14장까지
+	raw = [os.path.join(d, "walkraw_%02d.png" % k) for k in range(n)]
+	if not os.path.exists(raw[-1]):
+		base = _bcell(Image.open(os.path.join(d, "base.png")).convert("RGBA")) if boss else _cell(Image.open(os.path.join(d, "base.png")).convert("RGBA"), E_FOOT_Y)
+		walk = (BOSSES if boss else ENEMIES)[kind][1]
+		act = walk + ", continuous walking cycle, legs clearly alternating steps, looping"
+		fr = _imgs(_post_job("/animate-with-text-v3", {"first_frame": _b64(base), "action": act, "frame_count": n, "no_background": True, "seed": seed}))
+		if len(fr) == n + 1: fr = fr[1:]
+		for k, f in enumerate(fr[:n]): f.save(raw[k])
+	ims = [Image.open(p).convert("RGBA") for p in raw]
+	m = [np.array(i)[..., 3] > 128 for i in ims]
+	best = None
+	for i in range(2, n - 4):
+		for L in range(4, 9):
+			j = i + L
+			if j > n - 1: continue
+			dd = (m[i] ^ m[j]).sum() / max(1, m[i].sum())
+			# 같은 자세로 돌아오면서 중간에는 다리가 많이 움직인 것
+			mid = max((m[i] ^ m[i + t]).sum() / max(1, m[i].sum()) for t in range(1, L))
+			sc = dd - 0.3 * mid
+			if best is None or sc < best[0]: best = (sc, i, L)
+	_, i, L = best
+	pick = [i + int(round(t * L / 4.0)) for t in range(4)]
+	for t, k in enumerate(pick): ims[k].save(os.path.join(d, "walk_%02d.png" % t))
+	print(kind, "걷기 한 바퀴", i, "~", i + L - 1, "->", pick)
+
+
+def run_loop(cid, seed=13):
+	"""달리기를 16장 뽑아 뒤쪽(이미 달리는 중)에서 처음과 끝이 이어지는 한 바퀴를 골라 run_00.. 으로 저장."""
+	import numpy as np
+	d = os.path.join(SRC, cid)
+	raw = [os.path.join(d, "runraw_%02d.png" % k) for k in range(16)]
+	if not os.path.exists(raw[-1]):
+		fr = _imgs(_post_job("/animate-with-text-v3", {"first_frame": _b64(padded_base(cid)), "action": ACTIONS[cid]["run"], "frame_count": 16, "no_background": True, "seed": seed}))
+		if len(fr) == 17: fr = fr[1:]
+		for k, f in enumerate(fr[:16]): f.save(raw[k])
+	ims = [Image.open(p).convert("RGBA") for p in raw]
+	m = [np.array(i)[..., 3] > 128 for i in ims]
+	best = None
+	for i in range(4, 12):
+		for L in (8,):   # player.gd HD_ANIMS 가 8장 고정
+			j = i + L
+			if j > 15: continue
+			dd = (m[i] ^ m[j]).sum() / max(1, m[i].sum())   # j 는 i 와 같은 자세여야 i..j-1 이 이어짐
+			if best is None or dd < best[0]: best = (dd, i, L)
+	_, i, L = best
+	for f in os.listdir(d):
+		if f.startswith("run_"): os.remove(os.path.join(d, f))
+	for k in range(L): ims[i + k].save(os.path.join(d, "run_%02d.png" % k))
+	print(cid, "달리기 한 바퀴", i, "~", i + L - 1, "어긋남 %.2f" % best[0])
+
+
+# ================================================================ NPC (main.gd NPCS)
+# python3 tools/pixellab_hd.py npc [번호 ...]
+# 시트: assets/sprites/hd/npc_<번호>.png, 96칸 4열 3행 (서기 4, 말하기 4, 웅크림 2), 발 y76 = 예전 48칸 2배와 같은 자리
+N_FOOT_Y = 76
+N_STYLE = ("dark gothic castle metroidvania pixel art human npc, side view facing right, full body, muted desaturated dark palette "
+	"with warm rim light, crisp black outline, highly detailed, ")
+NPCS = {
+	"marta": ["gentle elderly nun in a black and white habit holding a wooden rosary", "talking kindly with small hand gestures"],
+	"godwin": ["burly bald blacksmith with a thick grey beard, leather apron and a smithing hammer", "talking and gesturing with the hammer"],
+	"finn": ["young boy in ragged brown peasant clothes with messy short hair", "talking excitedly, waving his arms"],
+	"nina": ["apprentice mage girl in a blue robe and small pointed hat holding a spellbook", "talking while opening the spellbook"],
+	"leo": ["hunter in a green hooded leather cloak with a bow on his back", "talking, pointing forward"],
+	"haro": ["tired castle soldier in dented armor and a faded red tabard holding a spear", "talking, leaning on the spear"],
+}
+
+
+def gen_npc(nid):
+	d = os.path.join(SRC, "npc", nid); os.makedirs(d, exist_ok=True)
+	look, talk = NPCS[nid]
+	bp = os.path.join(d, "base.png")
+	if not os.path.exists(bp):
+		pal = Image.open(os.path.join(SRC, "darkref.png")).convert("RGBA")
+		body = {"description": N_STYLE + look, "image_size": {"width": 64, "height": 64}, "view": "side", "direction": "east",
+			"outline": "single color black outline", "shading": "detailed shading", "detail": "highly detailed",
+			"no_background": True, "seed": 51, "color_image": _b64(pal)}
+		ims = _imgs(_req("POST", "/create-image-pixflux", body))
+		ims[0].save(bp)
+	base = _cell(Image.open(bp).convert("RGBA"), N_FOOT_Y)
+	for name, act, n in (("idle", "calm breathing idle, slight sway", 4), ("talk", talk, 4), ("cower", "crouching down low and cowering in fear, hugging knees, trembling", 4)):
+		if os.path.exists(os.path.join(d, "%s_%02d.png" % (name, n - 1))): continue
+		fr = _imgs(_post_job("/animate-with-text-v3", {"first_frame": _b64(base), "action": act, "frame_count": n, "no_background": True, "seed": SEED[0]}))
+		if len(fr) == n + 1: fr = fr[1:]
+		for k, f in enumerate(fr[:n]): f.save(os.path.join(d, "%s_%02d.png" % (name, k)))
+		print(nid, name, len(fr), "장")
+
+
+def sheet_npc(nid):
+	d = os.path.join(SRC, "npc", nid)
+	base = _cell(Image.open(os.path.join(d, "base.png")).convert("RGBA"), N_FOOT_Y)
+	def fr(name, k):
+		p = os.path.join(d, "%s_%02d.png" % (name, k))
+		if not os.path.exists(p): return base
+		f = Image.open(p).convert("RGBA")
+		f.paste((0, 0, 0, 0), (0, N_FOOT_Y + 3, FRAME, FRAME))
+		return _lock(f, base)
+	sh = Image.new("RGBA", (FRAME * 4, FRAME * 3))
+	for k in range(4): sh.alpha_composite(fr("idle", k), (k * FRAME, 0))
+	for k in range(4): sh.alpha_composite(fr("talk", k), (k * FRAME, FRAME))
+	for i, k in enumerate((2, 3)): sh.alpha_composite(fr("cower", k), (i * FRAME, FRAME * 2))   # 다 웅크린 뒤 두 장
+	os.makedirs(OUT, exist_ok=True)
+	sh.save(os.path.join(OUT, "npc_%s.png" % nid))
+	print("시트", nid)
+
+
 if __name__ == "__main__":
 	mode = sys.argv[1] if len(sys.argv) > 1 else "sheet"
 	if mode in ("boss", "boss_sheet"):
@@ -512,6 +632,20 @@ if __name__ == "__main__":
 		for k in (sys.argv[2:] or list(ENEMIES)):
 			if mode == "enemy": gen_enemy(k)
 			sheet_enemy(k)
+		sys.exit()
+	if mode in ("npc", "npc_sheet"):
+		for k in (sys.argv[2:] or list(NPCS)):
+			if mode == "npc": gen_npc(k)
+			sheet_npc(k)
+		sys.exit()
+	if mode in ("walkloop", "bosswalk"):
+		for k in sys.argv[2:]:
+			walk_loop(k, boss=(mode == "bosswalk"))
+			(sheet_boss if mode == "bosswalk" else sheet_enemy)(k)
+		sys.exit()
+	if mode == "runloop":
+		for cid in (sys.argv[2:] or list(ACTIONS)):
+			run_loop(cid); sheet(cid)
 		sys.exit()
 	if mode == "redo":   # redo <캐릭터> <동작> [시드]: 그 동작 프레임을 지우고 다시 뽑는다
 		cid, name = sys.argv[2], sys.argv[3]

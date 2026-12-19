@@ -2181,6 +2181,26 @@ func _spawn_melee_fx(data: Dictionary) -> void:
 				mul *= 1.15
 			if RoomFx.fx_frames(id) == null and id != "slash":
 				id = "slash"   # 새 시트가 아직 없으면 기본 베기
+			if _hd and _spr != null and _hd_rows >= 9:
+				# 새 그림체: 그림의 휘두르는 방향과 같은 궤적 (가로 / 세로 / 올려베기)
+				var tone: String = "_ember" if char_id == "borg" else ("_arcane" if char_id == "lisel" else "")
+				match _hd_atk_dir():
+					"h":
+						id = "slash_h" + tone
+						pos = Vector2(0.0, -4.0)   # 가슴 높이에서 앞으로 납작하게
+						mul = clampf((reach + 10.0) / 112.0, 0.45, 0.85) * (1.15 if last else 1.0)
+					"up":
+						id = "slash_up"
+						pos = Vector2(0.0, 28.0 - 150.0 * mul)
+					_:
+						if char_id == "borg":
+							id = "cleave"
+						elif char_id == "lisel":
+							id = "slash_arcane"
+						else:
+							id = "slash_gold" if last else "slash"
+				if RoomFx.fx_frames(id) == null:
+					id = "slash"
 	var spr: AnimatedSprite2D = RoomFx.fx_make(id, facing < 0, mul)
 	if spr == null:
 		return
@@ -3307,12 +3327,36 @@ const SPRITE_ROWS := 7
 # 행: [행, 프레임 수, 초당 프레임]. pixellab_hd.py 의 ANIMS 와 같아야 함
 # 무기마다 다른 그림과 캐릭터 색 바꾸기는 새 시트에는 아직 없음 (새 시트를 쓰면 꺼짐)
 const HD_COLS := 8
-const HD_ROWS := 7
+const HD_ROWS := 9
 const HD_SCALE := 1.0
 const HD_ANIMS := {
 	"idle": [0, 4, 6], "run": [1, 8, 12], "jump": [2, 8, 12], "attack": [3, 8, 16],
 	"hit": [4, 4, 12], "dodge": [5, 8, 16], "shoot": [6, 4, 12],
+	"attack2": [7, 8, 16], "attack3": [8, 8, 16],
 }
+# 콤보 1·2·3타 행과 베기 방향 (h 가로 / v 세로 / up 올려베기). 이펙트도 이 방향으로 맞춘다
+const HD_ATK_ROWS := ["attack", "attack2", "attack3"]
+const HD_ATK_DIR := {
+	"arden": ["h", "v", "up"], "borg": ["v", "h", "up"], "lisel": ["h", "v", "up"], "ian": ["h", "v", "up"],
+}
+var _hd_rows := 7   # 시트에 실제로 있는 행 수 (옛 7행 시트면 2·3타도 1타 그림)
+
+
+# 지금 공격이 쓰는 시트 행 (콤보 번호, 올려베기)
+func _hd_atk_row() -> String:
+	var i: int = 2 if atk_kind == "uplift" else clampi(atk_index - 1, 0, 2)
+	var row: String = HD_ATK_ROWS[i]
+	if int(HD_ANIMS[row][0]) >= _hd_rows:
+		return "attack"
+	return row
+
+
+func _hd_atk_dir() -> String:
+	var dirs: Array = HD_ATK_DIR.get(char_id, ["h", "v", "up"])
+	var i: int = 2 if atk_kind == "uplift" else clampi(atk_index - 1, 0, 2)
+	if _hd_rows < 9:
+		i = 0
+	return String(dirs[i])
 
 
 # ---------------------------------------------------------------- 캐릭터 색 바꾸기 (팔레트 교체 셰이더)
@@ -3486,7 +3530,9 @@ func _update_sprite(delta: float) -> void:
 				_pal_applied = -1
 			_spr.texture = load(path)
 			_spr.hframes = HD_COLS if _hd else SPRITE_COLS
-			_spr.vframes = HD_ROWS if _hd else SPRITE_ROWS
+			if _hd:
+				_hd_rows = clampi(int(_spr.texture.get_height() / 96), 1, HD_ROWS)
+			_spr.vframes = _hd_rows if _hd else SPRITE_ROWS
 			_spr.scale = Vector2(HD_SCALE, HD_SCALE) if _hd else Vector2(2.0, 2.0)
 			_pal_applied = -1
 			if _hd:
@@ -3589,7 +3635,7 @@ func _update_sprite_hd() -> void:
 			col = 3 + int((t - a0) / (a1 - a0) * 2.0)
 		else:
 			col = 5 + int((t - a1) / (dur - a1) * 3.0)
-		f = _hd_frame("attack", col)
+		f = _hd_frame(_hd_atk_row(), col)
 	elif _shoot_pose > 0.0:
 		f = _hd_frame("shoot", int((0.25 - _shoot_pose) / 0.25 * 4.0))
 	elif not is_on_floor():

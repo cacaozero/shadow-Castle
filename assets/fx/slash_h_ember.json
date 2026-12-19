@@ -1,0 +1,14 @@
+{
+ "meta": {
+  "pixelfx": {
+   "id": "melee/sword-slash (뒤집어 납작하게 = 가로베기)",
+   "fps": 40,
+   "frames": 24,
+   "frameSize": [
+    156,
+    48
+   ],
+   "columns": 8
+  }
+ }
+}

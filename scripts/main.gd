@@ -9144,13 +9144,17 @@ class Npc extends Node2D:
 	func _ready() -> void:
 		z_index = 1
 		var path := "res://assets/sprites/npc_%s.png" % npc_id
+		var hd_path := "res://assets/sprites/hd/npc_%s.png" % npc_id   # 새 그림체 (96칸, 1배, 같은 자리)
+		var hd := ResourceLoader.exists(hd_path)
+		if hd:
+			path = hd_path
 		if ResourceLoader.exists(path):
 			_spr = Sprite2D.new()
 			_spr.texture = load(path)
 			_spr.hframes = 4
 			_spr.vframes = 3
 			_spr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-			_spr.scale = Vector2(2.0, 2.0)
+			_spr.scale = Vector2(1.0, 1.0) if hd else Vector2(2.0, 2.0)
 			_spr.position = Vector2(0.0, -28.0)   # 시트의 발 위치는 가운데에서 14픽셀 아래
 			_spr.flip_h = face_left
 			add_child(_spr)
