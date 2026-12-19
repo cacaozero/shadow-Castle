@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bloeo10hnfjo0"
-path="res://.godot/imported/base.png-e1eb28700bb6f5dab51c27c0b7925d44.ctex"
+uid="uid://bu3flbvl3ytwx"
+path="res://.godot/imported/player_ian.png-8d209ae2bbcdb0647af8f065271b70bc.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://tools/hd_src/lisel/base.png"
-dest_files=["res://.godot/imported/base.png-e1eb28700bb6f5dab51c27c0b7925d44.ctex"]
+source_file="res://assets/sprites/hd/player_ian.png"
+dest_files=["res://.godot/imported/player_ian.png-8d209ae2bbcdb0647af8f065271b70bc.ctex"]
 
 [params]
 

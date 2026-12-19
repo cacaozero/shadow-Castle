@@ -19,6 +19,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SRC = os.path.join(ROOT, "tools", "hd_src")
 OUT = os.path.join(ROOT, "assets", "sprites", "hd")
 API = "https://api.pixellab.ai/v2"
+SEED = [7]
 
 FRAME = 96      # 칸 크기 (검·망토가 안 잘리게 그림보다 넉넉히)
 COLS = 8
@@ -39,11 +40,11 @@ ANIMS = [
 ACTIONS = {
 	"arden": {
 		"idle": "calm breathing idle in a ready stance, sword held low, cape swaying slightly",
-		"run": "running forward fast, legs striding, cape flowing behind",
+		"run": "sprinting fast in profile with long strides, knees lifting high, both feet off the ground mid-stride, arms pumping, cape streaming behind",
 		"jump": "jumping: crouch, leap upward, tuck at the top, then fall down",
 		"attack": "quick forward horizontal sword slash: wind up behind, swing the sword forward, follow through, recover",
-		"hit": "getting hit: flinch backward, recoil, then recover",
-		"dodge": "fast forward roll dodge along the ground",
+		"hit": "struck hard in the chest: torso bends backward, head snaps back, staggers one step backward with the sword lowered, then recovers",
+		"dodge": "tucks into a ball and does a full forward somersault roll along the ground, then springs back up",
 		"shoot": "draw a short bow and shoot an arrow forward",
 	},
 	"borg": {
@@ -99,13 +100,48 @@ def padded_base(cid):
 	return cell
 
 
+# 글로 뽑으면 잘 안 나오는 동작은 기준 그림을 돌려서 만든다 (맞음: 뒤로 젖힘, 구르기: 웅크린 그림을 한 바퀴)
+SYNTH = ("hit", "dodge")
+
+
+def _rot(im, deg, pivot):
+	return im.rotate(deg, resample=Image.NEAREST, center=pivot)
+
+
+def synth(cid, name, n):
+	base = padded_base(cid)
+	d = os.path.join(SRC, cid)
+	frames = []
+	if name == "hit":
+		bb = base.getbbox()
+		foot = ((bb[0] + bb[2]) // 2, FOOT_Y)
+		for deg, dx in ((14, -4), (10, -3), (5, -2), (0, 0))[:n]:
+			f = _rot(base, deg, foot)   # 반시계 = 오른쪽 보기에서 뒤로 젖힘
+			c = Image.new("RGBA", (FRAME, FRAME)); c.alpha_composite(f, (dx, 0)); frames.append(c)
+	elif name == "dodge":
+		p = os.path.join(d, "jump_02.png")   # 점프 준비(웅크림) 그림
+		src = Image.open(p).convert("RGBA") if os.path.exists(p) else base
+		bb = src.getbbox(); body = src.crop(bb)
+		s = 40.0 / max(body.width, body.height)   # 공처럼 작게 말기
+		body = body.resize((max(1, int(body.width * s)), max(1, int(body.height * s))), Image.NEAREST)
+		ball = Image.new("RGBA", (FRAME, FRAME))
+		ball.alpha_composite(body, ((FRAME - body.width) // 2, FOOT_Y - body.height))
+		pivot = (FRAME // 2, FOOT_Y - body.height // 2)
+		for k in range(n):
+			frames.append(_rot(ball, -360.0 * k / n, pivot))   # 시계 방향 = 앞으로 구름
+	for k, f in enumerate(frames):
+		f.save(os.path.join(d, "%s_%02d.png" % (name, k)))
+
+
 def gen(cid):
 	base = padded_base(cid)
 	d = os.path.join(SRC, cid)
 	for name, n, _fps, _loop in ANIMS:
+		if name in SYNTH:
+			continue
 		if os.path.exists(os.path.join(d, "%s_%02d.png" % (name, n - 1))):
 			print(cid, name, "이미 있음"); continue
-		body = {"first_frame": _b64(base), "action": ACTIONS[cid][name], "frame_count": n, "no_background": True, "seed": 7}
+		body = {"first_frame": _b64(base), "action": ACTIONS[cid][name], "frame_count": n, "no_background": True, "seed": SEED[0]}
 		for tries in range(6):
 			try:
 				job = _req("POST", "/animate-with-text-v3", body); break
@@ -130,6 +166,9 @@ def gen(cid):
 
 def sheet(cid):
 	d = os.path.join(SRC, cid)
+	for name, n, _fps, _loop in ANIMS:
+		if name in SYNTH:
+			synth(cid, name, n)
 	sh = Image.new("RGBA", (FRAME * COLS, FRAME * len(ANIMS)))
 	meta = {"frame": FRAME, "cols": COLS, "foot": FOOT_Y, "anims": {}}
 	base = padded_base(cid)
@@ -151,6 +190,12 @@ def sheet(cid):
 
 if __name__ == "__main__":
 	mode = sys.argv[1] if len(sys.argv) > 1 else "sheet"
+	if mode == "redo":   # redo <캐릭터> <동작> [시드]: 그 동작 프레임을 지우고 다시 뽑는다
+		cid, name = sys.argv[2], sys.argv[3]
+		for f in os.listdir(os.path.join(SRC, cid)):
+			if f.startswith(name + "_"): os.remove(os.path.join(SRC, cid, f))
+		SEED[0] = int(sys.argv[4]) if len(sys.argv) > 4 else 11
+		gen(cid); sheet(cid); sys.exit()
 	ids = sys.argv[2:] or list(ACTIONS)
 	for cid in ids:
 		(gen if mode == "gen" else sheet)(cid)

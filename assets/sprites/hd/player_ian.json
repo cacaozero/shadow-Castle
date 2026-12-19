@@ -1,0 +1,49 @@
+{
+ "frame": 96,
+ "cols": 8,
+ "foot": 78,
+ "anims": {
+  "idle": [
+   0,
+   4,
+   6,
+   true
+  ],
+  "run": [
+   1,
+   8,
+   12,
+   true
+  ],
+  "jump": [
+   2,
+   8,
+   12,
+   false
+  ],
+  "attack": [
+   3,
+   8,
+   16,
+   false
+  ],
+  "hit": [
+   4,
+   4,
+   12,
+   false
+  ],
+  "dodge": [
+   5,
+   8,
+   16,
+   true
+  ],
+  "shoot": [
+   6,
+   4,
+   12,
+   false
+  ]
+ }
+}

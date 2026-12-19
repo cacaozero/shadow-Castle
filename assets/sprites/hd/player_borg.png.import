@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://b74s5lbmqi2nf"
-path="res://.godot/imported/base.png-55f85a63efe2724fab72440a7acdc5aa.ctex"
+uid="uid://dav814qbguxou"
+path="res://.godot/imported/player_borg.png-81a6377bbcf7a95867019f85038cea0e.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://tools/hd_src/borg/base.png"
-dest_files=["res://.godot/imported/base.png-55f85a63efe2724fab72440a7acdc5aa.ctex"]
+source_file="res://assets/sprites/hd/player_borg.png"
+dest_files=["res://.godot/imported/player_borg.png-81a6377bbcf7a95867019f85038cea0e.ctex"]
 
 [params]
 

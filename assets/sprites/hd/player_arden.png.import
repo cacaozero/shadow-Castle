@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://d1aqalm8j5bw0"
-path="res://.godot/imported/base.png-cb63a43fdced977eb92d0fb79d787d16.ctex"
+uid="uid://cudgvcot4137r"
+path="res://.godot/imported/player_arden.png-b305d0fae736c949f53f5c1a2ea1d665.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://tools/hd_src/arden/base.png"
-dest_files=["res://.godot/imported/base.png-cb63a43fdced977eb92d0fb79d787d16.ctex"]
+source_file="res://assets/sprites/hd/player_arden.png"
+dest_files=["res://.godot/imported/player_arden.png-b305d0fae736c949f53f5c1a2ea1d665.ctex"]
 
 [params]
 
