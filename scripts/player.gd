@@ -1481,6 +1481,7 @@ var _sp_cd: Dictionary = {}
 var _mp_acc: float = 0.0
 var _spr: Sprite2D = null        # 도트 스프라이트 (시트가 있으면 도형 대신 사용)
 var _spr_char: String = ""
+var _hd := false                  # 새 그림체 시트(assets/sprites/hd)를 쓰는 중인지
 var _pal_applied: int = -1   # 스프라이트에 씌운 팔레트 번호 (캐릭터 색 바꾸기)
 var _anim_t: float = 0.0
 var buffs: Dictionary = {}       # 물약 강화 (BUFFS 이름 -> 남은 초)
@@ -3293,6 +3294,19 @@ func restore_full() -> void:
 const SPRITE_COLS := 6
 const SPRITE_ROWS := 7
 
+# ---------------------------------------------------------------- 새 그림체 시트 (PixelLab, 2026-12-19)
+# assets/sprites/hd/player_<캐릭터>.png 가 있으면 위 시트 대신 쓴다 (tools/pixellab_hd.py 로 생성)
+# 칸 96x96, 8열, 1배. 발바닥은 칸 위에서 78px = 가운데에서 30px 아래 (예전 48칸 2배와 같은 발 위치)
+# 행: [행, 프레임 수, 초당 프레임]. pixellab_hd.py 의 ANIMS 와 같아야 함
+# 무기마다 다른 그림과 캐릭터 색 바꾸기는 새 시트에는 아직 없음 (새 시트를 쓰면 꺼짐)
+const HD_COLS := 8
+const HD_ROWS := 7
+const HD_SCALE := 1.0
+const HD_ANIMS := {
+	"idle": [0, 4, 6], "run": [1, 8, 12], "jump": [2, 8, 12], "attack": [3, 8, 16],
+	"hit": [4, 4, 12], "dodge": [5, 8, 16], "shoot": [6, 4, 12],
+}
+
 
 # ---------------------------------------------------------------- 캐릭터 색 바꾸기 (팔레트 교체 셰이더)
 # 스프라이트는 make_sprites.py 의 정해진 색으로만 그려지므로, 옷 색(main)과 둘째 색(sub)을 정확한 색으로 찾아 바꾼다.
@@ -3447,8 +3461,11 @@ func _update_sprite(delta: float) -> void:
 	if _spr_char != spr_key:
 		_spr_char = spr_key
 		# 무기 아이템마다 다른 그림(player_<캐릭터>_<아이템 번호>.png) → 무기 종류 시트 → 캐릭터 기본 시트
-		var path := "res://assets/sprites/player_%s_%s.png" % [char_id, item_id]
-		if item_id == "" or not ResourceLoader.exists(path):
+		var path := "res://assets/sprites/hd/player_%s.png" % char_id
+		_hd = ResourceLoader.exists(path)
+		if not _hd:
+			path = "res://assets/sprites/player_%s_%s.png" % [char_id, item_id]
+		if not _hd and (item_id == "" or not ResourceLoader.exists(path)):
 			path = "res://assets/sprites/player_%s.png" % wtype_key
 		if not ResourceLoader.exists(path):
 			path = "res://assets/sprites/player_%s.png" % char_id
@@ -3461,13 +3478,20 @@ func _update_sprite(delta: float) -> void:
 				add_child(_spr)
 				_pal_applied = -1
 			_spr.texture = load(path)
-			_spr.hframes = SPRITE_COLS
-			_spr.vframes = SPRITE_ROWS
+			_spr.hframes = HD_COLS if _hd else SPRITE_COLS
+			_spr.vframes = HD_ROWS if _hd else SPRITE_ROWS
+			_spr.scale = Vector2(HD_SCALE, HD_SCALE) if _hd else Vector2(2.0, 2.0)
+			_pal_applied = -1
+			if _hd:
+				_spr.material = null
 		elif _spr != null:
 			_spr.queue_free()
 			_spr = null
 		queue_redraw()
 	if _spr == null:
+		return
+	if _hd:
+		_update_sprite_hd()
 		return
 	var pal_i: int = color_of(char_id)   # 캐릭터 색 바꾸기 (인벤토리 C)
 	if pal_i != _pal_applied:
@@ -3517,6 +3541,57 @@ func _update_sprite(delta: float) -> void:
 	_spr.frame = row * SPRITE_COLS + col
 	_spr.flip_h = facing < 0
 	_spr.self_modulate = RoomFx.status_tint(statuses, _anim_t)   # 독은 초록, 화상은 주황, 빙결은 푸르게
+
+
+# 새 그림체 시트의 프레임 고르기. 동작 판단 순서는 _update_sprite 와 같다
+func _hd_frame(anim: String, col: int) -> int:
+	var a: Array = HD_ANIMS[anim]
+	return int(a[0]) * HD_COLS + clampi(col, 0, int(a[1]) - 1)
+
+
+func _hd_loop(anim: String) -> int:
+	var a: Array = HD_ANIMS[anim]
+	return int(_anim_t * float(a[2])) % int(a[1])
+
+
+func _update_sprite_hd() -> void:
+	var f := 0
+	_spr.scale = Vector2(HD_SCALE, HD_SCALE * (0.65 if _crouched else 1.0))
+	_spr.position.y = 10.0 if _crouched else 0.0
+	if _crouched:
+		f = _hd_frame("dodge", _hd_loop("dodge") if absf(velocity.x) > 20.0 else 0)
+	elif dodge_time > 0.0:
+		f = _hd_frame("dodge", _hd_loop("dodge"))
+	elif stun > 0.0:
+		f = _hd_frame("hit", 3 - int(stun / 0.06))
+	elif attacking and atk_kind == "plunge":
+		f = _hd_frame("attack", 5)
+	elif attacking:
+		# 8장: 0~2 준비, 3~4 타격, 5~7 마무리 (공격마다 길이가 달라도 진행도에 맞춤)
+		var t := atk_time
+		var a0: float = maxf(float(atk_data.get("active_start", 0.0)), 0.001)
+		var a1: float = maxf(float(atk_data.get("active_end", 0.0)), a0 + 0.001)
+		var dur: float = maxf(float(atk_data.get("duration", a1 + 0.1)), a1 + 0.001)
+		var col := 0
+		if t < a0:
+			col = int(t / a0 * 3.0)
+		elif t <= a1:
+			col = 3 + int((t - a0) / (a1 - a0) * 2.0)
+		else:
+			col = 5 + int((t - a1) / (dur - a1) * 3.0)
+		f = _hd_frame("attack", col)
+	elif _shoot_pose > 0.0:
+		f = _hd_frame("shoot", int((0.25 - _shoot_pose) / 0.25 * 4.0))
+	elif not is_on_floor():
+		# 앞 4장 오름, 뒤 4장 내림: 세로 속도로 고른다
+		f = _hd_frame("jump", int((velocity.y + 480.0) / 120.0))
+	elif absf(velocity.x) > 20.0:
+		f = _hd_frame("run", _hd_loop("run"))
+	else:
+		f = _hd_frame("idle", _hd_loop("idle"))
+	_spr.frame = f
+	_spr.flip_h = facing < 0
+	_spr.self_modulate = RoomFx.status_tint(statuses, _anim_t)
 
 
 # ---------------------------------------------------------------- 그리기 (효과와, 스프라이트가 없을 때의 임시 도형)
