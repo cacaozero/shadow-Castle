@@ -76,6 +76,8 @@ var _boss_cutin: CanvasLayer = null   # 보스 등장 컷인 (위아래 검은 �
 var _status_panel: ColorRect
 var _status_label: Label
 var _room_label: Label
+var _room_banner = null        # 새 방에 들어가면 가운데 위에 뜨는 방 이름 (RoomBanner)
+var _banner_last: String = ""  # 마지막으로 이름을 띄운 방 (같은 방을 다시 불러오면 안 띄움)
 var _msg_label: Label
 var _prompt_label: Label
 var _fade: ColorRect
@@ -754,6 +756,13 @@ func _load_room(id: String, entry: String) -> void:
 	cam.reset_smoothing()
 
 	_room_label.text = room.display_name
+	if id != _banner_last and _room_banner != null:
+		_banner_last = id
+		var zname: String = ""
+		var zi: int = int(room.zone)
+		if zi >= 1 and zi <= ZONE_NAMES.size():
+			zname = String(ZONE_NAMES[zi - 1])
+		_room_banner.show_name(room.display_name, zname)
 	if id != MAZE_ROOM:
 		_visited[id] = true
 	# 배경 음악: 아직 안 쓰러뜨린 보스 방은 조용히(긴장감), 그 밖에는 구역/휴식처 곡
@@ -3171,24 +3180,17 @@ func _make_hud() -> void:
 	_huds[3] = _make_compact_hud(layer, "P3", Vector2(16, 536), _body_colors[2])
 	_huds[4] = _make_compact_hud(layer, "P4", Vector2(940, 536), _body_colors[3])
 
-	var hint := Label.new()
-	hint.position = Vector2(16, 112)
-	hint.text = "P1: A/D Move  Space Jump  Shift Dodge  J Attack  W+J Uplift  Tap dir+J Thrust  Air S+J Plunge  K/W+K/S+K Ranged(MP)  L Subweapon(Hearts)  Q Switch  E Save  Tab Status"
-	hint.add_theme_font_size_override("font_size", 14)
-	hint.modulate = Color(1, 1, 1, 0.6)
-	layer.add_child(hint)
-
-	var hint2 := Label.new()
-	hint2.position = Vector2(16, 132)
-	hint2.text = "P2: Enter to join (Arrows, Ctrl Jump, . Attack, / Dodge, , Special, ; Sub, ] Switch)   Gamepad: any button joins (A Jump, X Attack, B Dodge, Y Special, RT Sub, LB Switch, RB Save)"
-	hint2.add_theme_font_size_override("font_size", 13)
-	hint2.modulate = Color(1, 1, 1, 0.45)
-	layer.add_child(hint2)
+	# 화면 위 조작법 글씨는 2026-12-19에 뺐음: Esc 일시정지 메뉴의 "조작법"에서 본다
 
 	_room_label = Label.new()
-	_room_label.position = Vector2(16, 156)
+	_room_label.position = Vector2(16, 112)
 	_room_label.modulate = Color(0.8, 0.8, 1.0, 0.8)
 	layer.add_child(_room_label)
+
+	# 방 이름 배너 (새 방에 들어갈 때 잠깐)
+	_room_banner = RoomBanner.new()
+	_room_banner.font = _font
+	layer.add_child(_room_banner)
 
 	# 미니맵 (오른쪽 위, 2번 플레이어 체력 바 아래)
 	_minimap = MiniMap.new()
@@ -3196,14 +3198,14 @@ func _make_hud() -> void:
 	layer.add_child(_minimap)
 
 	_shard_label = Label.new()
-	_shard_label.position = Vector2(16, 180)
+	_shard_label.position = Vector2(16, 136)
 	_shard_label.text = "Shadow Shards  0 / %d" % SHARD_TOTAL
 	_shard_label.add_theme_font_size_override("font_size", 14)
 	_shard_label.modulate = Color(0.8, 0.6, 1.0, 0.8)
 	layer.add_child(_shard_label)
 
 	_res_label = Label.new()
-	_res_label.position = Vector2(16, 200)
+	_res_label.position = Vector2(16, 156)
 	_res_label.add_theme_font_size_override("font_size", 15)
 	_res_label.modulate = Color(1.0, 0.85, 0.8, 0.9)
 	layer.add_child(_res_label)
@@ -5768,9 +5770,13 @@ class MiniMap extends Control:
 	const ROWS := 5.0
 	var game = null
 
+	const ALPHA := 0.5   # 미니맵 전체 투명도 (2026-12-18: 너무 진해서 배경이 안 보여 낮춤)
+	const BACK_ALPHA := 0.15   # 미니맵 바탕 어둡기
+
 	func _ready() -> void:
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
 		set_anchors_preset(Control.PRESET_FULL_RECT)
+		modulate = Color(1, 1, 1, ALPHA)
 
 	func _process(_delta: float) -> void:
 		queue_redraw()
@@ -5785,13 +5791,83 @@ class MiniMap extends Control:
 			return
 		var vs := get_viewport_rect().size
 		var box := Rect2(vs.x - W - 18.0, 84.0, W, H)
-		draw_rect(box.grow(3.0), Color(0.02, 0.02, 0.06, 0.72))
+		draw_rect(box.grow(3.0), Color(0.02, 0.02, 0.06, BACK_ALPHA))
 		var cp: Vector2 = MapPainter.pos_of(rooms[cur])
 		var base: Vector2 = cp - Vector2(floorf(COLS * 0.5), floorf(ROWS * 0.5))
 		MapPainter.paint(self, st, box.position, base, W / COLS, H / ROWS, Rect2(base, Vector2(COLS, ROWS)), true)
 		draw_rect(box.grow(3.0), Color(0.55, 0.5, 0.8, 0.8), false, 1.5)
 		var font: Font = st["font"]
 		draw_string(font, Vector2(box.position.x, box.end.y + 17.0), "M  지도", HORIZONTAL_ALIGNMENT_RIGHT, W, 12, Color(1, 1, 1, 0.5))
+
+
+# 방 이름 배너: 새 방에 들어가면 화면 가운데 위에 고딕 띠와 방 이름이 잠깐 떴다 사라진다 (2026-12-18)
+# 위 작은 줄은 구역 이름(방 이름과 같으면 생략). 띠는 금빛 테두리 + 양끝 마름모 장식, 코드로 그린다
+class RoomBanner extends Control:
+	const SHOW_TIME := 2.8    # 전체 시간 (초)
+	const FADE_IN := 0.35
+	const FADE_OUT := 0.7
+	const TOP := 200.0        # 띠 가운데 높이 (위 가운데 보스 러시·미궁 글자(y 122)와 안 겹치게)
+	const BAND_H := 46.0
+	const GOLD := Color(0.86, 0.70, 0.38)
+	const GOLD_DIM := Color(0.55, 0.42, 0.22)
+	var font: Font = null
+	var _title: String = ""
+	var _sub: String = ""
+	var _t: float = -1.0
+
+	func _ready() -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		set_anchors_preset(Control.PRESET_FULL_RECT)
+
+	func show_name(title: String, sub: String) -> void:
+		_title = title
+		_sub = "" if sub == title else sub
+		_t = 0.0
+		queue_redraw()
+
+	func _process(delta: float) -> void:
+		if _t < 0.0:
+			return
+		_t += delta
+		if _t > SHOW_TIME:
+			_t = -1.0
+		queue_redraw()
+
+	func _draw() -> void:
+		if _t < 0.0 or _title == "":
+			return
+		var a: float = 1.0
+		if _t < FADE_IN:
+			a = _t / FADE_IN
+		elif _t > SHOW_TIME - FADE_OUT:
+			a = clampf((SHOW_TIME - _t) / FADE_OUT, 0.0, 1.0)
+		var f: Font = font if font != null else ThemeDB.fallback_font
+		var vs := get_viewport_rect().size
+		var size_big: int = 26
+		var tw: float = f.get_string_size(_title, HORIZONTAL_ALIGNMENT_LEFT, -1, size_big).x
+		# 띠가 왼쪽에서 펼쳐진다
+		var grow: float = clampf(_t / FADE_IN, 0.0, 1.0)
+		var bw: float = (tw + 120.0) * (0.6 + 0.4 * grow)
+		var cx: float = vs.x * 0.5
+		var band := Rect2(cx - bw * 0.5, TOP - BAND_H * 0.5, bw, BAND_H)
+		draw_rect(band, Color(0.03, 0.02, 0.05, 0.62 * a))
+		draw_line(band.position, Vector2(band.end.x, band.position.y), Color(GOLD, 0.9 * a), 2.0)
+		draw_line(Vector2(band.position.x, band.end.y), band.end, Color(GOLD, 0.9 * a), 2.0)
+		draw_line(band.position + Vector2(6, 4), Vector2(band.end.x - 6, band.position.y + 4), Color(GOLD_DIM, 0.6 * a), 1.0)
+		draw_line(Vector2(band.position.x + 6, band.end.y - 4), band.end - Vector2(6, 4), Color(GOLD_DIM, 0.6 * a), 1.0)
+		for side in [-1.0, 1.0]:
+			var ex: float = cx + side * (bw * 0.5 + 10.0)
+			var pts := PackedVector2Array([Vector2(ex, TOP - 9.0), Vector2(ex + 7.0, TOP), Vector2(ex, TOP + 9.0), Vector2(ex - 7.0, TOP)])
+			draw_colored_polygon(pts, Color(GOLD, 0.95 * a))
+			draw_line(Vector2(cx + side * bw * 0.5, TOP), Vector2(ex - side * 7.0, TOP), Color(GOLD, 0.8 * a), 2.0)
+		# 글자 (그림자 + 본문)
+		var ty: float = TOP + float(size_big) * 0.36
+		draw_string(f, Vector2(cx - tw * 0.5 + 2.0, ty + 2.0), _title, HORIZONTAL_ALIGNMENT_LEFT, -1, size_big, Color(0, 0, 0, 0.8 * a))
+		draw_string(f, Vector2(cx - tw * 0.5, ty), _title, HORIZONTAL_ALIGNMENT_LEFT, -1, size_big, Color(1.0, 0.94, 0.80, a))
+		if _sub != "":
+			var sw: float = f.get_string_size(_sub, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x
+			draw_string(f, Vector2(cx - sw * 0.5 + 1.0, band.position.y - 7.0), _sub, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(0, 0, 0, 0.7 * a))
+			draw_string(f, Vector2(cx - sw * 0.5, band.position.y - 8.0), _sub, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(GOLD, 0.95 * a))
 
 
 # ---------------------------------------------------------------- 서브웨폰 액자 (HUD, 캐릭터 이름 아래)
@@ -6834,9 +6910,13 @@ class OptionsMenu extends CanvasLayer:
 			"pause":
 				_title.text = "일시정지"
 				_rows.append(["resume", "계속하기"])
+				_rows.append(["controls", "조작법"])
 				_rows.append(["settings", "설정"])
 				_rows.append(["title", "타이틀로"])
 				_rows.append(["quit", "게임 종료"])
+			"controls":
+				_title.text = "조작법"
+				_rows.append(["back", "돌아가기"])
 			"settings":
 				_title.text = "설정"
 				_rows.append(["bgm", "배경 음악"])
@@ -6867,12 +6947,16 @@ class OptionsMenu extends CanvasLayer:
 		var row_h: float = 29.0 if page == "keys" else 44.0
 		var font_size: int = 18 if page == "keys" else 24
 		var top: float = 76.0
+		if page == "controls":
+			top = PANEL_H - 108.0   # 조작법 표 아래에 "돌아가기"만
 		for i in range(_rows.size()):
 			var y: float = top + float(i) * row_h
 			var nl := _label(_panel, Vector2(70, y), Vector2(PANEL_W - 140, row_h), font_size, HORIZONTAL_ALIGNMENT_LEFT)
 			var vl := _label(_panel, Vector2(70, y), Vector2(PANEL_W - 140, row_h), font_size, HORIZONTAL_ALIGNMENT_RIGHT)
 			_names.append(nl)
 			_vals.append(vl)
+		if page == "controls":
+			_build_controls()
 		match page:
 			"keys":
 				_hint.text = "W/S · ↑/↓ 고르기    Enter · J · A 키 바꾸기    Esc · B 뒤로"
@@ -6885,6 +6969,45 @@ class OptionsMenu extends CanvasLayer:
 		else:
 			_msg.text = ""
 		_refresh()
+
+	# 조작법 표 (동작 | 1P 키 | 2P 키 | 패드). 바꾼 키도 그대로 보여 준다. 만든 글씨는 _names 에 넣어 쪽을 바꿀 때 지운다
+	const PAD_NAMES := {
+		"left": "왼쪽 스틱", "right": "왼쪽 스틱", "up": "왼쪽 스틱", "down": "왼쪽 스틱",
+		"jump": "A", "attack": "X", "skill": "Y", "sub": "RT", "dodge": "B",
+		"item": "LT", "item_next": "L3", "interact": "RB", "switch": "LB",
+	}
+	const CONTROL_EXTRA := [
+		"위 + 공격 올려베기    공중에서 아래 + 공격 내려찍기 (MP)",
+		"I 인벤토리 (2P [, 패드 R3)   Tab 상태창   M 지도 (패드 Start)",
+		"N 몬스터 도감   B 왕의 일기   H 업적   Esc 일시정지 (패드 Back)",
+		"2P 참가: Enter 또는 패드 아무 버튼    F9 두 번: 새 게임",
+	]
+
+	func _build_controls() -> void:
+		var xs: Array = [60.0, 250.0, 370.0, 490.0]
+		var heads: Array = ["동작", "1P", "2P", "패드"]
+		var y: float = 66.0
+		for c in range(4):
+			var h := _label(_panel, Vector2(float(xs[c]), y), Vector2(180, 22), 15, HORIZONTAL_ALIGNMENT_LEFT)
+			h.text = String(heads[c])
+			h.modulate = SEL_COLOR
+			_names.append(h)
+		y += 24.0
+		for act in PS.KEY_ACTIONS:
+			var cells: Array = [String(ACT_NAMES.get(act, act)), key_name(PS.key_for(1, String(act))), key_name(PS.key_for(2, String(act))), String(PAD_NAMES.get(act, "-"))]
+			for c in range(4):
+				var l := _label(_panel, Vector2(float(xs[c]), y), Vector2(180, 20), 14, HORIZONTAL_ALIGNMENT_LEFT)
+				l.text = String(cells[c])
+				l.modulate = ROW_COLOR
+				_names.append(l)
+			y += 20.0
+		y += 6.0
+		for line in CONTROL_EXTRA:
+			var e := _label(_panel, Vector2(40, y), Vector2(PANEL_W - 80, 20), 14, HORIZONTAL_ALIGNMENT_LEFT)
+			e.text = String(line)
+			e.modulate = Color(0.75, 0.72, 0.85)
+			_names.append(e)
+			y += 21.0
 
 	func _value(i: int) -> String:
 		var key: String = String(_rows[i][0])
@@ -7054,6 +7177,9 @@ class OptionsMenu extends CanvasLayer:
 				match key:
 					"resume":
 						_close()
+					"controls":
+						RS.sfx("ui_ok")
+						_set_page("controls", 0)
 					"settings":
 						RS.sfx("ui_ok")
 						_set_page("settings", 0)
@@ -7088,6 +7214,8 @@ class OptionsMenu extends CanvasLayer:
 					_waiting = true
 					_show_msg("바꿀 키를 누르세요. (Esc 취소)", 60000)
 					_refresh()
+			"controls":
+				_back()
 			"confirm":
 				if key == "yes":
 					visible = false
@@ -7103,11 +7231,13 @@ class OptionsMenu extends CanvasLayer:
 				_set_page("settings", 5 if _key_pid == 1 else 6)
 			"settings":
 				if _in_game:
-					_set_page("pause", 1)
+					_set_page("pause", 2)
 				else:
 					_close()
+			"controls":
+				_set_page("pause", 1)
 			"confirm":
-				_set_page("pause", 2 if _confirm_what == "title" else 3)
+				_set_page("pause", 3 if _confirm_what == "title" else 4)
 			_:
 				_close()
 
