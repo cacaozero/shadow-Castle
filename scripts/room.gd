@@ -2653,6 +2653,8 @@ const FX_SHEETS := {
 	"holy_flame": [80, 124, 12, 90, 30, true, 40, 94],  # fire/spirit-flame (푸른 색, 성수 불길)
 	"title_sky": [320, 180, 9, 144, 12, true, 160, 180],  # weather/clouds (타이틀/엔딩 밤하늘)
 	"title_torch": [72, 120, 9, 40, 20, true, 36, 94],  # fire/torch (타이틀 횃불)
+	"title_embers": [384, 216, 7, 72, 12, true, 192, 216],  # weather/ember-drift (타이틀 불씨와 재, pixelfx 새 효과, 1.5배 = 화면 3배)
+	"title_bat": [112, 80, 5, 29, 12, true, 56, 40],  # critters/bat (타이틀 하늘을 나는 박쥐)
 	"end_firework": [240, 248, 9, 73, 20, false, 120, 100],  # explosions/firework-burst (엔딩 불꽃놀이)
 	"ach_unlock": [220, 72, 5, 73, 30, false, 110, 36],  # ui/achievement 핏빛 리본 (업적 달성 알림, 화면 위 가운데)
 	"ngplus_toast": [220, 72, 5, 73, 30, false, 110, 36],  # ui/achievement 보라 리본 "NEW GAME+ BEGINS" (2회차 시작)
