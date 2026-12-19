@@ -1749,7 +1749,8 @@ func _physics_process(delta: float) -> void:
 		_running = int(dir) == _last_tap_dir and now - _last_tap_at <= DOUBLE_TAP
 		_last_tap_dir = int(dir)
 		_last_tap_at = now
-	if is_on_floor() and (dir == 0.0 or (absf(velocity.x) < 20.0 and dodge_time <= 0.0 and not attacking)):
+	var since_tap: float = float(Time.get_ticks_msec()) / 1000.0 - _last_tap_at
+	if is_on_floor() and (dir == 0.0 or (absf(velocity.x) < 20.0 and since_tap > 0.2 and dodge_time <= 0.0 and not attacking)):
 		_running = false   # 방향키를 떼거나 벽에 막혀 멈추면 걷기로 (공중에서는 달리던 속도 유지)
 	_prev_dir = dir
 	_tap_timer = maxf(_tap_timer - delta, 0.0)
