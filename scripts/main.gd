@@ -3180,22 +3180,10 @@ func _make_hud() -> void:
 	_huds[3] = _make_compact_hud(layer, "P3", Vector2(16, 536), _body_colors[2])
 	_huds[4] = _make_compact_hud(layer, "P4", Vector2(940, 536), _body_colors[3])
 
-	var hint := Label.new()
-	hint.position = Vector2(16, 112)
-	hint.text = "P1: A/D Move  Space Jump  Shift Dodge  J Attack  W+J Uplift  Air S+J Plunge  K/W+K/S+K Ranged(MP)  L Subweapon(Hearts)  Q Switch  E Save  Tab Status"
-	hint.add_theme_font_size_override("font_size", 14)
-	hint.modulate = Color(1, 1, 1, 0.6)
-	layer.add_child(hint)
-
-	var hint2 := Label.new()
-	hint2.position = Vector2(16, 132)
-	hint2.text = "P2: Enter to join (Arrows, Ctrl Jump, . Attack, / Dodge, , Special, ; Sub, ] Switch)   Gamepad: any button joins (A Jump, X Attack, B Dodge, Y Special, RT Sub, LB Switch, RB Save)"
-	hint2.add_theme_font_size_override("font_size", 13)
-	hint2.modulate = Color(1, 1, 1, 0.45)
-	layer.add_child(hint2)
+	# 화면 위 조작법 글씨는 2026-12-19에 뺐음: Esc 일시정지 메뉴의 "조작법"에서 본다
 
 	_room_label = Label.new()
-	_room_label.position = Vector2(16, 156)
+	_room_label.position = Vector2(16, 112)
 	_room_label.modulate = Color(0.8, 0.8, 1.0, 0.8)
 	layer.add_child(_room_label)
 
@@ -3210,14 +3198,14 @@ func _make_hud() -> void:
 	layer.add_child(_minimap)
 
 	_shard_label = Label.new()
-	_shard_label.position = Vector2(16, 180)
+	_shard_label.position = Vector2(16, 136)
 	_shard_label.text = "Shadow Shards  0 / %d" % SHARD_TOTAL
 	_shard_label.add_theme_font_size_override("font_size", 14)
 	_shard_label.modulate = Color(0.8, 0.6, 1.0, 0.8)
 	layer.add_child(_shard_label)
 
 	_res_label = Label.new()
-	_res_label.position = Vector2(16, 200)
+	_res_label.position = Vector2(16, 156)
 	_res_label.add_theme_font_size_override("font_size", 15)
 	_res_label.modulate = Color(1.0, 0.85, 0.8, 0.9)
 	layer.add_child(_res_label)
@@ -6922,9 +6910,13 @@ class OptionsMenu extends CanvasLayer:
 			"pause":
 				_title.text = "일시정지"
 				_rows.append(["resume", "계속하기"])
+				_rows.append(["controls", "조작법"])
 				_rows.append(["settings", "설정"])
 				_rows.append(["title", "타이틀로"])
 				_rows.append(["quit", "게임 종료"])
+			"controls":
+				_title.text = "조작법"
+				_rows.append(["back", "돌아가기"])
 			"settings":
 				_title.text = "설정"
 				_rows.append(["bgm", "배경 음악"])
@@ -6955,12 +6947,16 @@ class OptionsMenu extends CanvasLayer:
 		var row_h: float = 29.0 if page == "keys" else 44.0
 		var font_size: int = 18 if page == "keys" else 24
 		var top: float = 76.0
+		if page == "controls":
+			top = PANEL_H - 108.0   # 조작법 표 아래에 "돌아가기"만
 		for i in range(_rows.size()):
 			var y: float = top + float(i) * row_h
 			var nl := _label(_panel, Vector2(70, y), Vector2(PANEL_W - 140, row_h), font_size, HORIZONTAL_ALIGNMENT_LEFT)
 			var vl := _label(_panel, Vector2(70, y), Vector2(PANEL_W - 140, row_h), font_size, HORIZONTAL_ALIGNMENT_RIGHT)
 			_names.append(nl)
 			_vals.append(vl)
+		if page == "controls":
+			_build_controls()
 		match page:
 			"keys":
 				_hint.text = "W/S · ↑/↓ 고르기    Enter · J · A 키 바꾸기    Esc · B 뒤로"
@@ -6973,6 +6969,45 @@ class OptionsMenu extends CanvasLayer:
 		else:
 			_msg.text = ""
 		_refresh()
+
+	# 조작법 표 (동작 | 1P 키 | 2P 키 | 패드). 바꾼 키도 그대로 보여 준다. 만든 글씨는 _names 에 넣어 쪽을 바꿀 때 지운다
+	const PAD_NAMES := {
+		"left": "왼쪽 스틱", "right": "왼쪽 스틱", "up": "왼쪽 스틱", "down": "왼쪽 스틱",
+		"jump": "A", "attack": "X", "skill": "Y", "sub": "RT", "dodge": "B",
+		"item": "LT", "item_next": "L3", "interact": "RB", "switch": "LB",
+	}
+	const CONTROL_EXTRA := [
+		"위 + 공격 올려베기    공중에서 아래 + 공격 내려찍기 (MP)",
+		"I 인벤토리 (2P [, 패드 R3)   Tab 상태창   M 지도 (패드 Start)",
+		"N 몬스터 도감   B 왕의 일기   H 업적   Esc 일시정지 (패드 Back)",
+		"2P 참가: Enter 또는 패드 아무 버튼    F9 두 번: 새 게임",
+	]
+
+	func _build_controls() -> void:
+		var xs: Array = [60.0, 250.0, 370.0, 490.0]
+		var heads: Array = ["동작", "1P", "2P", "패드"]
+		var y: float = 66.0
+		for c in range(4):
+			var h := _label(_panel, Vector2(float(xs[c]), y), Vector2(180, 22), 15, HORIZONTAL_ALIGNMENT_LEFT)
+			h.text = String(heads[c])
+			h.modulate = SEL_COLOR
+			_names.append(h)
+		y += 24.0
+		for act in PS.KEY_ACTIONS:
+			var cells: Array = [String(ACT_NAMES.get(act, act)), key_name(PS.key_for(1, String(act))), key_name(PS.key_for(2, String(act))), String(PAD_NAMES.get(act, "-"))]
+			for c in range(4):
+				var l := _label(_panel, Vector2(float(xs[c]), y), Vector2(180, 20), 14, HORIZONTAL_ALIGNMENT_LEFT)
+				l.text = String(cells[c])
+				l.modulate = ROW_COLOR
+				_names.append(l)
+			y += 20.0
+		y += 6.0
+		for line in CONTROL_EXTRA:
+			var e := _label(_panel, Vector2(40, y), Vector2(PANEL_W - 80, 20), 14, HORIZONTAL_ALIGNMENT_LEFT)
+			e.text = String(line)
+			e.modulate = Color(0.75, 0.72, 0.85)
+			_names.append(e)
+			y += 21.0
 
 	func _value(i: int) -> String:
 		var key: String = String(_rows[i][0])
@@ -7142,6 +7177,9 @@ class OptionsMenu extends CanvasLayer:
 				match key:
 					"resume":
 						_close()
+					"controls":
+						RS.sfx("ui_ok")
+						_set_page("controls", 0)
 					"settings":
 						RS.sfx("ui_ok")
 						_set_page("settings", 0)
@@ -7176,6 +7214,8 @@ class OptionsMenu extends CanvasLayer:
 					_waiting = true
 					_show_msg("바꿀 키를 누르세요. (Esc 취소)", 60000)
 					_refresh()
+			"controls":
+				_back()
 			"confirm":
 				if key == "yes":
 					visible = false
@@ -7191,11 +7231,13 @@ class OptionsMenu extends CanvasLayer:
 				_set_page("settings", 5 if _key_pid == 1 else 6)
 			"settings":
 				if _in_game:
-					_set_page("pause", 1)
+					_set_page("pause", 2)
 				else:
 					_close()
+			"controls":
+				_set_page("pause", 1)
 			"confirm":
-				_set_page("pause", 2 if _confirm_what == "title" else 3)
+				_set_page("pause", 3 if _confirm_what == "title" else 4)
 			_:
 				_close()
 
