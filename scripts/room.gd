@@ -1548,8 +1548,16 @@ class Prop extends Node2D:
 	var _done: bool = false
 	var _t: float = 0.0
 
+	var _tex: Texture2D = null   # 통·나무 상자 새 도트 (assets/sprites/hd/prop_<종류>.png)
+
 	func _ready() -> void:
 		add_to_group("props")   # 방의 자식이라 캐릭터(방 다음에 그려짐) 뒤에 보인다
+		if kind == "barrel" or kind == "crate":
+			var pp: String = "res://assets/sprites/hd/prop_%s.png" % kind
+			if ResourceLoader.exists(pp):
+				_tex = load(pp)
+				has_sprite = true   # 그림은 한 번만 그리면 됨
+				queue_redraw()
 
 	func _process(delta: float) -> void:
 		if not has_sprite or sub != "":
@@ -1578,6 +1586,10 @@ class Prop extends Node2D:
 			# 서브웨폰이 든 횃불: 은은한 금빛 고리로 표시
 			var a: float = 0.18 + 0.1 * sin(_t * 3.0)
 			draw_circle(Vector2(0.0, -48.0 if kind == "torch" else -24.0), 22.0, Color(1.0, 0.85, 0.4, a))
+		# 통·나무 상자 새 도트 (assets/sprites/hd/prop_<종류>.png, PixelLab, 1배, 바닥 가운데 기준)
+		if _tex != null:
+			draw_texture(_tex, Vector2(-float(_tex.get_width()) * 0.5, -float(_tex.get_height())))
+			return
 		match kind:
 			"barrel":
 				var wood := Color(0.42, 0.27, 0.15)

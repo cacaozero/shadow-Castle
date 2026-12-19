@@ -7638,6 +7638,10 @@ class Pickup extends Node2D:
 				if not RoomScript.draw_item_icon(self, "mat_" + id, Vector2(0, bob), 2):
 					draw_colored_polygon(PackedVector2Array([Vector2(-7, bob + 5), Vector2(0, bob - 7), Vector2(7, bob + 5)]), mc2)
 			"chest":
+				var ct: Texture2D = RoomScript._art_tex("res://assets/sprites/hd/chest.png")   # 새 도트 상자 (PixelLab, 1배)
+				if ct != null:
+					draw_texture(ct, Vector2(-float(ct.get_width()) * 0.5, 10.0 - float(ct.get_height())))
+					return
 				draw_rect(Rect2(-14, -6, 28, 16), Color(0.5, 0.32, 0.18))
 				draw_rect(Rect2(-14, -12, 28, 7), Color(0.38, 0.24, 0.13))
 				draw_rect(Rect2(-3, -8, 6, 8), Color(0.95, 0.8, 0.3))
@@ -8138,6 +8142,14 @@ class Merchant extends Node2D:
 		queue_redraw()
 
 	func _draw() -> void:
+		# 새 도트 노점 (assets/sprites/hd/merchant_stall.png, PixelLab, 1배): 두건 상인 + 등불 + 탁자 + 차양
+		var st: Texture2D = RoomScript._art_tex("res://assets/sprites/hd/merchant_stall.png")
+		if st != null:
+			draw_texture(st, Vector2(12.0 - float(st.get_width()) * 0.5, -float(st.get_height())))
+			var bf: Font = ThemeDB.fallback_font
+			draw_string(bf, Vector2(-48, -float(st.get_height()) - 8.0), "SHOP", HORIZONTAL_ALIGNMENT_CENTER, 120.0, 18, Color(1.0, 0.82, 0.45, 0.95))
+			draw_string(bf, Vector2(-48, -float(st.get_height()) - 26.0), "E : Shop", HORIZONTAL_ALIGNMENT_CENTER, 120.0, 13, Color(1, 1, 1, 0.55))
+			return
 		var wood := Color(0.32, 0.2, 0.12)
 		var wood_hi := Color(0.45, 0.3, 0.17)
 		var cloth := Color(0.42, 0.12, 0.14)

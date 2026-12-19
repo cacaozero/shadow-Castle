@@ -91,11 +91,11 @@ ACTIONS = {
 		"dash": "very fast magical dash forward: body leaning far forward, gliding low with feet together, staff held back, hat brim, long hair and cape streaming straight back",
 	},
 	"ian": {
-		"walk": "continuous calm walking cycle in profile, relaxed steady steps, legs alternating, daggers held low, hood and cloak swaying, looping",
+		"walk": "continuous calm walking cycle in profile, relaxed steady steps, legs alternating, daggers held low, the hood stays still on the head, cloak hangs still, looping",
 		"throw": "side view facing right: long clear overhand throw. The daggers is lowered and held far back behind the hip, away from the body, the whole time. The other arm, the near arm, swings far back behind the head, pauses, then whips forward over the shoulder and releases with the arm fully extended forward, body leaning into the throw, then follows through",
 		"cast": "spell casting: holding the daggers low in one hand, raise the free hand high above the head with an open glowing palm, hold it, then bring it down forward releasing the magic",
 		"idle": "low crouched guard stance breathing, daggers ready",
-		"run": "very fast low ninja sprint cycle, daggers held back, hood cloak flying straight back, body leaning far forward, both feet off the ground in the middle of each stride, very long leaping strides, back knee raised high, clearly a sprint not a walk, looping",
+		"run": "very fast low ninja sprint cycle, daggers held back, the hood stays snug and still on the head and the short cloak hangs close to the back without fluttering or flapping, body leaning far forward, both feet off the ground in the middle of each stride, very long leaping strides, back knee raised high, clearly a sprint not a walk, looping",
 		"jump": "airborne jump in mid-air, feet never touching the ground: rising upward with knees tucked up and cape trailing below, reaching the top of the jump, then falling down with legs stretched below and cape and hair blowing upward, daggers in hands",
 		"attack": "two quick dagger slashes forward, left then right",
 		"hit": "getting hit: flinch backward, then recover",
@@ -103,7 +103,7 @@ ACTIONS = {
 		"shoot": "throw a dagger forward with a flick of the wrist",
 		"attack2": "downward diagonal dagger slash from above the shoulder to the hip, quick and sharp",
 		"attack3": "spinning finisher: quick full-body spin with both daggers extended slashing in a full circle, then land in a low wide stance",
-		"dash": "very fast low dash forward: body crouched and leaning far forward, long sprinting stride, both daggers held back, hood and cloak streaming straight back",
+		"dash": "very fast low dash forward: body crouched and leaning far forward, long sprinting stride, both daggers held back, the hood stays snug and still on the head and the short cloak stays close to the body with no fluttering or flapping",
 	},
 }
 

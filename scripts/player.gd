@@ -2761,14 +2761,21 @@ func on_max_up(stat: String, amount: int) -> void:
 # 원거리 자세 길이와 탄이 나가는 순간(자세 시작부터 초). 활은 당겨 겨눈 뒤, 던지기는 팔을 뻗을 때 나간다
 const SHOOT_LEN := {"shoot": 0.6, "throw": 0.52, "cast": 0.5}
 const SHOOT_RELEASE := {"shoot": 0.36, "throw": 0.34}
+# 아르덴 장궁: 들어 올림 → 시위를 끝까지 당겨 잠깐 버팀 → 놓음(5번 장은 화살이 떠난 그림). 진행도마다 쓸 장
+const BOW_LEN := 0.85
+const BOW_RELEASE := 0.61
+const BOW_CURVE := [0, 1, 2, 3, 3, 4, 4, 4, 4, 4, 5, 5, 5, 5]
 
 
 # 자세를 먼저 시작하고, 놓는 순간에 탄을 만든다
 func _launch_proj(p: Dictionary, dmg: int, special: bool, kind: String) -> void:
 	_shoot_kind = kind
 	_shoot_len = float(SHOOT_LEN.get(kind, 0.25))
-	_shoot_pose = _shoot_len
 	var wait: float = float(SHOOT_RELEASE.get(kind, 0.0))
+	if kind == "shoot" and char_id == "arden":
+		_shoot_len = BOW_LEN
+		wait = BOW_RELEASE
+	_shoot_pose = _shoot_len
 	if not _hd or wait <= 0.0:
 		_spawn_proj(p, dmg, special, kind)
 		return
@@ -3759,7 +3766,10 @@ func _update_sprite_hd() -> void:
 	elif _shoot_pose > 0.0:
 		var sk: String = _shoot_kind if _hd_has(_shoot_kind) else "shoot"
 		var sp: float = clampf(1.0 - _shoot_pose / maxf(_shoot_len, 0.01), 0.0, 0.999)
-		f = _hd_frame(sk, int(sp * float(HD_ANIMS[sk][1])))
+		if sk == "shoot" and char_id == "arden":
+			f = _hd_frame(sk, int(BOW_CURVE[int(sp * float(BOW_CURVE.size()))]))
+		else:
+			f = _hd_frame(sk, int(sp * float(HD_ANIMS[sk][1])))
 	elif not is_on_floor():
 		# 앞 두 장은 땅에서 뛰어오르는 그림이라 쓰지 않는다: 2~3 오름, 4~5 꼭대기, 6~7 떨어짐(펄럭임)
 		var vy := velocity.y
