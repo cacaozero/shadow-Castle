@@ -56,7 +56,7 @@ ACTIONS = {
 		"shoot": "archery: raise a short bow level in front with the left hand, pull the string back to the cheek with the right hand, hold aim, release the arrow forward with a small recoil, then lower the bow",
 		"attack2": "overhead vertical sword slash: raise the sword high above the head, then slash straight down in front, follow through low",
 		"attack3": "powerful spinning finisher: spin the whole body around once with the sword held out level at chest height, then finish with a big wide horizontal slash forward, cape flaring out",
-		"dash": "very fast dash forward: body leaning far forward and low, legs in a long stretched sprinting stride, sword held low behind, cape and hair streaming straight back",
+		"dash": "very fast dash forward: body leaning far forward and low, legs in a long stretched sprinting stride, sword held low behind, cape streaming straight back, his short blond hair stays short and neat, no ponytail",
 	},
 	"borg": {
 		"throw": "overhand throw: holding the double axe low in one hand, reach the free hand back behind the head with a small object, then hurl it forward hard with the arm fully extended, follow through, recover",
