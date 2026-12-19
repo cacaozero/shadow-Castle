@@ -2234,6 +2234,14 @@ const SPRITE_COLS := 4
 const SPRITE_ROWS := 4
 
 
+# 공격을 힘차게 보이게: 예고 때 몸을 떨며 힘을 모으고, 내려치는 순간 앞으로 내딛으며 늘어났다 돌아온다
+const PUNCH_TIME := 0.12
+const PUNCH_STRETCH := 0.12
+const PUNCH_LUNGE := 10.0
+var _spr_scale0 := Vector2.ONE
+var _spr_pos0 := Vector2.ZERO
+
+
 func _setup_sprite() -> void:
 	var path := "res://assets/sprites/boss_%s.png" % boss_id
 	# 새 그림체(PixelLab, tools/pixellab_hd.py boss): 192 칸 4열 x 4행, 같은 자리라 1배로 보여 줌
@@ -2253,6 +2261,8 @@ func _setup_sprite() -> void:
 		_spr.scale = Vector2.ONE * float(cfg["sprite_scale"])   # 큰 그림을 원래 크기로 (뼈의 거상)
 	_spr.show_behind_parent = true   # 예고 표시와 기둥 같은 효과는 그림 위에
 	add_child(_spr)
+	_spr_scale0 = _spr.scale
+	_spr_pos0 = _spr.position
 
 
 func _update_sprite() -> void:
@@ -2281,6 +2291,11 @@ func _update_sprite() -> void:
 				col = int(_anim * 8.0) % 4
 	_spr.frame = row * SPRITE_COLS + col
 	_spr.flip_h = facing < 0
+	var pk: float = clampf(1.0 - state_time / PUNCH_TIME, 0.0, 1.0) if state == "active" else 0.0
+	_spr.scale = _spr_scale0 * Vector2(1.0 + PUNCH_STRETCH * pk, 1.0 - PUNCH_STRETCH * 0.5 * pk)
+	_spr.position = _spr_pos0 + Vector2(float(facing) * PUNCH_LUNGE * pk, 0.0)
+	if state == "windup":
+		_spr.position.x += sin(_anim * 70.0) * 1.5   # 힘을 모으며 부르르 떤다
 	var m := Color(1, 1, 1)
 	if flash > 0.0:
 		m = Color(2.6, 2.6, 2.6)

@@ -903,6 +903,16 @@ const SPRITE_COLS := 4
 const SPRITE_ROWS := 4
 
 
+# 공격을 힘차게 보이게: 예고 때 몸을 떨며 힘을 모으고, 내려치는 순간 앞으로 내딛으며 늘어났다 돌아온다
+const PUNCH_TIME := 0.1       # 타격 순간 늘어나는 시간
+const PUNCH_STRETCH := 0.16   # 가로로 늘어나는 비율
+const PUNCH_LUNGE := 6.0      # 앞으로 내딛는 거리 (픽셀)
+var _spr_scale0 := Vector2.ONE
+var _spr_pos0 := Vector2.ZERO
+var _punch_row := -1
+var _punch_at := -10.0
+
+
 func _setup_sprite() -> void:
 	# 새 그림체 시트(assets/sprites/hd, 96칸 1배, tools/pixellab_hd.py enemy)가 있으면 먼저 쓴다. 행 순서와 발 위치는 같음
 	var path := "res://assets/sprites/hd/enemy_%s.png" % variant
@@ -921,6 +931,8 @@ func _setup_sprite() -> void:
 	_spr.position = Vector2(0.0, -(sc - 2.0) * 10.0)   # 큰 그림도 발이 바닥에 닿게 (시트 발 위치는 가운데에서 10픽셀 아래)
 	_spr.show_behind_parent = true   # 체력 바와 느낌표는 그림 위에
 	add_child(_spr)
+	_spr_scale0 = _spr.scale
+	_spr_pos0 = _spr.position
 
 
 func _update_sprite() -> void:
@@ -955,6 +967,14 @@ func _update_sprite() -> void:
 		col = int(_t * 8.0) % 4
 	_spr.frame = row * SPRITE_COLS + col
 	_spr.flip_h = facing < 0
+	if row == 2 and _punch_row != 2:
+		_punch_at = _t
+	_punch_row = row
+	var pk: float = clampf(1.0 - (_t - _punch_at) / PUNCH_TIME, 0.0, 1.0) if row == 2 else 0.0
+	_spr.scale = _spr_scale0 * Vector2(1.0 + PUNCH_STRETCH * pk, 1.0 - PUNCH_STRETCH * 0.5 * pk)
+	_spr.position = _spr_pos0 + Vector2(float(facing) * PUNCH_LUNGE * pk, 0.0)
+	if row == 1 and ai != "bat":
+		_spr.position.x += sin(_t * 70.0) * 1.0   # 힘을 모으며 부르르 떤다
 	var m := Color(1, 1, 1)
 	if elite:
 		m = Color(1.25, 1.15, 0.9)

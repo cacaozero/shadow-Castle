@@ -3566,9 +3566,12 @@ func _update_sprite_hd() -> void:
 	_spr.scale = Vector2(HD_SCALE, HD_SCALE * (0.65 if _crouched else 1.0))
 	_spr.position.y = 10.0 if _crouched else 0.0
 	if _crouched:
-		f = _hd_frame("dodge", _hd_loop("dodge") if absf(velocity.x) > 20.0 else 0)
+		f = _hd_frame("dodge", 6)   # 낮게 웅크린 자세
 	elif dodge_time > 0.0:
-		f = _hd_frame("dodge", _hd_loop("dodge"))
+		# 구르기는 처음부터 끝까지 한 번: 뛰어듦 → 몸을 말아 구름 → 웅크려 착지 (시트 8장을 회피 시간에 나눠 씀)
+		var total: float = DASH_DURATION if bool(abilities.get("dash", false)) else DODGE_DURATION
+		var prog: float = clampf(1.0 - dodge_time / maxf(total, 0.01), 0.0, 0.999)
+		f = _hd_frame("dodge", int(prog * float(HD_ANIMS["dodge"][1])))
 	elif stun > 0.0:
 		f = _hd_frame("hit", 3 - int(stun / 0.06))
 	elif attacking and atk_kind == "plunge":

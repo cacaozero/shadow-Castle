@@ -13,7 +13,7 @@
   .json 에 {"frame": FRAME, "cols": COLS, "foot": FOOT_Y, "anims": {이름: [행, 프레임 수, 초당 프레임]}} 를 적는다.
 """
 import base64, io, json, os, sys, time, urllib.request, urllib.error
-from PIL import Image
+from PIL import Image, ImageDraw
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SRC = os.path.join(ROOT, "tools", "hd_src")
@@ -119,16 +119,58 @@ def synth(cid, name, n):
 			f = _rot(base, deg, foot)   # 반시계 = 오른쪽 보기에서 뒤로 젖힘
 			c = Image.new("RGBA", (FRAME, FRAME)); c.alpha_composite(f, (dx, 0)); frames.append(c)
 	elif name == "dodge":
+		# 웅크려 앞으로 뛰어들기 → 몸을 공처럼 말아 한 바퀴 → 풀면서 웅크려 착지 (8장, 회피 시간에 맞춰 차례로)
 		p = os.path.join(d, "jump_02.png")   # 점프 준비(웅크림) 그림
 		src = Image.open(p).convert("RGBA") if os.path.exists(p) else base
-		bb = src.getbbox(); body = src.crop(bb)
-		s = 40.0 / max(body.width, body.height)   # 공처럼 작게 말기
-		body = body.resize((max(1, int(body.width * s)), max(1, int(body.height * s))), Image.NEAREST)
-		ball = Image.new("RGBA", (FRAME, FRAME))
-		ball.alpha_composite(body, ((FRAME - body.width) // 2, FOOT_Y - body.height))
-		pivot = (FRAME // 2, FOOT_Y - body.height // 2)
-		for k in range(n):
-			frames.append(_rot(ball, -360.0 * k / n, pivot))   # 시계 방향 = 앞으로 구름
+		bb = src.getbbox(); crouch = src.crop(bb)
+		import numpy as np
+		arr = np.array(crouch); op = arr[..., 3] > 128
+		rgb = arr[op][:, :3].astype(int)
+		lum = rgb.sum(1)
+		dark = rgb[(lum > np.percentile(lum, 15)) & (lum < np.percentile(lum, 45))]
+		cape = tuple(int(v) for v in (dark.mean(0) if len(dark) else rgb.mean(0))) + (255,)
+		edge = tuple(max(0, int(v * 0.45)) for v in cape[:3]) + (255,)
+		def place(im, dx=0, dy=0):
+			c = Image.new("RGBA", (FRAME, FRAME)); c.alpha_composite(im, ((FRAME - im.width) // 2 + dx, FOOT_Y - im.height + dy)); return c
+		def squash(im, sx, sy):
+			return im.resize((max(1, int(im.width * sx)), max(1, int(im.height * sy))), Image.NEAREST)
+		def lean(im, deg, dx):
+			r = _rot(place(im), deg, (FRAME // 2, FOOT_Y))
+			c = Image.new("RGBA", (FRAME, FRAME)); c.alpha_composite(r, (dx, 0)); return c
+		# 공: 망토 색 원 + 그 위에 작게 만 몸
+		R = 15
+		body = crouch.resize((38, 34), Image.NEAREST)   # 동그랗게 눌러 만 몸 (망토 원보다 조금 커서 팔다리가 밖으로 보임)
+		def ball(deg, trail):
+			b = Image.new("RGBA", (44, 44))
+			dr = ImageDraw.Draw(b)
+			o = 22 - R
+			dr.ellipse((o - 1, o - 1, o + R * 2 + 1, o + R * 2 + 1), fill=edge)
+			dr.ellipse((o, o, o + R * 2, o + R * 2), fill=cape)
+			b.alpha_composite(body, ((b.width - body.width) // 2, (b.height - body.height) // 2))
+			b = b.rotate(deg, resample=Image.NEAREST)
+			c = Image.new("RGBA", (FRAME, FRAME))
+			bb2 = b.getbbox(); b = b.crop(bb2)
+			cx, cy = FRAME // 2 - b.width // 2, FOOT_Y - b.height + 1
+			if trail:   # 뒤로 흐르는 잔상과 속도선
+				for k, a in ((14, 70), (7, 120)):
+					g = b.copy(); al = np.array(g); al[..., 3] = (al[..., 3] > 0) * a; g = Image.fromarray(al)
+					c.alpha_composite(g, (cx - k, cy))
+				dr2 = ImageDraw.Draw(c)
+				for yy, ln in ((cy + 8, 14), (cy + R, 20), (cy + 2 * R - 6, 12)):
+					dr2.line((cx - 18 - ln, yy, cx - 18, yy), fill=(220, 220, 235, 150))
+			c.alpha_composite(b, (cx, cy))
+			return c
+		seq = [
+			lean(squash(crouch, 1.05, 0.9), -28, 4),   # 0 앞으로 뛰어듦
+			ball(-60, False),
+			ball(-150, True),
+			ball(-240, True),
+			ball(-330, True),
+			ball(-420, False),
+			place(squash(crouch, 1.08, 0.85)),   # 6 몸을 풀며 웅크려 착지
+			place(crouch),                       # 7 일어서기 직전
+		]
+		frames = seq[:n]
 	for k, f in enumerate(frames):
 		f.save(os.path.join(d, "%s_%02d.png" % (name, k)))
 
@@ -280,6 +322,21 @@ def gen_enemy(kind):
 		print(kind, name, len(fr), "장")
 
 
+def _pose(f, deg, dx, foot, trail=0):
+	"""힘찬 공격: deg>0 뒤로 젖힘(예고), deg<0 앞으로 숙임(타격). dx 앞으로 내딛기, trail>0 이면 뒤로 흐르는 잔상."""
+	import numpy as np
+	bb = f.getbbox()
+	if bb is None: return f
+	r = f.rotate(deg, resample=Image.NEAREST, center=((bb[0] + bb[2]) // 2, foot))
+	c = Image.new("RGBA", f.size)
+	if trail:
+		for k, a in ((trail * 2, 60), (trail, 110)):
+			a_ = np.array(r); a_[..., :3] = np.minimum(255, a_[..., :3].astype(int) + 60); a_[..., 3] = (a_[..., 3] > 0) * a
+			c.alpha_composite(Image.fromarray(a_.astype(np.uint8)), (dx - k, 0))
+	c.alpha_composite(r, (dx, 0))
+	return c
+
+
 def _dev(f, base):
 	"""기준 그림 색에서 얼마나 벗어났는지 (번쩍이는 프레임·궤적이 큰 프레임을 피하려고)."""
 	import numpy as np
@@ -292,16 +349,41 @@ def _dev(f, base):
 	return float(np.sqrt(d).mean()) + 40.0 * n_extra
 
 
-def _pick(d, base, foot, cut, lo, hi):
-	"""attack_lo..hi 중 기준 그림과 가장 덜 어긋난 두 장 (차례는 그대로)."""
+def _cdev(f, base):
+	"""색이 기준 그림에서 얼마나 벗어났나 (번쩍임·이상한 색)."""
+	import numpy as np
+	b = np.array(base); a = np.array(f)
+	pal = np.unique(b[b[..., 3] > 128][:, :3], axis=0).astype(np.int32)
+	px = a[a[..., 3] > 128][:, :3].astype(np.int32)
+	if len(pal) == 0 or len(px) == 0: return 1e9
+	return float(np.sqrt(((px[:, None, :] - pal[None, :, :]) ** 2).sum(-1).min(1)).mean())
+
+
+def _shape(f, base):
+	"""모양이 기준 그림에서 얼마나 바뀌었나 (크게 휘두를수록 큼)."""
+	import numpy as np
+	ma = np.array(f)[..., 3] > 128; mb = np.array(base)[..., 3] > 128
+	return float((ma ^ mb).sum()) / max(1, int(mb.sum()))
+
+
+def _pick(d, base, foot, cut, lo, hi, follow=False):
+	"""attack_lo..hi 에서 색은 멀쩡하면서 모양이 가장 크게 바뀐 프레임(크게 젖힘/크게 휘두름)과 그 다음 프레임."""
 	sc = []
 	for k in range(lo, hi + 1):
 		p = os.path.join(d, "attack_%02d.png" % k)
 		if not os.path.exists(p): continue
 		f = Image.open(p).convert("RGBA"); f.paste((0, 0, 0, 0), (0, foot + cut, f.width, f.height))
-		sc.append((_dev(f, base), k))
-	best = sorted(k for _, k in sorted(sc)[:2])
-	return tuple(best) if len(best) == 2 else None
+		sc.append((k, _cdev(f, base), _shape(f, base)))
+	if len(sc) < 2: return None
+	cmin = min(c for _, c, _ in sc)
+	ok = [x for x in sc if x[1] <= cmin + 10.0 and x[2] < 1.2] or sc
+	best = max(ok, key=lambda x: x[2])[0]
+	ks = [x[0] for x in sc]
+	if follow:   # 휘두른 뒤 멈춘 자세 = 다음 프레임 (없으면 앞 프레임)
+		nxt = best + 1 if best + 1 in ks else best - 1
+		return (best, nxt)
+	other = max([x for x in ok if x[0] != best] or [x for x in sc if x[0] != best], key=lambda x: x[2])[0]
+	return tuple(sorted((best, other)))
 
 
 def _lock(f, base):
@@ -333,9 +415,10 @@ def sheet_enemy(kind):
 	pre, hit_ = ((2, 3), (5, 6)) if na == 8 else ((0, 1), (2, 3))
 	if na == 8:
 		pre = _pick(d, base, E_FOOT_Y, 3, 1, 3) or pre
-		hit_ = _pick(d, base, E_FOOT_Y, 3, 4, 7) or hit_
-	for k in range(2): sh.alpha_composite(fr("attack", pre[k]), (k * FRAME, FRAME))      # 1행 예고
-	for k in range(2): sh.alpha_composite(fr("attack", hit_[k]), (k * FRAME, FRAME * 2))  # 2행 공격
+		hit_ = _pick(d, base, E_FOOT_Y, 3, 4, 7, True) or hit_
+	for k in range(2): sh.alpha_composite(_pose(fr("attack", pre[k]), 6 + 4 * k, -2 - 2 * k, E_FOOT_Y), (k * FRAME, FRAME))      # 1행 예고: 뒤로 젖혀 힘을 모음
+	sh.alpha_composite(_pose(fr("attack", hit_[0]), -9, 6, E_FOOT_Y, trail=5), (0, FRAME * 2))   # 2행 공격: 앞으로 내딛으며 내려침
+	sh.alpha_composite(_pose(fr("attack", hit_[1]), -5, 5, E_FOOT_Y), (FRAME, FRAME * 2))        # 끝까지 휘두른 자세에서 멈춤
 	bb = base.getbbox()
 	hit = base.rotate(10, resample=Image.NEAREST, center=((bb[0] + bb[2]) // 2, E_FOOT_Y))   # 3행 맞음: 뒤로 젖힘
 	sh.alpha_composite(hit, (0, FRAME * 3))
@@ -409,9 +492,10 @@ def sheet_boss(bid):
 	for k in range(4): sh.alpha_composite(fr("idle", k), (k * C, 0))
 	for k in range(4): sh.alpha_composite(fr("walk", k), (k * C, C))
 	pre = _pick(d, base, B_FOOT_Y, 4, 1, 3) or (2, 3)
-	hit_ = _pick(d, base, B_FOOT_Y, 4, 4, 7) or (5, 6)
-	for i, k in enumerate(pre): sh.alpha_composite(fr("attack", k), (i * C, C * 2))
-	for i, k in enumerate(hit_): sh.alpha_composite(fr("attack", k), (i * C, C * 3))
+	hit_ = _pick(d, base, B_FOOT_Y, 4, 4, 7, True) or (5, 6)
+	for i, k in enumerate(pre): sh.alpha_composite(_pose(fr("attack", k), 4 + 3 * i, -3 - 3 * i, B_FOOT_Y), (i * C, C * 2))
+	sh.alpha_composite(_pose(fr("attack", hit_[0]), -7, 10, B_FOOT_Y, trail=8), (0, C * 3))
+	sh.alpha_composite(_pose(fr("attack", hit_[1]), -4, 8, B_FOOT_Y), (C, C * 3))
 	os.makedirs(OUT, exist_ok=True)
 	sh.save(os.path.join(OUT, "boss_%s.png" % bid))
 	print("시트", bid)
