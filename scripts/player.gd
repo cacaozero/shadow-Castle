@@ -34,8 +34,8 @@ static var ITEMS: Dictionary = {
 	"greatsword": {"name": "Greatsword", "slot": "weapon", "wtype": "greatsword", "atk": 10, "str": 2, "drop": 4, "hands": 2},
 	"knight_greatsword": {"name": "Knight's Greatsword", "slot": "weapon", "wtype": "greatsword", "atk": 15, "str": 3, "drop": 1, "hands": 2},
 	"doom_greatsword": {"name": "Doom Greatsword", "slot": "weapon", "wtype": "greatsword", "atk": 25, "str": 5, "drop": 1, "hands": 2, "zone_min": 6},
-	"rusty_axe": {"name": "Rusty Axe", "slot": "weapon", "wtype": "axe", "atk": 3, "drop": 0},
-	"hand_axe": {"name": "Hand Axe", "slot": "weapon", "wtype": "axe", "atk": 6, "str": 1, "drop": 5},
+	"rusty_axe": {"name": "Rusty Double Axe", "slot": "weapon", "wtype": "axe", "atk": 3, "drop": 0},
+	"hand_axe": {"name": "Double Axe", "slot": "weapon", "wtype": "axe", "atk": 6, "str": 1, "drop": 5},
 	"battle_axe": {"name": "Battle Axe", "slot": "weapon", "wtype": "axe", "atk": 16, "str": 3, "drop": 2, "hands": 2},
 	"iron_mace": {"name": "Iron Mace", "slot": "weapon", "wtype": "mace", "atk": 6, "con": 1, "drop": 5},
 	"morning_star": {"name": "Morning Star", "slot": "weapon", "wtype": "mace", "atk": 12, "con": 2, "drop": 2},
@@ -254,6 +254,8 @@ static var ITEMS: Dictionary = {
 	"dread_greatsword": {"name": "Dread Greatsword", "slot": "weapon", "wtype": "greatsword", "atk": 24, "str": 5, "con": 2, "drop": 0, "hands": 2, "monster": "dread_knight", "status": "burn"},
 	"harpy_talons": {"name": "Harpy Talons", "slot": "gloves", "atype": "leather", "def": 5, "hp": 10, "str": 3, "lck": 5, "drop": 0, "monster": "harpy"},
 	# 폭풍의 여왕(7구역 곁가지 보스 tempest)이 떨어뜨리는 귀걸이. drop 0 이라 다른 데서는 나오지 않는다
+	# 금서의 묘지기(5구역 곁가지 보스 undertaker)가 떨어뜨리는 귀걸이. drop 0
+	"undertaker_bell": {"name": "Undertaker's Bell", "slot": "earring", "hp": 30, "mp": 30, "int": 3, "mnd": 4, "con": 2, "drop": 0},
 	"tempest_plume": {"name": "Tempest Plume", "slot": "earring", "hp": 30, "mp": 20, "str": 3, "int": 3, "lck": 6, "drop": 0},
 	# 혼돈의 목소리(숨겨진 진보스 chaos)가 떨어뜨리는 전설 반지. zone_min 8 은 주황 등급 표시용, drop 0 이라 다른 데서는 나오지 않는다
 	"chaos_heart": {"name": "Heart of Chaos", "slot": "ring", "hp": 45, "mp": 30, "str": 5, "con": 3, "int": 5, "mnd": 3, "lck": 6, "drop": 0, "zone_min": 8},
@@ -1402,6 +1404,13 @@ const SLIDE_SPEED := 620.0          # 슬라이드 능력: S + 회피로 낮게 
 const SLIDE_DURATION := 0.42
 const CRAWL_SPEED := 140.0          # 낮은 통로 안에서 기어가는 속도 (일어설 자리가 없으면 계속 엎드려 있다)
 const TAP_TIME := 0.25              # 방향키를 누른 직후 이 시간 안에 공격하면 '방향 + 공격'
+# 걷기 / 달리기: 방향키를 그냥 누르면 걷고, 같은 방향을 빠르게 두 번 누르면(두 번째는 누른 채로) 달린다
+const WALK_RATE := 0.72             # 걷기 속도 = move_speed x 이 값
+const RUN_RATE := 1.12              # 달리기 속도
+const DOUBLE_TAP := 0.3             # 두 번 누르기 사이 최대 시간
+var _running := false
+var _last_tap_dir := 0
+var _last_tap_at := -10.0
 const BUFFER_TIME := 0.15           # 공격 입력 선행
 const ASSIST_RANGE := 160.0         # 공격 시작 시 이 거리 안의 적 쪽으로 자동으로 돌아봄
 const COMBO_TIMEOUT := 1.5          # 이 시간 동안 못 맞히면 콤보가 끊긴다
@@ -1479,6 +1488,7 @@ var _sp_cd: Dictionary = {}
 var _mp_acc: float = 0.0
 var _spr: Sprite2D = null        # 도트 스프라이트 (시트가 있으면 도형 대신 사용)
 var _spr_char: String = ""
+var _hd := false                  # 새 그림체 시트(assets/sprites/hd)를 쓰는 중인지
 var _pal_applied: int = -1   # 스프라이트에 씌운 팔레트 번호 (캐릭터 색 바꾸기)
 var _anim_t: float = 0.0
 var buffs: Dictionary = {}       # 물약 강화 (BUFFS 이름 -> 남은 초)
@@ -1734,6 +1744,14 @@ func _physics_process(delta: float) -> void:
 	if dir != 0.0 and dir != _prev_dir:
 		_tap_timer = TAP_TIME
 		_tap_dir = int(dir)
+		# 같은 방향 두 번 → 달리기
+		var now := float(Time.get_ticks_msec()) / 1000.0
+		_running = int(dir) == _last_tap_dir and now - _last_tap_at <= DOUBLE_TAP
+		_last_tap_dir = int(dir)
+		_last_tap_at = now
+	var since_tap: float = float(Time.get_ticks_msec()) / 1000.0 - _last_tap_at
+	if is_on_floor() and (dir == 0.0 or (absf(velocity.x) < 20.0 and since_tap > 0.2 and dodge_time <= 0.0 and not attacking)):
+		_running = false   # 방향키를 떼거나 벽에 막혀 멈추면 걷기로 (공중에서는 달리던 속도 유지)
 	_prev_dir = dir
 	_tap_timer = maxf(_tap_timer - delta, 0.0)
 
@@ -1867,6 +1885,7 @@ func _physics_process(delta: float) -> void:
 
 	# 좌우 이동 (공격 중에는 느려지고, 공격 초반에는 바라보는 방향으로 전진한다)
 	var speed := move_speed * float(_kit.get("speed", 1.0)) * RoomFx.status_speed(statuses)   # 빙결이면 느려진다
+	speed *= RUN_RATE if _running else WALK_RATE
 	if _swamp_time > 0.0:
 		speed *= SWAMP_SLOW   # 독 늪 안에서는 느리게 걷는다
 	if _water_time > 0.0:
@@ -2138,6 +2157,7 @@ func _spawn_melee_fx(data: Dictionary) -> void:
 	var id: String = "slash"
 	var mul: float = clampf((reach + 10.0) / 112.0, 0.5, 0.85)
 	var pos: Vector2 = Vector2(0.0, 28.0)   # 발밑 (몸 높이 56)
+	var spin_back := false
 	match atk_kind:
 		"uplift":
 			id = "slash_up"
@@ -2166,12 +2186,44 @@ func _spawn_melee_fx(data: Dictionary) -> void:
 					id = "slash_ember"
 				_:
 					id = "slash"
+			if id == "slash" and char_id == "lisel":
+				id = "slash_arcane"   # 리젤: 보라 마력 궤적
 			if last:
 				if id == "slash":
 					id = "slash_gold"
+				elif id == "thrust" and style_fx == "stab" and RoomFx.fx_frames("dagger_flurry") != null:
+					id = "dagger_flurry"   # 단검 콤보 마무리: 잔칼질 뒤 큰 한 번
+					mul = 0.55
+					pos = Vector2(-facing * 4.0, 28.0)
 				mul *= 1.15
 			if RoomFx.fx_frames(id) == null and id != "slash":
 				id = "slash"   # 새 시트가 아직 없으면 기본 베기
+			if _hd and _spr != null and _hd_rows >= 9:
+				# 새 그림체: 그림의 휘두르는 방향과 같은 궤적 (가로 / 세로 / 올려베기)
+				var tone: String = "_ember" if char_id == "borg" else ("_arcane" if char_id == "lisel" else "")
+				match _hd_atk_dir():
+					"h":
+						id = "slash_h" + tone
+						pos = Vector2(0.0, -4.0)   # 가슴 높이에서 앞으로 납작하게
+						mul = clampf((reach + 10.0) / 112.0, 0.45, 0.85) * (1.15 if last else 1.0)
+					"up":
+						id = "slash_up"
+						pos = Vector2(0.0, 28.0 - 150.0 * mul)
+					"spin":
+						# 회전 베기 마무리: 앞쪽 큰 가로 궤적 + 등 뒤 궤적 (아래 _spin_back)
+						id = "slash_h" + tone
+						pos = Vector2(0.0, -4.0)
+						mul = clampf((reach + 10.0) / 112.0, 0.45, 0.85) * 1.3
+						spin_back = true
+					_:
+						if char_id == "borg":
+							id = "cleave"
+						elif char_id == "lisel":
+							id = "slash_arcane"
+						else:
+							id = "slash_gold" if last else "slash"
+				if RoomFx.fx_frames(id) == null:
+					id = "slash"
 	var spr: AnimatedSprite2D = RoomFx.fx_make(id, facing < 0, mul)
 	if spr == null:
 		return
@@ -2180,6 +2232,14 @@ func _spawn_melee_fx(data: Dictionary) -> void:
 	add_child(spr)
 	spr.play()
 	_melee_fx_on = true
+	if spin_back:
+		var back: AnimatedSprite2D = RoomFx.fx_make(id, facing > 0, mul * 0.8)
+		if back != null:
+			back.z_index = 4
+			back.position = pos + Vector2(0.0, 4.0)
+			back.modulate = Color(1, 1, 1, 0.75)
+			add_child(back)
+			back.play()
 
 
 func _weapon_wtype() -> String:
@@ -2366,6 +2426,7 @@ func _hit_in_box(box: Rect2, base_dmg: int, knock: Vector2, breaker: bool, radia
 			_weapon_status(e, edmg)
 			if is_crit:
 				RoomFx.sfx("crit")   # 효과음 (치명타)
+				RoomFx.fx_spawn_centered(get_parent(), "crit_hit", e.global_position, facing < 0, 0.5)   # 치명타 금빛 섬광 (pixelfx impacts/crit-hit)
 			_on_hit_landed()
 	# 횃불·촛대·통·나무 상자는 어떤 공격으로도 부서진다
 	for pr in get_tree().get_nodes_in_group("props"):
@@ -2464,7 +2525,7 @@ func _try_special(which: String) -> void:
 	match String(sp["type"]):
 		"proj":
 			RoomFx.sfx("magic" if bool(sp.get("magic", false)) else "shoot")   # 효과음 (마법탄 / 활·도끼·단검)
-			_spawn_proj(sp, int(sp["damage"]) + _power(sp), true)
+			_launch_proj(sp, int(sp["damage"]) + _power(sp), true, "shoot")
 		"guard":
 			RoomFx.sfx("parry", 0.7, -4.0)   # 효과음
 			_cast_guard(sp)
@@ -2523,7 +2584,12 @@ func _try_subweapon() -> void:
 		"timestop":
 			_sub_timestop(sw)
 		_:
-			_spawn_proj(sw, dmg, true)
+			_launch_proj(sw, dmg, true, "throw")   # 손으로 던짐: 팔을 앞으로 뻗는 순간 손에서 나감
+	# 번개 책·시계는 손을 들어 주문을 거는 자세
+	if String(sw.get("kind", "")) in ["thunder", "timestop"]:
+		_shoot_kind = "cast"
+		_shoot_len = float(SHOOT_LEN["cast"])
+		_shoot_pose = _shoot_len
 
 
 # 번개 책: 앞쪽(바라보는 쪽) 사거리 안에서 가까운 적부터 targets 마리에 낙뢰를 떨어뜨린다
@@ -2692,8 +2758,38 @@ func on_max_up(stat: String, amount: int) -> void:
 
 
 # 탄 발사. special이면 sp 딕셔너리(damage는 이미 계산됨), 기본 공격이면 proj 딕셔너리를 쓴다.
-func _spawn_proj(p: Dictionary, dmg: int, special: bool) -> void:
-	_shoot_pose = 0.25
+# 원거리 자세 길이와 탄이 나가는 순간(자세 시작부터 초). 활은 당겨 겨눈 뒤, 던지기는 팔을 뻗을 때 나간다
+const SHOOT_LEN := {"shoot": 0.6, "throw": 0.52, "cast": 0.5}
+const SHOOT_RELEASE := {"shoot": 0.36, "throw": 0.34}
+# 아르덴 장궁: 들어 올림 → 시위를 끝까지 당겨 잠깐 버팀 → 놓음(5번 장은 화살이 떠난 그림). 진행도마다 쓸 장
+const BOW_LEN := 0.85
+const BOW_RELEASE := 0.61
+const BOW_CURVE := [0, 1, 2, 3, 3, 4, 4, 4, 4, 4, 5, 5, 5, 5]
+
+
+# 자세를 먼저 시작하고, 놓는 순간에 탄을 만든다
+func _launch_proj(p: Dictionary, dmg: int, special: bool, kind: String) -> void:
+	_shoot_kind = kind
+	_shoot_len = float(SHOOT_LEN.get(kind, 0.25))
+	var wait: float = float(SHOOT_RELEASE.get(kind, 0.0))
+	if kind == "shoot" and char_id == "arden":
+		_shoot_len = BOW_LEN
+		wait = BOW_RELEASE
+	_shoot_pose = _shoot_len
+	if not _hd or wait <= 0.0:
+		_spawn_proj(p, dmg, special, kind)
+		return
+	await get_tree().create_timer(wait, false).timeout
+	if not is_instance_valid(self) or is_down or get_parent() == null:
+		return
+	_spawn_proj(p, dmg, special, kind)
+
+
+func _spawn_proj(p: Dictionary, dmg: int, special: bool, kind: String = "") -> void:
+	if kind == "":
+		_shoot_pose = 0.25
+		_shoot_len = 0.25
+		_shoot_kind = "shoot"
 	var w := Wave.new()
 	w.shooter = self
 	w.velocity = Vector2(facing * float(p["speed"]), 0.0)
@@ -2715,9 +2811,13 @@ func _spawn_proj(p: Dictionary, dmg: int, special: bool) -> void:
 	w.stun_hit = float(p.get("stun_hit", 0.0))
 	w.blocker = bool(p.get("blocker", false))
 	var y := -4.0
+	var fx := 28.0
+	if kind == "throw" and _hd:
+		y = -16.0   # 뻗은 손 높이, 몸 앞에서 (들고 있는 무기와 겹치지 않게)
+		fx = 40.0
 	if w.ground:
 		y = 20.0
-	w.position = global_position + Vector2(facing * 28.0, y)
+	w.position = global_position + Vector2(facing * fx, y)
 	get_parent().add_child(w)
 
 
@@ -3291,6 +3391,84 @@ func restore_full() -> void:
 const SPRITE_COLS := 6
 const SPRITE_ROWS := 7
 
+# ---------------------------------------------------------------- 새 그림체 시트 (PixelLab, 2026-12-19)
+# assets/sprites/hd/player_<캐릭터>.png 가 있으면 위 시트 대신 쓴다 (tools/pixellab_hd.py 로 생성)
+# 칸 96x96, 8열, 1배. 발바닥은 칸 위에서 78px = 가운데에서 30px 아래 (예전 48칸 2배와 같은 발 위치)
+# 행: [행, 프레임 수, 초당 프레임]. pixellab_hd.py 의 ANIMS 와 같아야 함
+# 무기마다 다른 그림과 캐릭터 색 바꾸기는 새 시트에는 아직 없음 (새 시트를 쓰면 꺼짐)
+const HD_COLS := 8
+const HD_ROWS := 14
+const HD_SCALE := 1.0
+const HD_ANIMS := {
+	"idle": [0, 4, 6], "run": [1, 8, 15], "jump": [2, 8, 12], "attack": [3, 8, 16],
+	"hit": [4, 4, 12], "dodge": [5, 8, 16], "shoot": [6, 6, 16],
+	"attack2": [7, 8, 16], "attack3": [8, 8, 16],
+	"dash": [9, 8, 16], "throw": [10, 6, 16], "cast": [11, 6, 12], "uplift": [12, 8, 16],
+	"walk": [13, 8, 10],
+}
+var _move_anim := ""   # 지금 땅에서 재생 중인 이동 동작 (walk/run)
+var _move_t := 0.0
+# 원거리 자세 종류: shoot 기본 원거리(K), throw 서브웨폰 던지기, cast 번개 책·시계
+var _shoot_kind := "shoot"
+var _shoot_len := 0.25        # 이번 원거리 자세 길이 (진행도 계산용)
+var _was_air := false
+var _land_pose := 0.0         # 착지 순간 잠깐 웅크리는 시간
+var _trail_t := 0.0           # 대시 잔상 간격
+# 콤보 1·2·3타 행과 베기 방향 (h 가로 / v 세로 / spin 한 바퀴 회전 베기 마무리). 올려베기는 uplift 행 + up. 이펙트도 이 방향으로 맞춘다
+const HD_ATK_ROWS := ["attack", "attack2", "attack3"]
+const HD_ATK_DIR := {
+	"arden": ["h", "v", "spin"], "borg": ["v", "h", "spin"], "lisel": ["h", "v", "spin"], "ian": ["h", "v", "spin"],
+}
+var _hd_rows := 7   # 시트에 실제로 있는 행 수 (옛 7행 시트면 2·3타도 1타 그림)
+
+
+# 지금 공격이 쓰는 시트 행 (콤보 번호, 올려베기)
+func _hd_atk_row() -> String:
+	if atk_kind == "uplift" and _hd_has("uplift"):
+		return "uplift"
+	var i: int = 2 if atk_kind == "uplift" else clampi(atk_index - 1, 0, 2)
+	var row: String = HD_ATK_ROWS[i]
+	if int(HD_ANIMS[row][0]) >= _hd_rows:
+		return "attack"
+	return row
+
+
+func _hd_atk_dir() -> String:
+	if atk_kind == "uplift":
+		return "up"
+	var dirs: Array = HD_ATK_DIR.get(char_id, ["h", "v", "spin"])
+	var i: int = clampi(atk_index - 1, 0, 2)
+	if _hd_rows < 9:
+		i = 0
+	return String(dirs[i])
+
+
+# 시트에 그 행이 있는지 (옛 시트면 false)
+func _hd_has(anim: String) -> bool:
+	return int(HD_ANIMS[anim][0]) < _hd_rows
+
+
+# 대시 잔상: 지금 프레임을 그 자리에 남겨 흐려지게 한다
+func _dash_ghost() -> void:
+	if _spr == null or get_parent() == null:
+		return
+	var g := Sprite2D.new()
+	g.texture = _spr.texture
+	g.hframes = _spr.hframes
+	g.vframes = _spr.vframes
+	g.frame = _spr.frame
+	g.flip_h = _spr.flip_h
+	g.scale = _spr.scale
+	g.offset = _spr.offset
+	g.centered = _spr.centered
+	g.global_position = _spr.global_position
+	g.z_index = z_index - 1
+	g.modulate = Color(0.55, 0.75, 1.0, 0.45)
+	get_parent().add_child(g)
+	var tw := g.create_tween()
+	tw.tween_property(g, "modulate:a", 0.0, 0.22)
+	tw.tween_callback(g.queue_free)
+
 
 # ---------------------------------------------------------------- 캐릭터 색 바꾸기 (팔레트 교체 셰이더)
 # 스프라이트는 make_sprites.py 의 정해진 색으로만 그려지므로, 옷 색(main)과 둘째 색(sub)을 정확한 색으로 찾아 바꾼다.
@@ -3299,10 +3477,11 @@ const SPRITE_ROWS := 7
 # sub: 아르덴 갑옷, 보르크 투구·망토, 리젤 머리카락, 이안 두건
 const PALETTE_SLOTS := {
 	"arden": {"main": ["24346e", "2e4a9a", "19244d", "3a5bbf", "2e4898"],
-		"sub": ["9aa4b4", "b8c0cc", "8890a0", "5a6070", "3a3e48", "737b87", "b3bac6", "80868e"]},
-	"borg": {"main": ["7a3a2a", "5b2b1f"], "sub": ["6e5238", "4d3927", "6a6e78", "4a4d54"]},
-	"lisel": {"main": ["54388e", "3e2a6e", "3f2a6a", "2b1d4d", "322155", "281e50", "2a1e3e", "1d152b"], "sub": ["c4b0e8"]},
-	"ian": {"main": ["b02a30"], "sub": ["3a4436", "282f25", "222820"]},
+		"sub": ["9aa4b4", "b8c0cc", "8890a0", "5a6070", "3a3e48", "737b87", "b3bac6", "80868e", "4a5060"]},
+	"borg": {"main": ["9a4a36", "7a3a2a", "5b2b1f"], "sub": ["8e7050", "6e5238", "4d3927", "8a8e98", "6a6e78", "4a4d54", "30323a"]},
+	"lisel": {"main": ["5a3e9e", "3e2a6e", "2b1d4d", "7454b8", "54388e", "3f2a6a", "322155", "1d152b", "4a3a5e", "2a1e3e"],
+		"sub": ["ece0fc", "c4b0e8", "9a84c8"]},
+	"ian": {"main": ["d03a40", "b02a30", "7a1a22", "8a1e26"], "sub": ["56644e", "3a4436", "282f25", "1a1f18"]},
 }
 # 바꾸는 법: h 색상(도, 없으면 그대로) / s 채도 배율 / sa 채도 더하기(회색에 색 입히기) / v 밝기 배율
 # 캐릭터 번호 키가 있으면 그 캐릭터만 그 값으로 (원래 색과 겹치는 팔레트를 다르게 보이게)
@@ -3444,8 +3623,11 @@ func _update_sprite(delta: float) -> void:
 	if _spr_char != spr_key:
 		_spr_char = spr_key
 		# 무기 아이템마다 다른 그림(player_<캐릭터>_<아이템 번호>.png) → 무기 종류 시트 → 캐릭터 기본 시트
-		var path := "res://assets/sprites/player_%s_%s.png" % [char_id, item_id]
-		if item_id == "" or not ResourceLoader.exists(path):
+		var path := "res://assets/sprites/hd/player_%s.png" % char_id
+		_hd = ResourceLoader.exists(path)
+		if not _hd:
+			path = "res://assets/sprites/player_%s_%s.png" % [char_id, item_id]
+		if not _hd and (item_id == "" or not ResourceLoader.exists(path)):
 			path = "res://assets/sprites/player_%s.png" % wtype_key
 		if not ResourceLoader.exists(path):
 			path = "res://assets/sprites/player_%s.png" % char_id
@@ -3458,13 +3640,22 @@ func _update_sprite(delta: float) -> void:
 				add_child(_spr)
 				_pal_applied = -1
 			_spr.texture = load(path)
-			_spr.hframes = SPRITE_COLS
-			_spr.vframes = SPRITE_ROWS
+			_spr.hframes = HD_COLS if _hd else SPRITE_COLS
+			if _hd:
+				_hd_rows = clampi(int(_spr.texture.get_height() / 96), 1, HD_ROWS)
+			_spr.vframes = _hd_rows if _hd else SPRITE_ROWS
+			_spr.scale = Vector2(HD_SCALE, HD_SCALE) if _hd else Vector2(2.0, 2.0)
+			_pal_applied = -1
+			if _hd:
+				_spr.material = null
 		elif _spr != null:
 			_spr.queue_free()
 			_spr = null
 		queue_redraw()
 	if _spr == null:
+		return
+	if _hd:
+		_update_sprite_hd()
 		return
 	var pal_i: int = color_of(char_id)   # 캐릭터 색 바꾸기 (인벤토리 C)
 	if pal_i != _pal_applied:
@@ -3514,6 +3705,100 @@ func _update_sprite(delta: float) -> void:
 	_spr.frame = row * SPRITE_COLS + col
 	_spr.flip_h = facing < 0
 	_spr.self_modulate = RoomFx.status_tint(statuses, _anim_t)   # 독은 초록, 화상은 주황, 빙결은 푸르게
+
+
+# 새 그림체 시트의 프레임 고르기. 동작 판단 순서는 _update_sprite 와 같다
+func _hd_frame(anim: String, col: int) -> int:
+	var a: Array = HD_ANIMS[anim]
+	return int(a[0]) * HD_COLS + clampi(col, 0, int(a[1]) - 1)
+
+
+func _hd_loop(anim: String) -> int:
+	var a: Array = HD_ANIMS[anim]
+	return int(_anim_t * float(a[2])) % int(a[1])
+
+
+func _update_sprite_hd() -> void:
+	var f := 0
+	var moving := false
+	var air := not is_on_floor()
+	if _was_air and not air and velocity.y >= 0.0 and dodge_time <= 0.0:
+		_land_pose = 0.08
+	_was_air = air
+	_land_pose = maxf(_land_pose - get_physics_process_delta_time(), 0.0)
+	_spr.scale = Vector2(HD_SCALE, HD_SCALE * (0.65 if _crouched else 1.0))
+	_spr.position.y = 10.0 if _crouched else 0.0
+	if _crouched:
+		f = _hd_frame("dodge", 6)   # 낮게 웅크린 자세
+	elif dodge_time > 0.0 and bool(abilities.get("dash", false)) and _dodge_dir == facing and _hd_has("dash"):
+		# 대시(능력): 몸을 앞으로 숙이고 내달림 + 잔상
+		# 앞 세 장은 서 있는 그림이라 건너뜀: 3~4 숙이며 출발, 그다음 5~7 내달림 반복
+		var prog_d: float = clampf(1.0 - dodge_time / maxf(DASH_DURATION, 0.01), 0.0, 0.999)
+		var dcol: int = 3 + int(prog_d * 8.0) if prog_d < 0.25 else 5 + int(_anim_t * 16.0) % 3
+		f = _hd_frame("dash", dcol)
+		_trail_t -= get_physics_process_delta_time()
+		if _trail_t <= 0.0:
+			_trail_t = 0.045
+			_dash_ghost()
+	elif dodge_time > 0.0:
+		# 구르기는 처음부터 끝까지 한 번: 뛰어듦 → 몸을 말아 구름 → 웅크려 착지 (시트 8장을 회피 시간에 나눠 씀)
+		var total: float = DASH_DURATION if bool(abilities.get("dash", false)) else DODGE_DURATION
+		var prog: float = clampf(1.0 - dodge_time / maxf(total, 0.01), 0.0, 0.999)
+		f = _hd_frame("dodge", int(prog * float(HD_ANIMS["dodge"][1])))
+	elif stun > 0.0:
+		f = _hd_frame("hit", 3 - int(stun / 0.06))
+	elif attacking and atk_kind == "plunge":
+		f = _hd_frame("attack", 5)
+	elif attacking:
+		# 8장: 0~2 준비, 3~4 타격, 5~7 마무리 (공격마다 길이가 달라도 진행도에 맞춤)
+		var t := atk_time
+		var a0: float = maxf(float(atk_data.get("active_start", 0.0)), 0.001)
+		var a1: float = maxf(float(atk_data.get("active_end", 0.0)), a0 + 0.001)
+		var dur: float = maxf(float(atk_data.get("duration", a1 + 0.1)), a1 + 0.001)
+		var col := 0
+		if t < a0:
+			col = int(t / a0 * 3.0)
+		elif t <= a1:
+			col = 3 + int((t - a0) / (a1 - a0) * 2.0)
+		else:
+			col = 5 + int((t - a1) / (dur - a1) * 3.0)
+		f = _hd_frame(_hd_atk_row(), col)
+	elif _shoot_pose > 0.0:
+		var sk: String = _shoot_kind if _hd_has(_shoot_kind) else "shoot"
+		var sp: float = clampf(1.0 - _shoot_pose / maxf(_shoot_len, 0.01), 0.0, 0.999)
+		if sk == "shoot" and char_id == "arden":
+			f = _hd_frame(sk, int(BOW_CURVE[int(sp * float(BOW_CURVE.size()))]))
+		else:
+			f = _hd_frame(sk, int(sp * float(HD_ANIMS[sk][1])))
+	elif not is_on_floor():
+		# 앞 두 장은 땅에서 뛰어오르는 그림이라 쓰지 않는다: 2~3 오름, 4~5 꼭대기, 6~7 떨어짐(펄럭임)
+		var vy := velocity.y
+		var jf := 0
+		if vy < -100.0:
+			jf = 2 if vy < -320.0 else 3
+		elif vy < 320.0:
+			jf = 4 if vy < 120.0 else 5
+		else:
+			jf = 6 + int(_anim_t * 8.0) % 2
+		f = _hd_frame("jump", jf)
+	elif _land_pose > 0.0:
+		f = _hd_frame("dodge", 7)   # 착지 순간 살짝 웅크림
+	elif absf(velocity.x) > 20.0:
+		moving = true
+		var mv: String = "run" if _running or not _hd_has("walk") else "walk"
+		if mv != _move_anim:   # 걷기 ↔ 달리기가 바뀌거나 새로 움직이기 시작하면 첫 장부터
+			_move_anim = mv
+			_move_t = 0.0
+		_move_t += get_physics_process_delta_time()
+		var ma: Array = HD_ANIMS[mv]
+		f = _hd_frame(mv, int(_move_t * float(ma[2])) % int(ma[1]))
+	else:
+		f = _hd_frame("idle", _hd_loop("idle"))
+	if not moving:
+		_move_anim = ""   # 멈추거나 뛰어오르거나 공격하면 다음 걸음은 처음부터
+	_spr.frame = f
+	_spr.flip_h = facing < 0
+	_spr.self_modulate = RoomFx.status_tint(statuses, _anim_t)
 
 
 # ---------------------------------------------------------------- 그리기 (효과와, 스프라이트가 없을 때의 임시 도형)

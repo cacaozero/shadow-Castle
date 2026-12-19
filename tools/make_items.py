@@ -167,7 +167,7 @@ def w_axe(m):
     pen.line((17, 3), (18, 7), light(b, 0.6))
     pen.line((18, 7), (16, 10), light(b, 0.4))
     pen.p(13, 6, dark(b, 0.7))
-    if m.get('double'):
+    if m.get('double', True):   # 2026-12-18 보르크 도끼는 모두 양날
         pen.poly([(9, 7), (8, 11), (5, 12), (4, 9), (6, 7)], b)
         pen.line((4, 9), (5, 12), light(b, 0.5))
     if m.get('band'):
@@ -987,6 +987,7 @@ MONSTER_ITEMS = {
     'dread_greatsword': lambda: w_greatsword(dict(blade=C('2a2236'), guard=C('6a1a2a'), grip=C('1a1020'), glow=C('ff5030'), fuller=C('8a2020'), pommel=C('ff5030'), len=12)),
     'harpy_talons': lambda: _armor_icon('gloves', 'leather', dict(main=C('5a5c74'), trim=C('c8a040'), gem=C('ffe060'))),
     # 폭풍의 여왕(7구역 곁가지 보스)이 떨어뜨리는 귀걸이
+    'undertaker_bell': lambda: sparkle(earring(dict(kind='skull', metal=C('8a6ab0'))), C('d8b8ff'), [(4, 5), (16, 15)]),
     'tempest_plume': lambda: sparkle(earring(dict(kind='feather', col=C('6a9ae0'), metal=C('f0d060'))), C('c0f4ff'), [(4, 4), (16, 6), (15, 16)]),
     # 혼돈의 목소리(숨겨진 진보스)가 떨어뜨리는 전설 반지
     'chaos_heart': lambda: sparkle(ring(dict(band=C('3a0a2e'), orb=C('ff4a9a'), thick=3)), C('ffd0e8'), [(3, 3), (17, 4), (16, 15)]),
