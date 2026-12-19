@@ -904,7 +904,11 @@ const SPRITE_ROWS := 4
 
 
 func _setup_sprite() -> void:
-	var path := "res://assets/sprites/enemy_%s.png" % variant
+	# 새 그림체 시트(assets/sprites/hd, 96칸 1배, tools/pixellab_hd.py enemy)가 있으면 먼저 쓴다. 행 순서와 발 위치는 같음
+	var path := "res://assets/sprites/hd/enemy_%s.png" % variant
+	var hd := ResourceLoader.exists(path)
+	if not hd:
+		path = "res://assets/sprites/enemy_%s.png" % variant
 	if not ResourceLoader.exists(path):
 		return
 	_spr = Sprite2D.new()
@@ -913,7 +917,7 @@ func _setup_sprite() -> void:
 	_spr.vframes = SPRITE_ROWS
 	_spr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	var sc: float = float(cfg.get("sprite_scale", 2.0))
-	_spr.scale = Vector2(sc, sc)
+	_spr.scale = Vector2(sc, sc) * (0.5 if hd else 1.0)
 	_spr.position = Vector2(0.0, -(sc - 2.0) * 10.0)   # 큰 그림도 발이 바닥에 닿게 (시트 발 위치는 가운데에서 10픽셀 아래)
 	_spr.show_behind_parent = true   # 체력 바와 느낌표는 그림 위에
 	add_child(_spr)

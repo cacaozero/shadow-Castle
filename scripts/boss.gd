@@ -2236,6 +2236,11 @@ const SPRITE_ROWS := 4
 
 func _setup_sprite() -> void:
 	var path := "res://assets/sprites/boss_%s.png" % boss_id
+	# 새 그림체(PixelLab, tools/pixellab_hd.py boss): 192 칸 4열 x 4행, 같은 자리라 1배로 보여 줌
+	var hd_path := "res://assets/sprites/hd/boss_%s.png" % boss_id
+	var hd := ResourceLoader.exists(hd_path)
+	if hd:
+		path = hd_path
 	if not ResourceLoader.exists(path):
 		return
 	_spr = Sprite2D.new()
@@ -2243,8 +2248,8 @@ func _setup_sprite() -> void:
 	_spr.hframes = SPRITE_COLS
 	_spr.vframes = SPRITE_ROWS
 	_spr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	_spr.scale = Vector2(2.0, 2.0) * _s()
-	if cfg.has("sprite_scale"):
+	_spr.scale = Vector2(2.0, 2.0) * _s() * (0.5 if hd else 1.0)
+	if cfg.has("sprite_scale") and not hd:
 		_spr.scale = Vector2.ONE * float(cfg["sprite_scale"])   # 큰 그림을 원래 크기로 (뼈의 거상)
 	_spr.show_behind_parent = true   # 예고 표시와 기둥 같은 효과는 그림 위에
 	add_child(_spr)

@@ -2713,9 +2713,12 @@ const FX_SHEETS := {
 	"smash_dark": [208, 112, 8, 57, 30, false, 80, 92],  # melee/hammer-smash 어둠 보라 (보스 내려찍기/도약 착지)
 	"cleave": [208, 116, 8, 28, 40, false, 68, 96],  # melee/heavy-cleave 8~35프레임 (대검: 머리 위에서 바닥까지 내려찍는 불씨 궤적)
 	"staff_sweep": [216, 84, 8, 24, 40, false, 104, 70],  # melee/spear-sweep 1~24프레임 보라 (지팡이: 낮고 넓게 쓸어내기)
+	"slash_arcane": [136, 104, 5, 24, 40, false, 44, 92],  # melee/sword-slash 보라 마력 (리젤의 지팡이·완드 베기)
+	"dagger_flurry": [148, 104, 5, 30, 40, false, 36, 86],  # melee/dagger-flurry 핏빛 (이안 단검 콤보 마무리: 잔칼질 뒤 큰 한 번)
+	"crit_hit": [216, 136, 5, 28, 30, false, 84, 106],  # impacts/crit-hit (치명타가 터진 자리 금빛 섬광)
 }
 # 효과 중심이 기준점보다 얼마나 위에 있는지 (시트 픽셀). 맞은 자리 한가운데에 띄울 때 쓴다
-const FX_CENTER_UP := {"boss_rage": 30.0, "hit_spark": 20.0, "blink": 30.0, "pickup": 30.0, "diary_collect": 30.0, "enemy_death": 17.0, "parry": 30.0}
+const FX_CENTER_UP := {"boss_rage": 30.0, "hit_spark": 20.0, "blink": 30.0, "pickup": 30.0, "diary_collect": 30.0, "enemy_death": 17.0, "parry": 30.0, "crit_hit": 8.0}
 
 static var _fx_cache: Dictionary = {}
 

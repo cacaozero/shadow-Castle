@@ -2169,9 +2169,15 @@ func _spawn_melee_fx(data: Dictionary) -> void:
 					id = "slash_ember"
 				_:
 					id = "slash"
+			if id == "slash" and char_id == "lisel":
+				id = "slash_arcane"   # 리젤: 보라 마력 궤적
 			if last:
 				if id == "slash":
 					id = "slash_gold"
+				elif id == "thrust" and style_fx == "stab" and RoomFx.fx_frames("dagger_flurry") != null:
+					id = "dagger_flurry"   # 단검 콤보 마무리: 잔칼질 뒤 큰 한 번
+					mul = 0.55
+					pos = Vector2(-facing * 4.0, 28.0)
 				mul *= 1.15
 			if RoomFx.fx_frames(id) == null and id != "slash":
 				id = "slash"   # 새 시트가 아직 없으면 기본 베기
@@ -2369,6 +2375,7 @@ func _hit_in_box(box: Rect2, base_dmg: int, knock: Vector2, breaker: bool, radia
 			_weapon_status(e, edmg)
 			if is_crit:
 				RoomFx.sfx("crit")   # 효과음 (치명타)
+				RoomFx.fx_spawn_centered(get_parent(), "crit_hit", e.global_position, facing < 0, 0.5)   # 치명타 금빛 섬광 (pixelfx impacts/crit-hit)
 			_on_hit_landed()
 	# 횃불·촛대·통·나무 상자는 어떤 공격으로도 부서진다
 	for pr in get_tree().get_nodes_in_group("props"):
