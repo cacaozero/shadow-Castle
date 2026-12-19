@@ -2591,30 +2591,30 @@ func _party_wipe() -> void:
 # 장 번호는 이야기 순서. room = 놓인 방, cell = [칸x, 칸y] (빈칸, 바로 아래가 벽이나 발판). 세이브 키 "diary" (장 번호 문자열 -> true)
 # 모두 모으면 엔딩 대화 뒤에 일기의 마지막 이야기가 이어진다 (DIARY_ENDING)
 const DIARY_PAGES := [
-	{"room": "tut3", "cell": [38, 3], "title": "The First Week",
-		"text": "Spring, the first year of the Grey Blight.\n\nThree villages fell silent this week. The sickness takes the breath first, then the color, then the name.\n\nMy physicians speak of patience. I have none left. I have ordered the gates opened to all who flee. No one will be turned away from this castle while I am king."},
-	{"room": "hall1", "cell": [8, 5], "title": "The Great Hall",
-		"text": "We have turned the great hall into a ward. There are more cots than candles now.\n\nMy captain sleeps on the stairs with his sword across his knees, as if steel could stop a fever. I told him to rest. He told me a king should not count the dead alone.\n\nHe is the better man."},
-	{"room": "cata1", "cell": [12, 4], "title": "The Crypt Fills",
-		"text": "The crypt is full. The gravekeeper asked me where we should lay the rest, and I had no answer for him.\n\nTonight Maren coughed at supper. She smiled and said it was only the dust.\n\nMy daughter has never once been able to lie to me."},
-	{"room": "cata2", "cell": [7, 13], "title": "A Voice Below",
-		"text": "Beneath the royal crypt lies an old well, sealed since my grandfather's day. Tonight it spoke.\n\nIt knew my name, and hers. It said: \"Give me what you will never use, and none within these walls shall die.\"\n\nI told it to be silent. I did not tell it no."},
-	{"room": "clock1", "cell": [36, 5], "title": "Counting",
-		"text": "The keeper of the clock tower says the great bell skipped an hour last night.\n\nI sat by Maren's bed and counted her breaths until dawn. Fewer than the night before.\n\nA king is asked to weigh many things. I find I can only weigh one."},
-	{"room": "aq2", "cell": [5, 6], "title": "The Black Water",
-		"text": "I went down to where the well meets the cistern. The voice asked for my eternity: my rest, my death, the quiet that comes after.\n\nA fair price, I thought. What use has a dead man for rest?\n\nI wrote my name in my own blood upon the black water, and the water drank the ink and kept it."},
-	{"room": "lib1", "cell": [24, 5], "title": "No One Died",
-		"text": "It worked. No one has died for forty days.\n\nThe sick do not recover, but they do not die. The old do not age. The candles do not burn down.\n\nThe librarian came to me pale as paper. Every book in the forbidden stacks now ends on the same page: the page of my contract."},
-	{"room": "pris1", "cell": [12, 3], "title": "Close the Gates",
-		"text": "Those who ride out past the walls turn to dust before the border stone. The promise holds only inside these walls.\n\nToday I ordered the gates sealed and told the warden to let no one leave.\n\nI called it mercy. They call it a prison. Perhaps both are true."},
-	{"room": "bar2", "cell": [34, 6], "title": "Rusted Oaths",
-		"text": "The black knights still drill in the yard, though none of them sleeps anymore.\n\nTheir commander asked me what it is they guard. I could not tell him that it is the shadow, and that the shadow is me.\n\nTheir oath to protect the crown has chained them to it."},
-	{"room": "wall1", "cell": [28, 4], "title": "It Has Wings",
-		"text": "My shadow no longer follows me. It walks the ramparts at night, and tonight it grew wings.\n\nThe guards call it a wyrm. I watched it circle the bell tower and felt my own heart beat in time with its wings.\n\nEverything I wished for, it now wears as its own."},
-	{"room": "wall2", "cell": [24, 6], "title": "Maren",
-		"text": "Maren came to me today. She is well again, but she does not grow.\n\nShe asked me why the sun never rises over the bell tower. I told her it was winter. Five years of winter.\n\nShe is the reason for all of this, and she is the one I can no longer bear to look at."},
-	{"room": "throne1", "cell": [35, 5], "title": "Five Pieces",
-		"text": "I can feel it eating what is left of me. Tonight, while it slept, I tore it into five pieces and hid them where my oldest friends keep watch.\n\nIf you are reading this, you came from outside, so it can still be undone. Gather the pieces. Bring them to me.\n\nI promised my people a morning. Let me keep that promise."},
+	{"room": "tut3", "cell": [38, 3], "title": "첫 주",
+		"text": "회색 역병의 첫해, 봄.\n\n이번 주에만 마을 셋이 조용해졌다. 그 병은 먼저 숨을 앗고, 다음엔 얼굴빛을, 마지막엔 이름을 앗아 간다.\n\n의원들은 참으라고만 한다. 내게는 더 참을 힘이 없다. 피난 오는 이들에게 성문을 모두 열라 명했다. 내가 왕으로 있는 한, 이 성에서 쫓겨나는 자는 없을 것이다."},
+	{"room": "hall1", "cell": [8, 5], "title": "대전",
+		"text": "대전을 병실로 바꾸었다. 이제 촛불보다 침상이 더 많다.\n\n근위대장은 무릎 위에 검을 올려놓은 채 계단에서 잠든다. 강철로 열병을 막을 수 있다는 듯이. 쉬라고 했더니, 왕이 홀로 죽은 이를 헤아려서는 안 된다고 답했다.\n\n그가 나보다 나은 사람이다."},
+	{"room": "cata1", "cell": [12, 4], "title": "가득 찬 묘지",
+		"text": "지하 묘지가 가득 찼다. 묘지기가 나머지는 어디에 묻어야 하느냐고 물었지만, 나는 답하지 못했다.\n\n오늘 저녁 식탁에서 마렌이 기침을 했다. 그 아이는 웃으며 먼지 때문이라고 했다.\n\n내 딸은 한 번도 내게 거짓말을 제대로 해낸 적이 없다."},
+	{"room": "cata2", "cell": [7, 13], "title": "아래에서 들린 목소리",
+		"text": "왕실 묘지 아래에는 할아버지 때부터 봉인된 옛 우물이 있다. 오늘 밤, 그 우물이 말을 했다.\n\n그것은 내 이름도, 그 아이의 이름도 알고 있었다. 그것이 말했다. \"네가 결코 쓰지 않을 것을 내게 다오. 그러면 이 성벽 안에서는 아무도 죽지 않으리라.\"\n\n나는 입 다물라고 했다. 싫다고는 하지 않았다."},
+	{"room": "clock1", "cell": [36, 5], "title": "헤아림",
+		"text": "시계탑지기가 말하길, 어젯밤 큰 종이 한 시간을 건너뛰었다고 한다.\n\n나는 마렌의 머리맡에 앉아 새벽까지 그 아이의 숨을 헤아렸다. 전날 밤보다 적었다.\n\n왕은 많은 것을 저울에 달아야 한다. 그런데 내 저울에는 이제 하나밖에 올라가지 않는다."},
+	{"room": "aq2", "cell": [5, 6], "title": "검은 물",
+		"text": "우물이 저수조와 만나는 곳까지 내려갔다. 목소리는 내 영원을 달라고 했다. 내 안식, 내 죽음, 그 뒤에 오는 고요를.\n\n공정한 값이라 생각했다. 죽은 자에게 안식이 무슨 소용인가?\n\n나는 검은 물 위에 내 피로 이름을 적었다. 물은 그 글씨를 삼키고, 놓아주지 않았다."},
+	{"room": "lib1", "cell": [24, 5], "title": "아무도 죽지 않았다",
+		"text": "효험이 있었다. 사십 일 동안 아무도 죽지 않았다.\n\n병자는 낫지 않지만 죽지도 않는다. 늙은이는 더 늙지 않는다. 촛불은 타들어 가지 않는다.\n\n사서가 종잇장처럼 하얗게 질려 나를 찾아왔다. 금서 서가의 모든 책이 이제 같은 쪽에서 끝난다고 했다. 내 계약서가 적힌 쪽에서."},
+	{"room": "pris1", "cell": [12, 3], "title": "성문을 닫아라",
+		"text": "성벽 밖으로 말을 달린 이들은 국경 표석에 닿기도 전에 먼지가 된다. 그 약속은 이 성벽 안에서만 지켜진다.\n\n오늘 나는 성문을 봉하라 명하고, 간수장에게 아무도 내보내지 말라 일렀다.\n\n나는 그것을 자비라 불렀다. 백성은 감옥이라 부른다. 어쩌면 둘 다 옳을 것이다."},
+	{"room": "bar2", "cell": [34, 6], "title": "녹슨 맹세",
+		"text": "흑기사들은 여전히 연병장에서 훈련한다. 이제 그들 중 누구도 잠들지 않는데도.\n\n단장이 자신들이 지키는 것이 무엇이냐고 물었다. 나는 그것이 그림자이며, 그 그림자가 바로 나라고 말할 수 없었다.\n\n왕관을 지키겠다던 그들의 맹세가 그들을 왕관에 묶어 버렸다."},
+	{"room": "wall1", "cell": [28, 4], "title": "날개가 돋았다",
+		"text": "내 그림자가 더는 나를 따라오지 않는다. 밤이면 홀로 성벽 위를 걷더니, 오늘 밤엔 날개가 돋았다.\n\n병사들은 그것을 비룡이라 부른다. 종탑 위를 맴도는 그것을 보며, 내 심장이 그 날갯짓에 맞춰 뛰는 것을 느꼈다.\n\n내가 바랐던 모든 것을, 이제 그것이 제 것인 양 두르고 있다."},
+	{"room": "wall2", "cell": [24, 6], "title": "마렌",
+		"text": "오늘 마렌이 나를 찾아왔다. 그 아이는 다시 건강해졌지만, 더는 자라지 않는다.\n\n왜 종탑 위로는 해가 뜨지 않느냐고 물었다. 나는 겨울이라서라고 답했다. 다섯 해째 이어지는 겨울이라고.\n\n이 모든 일은 그 아이 때문에 시작되었는데, 이제 나는 그 아이를 차마 바라볼 수가 없다."},
+	{"room": "throne1", "cell": [35, 5], "title": "다섯 조각",
+		"text": "그것이 내게 남은 것을 갉아먹는 것이 느껴진다. 오늘 밤 그것이 잠든 사이, 나는 그것을 다섯 조각으로 찢어 내 오랜 벗들이 지키는 곳에 숨겼다.\n\n이 글을 읽는 그대가 성 밖에서 왔다면, 아직 되돌릴 수 있다. 조각을 모아 내게 가져오라.\n\n나는 백성에게 아침을 약속했다. 그 약속을 지키게 해 다오."},
 ]
 # 일기장 12장을 모두 모았을 때 엔딩 대화 뒤에 이어지는 이야기
 const DIARY_ENDING := [
@@ -2650,7 +2650,7 @@ func _collect_diary(pk, who) -> void:
 	_diary[str(idx)] = true
 	RoomScript.fx_spawn_centered(room, "diary_collect", pk.global_position)   # 보랏빛 반짝임 (pixelfx)
 	RoomScript.sfx("level_up", 0.8, -4.0)
-	_show_message(_tag(who.player_id) + "King's Diary  %d / %d  -  \"%s\"   (B: read again)" % [_diary_count(), DIARY_PAGES.size(), String(DIARY_PAGES[idx]["title"])])
+	_show_message(_tag(who.player_id) + "왕의 일기  %d / %d  -  \"%s\"   (B: 다시 읽기)" % [_diary_count(), DIARY_PAGES.size(), String(DIARY_PAGES[idx]["title"])])
 	_open_diary.call_deferred(idx)
 	_chaos_awaken_check.call_deferred()   # 숨겨진 진보스: 일기·조각을 다 모았으면 우물이 깨어난다
 
@@ -3453,7 +3453,7 @@ func _refresh_status() -> void:
 	if _status_label == null:
 		return
 	var lines := PackedStringArray()
-	lines.append("STATUS   (Tab to close)     I : Inventory / Equipment     B : King's Diary  %d / %d     %s" % [_diary_count(), DIARY_PAGES.size(), _trial_summary()])
+	lines.append("STATUS   (Tab to close)     I : Inventory / Equipment     B : 왕의 일기  %d / %d     %s" % [_diary_count(), DIARY_PAGES.size(), _trial_summary()])
 	var count := 0
 	for p in _actives():
 		count += 1
@@ -7340,7 +7340,7 @@ class DiaryView extends CanvasLayer:
 		left.position = Vector2(86, 50)
 		left.size = Vector2(330, 548)
 		add_child(left)
-		var head := _label(font, "The King's Diary", Vector2(20, 12), 24, Color(0.85, 0.72, 1.0))
+		var head := _label(font, "왕의 일기장", Vector2(20, 12), 24, Color(0.85, 0.72, 1.0))
 		left.add_child(head)
 		_count = _label(font, "", Vector2(20, 46), 15, Color(0.75, 0.7, 0.8))
 		left.add_child(_count)
@@ -7387,7 +7387,7 @@ class DiaryView extends CanvasLayer:
 		seal.size = Vector2(30, 30)
 		seal.rotation = 0.785
 		_paper.add_child(seal)
-		var hint := _label(font, "↑↓ Select      Esc / B : Close", Vector2(500, 606), 14, Color(1, 1, 1, 0.55))
+		var hint := _label(font, "↑↓ 고르기      Esc / B : 닫기", Vector2(500, 606), 14, Color(1, 1, 1, 0.55))
 		add_child(hint)
 
 	func _label(font: Font, text: String, pos: Vector2, size: int, col: Color) -> Label:
@@ -7419,10 +7419,10 @@ class DiaryView extends CanvasLayer:
 		var z: int = int(_rooms.get(rid, {}).get("zone", 1))
 		if z >= 1 and z <= _zone_names.size():
 			return String(_zone_names[z - 1])
-		return "the castle"
+		return "성"
 
 	func _refresh() -> void:
-		_count.text = "Pages found  %d / %d" % [_found.size(), _pages.size()]
+		_count.text = "찾은 장  %d / %d" % [_found.size(), _pages.size()]
 		for i in range(_rows.size()):
 			var r: Label = _rows[i]
 			r.visible = i < _pages.size()
@@ -7439,13 +7439,13 @@ class DiaryView extends CanvasLayer:
 			return
 		if _found.has(str(_sel)):
 			_title.text = String(_pages[_sel]["title"])
-			_sub.text = "Page %d of the king's diary" % (_sel + 1)
+			_sub.text = "왕의 일기 %d번째 장" % (_sel + 1)
 			_body.text = String(_pages[_sel]["text"])
 			_paper.modulate = Color(1, 1, 1)
 		else:
 			_title.text = "? ? ?"
-			_sub.text = "Page %d - not found yet" % (_sel + 1)
-			_body.text = "This page has not been found.\n\nA torn page glows faintly somewhere in the %s." % _zone_of(_sel)
+			_sub.text = "%d번째 장 - 아직 찾지 못함" % (_sel + 1)
+			_body.text = "아직 찾지 못한 장이다.\n\n%s 어딘가에서 찢어진 종이 한 장이 희미하게 빛나고 있다." % _zone_of(_sel)
 			_paper.modulate = Color(0.62, 0.58, 0.66)
 
 	func _input(event: InputEvent) -> void:
