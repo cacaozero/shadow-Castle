@@ -843,6 +843,11 @@ func _place_props() -> void:
 				continue   # 가짜 벽으로 덮인 숨은 구멍에는 장식을 두지 않는다
 			if String(map[r - 1])[c] != ".":
 				continue
+			# 벽에 바짝 붙은 칸이나 한 칸짜리 틈은 피한다: 양옆 중 적어도 한쪽은 사람이 설 만큼 비어 있어야 (부순 뒤 떨어진 물건을 주울 수 있게, 2026-12-20)
+			var open_l: bool = line[c - 1] == "." and String(map[r - 1])[c - 1] == "."
+			var open_r: bool = line[c + 1] == "." and String(map[r - 1])[c + 1] == "."
+			if not (open_l and open_r):
+				continue
 			var spot := Vector2(c * TILE + TILE / 2.0, (r + 1) * TILE)
 			var ok := true
 			for a in avoid:

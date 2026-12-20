@@ -1232,6 +1232,19 @@ func _spawn_drop(kind: String, pos: Vector2, value: int = 0, id: String = "", ke
 	pk.falls = true
 	pk.vel = Vector2(randf_range(-110.0, 110.0), randf_range(-380.0, -260.0))
 	pk.life = -1.0 if kind == "sub" else 12.0
+	# 벽에 붙은 통·적에서 나온 물건이 벽 속으로 튀어 들어가지 않게 (2026-12-20): 가까운 벽 반대쪽으로 튀기고, 몸통 높이를 벽 밖으로 밀어 냄
+	var space: PhysicsDirectSpaceState2D = room.get_world_2d().direct_space_state
+	var mid: Vector2 = pos + Vector2(0.0, -16.0)
+	var wl: Dictionary = space.intersect_ray(PhysicsRayQueryParameters2D.create(mid, mid + Vector2(-30.0, 0.0), 1))
+	var wr: Dictionary = space.intersect_ray(PhysicsRayQueryParameters2D.create(mid, mid + Vector2(30.0, 0.0), 1))
+	if not wl.is_empty() and wr.is_empty():
+		pk.vel.x = absf(pk.vel.x) * 0.6 + 20.0
+		pos.x = maxf(pos.x, float(wl["position"].x) + 14.0)
+	elif not wr.is_empty() and wl.is_empty():
+		pk.vel.x = -absf(pk.vel.x) * 0.6 - 20.0
+		pos.x = minf(pos.x, float(wr["position"].x) - 14.0)
+	elif not wl.is_empty() and not wr.is_empty():
+		pk.vel.x = 0.0   # 양쪽이 막힌 좁은 곳: 곧게 위로
 	pk.position = pos
 	pk.collected.connect(_on_pickup_collected)
 	room.add_child(pk)
@@ -7643,7 +7656,11 @@ class Pickup extends Node2D:
 			var step: Vector2 = vel * delta
 			var q := PhysicsRayQueryParameters2D.create(global_position, global_position + step, 1 | 8)
 			var hit: Dictionary = get_world_2d().direct_space_state.intersect_ray(q)
-			if not hit.is_empty():
+			if not hit.is_empty() and Vector2(hit["normal"]) == Vector2.ZERO:
+				# 벽 속에서 출발했다 (hit_from_inside 없이도 혹시 모를 때): 위로 꺼냄
+				global_position.y -= 8.0
+				vel.x = 0.0
+			elif not hit.is_empty():
 				var n: Vector2 = hit["normal"]
 				if n.y < -0.5 and vel.y > 0.0:
 					global_position = hit["position"]
