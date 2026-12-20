@@ -2796,14 +2796,14 @@ const TRIALS := {
 		"spawns": [[12, 18], [42, 18], [26, 18], [36, 18]], "reward": "hp_up"},
 	"clock2": {"title": "질주의 시련", "type": "runes", "time": 40.0, "nohit": false, "altar": [32, 18],
 		"runes": [[40, 11], [18, 11], [6, 15], [11, 8], [16, 5]], "reward": "clock_gear"},
-	"lib2": {"title": "마도의 시련", "type": "slay", "time": 60.0, "nohit": false, "altar": [24, 18],
+	"lib2": {"title": "마도의 시련", "type": "slay", "time": 60.0, "nohit": false, "altar": [21, 18],
 		"waves": [["acolyte", "mage", "acolyte"], ["spellblade", "mage", "specter"], ["spellblade", "acolyte", "mage", "specter"]],
 		"spawns": [[10, 18], [42, 18], [22, 18], [32, 18]], "reward": "scholar_ring"},
 	"pris2": {"title": "철창의 시련", "type": "slay", "time": 75.0, "nohit": true, "altar": [34, 18],
 		"waves": [["guard", "prisoner"], ["crossbow", "guard", "shieldbearer"]],
 		"spawns": [[8, 18], [42, 18], [24, 18], [38, 18]], "reward": "phoenix_charm"},
 	"wall1": {"title": "폭풍의 시련", "type": "runes", "time": 50.0, "nohit": true, "altar": [11, 18],
-		"runes": [[9, 13], [22, 13], [44, 10], [33, 7], [3, 4]], "reward": "dragon_fang"},
+		"runes": [[9, 13], [22, 13], [44, 10], [33, 7], [12, 4]], "reward": "dragon_fang"},
 }
 const TRIAL_REPEAT_GOLD := 40   # 다시 깼을 때 골드 = 이것 x 구역
 const TRIAL_REPEAT_HEARTS := 3

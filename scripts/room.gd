@@ -1465,10 +1465,15 @@ func _draw_platforms(pal: Dictionary) -> void:
 			var bx: float = float(k * TILE) + 13.0
 			draw_colored_polygon(PackedVector2Array([Vector2(bx, y + 10.0), Vector2(bx + 6.0, y + 10.0), Vector2(bx + 3.0, y + 22.0)]), dark.lightened(0.1))
 			k += 2
-		draw_rect(Rect2(x0, y, x1 - x0, 9.0), plank)
-		draw_rect(Rect2(x0, y + 9.0, x1 - x0, 3.0), dark)
+		# 배경과 헷갈리지 않게: 아래 그림자 + 두꺼운 판자 + 밝은 윗면 + 양 끝 쇠 마개
+		draw_rect(Rect2(x0 + 2.0, y + 12.0, x1 - x0 - 4.0, 4.0), Color(0, 0, 0, 0.35))
+		draw_rect(Rect2(x0, y, x1 - x0, 10.0), plank)
+		draw_rect(Rect2(x0, y + 10.0, x1 - x0, 3.0), dark)
+		draw_rect(Rect2(x0, y, x1 - x0, 2.0), edge.lightened(0.35))
 		for i in range(c1 - c0 + 2):
-			draw_line(Vector2(x0 + float(i * TILE), y + 1.0), Vector2(x0 + float(i * TILE), y + 8.0), dark, 1.0)
+			draw_line(Vector2(x0 + float(i * TILE), y + 2.0), Vector2(x0 + float(i * TILE), y + 9.0), dark, 1.0)
+		draw_rect(Rect2(x0, y, 4.0, 13.0), dark.lightened(0.05))
+		draw_rect(Rect2(x1 - 4.0, y, 4.0, 13.0), dark.lightened(0.05))
 		if bool(run["rail"]):
 			# 난간: 위 손잡이 + 짧은 기둥들
 			draw_line(Vector2(x0, y - 20.0), Vector2(x1, y - 20.0), rail_col, 3.0)
