@@ -266,6 +266,11 @@ func _physics_process(delta: float) -> void:
 			_specter(player, delta)
 		elif ai == "harpy":
 			_harpy(player, delta)
+		elif _wind > 0.0 or _dash_t > 0.0 or _recover > 0.0:
+			# 기술을 쓰는 중(예고·돌진·숨 고르기)에는 방향·높이를 다시 맞추지 않는다 (2026-12-20):
+			# 예고를 시작할 때 정한 방향으로만 나가고, 플레이어가 점프로 피해도 따라 뛰지 않는다
+			_intended_vx = 0.0
+			_special(player, delta)
 		else:
 			var dir := _decide_direction(player, delta)
 			var speed := move_speed if _chasing else patrol_speed
@@ -352,7 +357,8 @@ func _decide_direction(player, delta: float) -> float:
 						_start_shot()
 						_shoot_cd = float(cfg["shot"]["cd"])
 			else:
-				var player_above := dy < -40.0
+				# 플레이어가 더 높은 땅에 서 있을 때만 뛰어 올라간다. 플레이어가 그냥 점프한 것이면 따라 뛰지 않는다 (2026-12-20)
+				var player_above: bool = dy < -40.0 and bool(player.is_on_floor())
 				if player_above and is_on_floor():
 					if absf(dx) < 140.0 and jump_cooldown <= 0.0 and _head_clear():
 						_jump(CLIMB_JUMP)

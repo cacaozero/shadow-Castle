@@ -3416,7 +3416,7 @@ const SPRITE_ROWS := 7
 # 행: [행, 프레임 수, 초당 프레임]. pixellab_hd.py 의 ANIMS 와 같아야 함
 # 무기마다 다른 그림과 캐릭터 색 바꾸기는 새 시트에는 아직 없음 (새 시트를 쓰면 꺼짐)
 const HD_COLS := 8
-const HD_ROWS := 14
+const HD_ROWS := 15
 const HD_SCALE := 1.0
 const HD_ANIMS := {
 	"idle": [0, 4, 6], "run": [1, 8, 15], "jump": [2, 8, 12], "attack": [3, 8, 16],
@@ -3424,6 +3424,7 @@ const HD_ANIMS := {
 	"attack2": [7, 8, 16], "attack3": [8, 8, 16],
 	"dash": [9, 8, 16], "throw": [10, 6, 16], "cast": [11, 6, 12], "uplift": [12, 8, 16],
 	"walk": [13, 8, 10],
+	"shootwalk": [14, 8, 10],   # 아르덴만: 활을 끝까지 당긴 채 걷기 (2026-12-20)
 }
 var _move_anim := ""   # 지금 땅에서 재생 중인 이동 동작 (walk/run)
 var _move_t := 0.0
@@ -3786,7 +3787,16 @@ func _update_sprite_hd() -> void:
 		var sk: String = _shoot_kind if _hd_has(_shoot_kind) else "shoot"
 		var sp: float = clampf(1.0 - _shoot_pose / maxf(_shoot_len, 0.01), 0.0, 0.999)
 		if sk == "shoot" and char_id == "arden":
-			f = _hd_frame(sk, int(BOW_CURVE[int(sp * float(BOW_CURVE.size()))]))
+			var bc: int = int(BOW_CURVE[int(sp * float(BOW_CURVE.size()))])
+			f = _hd_frame(sk, bc)
+			# 활을 당긴 채 땅에서 움직이면 다리가 걷는 그림으로 (양발이 붙은 채 미끄러지지 않게). 놓는 순간(5번)은 그대로
+			if is_on_floor() and absf(velocity.x) > 20.0 and bc >= 2 and bc < 5 and _hd_has("shootwalk"):
+				moving = true
+				if _move_anim != "shootwalk":
+					_move_anim = "shootwalk"
+					_move_t = 0.0
+				_move_t += get_physics_process_delta_time()
+				f = _hd_frame("shootwalk", int(_move_t * float(HD_ANIMS["shootwalk"][2])) % int(HD_ANIMS["shootwalk"][1]))
 		else:
 			f = _hd_frame(sk, int(sp * float(HD_ANIMS[sk][1])))
 	elif not is_on_floor():
