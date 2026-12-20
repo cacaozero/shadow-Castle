@@ -2815,6 +2815,9 @@ func _spawn_proj(p: Dictionary, dmg: int, special: bool, kind: String = "") -> v
 	if kind == "throw" and _hd:
 		y = -16.0   # 뻗은 손 높이, 몸 앞에서 (들고 있는 무기와 겹치지 않게)
 		fx = 40.0
+	elif kind == "shoot" and _hd and char_id == "arden":
+		y = -18.0   # 장궁: 어깨 높이로 끝까지 당긴 화살 줄 (2026-12-20 꼿꼿이 선 자세)
+		fx = 40.0
 	if w.ground:
 		y = 20.0
 	w.position = global_position + Vector2(facing * fx, y)

@@ -4347,6 +4347,8 @@ class InvMenu extends CanvasLayer:
 	var _preview: Sprite2D = null   # 가운데 캐릭터 그림 (고른 색으로)
 	var _preview_key: String = ""
 	var _preview_t: float = 0.0
+	var _ui: Dictionary = {}   # 도트 UI 그림 (assets/ui, tools/make_ui.py). 없으면 옛 사각형
+	var _head_font: Font = null   # 제목용 도트 글꼴 (Galmuri11, 있으면)
 
 	func _init() -> void:
 		layer = 30
@@ -4358,6 +4360,12 @@ class InvMenu extends CanvasLayer:
 		_canvas = InvCanvas.new()
 		_canvas.menu = self
 		add_child(_canvas)
+		for n in ["panel", "box", "slot", "rim", "sel", "header"]:
+			var up := "res://assets/ui/%s.png" % n
+			if ResourceLoader.exists(up):
+				_ui[n] = load(up)
+		if ResourceLoader.exists("res://assets/fonts/Galmuri11-Bold.ttf"):
+			_head_font = load("res://assets/fonts/Galmuri11-Bold.ttf")
 		_preview = Sprite2D.new()
 		_preview.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		_preview.scale = Vector2(5.0, 5.0)
@@ -4398,8 +4406,24 @@ class InvMenu extends CanvasLayer:
 		var ch: String = _char()
 		var item_id: String = PS.base_id(String(_gear().get("weapon", "")))
 		var key: String = ch + "|" + item_id
+		var hd_path := "res://assets/sprites/hd/player_%s.png" % ch
+		if ResourceLoader.exists(hd_path):   # 새 그림체(HD) 시트: 서 있는 줄(0행)을 2배로
+			if key != _preview_key:
+				_preview_key = key
+				_preview.texture = load(hd_path)
+				_preview.hframes = PS.HD_COLS
+				_preview.vframes = maxi(1, int(_preview.texture.get_height() / 96))
+				_preview.scale = Vector2(2.0, 2.0)
+				_preview.position = ORIGIN + Vector2(210.0, 96.0 + 196.0)
+				_preview.material = null
+			_preview.visible = true
+			_preview_t += delta
+			_preview.frame = int(_preview_t * 5.0) % 4
+			return
 		if key != _preview_key:
 			_preview_key = key
+			_preview.scale = Vector2(5.0, 5.0)
+			_preview.position = ORIGIN + Vector2(210.0, 96.0 + 258.0)
 			var path := "res://assets/sprites/player_%s_%s.png" % [ch, item_id]
 			if item_id == "" or not ResourceLoader.exists(path):
 				path = "res://assets/sprites/player_%s.png" % ch
@@ -4452,7 +4476,7 @@ class InvMenu extends CanvasLayer:
 	# ---------- 위치 계산
 	func slot_rect(i: int) -> Rect2:
 		var v: Vector2 = SLOT_POS[i]
-		return Rect2(ORIGIN + v, Vector2(64, 64))
+		return Rect2(ORIGIN + v + Vector2(4, 0), Vector2(56, 56))
 
 	func bag_rect(i: int) -> Rect2:
 		var col: int = i % COLS
@@ -4791,9 +4815,12 @@ class InvMenu extends CanvasLayer:
 		var vs: Vector2 = c.get_viewport_rect().size
 		c.draw_rect(Rect2(Vector2.ZERO, vs), Color(0, 0, 0, 0.62))
 		var panel := Rect2(ORIGIN, PANEL_SIZE)
-		c.draw_rect(panel, Color(0.05, 0.04, 0.1, 0.98))
-		c.draw_rect(panel, Color(0.45, 0.38, 0.7), false, 2.0)
-		c.draw_string(font, ORIGIN + Vector2(0, 40), "인벤토리", HORIZONTAL_ALIGNMENT_CENTER, PANEL_SIZE.x, 26, Color(0.85, 0.8, 1.0))
+		if not _nine(c, "panel", panel, 16):
+			c.draw_rect(panel, Color(0.05, 0.04, 0.1, 0.98))
+			c.draw_rect(panel, Color(0.45, 0.38, 0.7), false, 2.0)
+		_nine(c, "header", Rect2(ORIGIN + Vector2(PANEL_SIZE.x * 0.5 - 110.0, 12.0), Vector2(220, 40)), 12, 2, true)
+		var hf: Font = _head_font if _head_font != null else font
+		c.draw_string(hf, ORIGIN + Vector2(0, 42), "인벤토리", HORIZONTAL_ALIGNMENT_CENTER, PANEL_SIZE.x, 24, Color(1.0, 0.9, 0.62))
 		var who := "%s  (%s)   Lv %d" % [String(kit["name"]), String(kit["job"]), _level()]
 		if _chars.size() > 1:
 			who = "◀ Q   " + who + "   E ▶"
@@ -4805,7 +4832,7 @@ class InvMenu extends CanvasLayer:
 		var body: Color = kit["color"]
 		c.draw_circle(Vector2(cx, top + 190.0), 150.0, Color(body.r, body.g, body.b, 0.06))
 		var has_art: bool = _preview != null and _preview.visible   # 도트 그림이 있으면 _preview 가 고른 색으로 그린다
-		if has_art:
+		if has_art and _preview.vframes <= PS.SPRITE_ROWS:   # 새 그림체(HD) 시트는 색 바꾸기가 꺼져 있어 안내를 숨김
 			c.draw_string(font, Vector2(cx - 130.0, top + 360.0), "색: %s   (C / Back 바꾸기)" % PS.palette_name(PS.color_of(ch)),
 				HORIZONTAL_ALIGNMENT_CENTER, 260.0, 16, Color(0.85, 0.8, 1.0, 0.85))
 		var dark := Color(0.13, 0.11, 0.22)
@@ -4842,7 +4869,7 @@ class InvMenu extends CanvasLayer:
 			elif key.begins_with("ear"):
 				hint_slot = "earring"
 			_slot_box(c, r2, id, hint_slot, blocked, _zone == "equip" and _ei == i)
-			c.draw_string(font, r2.position + Vector2(0, 82), String(PS.EQUIP_LABELS[key]), HORIZONTAL_ALIGNMENT_CENTER, 64.0, 14, Color(1, 1, 1, 0.65))
+			c.draw_string(font, r2.position + Vector2(-8, 72), String(PS.EQUIP_LABELS[key]), HORIZONTAL_ALIGNMENT_CENTER, 72.0, 13, Color(1, 1, 1, 0.65))
 
 		# 능력치
 		var sx: float = ORIGIN.x + 440.0
@@ -4899,8 +4926,12 @@ class InvMenu extends CanvasLayer:
 			var pr: Rect2 = preset_rect(i)
 			var pset: Dictionary = PS.preset_of(ch, i)
 			var same: bool = PS.preset_matches(ch, i)
-			c.draw_rect(pr, Color(0.09, 0.08, 0.16))
-			c.draw_rect(pr, Color(1.0, 0.85, 0.4) if i == plast else Color(0.35, 0.3, 0.55), false, 2.0)
+			if _nine(c, "box", pr, 10, 1):
+				if i == plast:
+					_nine(c, "rim", pr, 7, 1, false, Color(1.0, 0.85, 0.4))
+			else:
+				c.draw_rect(pr, Color(0.09, 0.08, 0.16))
+				c.draw_rect(pr, Color(1.0, 0.85, 0.4) if i == plast else Color(0.35, 0.3, 0.55), false, 2.0)
 			if _parmed == i:
 				c.draw_rect(pr, Color(1.0, 0.6, 0.2, 0.25))
 			var ptxt: String = "%s프리셋 %d" % ["● " if same else "", i + 1]
@@ -4920,27 +4951,32 @@ class InvMenu extends CanvasLayer:
 			var bid: String = ""
 			if i < _bag.size():
 				bid = String(_bag[i])
-			c.draw_rect(r3, Color(0.09, 0.08, 0.16) if bid != "" else Color(0.07, 0.06, 0.12))
+			var skin: bool = _nine(c, "slot", r3, 7)
+			if not skin:
+				c.draw_rect(r3, Color(0.09, 0.08, 0.16) if bid != "" else Color(0.07, 0.06, 0.12))
 			if bid != "":
 				var ok_use: bool = PS.can_use(ch, bid) == ""
 				var icol: Color = PS.slot_color(String(PS.ITEMS[bid]["slot"]))
 				if not ok_use:
 					icol = Color(0.5, 0.35, 0.35)
-				c.draw_rect(r3, PS.rarity_color(bid) if ok_use else Color(0.45, 0.3, 0.3), false, 2.0)
+				if not (skin and _nine(c, "rim", r3, 7, 2, false, PS.rarity_color(bid) if ok_use else Color(0.45, 0.3, 0.3))):
+					c.draw_rect(r3, PS.rarity_color(bid) if ok_use else Color(0.45, 0.3, 0.3), false, 2.0)
 				# 도트 아이콘 (못 쓰는 장비는 붉게 어둡게). 그림 파일이 없으면 옛 도형
 				if not RS.draw_item_icon(c, bid, r3.get_center(), 2, Color(1, 1, 1) if ok_use else Color(0.6, 0.42, 0.42)):
 					_icon(c, r3.get_center(), String(PS.ITEMS[bid]["slot"]), icol, PS.is_two_handed(bid), 16.0, _wt(bid))
-			else:
+			elif not skin:
 				c.draw_rect(r3, Color(0.2, 0.18, 0.3), false, 1.0)
 			if _zone == "bag" and _bi == i:
-				c.draw_rect(r3.grow(2.0), Color(1.0, 0.9, 0.4), false, 3.0)
+				if not _nine(c, "sel", r3.grow(4.0), 9):
+					c.draw_rect(r3.grow(2.0), Color(1.0, 0.9, 0.4), false, 3.0)
 				if _armed == i:
 					c.draw_rect(r3, Color(1.0, 0.2, 0.2, 0.3))
 
 		# 설명 칸
 		var dbox := Rect2(ORIGIN + Vector2(650, 396), Vector2(400, 188))
-		c.draw_rect(dbox, Color(0.08, 0.07, 0.15))
-		c.draw_rect(dbox, Color(0.35, 0.3, 0.55), false, 2.0)
+		if not _nine(c, "box", dbox, 10):
+			c.draw_rect(dbox, Color(0.08, 0.07, 0.15))
+			c.draw_rect(dbox, Color(0.35, 0.3, 0.55), false, 2.0)
 		var sel: String = selected_id()
 		if sel != "":
 			var it: Dictionary = PS.ITEMS[sel]
@@ -5034,20 +5070,75 @@ class InvMenu extends CanvasLayer:
 			HORIZONTAL_ALIGNMENT_CENTER, PANEL_SIZE.x, 13, Color(1, 1, 1, 0.5))
 
 	func _slot_box(c: Control, r: Rect2, id: String, slot: String, blocked: bool, selected: bool) -> void:
-		c.draw_rect(r, Color(0.09, 0.08, 0.16))
+		var skin: bool = _nine(c, "slot", r, 7)
+		if not skin:
+			c.draw_rect(r, Color(0.09, 0.08, 0.16))
 		if id != "":
-			c.draw_rect(r, PS.rarity_color(id), false, 3.0)
+			if not (skin and _nine(c, "rim", r, 7, 2, false, PS.rarity_color(id))):
+				c.draw_rect(r, PS.rarity_color(id), false, 3.0)
 			if not RS.draw_item_icon(c, id, r.get_center(), 2):
 				_icon(c, r.get_center(), slot, PS.slot_color(slot), PS.is_two_handed(id), 24.0, _wt(id))
 		else:
-			c.draw_rect(r, Color(0.35, 0.3, 0.55), false, 2.0)
+			if not skin:
+				c.draw_rect(r, Color(0.35, 0.3, 0.55), false, 2.0)
 			_icon(c, r.get_center(), slot, Color(1, 1, 1, 0.13), false, 22.0)
 		if blocked:
 			c.draw_rect(r, Color(0, 0, 0, 0.62))
 			c.draw_line(r.position + Vector2(10, 10), r.end - Vector2(10, 10), Color(1, 0.35, 0.35), 4.0)
 			c.draw_line(r.position + Vector2(r.size.x - 10.0, 10.0), r.position + Vector2(10.0, r.size.y - 10.0), Color(1, 0.35, 0.35), 4.0)
 		if selected:
-			c.draw_rect(r.grow(3.0), Color(1.0, 0.9, 0.4), false, 3.0)
+			if not _nine(c, "sel", r.grow(5.0), 9):
+				c.draw_rect(r.grow(3.0), Color(1.0, 0.9, 0.4), false, 3.0)
+
+	# 9칸 나눔 도트 그림을 r 에 sc 배로 그린다 (모서리 m 픽셀은 그대로, 변·가운데는 잘라 이어 붙임). 그림이 없으면 false
+	func _nine(c: Control, n: String, r: Rect2, m: int, sc: int = 2, stretch_mid: bool = false, tint: Color = Color(1, 1, 1)) -> bool:
+		var tex: Texture2D = _ui.get(n)
+		if tex == null:
+			return false
+		var tw: int = tex.get_width()
+		var th: int = tex.get_height()
+		var mw: int = mini(m, tw / 2)
+		var mh: int = mini(m, th / 2)
+		var x0: float = round(r.position.x)
+		var y0: float = round(r.position.y)
+		var x1: float = round(r.end.x)
+		var y1: float = round(r.end.y)
+		var cw: float = float(mw * sc)
+		var ch: float = float(mh * sc)
+		var xs := [[x0, x0 + cw, 0, mw], [x0 + cw, x1 - cw, mw, tw - mw * 2], [x1 - cw, x1, tw - mw, mw]]
+		var ys := [[y0, y0 + ch, 0, mh], [y0 + ch, y1 - ch, mh, th - mh * 2], [y1 - ch, y1, th - mh, mh]]
+		for yi in range(3):
+			for xi in range(3):
+				var ax: float = xs[xi][0]
+				var bx: float = xs[xi][1]
+				var ay: float = ys[yi][0]
+				var by: float = ys[yi][1]
+				if bx <= ax or by <= ay:
+					continue
+				var sx: int = int(xs[xi][2])
+				var sw: int = int(xs[xi][3])
+				var sy: int = int(ys[yi][2])
+				var shh: int = int(ys[yi][3])
+				if sw <= 0 or shh <= 0:
+					continue
+				if stretch_mid or (xi != 1 and yi != 1):
+					c.draw_texture_rect_region(tex, Rect2(ax, ay, bx - ax, by - ay), Rect2(sx, sy, sw, shh), tint)
+					continue
+				# 변·가운데는 원래 크기 조각을 이어 붙인다 (늘이면 도트가 뭉개짐)
+				var stepx: float = float(sw * sc) if xi == 1 else bx - ax
+				var stepy: float = float(shh * sc) if yi == 1 else by - ay
+				var yy: float = ay
+				while yy < by - 0.5:
+					var hh: float = minf(stepy, by - yy)
+					var xx: float = ax
+					while xx < bx - 0.5:
+						var ww: float = minf(stepx, bx - xx)
+						var srw: float = float(sw) * ww / stepx if xi == 1 else float(sw)
+						var srh: float = float(shh) * hh / stepy if yi == 1 else float(shh)
+						c.draw_texture_rect_region(tex, Rect2(xx, yy, ww, hh), Rect2(sx, sy, srw, srh), tint)
+						xx += stepx
+					yy += stepy
+		return true
 
 	func _wt(id: String) -> String:
 		if id == "":
@@ -5868,9 +5959,12 @@ class SubFrame extends Control:
 		else:
 			var cost: int = int(PS.SUBWEAPONS.get(sid, {}).get("hearts", 1))
 			var tint: Color = Color(1, 1, 1) if PS.HEARTS >= cost else Color(0.45, 0.42, 0.5)
-			var icon: Texture2D = _tex("res://assets/items/sub_%s.png" % sid)
+			var icon: Texture2D = _tex("res://assets/items/hd/sub_%s.png" % sid)   # 새 도트 아이콘 32x32 먼저
+			var isz: float = 24.0 if small else 32.0
+			if icon == null:
+				icon = _tex("res://assets/items/sub_%s.png" % sid)
+				isz = 20.0 if small else 40.0
 			if icon != null:
-				var isz: float = 20.0 if small else 40.0
 				draw_texture_rect(icon, Rect2(ctr - Vector2(isz, isz) * 0.5, Vector2(isz, isz)), false, tint)
 			else:
 				_fallback_icon(sid, ctr, 0.75 if small else 1.4, tint)
@@ -8145,7 +8239,15 @@ class Merchant extends Node2D:
 		# 새 도트 노점 (assets/sprites/hd/merchant_stall.png, PixelLab, 1배): 두건 상인 + 등불 + 탁자 + 차양
 		var st: Texture2D = RoomScript._art_tex("res://assets/sprites/hd/merchant_stall.png")
 		if st != null:
-			draw_texture(st, Vector2(12.0 - float(st.get_width()) * 0.5, -float(st.get_height())))
+			# 숨쉬기(2026-12-20): merchant_idle.png = 노점 3장(가만히 · 어깨 1px · 머리 1px 더), 0 0 1 2 2 1 순서로 5장/초
+			var idle: Texture2D = RoomScript._art_tex("res://assets/sprites/hd/merchant_idle.png")
+			var pos := Vector2(12.0 - float(st.get_width()) * 0.5, -float(st.get_height()))
+			if idle != null and idle.get_width() >= st.get_width() * 3:
+				var seq: Array = [0, 0, 1, 2, 2, 1]
+				var k: int = int(seq[int(_t * 5.0) % seq.size()])
+				draw_texture_rect_region(idle, Rect2(pos, Vector2(st.get_width(), st.get_height())), Rect2(k * st.get_width(), 0, st.get_width(), st.get_height()))
+			else:
+				draw_texture(st, pos)
 			var bf: Font = ThemeDB.fallback_font
 			draw_string(bf, Vector2(-48, -float(st.get_height()) - 8.0), "SHOP", HORIZONTAL_ALIGNMENT_CENTER, 120.0, 18, Color(1.0, 0.82, 0.45, 0.95))
 			draw_string(bf, Vector2(-48, -float(st.get_height()) - 26.0), "E : Shop", HORIZONTAL_ALIGNMENT_CENTER, 120.0, 13, Color(1, 1, 1, 0.55))

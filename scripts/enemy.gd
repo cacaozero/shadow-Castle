@@ -291,7 +291,7 @@ func _physics_process(delta: float) -> void:
 				velocity.y *= slow
 
 		# 접촉 피해 (모든 플레이어가 대상). 돌진 중에는 더 아프다
-		if contact_damage > 0 and (ai != "specter" or _fade > 0.5):
+		if contact_damage > 0 and (ai != "specter" or _fade > 0.5) and not (ai in SWING_AIS):   # 칼을 휘두르는 적은 휘두를 때만 피해 (_swing)
 			var cdmg := contact_damage if _dash_t <= 0.0 else int(round(float(contact_damage) * 1.5))
 			for pl in get_tree().get_nodes_in_group("players"):
 				if hurt_rect().intersects(pl.hurt_rect()):
@@ -402,6 +402,22 @@ func _special(player, delta: float) -> void:
 		dx = player.global_position.x - global_position.x
 		dy = player.global_position.y - global_position.y
 	match ai:
+		"melee", "heavy":
+			# 붙으면 느낌표와 함께 칼을 들어 올렸다가(예고), 휘두르는 그 순간에 피해가 들어간다 (2026-12-20)
+			if _wind > 0.0:
+				_wind -= delta
+				velocity.x = 0.0
+				if _wind <= 0.0:
+					_swing()
+				return
+			if _recover > 0.0:
+				_recover -= delta
+				velocity.x = 0.0
+				return
+			if _chasing and player != null and _cd <= 0.0 and absf(dx) < SWING_RANGE and absf(dy) < 56.0:
+				facing = 1 if dx > 0.0 else -1
+				_wind = SWING_WIND_HEAVY if ai == "heavy" else SWING_WIND
+				_cd = 1.5 + randf() * 0.8
 		"lunger":
 			if _dash_t > 0.0:
 				_dash_t -= delta
@@ -495,6 +511,30 @@ func _special(player, delta: float) -> void:
 					_dread_move = 1
 					_wind = 0.5
 					_cd = 2.4 + randf()
+
+
+# 칼을 휘두르는 적(melee/heavy): 휘두르는 그림(공격 행)과 같은 순간에 앞쪽 상자 안 플레이어에게 피해
+const SWING_AIS := ["melee", "heavy"]
+const SHOOT_TELL := 0.45   # 쏘는 적: 이만큼 전부터 시위를 당기고 느낌표
+const SWING_RANGE := 58.0
+const SWING_WIND := 0.4
+const SWING_WIND_HEAVY := 0.55
+
+
+func _swing() -> void:
+	_pose_atk = 0.3
+	_recover = 0.35
+	RoomFx.sfx("swing", 0.8 if ai == "heavy" else 1.0, -5.0)
+	var f := float(facing)
+	var reach: float = 64.0 if ai == "heavy" else 56.0
+	var box := Rect2(global_position + Vector2(-SIZE.x * 0.5 if f > 0.0 else -reach, -SIZE.y * 0.5 - 8.0), Vector2(reach + SIZE.x * 0.5, SIZE.y + 12.0))
+	var dmg := int(round(float(contact_damage) * (1.25 if ai == "heavy" else 1.1)))
+	for pl in get_tree().get_nodes_in_group("players"):
+		if box.intersects(pl.hurt_rect()):
+			var hp_before: int = int(pl.hp)
+			pl.take_damage(dmg, Vector2(f * 320.0, -250.0), false, String(cfg.get("status", "")), float(cfg.get("status_time", 0.0)))
+			if int(pl.hp) < hp_before:
+				_melee_hit_fx(pl, f)
 
 
 # 흑기사: 대검을 내려찍는다. 앞을 크게 베고, 양옆으로 그림자 불길 충격파가 땅을 타고 달려간다
@@ -1032,12 +1072,9 @@ func _update_sprite() -> void:
 	elif _pose_atk > 0.0 or _burst_left > 0 or _dash_t > 0.0:
 		row = 2
 		col = 0 if _pose_atk > 0.15 or _dash_t > 0.0 else 1
-	elif _ranged and _chasing and _shoot_cd < 0.35:
-		row = 1   # 활시위를 당기는 모습
-		col = int(_t * 10.0) % 2
-	elif not _ranged and _chasing and _near_x < 46.0 and ai != "shield" and ai != "bat":
-		row = 2   # 붙어서 휘두르기
-		col = int(_t * 6.0) % 2
+	elif _ranged and _chasing and _shoot_cd < SHOOT_TELL:
+		row = 1   # 활시위를 당기는 모습: 들어 올림 → 끝까지 당김
+		col = 0 if _shoot_cd > SHOOT_TELL * 0.5 else 1
 	elif absf(velocity.x) > 5.0 or ai == "specter":
 		col = int(_t * 8.0) % 4
 		if velocity.x * float(facing) < -5.0:
@@ -1050,7 +1087,10 @@ func _update_sprite() -> void:
 	var pk: float = clampf(1.0 - (_t - _punch_at) / PUNCH_TIME, 0.0, 1.0) if row == 2 else 0.0
 	_spr.scale = _spr_scale0 * Vector2(1.0 + PUNCH_STRETCH * pk, 1.0 - PUNCH_STRETCH * 0.5 * pk)
 	_spr.position = _spr_pos0 + Vector2(float(facing) * PUNCH_LUNGE * pk, 0.0)
-	if row == 1 and ai != "bat":
+	if _ranged and (row == 1 or row == 2):
+		_spr.scale = _spr_scale0   # 쏘는 적은 몸을 늘이거나 떨지 않는다 (활을 쏘는 그림 그대로)
+		_spr.position = _spr_pos0
+	elif row == 1 and ai != "bat":
 		_spr.position.x += sin(_t * 70.0) * 1.0   # 힘을 모으며 부르르 떤다
 	var m := Color(1, 1, 1)
 	if elite:
@@ -1221,8 +1261,8 @@ func _draw() -> void:
 
 	if elite:
 		draw_rect(Rect2(-SIZE.x / 2.0, -SIZE.y / 2.0 - 4.0, SIZE.x, 3.0), Color(1.0, 0.85, 0.3))
-	# 공격 예고: 머리 위 느낌표
-	if _wind > 0.0:
+	# 공격 예고: 머리 위 느낌표 (쏘는 적은 시위를 당기는 동안)
+	if _wind > 0.0 or (_ranged and _chasing and _shoot_cd < SHOOT_TELL and _shoot_cd > 0.0 and stun <= 0.0):
 		draw_rect(Rect2(-2, -SIZE.y / 2.0 - 22.0, 4, 10), Color(1.0, 0.25, 0.2))
 		draw_rect(Rect2(-2, -SIZE.y / 2.0 - 9.0, 4, 4), Color(1.0, 0.25, 0.2))
 

@@ -13,7 +13,7 @@
   .json 에 {"frame": FRAME, "cols": COLS, "foot": FOOT_Y, "anims": {이름: [행, 프레임 수, 초당 프레임]}} 를 적는다.
 """
 import base64, io, json, os, sys, time, urllib.request, urllib.error
-from PIL import Image, ImageDraw
+from PIL import Image, ImageOps, ImageDraw
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SRC = os.path.join(ROOT, "tools", "hd_src")
@@ -431,6 +431,10 @@ def _lock(f, base):
 	return Image.fromarray(a.astype(np.uint8), "RGBA")
 
 
+BOW_ENEMIES = {"archer", "crossbow"}   # 2026-12-20: 쏠 때 몸을 뒤로 꺾지 않게
+FACE_LEFT = {"automaton", "bonethrower", "skeleton", "soldier"}   # 2026-12-20: 뒤로 걷던 몬스터
+
+
 def sheet_enemy(kind):
 	d = os.path.join(SRC, "enemy", kind)
 	base = _cell(Image.open(os.path.join(d, "base.png")).convert("RGBA"), E_FOOT_Y)
@@ -447,12 +451,23 @@ def sheet_enemy(kind):
 	if na == 8:
 		pre = _pick(d, base, E_FOOT_Y, 3, 1, 3) or pre
 		hit_ = _pick(d, base, E_FOOT_Y, 3, 4, 7, True) or hit_
-	for k in range(2): sh.alpha_composite(_pose(fr("attack", pre[k]), 6 + 4 * k, -2 - 2 * k, E_FOOT_Y), (k * FRAME, FRAME))      # 1행 예고: 뒤로 젖혀 힘을 모음
-	sh.alpha_composite(_pose(fr("attack", hit_[0]), -9, 6, E_FOOT_Y, trail=5), (0, FRAME * 2))   # 2행 공격: 앞으로 내딛으며 내려침
-	sh.alpha_composite(_pose(fr("attack", hit_[1]), -5, 5, E_FOOT_Y), (FRAME, FRAME * 2))        # 끝까지 휘두른 자세에서 멈춤
+	if kind in BOW_ENEMIES:   # 활·석궁: 몸을 젖히지 않고 시위를 당긴 그림 그대로 (2026-12-20)
+		for k, i in enumerate((2, 4)): sh.alpha_composite(fr("attack", i), (k * FRAME, FRAME))
+		for k, i in enumerate((5, 7)): sh.alpha_composite(fr("attack", i), (k * FRAME, FRAME * 2))
+		na = 0
+	for k in range(2 if na else 0): sh.alpha_composite(_pose(fr("attack", pre[k]), 6 + 4 * k, -2 - 2 * k, E_FOOT_Y), (k * FRAME, FRAME))      # 1행 예고: 뒤로 젖혀 힘을 모음
+	if na:
+		sh.alpha_composite(_pose(fr("attack", hit_[0]), -9, 6, E_FOOT_Y, trail=5), (0, FRAME * 2))   # 2행 공격: 앞으로 내딛으며 내려침
+		sh.alpha_composite(_pose(fr("attack", hit_[1]), -5, 5, E_FOOT_Y), (FRAME, FRAME * 2))        # 끝까지 휘두른 자세에서 멈춤
 	bb = base.getbbox()
 	hit = base.rotate(10, resample=Image.NEAREST, center=((bb[0] + bb[2]) // 2, E_FOOT_Y))   # 3행 맞음: 뒤로 젖힘
 	sh.alpha_composite(hit, (0, FRAME * 3))
+	if kind in FACE_LEFT:   # 기준 그림이 왼쪽을 보고 나온 몬스터: 칸마다 좌우로 뒤집어 오른쪽 보기로 맞춘다 (enemy.gd는 오른쪽 보기 기준)
+		fl = Image.new("RGBA", sh.size)
+		for r in range(4):
+			for q in range(4):
+				fl.paste(ImageOps.mirror(sh.crop((q * FRAME, r * FRAME, (q + 1) * FRAME, (r + 1) * FRAME))), (q * FRAME, r * FRAME))
+		sh = fl
 	os.makedirs(OUT, exist_ok=True)
 	sh.save(os.path.join(OUT, "enemy_%s.png" % kind))
 	unshadow(os.path.join(OUT, "enemy_%s.png" % kind), FRAME, E_FOOT_Y)

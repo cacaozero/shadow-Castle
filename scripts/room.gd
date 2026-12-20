@@ -1268,13 +1268,7 @@ func _draw() -> void:
 	_draw_doors()
 	_draw_hints()
 
-	# 세이브 지점 (파란 수정)
-	for s in save_stands:
-		draw_circle(Vector2(s.x, s.y + 8.0), 22.0, Color(0.4, 0.7, 1.0, 0.18))
-		draw_colored_polygon(PackedVector2Array([
-			Vector2(s.x, s.y - 10.0), Vector2(s.x + 10.0, s.y + 8.0),
-			Vector2(s.x, s.y + 26.0), Vector2(s.x - 10.0, s.y + 8.0),
-		]), Color(0.5, 0.8, 1.0))
+	# 세이브 지점의 파란 수정은 그리지 않는다 (2026-12-20: 여신상만 보이고, 다가가면 세이브 안내문은 그대로 뜬다)
 
 
 # 얇은 발판: 나무 널빤지와 받침대. 난간 발판(-)은 위에 난간을 그린다
@@ -2235,6 +2229,7 @@ func _draw_statue_pillar(cx: float, top_y: float, floor_y: float) -> bool:
 # 석상의 빛: 세이브 여신상이 받쳐 든 푸른 구슬, 워프 문 안의 포털 (pixelfx 시트, 계속 재생)
 const SAVE_ORB_UP := 104.0    # 바닥에서 구슬 이펙트 기준점까지 (구슬 한가운데는 그보다 52 위 = 여신상의 모은 손)
 const WARP_PORTAL_SIZE := 1.0
+const SHOW_SAVE_ORB := false   # 2026-12-20: 여신상 손 위 빛나는 구슬(보석)도 안 보이게
 const HD_SAVE_ORB_UP := 128.0   # 새 여신상(hd/statue_save.png): 모은 두 손 바로 위
 const HD_WARP_PORTAL := Vector2(0.62, 22.0)   # 새 아치 문(hd/statue_warp.png): 포털 크기, 바닥에서 띄우는 높이
 func _statue_hd(id: String) -> bool:
@@ -2244,7 +2239,7 @@ func _statue_hd(id: String) -> bool:
 func _place_hub_fx() -> void:
 	if kind != "hub":
 		return
-	if save_stands.size() > 0 and _art_tex(STATUE_DIR + "statue_save.png") != null:
+	if SHOW_SAVE_ORB and save_stands.size() > 0 and _art_tex(STATUE_DIR + "statue_save.png") != null:
 		var s: Vector2 = save_stands[0]
 		var orb: AnimatedSprite2D = fx_make("save_orb", false, 0.5)
 		if orb != null:
@@ -3088,14 +3083,21 @@ const ITEM_ICON_SIZE := 20.0
 static var _item_icon_cache: Dictionary = {}
 
 
+const HD_ICON_SIZES := {1: 24, 2: 32, 3: 48}
+
+
 static func item_icon(id: String) -> Texture2D:
 	if id == "":
 		return null
 	if _item_icon_cache.has(id):
 		return _item_icon_cache[id]
-	var path := "res://assets/items/%s.png" % id.get_slice("+", 0)   # 대장간 강화품(번호+N)은 원래 장비 그림
+	var base := id.get_slice("+", 0)   # 대장간 강화품(번호+N)은 원래 장비 그림
 	var tex: Texture2D = null
-	if ResourceLoader.exists(path):
+	var hd_path := "res://assets/items/hd/%s.png" % base   # 새 도트 아이콘 32x32 (PixelLab, 2026-12-20)
+	var path := "res://assets/items/%s.png" % base
+	if ResourceLoader.exists(hd_path):
+		tex = load(hd_path) as Texture2D
+	elif ResourceLoader.exists(path):
 		tex = load(path) as Texture2D
 	_item_icon_cache[id] = tex
 	return tex
@@ -3107,6 +3109,8 @@ static func draw_item_icon(ci: CanvasItem, id: String, ctr: Vector2, mul: int, t
 	if tex == null:
 		return false
 	var sz: float = ITEM_ICON_SIZE * float(maxi(mul, 1))
+	if tex.get_width() == 32:   # 새 도트 아이콘: 2배 자리는 원래 크기(1:1)로 또렷하게
+		sz = float(HD_ICON_SIZES.get(mul, 16 * mul))
 	var pos := Vector2(round(ctr.x - sz * 0.5), round(ctr.y - sz * 0.5))
 	ci.draw_texture_rect(tex, Rect2(pos, Vector2(sz, sz)), false, tint)
 	return true
