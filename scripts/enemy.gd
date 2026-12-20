@@ -958,6 +958,12 @@ const PUNCH_LUNGE := 6.0      # 앞으로 내딛는 거리 (픽셀)
 var _spr_scale0 := Vector2.ONE
 var _spr_pos0 := Vector2.ZERO
 var _punch_row := -1
+# 2026-12-20: 다리를 땅에 붙이고 상체만 움직이는 4장 공격 시트(tools/pixellab_hd.py SWING)를 쓰는 적.
+# 예고 1행 4장은 예고 시간 동안 차례로(들어 올림 → 버팀), 공격 2행 4장은 공격 동작 시간 동안 차례로. 몸을 늘이거나 떨지 않는다
+const SWING4 := ["grunt", "soldier", "skeleton", "automaton", "guard", "sentinel", "dread_knight"]
+var _wind0 := 0.0
+var _atk0 := 0.0
+var _swing4 := false
 var _punch_at := -10.0
 
 
@@ -1045,6 +1051,7 @@ func _setup_sprite() -> void:
 	add_child(_spr)
 	_spr_scale0 = _spr.scale
 	_spr_pos0 = _spr.position
+	_swing4 = hd and variant in SWING4
 
 
 func _update_sprite() -> void:
@@ -1069,9 +1076,17 @@ func _update_sprite() -> void:
 	elif _wind > 0.0:
 		row = 1
 		col = int(_t * 10.0) % 2
+		if _swing4:
+			if _wind > _wind0:
+				_wind0 = _wind
+			col = clampi(int((1.0 - _wind / maxf(_wind0, 0.01)) * 4.0), 0, 3)
 	elif _pose_atk > 0.0 or _burst_left > 0 or _dash_t > 0.0:
 		row = 2
 		col = 0 if _pose_atk > 0.15 or _dash_t > 0.0 else 1
+		if _swing4:
+			if _pose_atk > _atk0:
+				_atk0 = _pose_atk
+			col = 0 if _dash_t > 0.0 else clampi(int((1.0 - _pose_atk / maxf(_atk0, 0.01)) * 4.0), 0, 3)
 	elif _ranged and _chasing and _shoot_cd < SHOOT_TELL:
 		row = 1   # 활시위를 당기는 모습: 들어 올림 → 끝까지 당김
 		col = 0 if _shoot_cd > SHOOT_TELL * 0.5 else 1
@@ -1079,6 +1094,10 @@ func _update_sprite() -> void:
 		col = int(_t * 8.0) % 4
 		if velocity.x * float(facing) < -5.0:
 			col = 3 - int(_t * 6.0) % 4   # 플레이어를 보며 물러날 때는 걷기를 거꾸로 = 뒷걸음질
+	if row != 1:
+		_wind0 = 0.0
+	if row != 2:
+		_atk0 = 0.0
 	_spr.frame = row * SPRITE_COLS + col
 	_spr.flip_h = facing < 0
 	if row == 2 and _punch_row != 2:
@@ -1087,7 +1106,7 @@ func _update_sprite() -> void:
 	var pk: float = clampf(1.0 - (_t - _punch_at) / PUNCH_TIME, 0.0, 1.0) if row == 2 else 0.0
 	_spr.scale = _spr_scale0 * Vector2(1.0 + PUNCH_STRETCH * pk, 1.0 - PUNCH_STRETCH * 0.5 * pk)
 	_spr.position = _spr_pos0 + Vector2(float(facing) * PUNCH_LUNGE * pk, 0.0)
-	if _ranged and (row == 1 or row == 2):
+	if (_ranged or _swing4) and (row == 1 or row == 2):
 		_spr.scale = _spr_scale0   # 쏘는 적은 몸을 늘이거나 떨지 않는다 (활을 쏘는 그림 그대로)
 		_spr.position = _spr_pos0
 	elif row == 1 and ai != "bat":

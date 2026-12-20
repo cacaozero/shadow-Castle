@@ -432,6 +432,11 @@ def _lock(f, base):
 
 
 BOW_ENEMIES = {"archer", "crossbow"}   # 2026-12-20: 쏠 때 몸을 뒤로 꺾지 않게
+# 2026-12-20: 칼 든 적은 다리를 땅에 붙인 채 상체만 움직이는 새 공격 동작(swing_00~07, "feet planted" 프롬프트)으로.
+# 그림 전체를 돌리던 _pose 를 쓰지 않는다. 1행 예고 4장(들어 올림), 2행 공격 4장(내려침·끝·멈춤·돌아옴). enemy.gd SWING4
+SWING = {"grunt": ([2, 3, 4, 5], [6, 7, 7, 1]), "soldier": ([1, 1, 2, 2], [3, 4, 4, 1]), "skeleton": ([0, 1, 2, 2], [4, 5, 6, 7]),
+	"automaton": ([1, 2, 3, 4], [5, 6, 6, 7]), "guard": ([2, 3, 4, 5], [6, 7, 7, 1]), "sentinel": ([2, 3, 3, 4], [5, 6, 6, 7]),
+	"dread_knight": ([1, 2, 3, 4], [5, 6, 6, 7])}
 FACE_LEFT = {"automaton", "bonethrower", "skeleton", "soldier"}   # 2026-12-20: 뒤로 걷던 몬스터
 
 
@@ -454,6 +459,11 @@ def sheet_enemy(kind):
 	if kind in BOW_ENEMIES:   # 활·석궁: 몸을 젖히지 않고 시위를 당긴 그림 그대로 (2026-12-20)
 		for k, i in enumerate((2, 4)): sh.alpha_composite(fr("attack", i), (k * FRAME, FRAME))
 		for k, i in enumerate((5, 7)): sh.alpha_composite(fr("attack", i), (k * FRAME, FRAME * 2))
+		na = 0
+	if kind in SWING and os.path.exists(os.path.join(d, "swing_07.png")):
+		wi, at = SWING[kind]
+		for k, i in enumerate(wi): sh.alpha_composite(fr("swing", i), (k * FRAME, FRAME))
+		for k, i in enumerate(at): sh.alpha_composite(fr("swing", i), (k * FRAME, FRAME * 2))
 		na = 0
 	for k in range(2 if na else 0): sh.alpha_composite(_pose(fr("attack", pre[k]), 6 + 4 * k, -2 - 2 * k, E_FOOT_Y), (k * FRAME, FRAME))      # 1행 예고: 뒤로 젖혀 힘을 모음
 	if na:

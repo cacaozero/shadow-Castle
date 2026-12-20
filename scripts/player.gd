@@ -340,27 +340,29 @@ const STATUS_LABELS := {"poison": "독", "burn": "화상", "freeze": "빙결"}
 # 하트와 서브웨폰은 횃불·촛대·통·나무 상자를 부수거나 적을 쓰러뜨리면 떨어진다.
 # hearts: 한 번 던질 때 드는 하트, power: 공격력(ATK)의 몇 배를 더하는지
 const SUBWEAPONS := {
-	"dagger": {"label": "Dagger", "hearts": 1, "cd": 0.22, "damage": 10, "power": 0.5, "speed": 900.0, "life": 0.7,
+	"dagger": {"label": "단검", "hearts": 1, "cd": 0.22, "damage": 10, "power": 0.5, "speed": 900.0, "life": 0.7,
 		"pierce": false, "size": 7.0, "shape": "dagger", "color": Color(0.9, 0.92, 0.95)},
 	# 도끼: 포물선 없이 앞으로 곧게 날아간다 (관통·벽 통과, 사거리 약 460px)
-	"axe": {"label": "Axe", "hearts": 1, "cd": 0.55, "damage": 22, "power": 0.8, "speed": 460.0, "life": 1.0,
+	"axe": {"label": "도끼", "hearts": 1, "cd": 0.55, "damage": 22, "power": 0.8, "speed": 460.0, "life": 1.0,
 		"pierce": true, "size": 12.0, "shape": "axe", "walls": false, "color": Color(0.78, 0.8, 0.85)},
-	"holy_water": {"label": "Holy Water", "hearts": 2, "cd": 0.7, "damage": 6, "power": 0.3, "speed": 330.0, "life": 1.6,
+	"holy_water": {"label": "성수", "hearts": 2, "cd": 0.7, "damage": 6, "power": 0.3, "speed": 330.0, "life": 1.6,
 		"pierce": false, "size": 7.0, "shape": "flask", "gravity": 1200.0, "vy": -300.0, "flask": true, "color": Color(0.55, 0.75, 1.0)},
-	"cross": {"label": "Cross", "hearts": 3, "cd": 0.9, "damage": 16, "power": 0.6, "speed": 620.0, "life": 2.2,
+	"cross": {"label": "십자가", "hearts": 3, "cd": 0.9, "damage": 16, "power": 0.6, "speed": 620.0, "life": 2.2,
 		"pierce": true, "size": 12.0, "shape": "cross", "boomerang": true, "walls": false, "color": Color(1.0, 0.85, 0.4)},
 	# ---- 새 서브웨폰 (2026-12-16). "rare": 장식에서 무작위로 떨어지지 않고 정해진 방에서만 얻는다 (room.gd SUB_ROOMS)
 	# 날아가는 방패: 앞으로 날아갔다 되돌아온다 (관통·벽 통과). 닿은 적의 탄을 막아 없앤다 (회오리는 못 막음)
-	"shield": {"label": "Flying Shield", "hearts": 2, "cd": 0.8, "damage": 14, "power": 0.6, "speed": 560.0, "life": 2.0,
+	"shield": {"label": "날아가는 방패", "hearts": 2, "cd": 0.8, "damage": 14, "power": 0.6, "speed": 560.0, "life": 2.0,
 		"pierce": true, "size": 13.0, "shape": "shield", "boomerang": true, "walls": false, "blocker": true, "rare": true,
 		"color": Color(0.8, 0.84, 0.92)},
 	# 번개 책: 앞쪽 가까운 적 3마리(없으면 앞 바닥)에 낙뢰. 잠깐 굳힘. 약점 태그 ranged·magic
-	"tome": {"label": "Thunder Tome", "hearts": 2, "cd": 1.0, "damage": 18, "power": 0.7, "rare": true,
+	"tome": {"label": "번개 책", "hearts": 2, "cd": 1.0, "damage": 18, "power": 0.7, "rare": true,
 		"kind": "thunder", "targets": 3, "range": 460.0, "stun": 0.45, "color": Color(0.75, 0.6, 1.0)},
 	# 시간 멈추는 시계: 방 안의 모든 적을 멈춘다 (보스는 멈추지 않고 빙결로 느려지기만 한다)
-	"stopwatch": {"label": "Stopwatch", "hearts": 5, "cd": 6.0, "damage": 0, "power": 0.0, "rare": true,
+	"stopwatch": {"label": "시간 멈추는 시계", "hearts": 5, "cd": 6.0, "damage": 0, "power": 0.0, "rare": true,
 		"kind": "timestop", "time": 2.6, "boss_time": 1.6, "color": Color(1.0, 0.85, 0.4)},
 }
+# 던지는 서브웨폰 모양 → 새 도트 아이콘 (Wave.tex)
+const SUB_TEX := {"dagger": "sub_dagger", "axe": "sub_axe", "flask": "sub_holy_water", "cross": "sub_cross", "shield": "sub_shield"}
 const HEART_MAX := 99
 const HEART_START := 5
 # 하트는 파티 공용, 서브웨폰은 캐릭터마다 하나 (static 이라 캐릭터를 바꿔도 남는다. 새 게임 때 main 이 되돌린다)
@@ -2810,6 +2812,10 @@ func _spawn_proj(p: Dictionary, dmg: int, special: bool, kind: String = "") -> v
 	w.status_time = float(p.get("status_time", 0.0))
 	w.stun_hit = float(p.get("stun_hit", 0.0))
 	w.blocker = bool(p.get("blocker", false))
+	if kind == "throw" and SUB_TEX.has(w.shape):
+		var tp: String = "res://assets/items/hd/%s.png" % SUB_TEX[w.shape]
+		if ResourceLoader.exists(tp):
+			w.tex = load(tp)
 	var y := -4.0
 	var fx := 28.0
 	if kind == "throw" and _hd:
@@ -3915,6 +3921,7 @@ class Wave extends Node2D:
 	var shape: String = "orb"    # orb 구슬 / arrow 화살 / axe 투척 도끼 / dagger 단검 / lightning 번개 / fire 불 / ice 얼음
 	var gravity: float = 0.0     # 포물선으로 날아가는 탄 (투척 도끼)
 	var boomerang: bool = false  # 서브웨폰 십자가: 앞으로 날아갔다가 되돌아온다
+	var tex: Texture2D = null    # 서브웨폰 새 도트 아이콘 (assets/items/hd/sub_*.png, 2026-12-20). 있으면 도형 대신 이 그림을 던진다
 	var flask: bool = false      # 서브웨폰 성수: 땅이나 적에 닿으면 깨져서 푸른 불길이 남는다
 	var walls: bool = true       # false 면 벽을 뚫고 날아간다 (서브웨폰 도끼/십자가)
 	var status: String = ""      # 맞은 적에게 거는 상태 이상 (파이어볼 화상, 얼음 파편 빙결)
@@ -3956,7 +3963,8 @@ class Wave extends Node2D:
 			"lightning":
 				_fx = RoomFx.fx_attach(self, "proj_lightning", clampf(radius / 10.0, 0.8, 1.5))
 			"shield":
-				_fx = RoomFx.fx_attach(self, "sub_shield", 0.75)   # pixelfx projectiles/shield-throw (새 효과)
+				if tex == null:
+					_fx = RoomFx.fx_attach(self, "sub_shield", 0.75)   # pixelfx projectiles/shield-throw (새 효과)
 			"orb":
 				_fx = RoomFx.fx_attach(self, "proj_orb", clampf(radius / 10.0, 0.8, 1.5))
 				if _fx != null:
@@ -4110,6 +4118,9 @@ class Wave extends Node2D:
 			draw_rect(Rect2(-radius, -radius * 0.8, radius * 2.0, radius * 1.6), Color(color.r, color.g, color.b, 0.85))
 			return
 		var r := radius
+		if tex != null:
+			_draw_tex(dir)
+			return
 		match shape:
 			"arrow":
 				draw_set_transform(Vector2.ZERO, 0.0, Vector2(dir, 1.0))
@@ -4180,6 +4191,26 @@ class Wave extends Node2D:
 				draw_circle(Vector2.ZERO, r, Color(color.r, color.g, color.b, 0.9))
 				draw_circle(Vector2.ZERO, r * 0.5, Color(1, 1, 1, 0.9))
 				draw_circle(Vector2(-dir * r * 0.9, 0.0), r * 0.7, Color(color.r, color.g, color.b, 0.35))
+
+	# 서브웨폰 아이콘 그림으로 그리기: 단검은 날끝이 날아가는 쪽, 도끼·십자가·성수는 빙글빙글, 방패는 납작해졌다 펴지며 돈다
+	func _draw_tex(dir: float) -> void:
+		var half := tex.get_size() * 0.5
+		match shape:
+			"dagger":
+				draw_set_transform(Vector2.ZERO, velocity.angle() - PI * 0.75, Vector2.ONE)   # 아이콘의 날끝은 왼쪽 아래(135도)
+			"axe":
+				draw_set_transform(Vector2.ZERO, _rot, Vector2(dir, 1.0))
+			"cross":
+				draw_set_transform(Vector2.ZERO, _rot * 1.4, Vector2.ONE)
+				draw_circle(Vector2.ZERO, half.x * 0.9, Color(color.r, color.g, color.b, 0.18))
+			"flask":
+				draw_set_transform(Vector2.ZERO, _rot * 0.6, Vector2.ONE)
+			"shield":
+				draw_set_transform(Vector2.ZERO, 0.0, Vector2(maxf(absf(cos(_rot * 0.5)), 0.2), 1.0))
+			_:
+				draw_set_transform(Vector2.ZERO, 0.0, Vector2(dir, 1.0))
+		draw_texture(tex, -half)
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 
 # ---------------------------------------------------------------- 성수의 푸른 불길 (서브웨폰)
