@@ -5008,35 +5008,43 @@ class InvMenu extends CanvasLayer:
 				c.draw_string(font, Vector2(tx + float(col) * 190.0, ty + 48.0 + wsy + float(rw) * 21.0),
 					"%s  +%d" % [String(STAT_NAMES[ks]), v], HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(0.95, 0.95, 1.0))
 				n += 1
+			# 능력치 줄 바로 아래부터 한 줄씩 차례로 (2026-12-20: 고유 전리품 줄이 공격 시 상태 이상 줄과 겹치던 것)
+			var ly: float = ty + 48.0 + wsy + ceilf(float(n) / 2.0) * 21.0 + 2.0
 			if it.has("ranged"):
-				c.draw_string(font, Vector2(tx, ty + 48.0 + wsy + 3.0 * 21.0 + 6.0), "착용 시 K 원거리 → " + String(PS.RANGED[it["ranged"]]["label"]),
+				c.draw_string(font, Vector2(tx, ly), "착용 시 K 원거리 → " + String(PS.RANGED[it["ranged"]]["label"]),
 					HORIZONTAL_ALIGNMENT_LEFT, 372.0, 15, Color(1.0, 0.95, 0.5))
+				ly += 18.0
 			elif it.has("status"):
-				c.draw_string(font, Vector2(tx, ty + 48.0 + wsy + 3.0 * 21.0 + 6.0), "공격 시 가끔 %s" % String(PS.STATUS_LABELS.get(String(it["status"]), "")),
+				c.draw_string(font, Vector2(tx, ly), "공격 시 가끔 %s" % String(PS.STATUS_LABELS.get(String(it["status"]), "")),
 					HORIZONTAL_ALIGNMENT_LEFT, 372.0, 15, Color(0.6, 1.0, 0.6))
+				ly += 18.0
 			elif it.has("holy"):
-				c.draw_string(font, Vector2(tx, ty + 48.0 + wsy + 3.0 * 21.0 + 6.0), "성스러움: 끼면 공격이 성스러움 약점에 들어감",
+				c.draw_string(font, Vector2(tx, ly), "성스러움: 끼면 공격이 성스러움 약점에 들어감",
 					HORIZONTAL_ALIGNMENT_LEFT, 372.0, 15, Color(1.0, 0.95, 0.7))
+				ly += 18.0
 			elif it.has("light"):   # 등불: 어두운 방의 불빛 반경
-				c.draw_string(font, Vector2(tx, ty + 48.0 + wsy + 3.0 * 21.0 + 6.0), "등불 %d단계 · 어두운 방에서 더 멀리 보임" % int(it["light"]),
+				c.draw_string(font, Vector2(tx, ly), "등불 %d단계 · 어두운 방에서 더 멀리 보임" % int(it["light"]),
 					HORIZONTAL_ALIGNMENT_LEFT, 372.0, 15, Color(1.0, 0.82, 0.45))
+				ly += 18.0
 			if it.has("monster"):
-				var my: float = ty + 48.0 + 3.0 * 21.0 + (24.0 if it.has("ranged") or it.has("status") or it.has("holy") else 6.0)
+				var my: float = ly
+				ly += 18.0
 				c.draw_string(font, Vector2(tx, my), "고유 전리품 · %s만 떨어뜨림" % String(PS.MONSTER_NAMES.get(String(it["monster"]), "몬스터")),
 					HORIZONTAL_ALIGNMENT_LEFT, 372.0, 14, Color(0.5, 0.95, 0.9))
 			var piece: Dictionary = PS.set_piece(sel)
 			if it.has("zone_min"):
 				var zm: int = int(it["zone_min"])
-				var zy: float = ty + 48.0 + 3.0 * 21.0 + (24.0 if it.has("ranged") or it.has("status") or it.has("holy") else 6.0)
+				var zy: float = ly
+				ly += 18.0
 				var ztxt: String = ("전설 · " if zm >= 8 else "") + "%d구역부터 나오는 후반 전리품" % zm
 				if not piece.is_empty():
 					ztxt = "%d구역 전리품 · %s" % [zm, PS.armor_set_name(String(piece["mat"]), int(piece["tier"]))]   # 세트 방어구는 세트 이름을 함께
 				c.draw_string(font, Vector2(tx, zy), ztxt, HORIZONTAL_ALIGNMENT_LEFT, 372.0, 14, PS.rarity_color(sel))
 			elif not piece.is_empty():
 				# 세트 방어구: 세트 이름 (3부위 / 5부위 효과는 왼쪽 능력치 아래에)
-				c.draw_string(font, Vector2(tx, ty + 48.0 + 3.0 * 21.0 + 6.0), PS.armor_set_name(String(piece["mat"]), int(piece["tier"])) + "  (3·5부위 효과)",
+				c.draw_string(font, Vector2(tx, ly), PS.armor_set_name(String(piece["mat"]), int(piece["tier"])) + "  (3·5부위 효과)",
 					HORIZONTAL_ALIGNMENT_LEFT, 372.0, 14, Color(0.55, 1.0, 0.8))
-			var by: float = dbox.end.y - 14.0
+			var by: float = maxf(dbox.end.y - 14.0, ly + 4.0)
 			if usable != "":
 				c.draw_string(font, Vector2(tx, by), usable, HORIZONTAL_ALIGNMENT_LEFT, 372.0, 14, Color(1, 0.5, 0.5))
 			elif _zone == "bag":

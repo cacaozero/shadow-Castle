@@ -888,19 +888,29 @@ static func weapon_style_text(wtype: String) -> String:
 
 
 # 이 캐릭터가 이 아이템을 쓸 수 있는가. 쓸 수 있으면 "", 아니면 이유.
+# 한국어 조사 은/는: 마지막 글자에 받침이 있으면 "은", 없으면 "는" (영어 글자 등은 "는")
+static func topic_ko(w: String) -> String:
+	if w == "":
+		return w
+	var code: int = w.unicode_at(w.length() - 1)
+	if code >= 0xAC00 and code <= 0xD7A3 and (code - 0xAC00) % 28 != 0:
+		return w + "은"
+	return w + "는"
+
+
 static func can_use(char_id: String, id: String) -> String:
 	var kit: Dictionary = CHARS[char_id]
 	var it: Dictionary = ITEMS[id]
 	var slot: String = String(it["slot"])
 	if slot == "weapon":
 		if not (kit["weapons"] as Array).has(String(it["wtype"])):
-			return "%s은(는) %s 계열 무기를 쓸 수 없습니다" % [kit["job"], WTYPE_LABELS[it["wtype"]]]
+			return "%s %s 계열 무기를 쓸 수 없습니다" % [topic_ko(String(kit["job"])), WTYPE_LABELS[it["wtype"]]]
 	elif slot == "shield":
 		if not bool(kit["shield"]):
-			return "%s은(는) 방패를 쓸 수 없습니다" % kit["job"]
+			return "%s 방패를 쓸 수 없습니다" % topic_ko(String(kit["job"]))
 	elif it.has("atype"):
 		if not (kit["armors"] as Array).has(String(it["atype"])):
-			return "%s은(는) %s 방어구를 입을 수 없습니다" % [kit["job"], ATYPE_LABELS[it["atype"]]]
+			return "%s %s 방어구를 입을 수 없습니다" % [topic_ko(String(kit["job"])), ATYPE_LABELS[it["atype"]]]
 	return ""
 
 
