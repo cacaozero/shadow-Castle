@@ -2229,7 +2229,7 @@ func _draw_statue_pillar(cx: float, top_y: float, floor_y: float) -> bool:
 # 석상의 빛: 세이브 여신상이 받쳐 든 푸른 구슬, 워프 문 안의 포털 (pixelfx 시트, 계속 재생)
 const SAVE_ORB_UP := 104.0    # 바닥에서 구슬 이펙트 기준점까지 (구슬 한가운데는 그보다 52 위 = 여신상의 모은 손)
 const WARP_PORTAL_SIZE := 1.0
-const SHOW_SAVE_ORB := false   # 2026-12-20: 여신상 손 위 빛나는 구슬(보석)도 안 보이게
+const SHOW_SAVE_ORB := true   # 여신상 손 위 빛나는 구슬 (2026-12-20: 파란 수정만 숨기고 구슬은 그대로)
 const HD_SAVE_ORB_UP := 128.0   # 새 여신상(hd/statue_save.png): 모은 두 손 바로 위
 const HD_WARP_PORTAL := Vector2(0.62, 22.0)   # 새 아치 문(hd/statue_warp.png): 포털 크기, 바닥에서 띄우는 높이
 func _statue_hd(id: String) -> bool:
