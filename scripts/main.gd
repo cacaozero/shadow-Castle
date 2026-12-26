@@ -4931,7 +4931,11 @@ class InvMenu extends CanvasLayer:
 			al.append(String(PS.ATYPE_LABELS[a]))
 		var rid: String = PS.ranged_id_for(ch, gear)
 		var iy: float = sy + 28.0 + 12.0 * 24.0 + 14.0
-		c.draw_string(font, Vector2(sx, iy + 66.0), "K 원거리  " + String(PS.RANGED[rid]["label"]), HORIZONTAL_ALIGNMENT_LEFT, 200.0, 14, Color(1.0, 0.95, 0.5))
+		var el: String = PS.element_of(ch, gear)
+		if el == "":
+			c.draw_string(font, Vector2(sx, iy + 66.0), "K 원거리  " + String(PS.RANGED[rid]["label"]), HORIZONTAL_ALIGNMENT_LEFT, 200.0, 14, Color(1.0, 0.95, 0.5))
+		else:   # 리젤: 지팡이 속성 (기술 이름은 무기 설명에)
+			c.draw_string(font, Vector2(sx, iy + 66.0), "K 속성  %s · %s" % [PS.ELEMENT_NAMES[el], PS.ELEMENT_SKILLS[el]["k"]["label"]], HORIZONTAL_ALIGNMENT_LEFT, 200.0, 14, PS.ELEMENT_COLORS[el])
 		c.draw_string(font, Vector2(sx, iy), "무기  " + " / ".join(wl), HORIZONTAL_ALIGNMENT_LEFT, 200.0, 14, Color(1, 0.85, 0.55))
 		c.draw_string(font, Vector2(sx, iy + 22.0), "방어구  " + " / ".join(al), HORIZONTAL_ALIGNMENT_LEFT, 200.0, 14, Color(0.6, 0.85, 1.0))
 		var shield_txt := "방패  " + ("사용 불가 (양손 무기)" if two else ("사용 가능" if bool(kit["shield"]) else "사용 불가 (직업)"))
@@ -5039,7 +5043,11 @@ class InvMenu extends CanvasLayer:
 				n += 1
 			# 능력치 줄 바로 아래부터 한 줄씩 차례로 (2026-12-20: 고유 전리품 줄이 공격 시 상태 이상 줄과 겹치던 것)
 			var ly: float = ty + 48.0 + wsy + ceilf(float(n) / 2.0) * 21.0 + 2.0
-			if it.has("ranged"):
+			var wel: String = PS.weapon_element(sel)
+			if wel != "" and usable == "":   # 지팡이·완드: 리젤이 K / 위+K / 아래+K 로 쓰는 속성 기술
+				c.draw_string(font, Vector2(tx, ly), PS.element_text(wel), HORIZONTAL_ALIGNMENT_LEFT, 372.0, 14, PS.ELEMENT_COLORS[wel])
+				ly += 18.0
+			if wel == "" and it.has("ranged"):
 				c.draw_string(font, Vector2(tx, ly), "착용 시 K 원거리 → " + String(PS.RANGED[it["ranged"]]["label"]),
 					HORIZONTAL_ALIGNMENT_LEFT, 372.0, 15, Color(1.0, 0.95, 0.5))
 				ly += 18.0
@@ -8254,7 +8262,11 @@ class ShopMenu extends CanvasLayer:
 				if shown == 0:
 					c.draw_string(font, Vector2(dx + 14, y), "능력치 변화 없음", HORIZONTAL_ALIGNMENT_LEFT, 330.0, 14, Color(0.7, 0.7, 0.75))
 					y += 22.0
-			if it.has("ranged"):
+			var wel: String = PS.weapon_element(id2)
+			if wel != "":   # 지팡이·완드의 속성 기술
+				c.draw_string(font, Vector2(dx + 14, y + 6.0), PS.element_text(wel), HORIZONTAL_ALIGNMENT_LEFT, 330.0, 13, PS.ELEMENT_COLORS[wel])
+				y += 18.0
+			if wel == "" and it.has("ranged"):
 				c.draw_string(font, Vector2(dx + 14, y + 6.0), "원거리 공격(K)이 바뀝니다", HORIZONTAL_ALIGNMENT_LEFT, 330.0, 14, Color(0.8, 0.7, 1.0))
 			elif it.has("status"):
 				c.draw_string(font, Vector2(dx + 14, y + 6.0), "공격 시 가끔 %s" % String(PS.STATUS_LABELS.get(String(it["status"]), "")), HORIZONTAL_ALIGNMENT_LEFT, 330.0, 14, Color(0.6, 1.0, 0.6))
@@ -10341,7 +10353,11 @@ class ForgeMenu extends CanvasLayer:
 		c.draw_string(font, Vector2(dx + 14, dy + 80), _stat_line(id), HORIZONTAL_ALIGNMENT_LEFT, 280.0, 13, Color(0.85, 0.9, 1.0))
 		var it: Dictionary = PS.ITEMS[id]
 		var y: float = dy + 102.0
-		if it.has("ranged"):
+		var wel: String = PS.weapon_element(id)
+		if wel != "":   # 지팡이·완드의 속성 기술
+			c.draw_string(font, Vector2(dx + 14, y), PS.element_text(wel), HORIZONTAL_ALIGNMENT_LEFT, 330.0, 13, PS.ELEMENT_COLORS[wel])
+			y += 18.0
+		if wel == "" and it.has("ranged"):
 			c.draw_string(font, Vector2(dx + 14, y), "원거리 공격(K)이 바뀝니다", HORIZONTAL_ALIGNMENT_LEFT, 330.0, 13, Color(0.8, 0.7, 1.0))
 			y += 18.0
 		elif it.has("status"):

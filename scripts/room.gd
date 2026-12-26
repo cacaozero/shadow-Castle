@@ -2915,6 +2915,15 @@ const FX_SHEETS := {
 	"mob_feather": [120, 80, 3, 12, 30, true, 80, 40],  # 하피 깃털
 	"mob_crescent": [120, 80, 3, 12, 30, true, 80, 40],  # 얼음 검기 (마검사)
 	"mob_skull": [120, 80, 3, 12, 30, true, 80, 40],  # 불타는 해골 혼 (마법사)
+	# 리젤 지팡이 속성 기술 (tools/element_fx.py, 2026-12-27): 아래+K 앞으로 달리는 벽, 위+K 하늘에서 떨어지는 마법
+	"spell_wall_fire": [148, 112, 5, 24, 30, true, 104, 100],  # projectiles/element-wall
+	"spell_wall_ice": [148, 112, 5, 24, 30, true, 104, 100],  # projectiles/element-wall
+	"spell_wall_volt": [148, 112, 5, 24, 30, true, 104, 100],  # projectiles/element-wall
+	"spell_wall_arcane": [148, 112, 5, 24, 30, true, 104, 100],  # projectiles/element-wall
+	"spell_fall_fire": [272, 232, 8, 72, 30, false, 150, 208],  # fire/meteor
+	"spell_fall_ice": [272, 232, 8, 72, 30, false, 150, 208],  # fire/meteor
+	"spell_fall_volt": [240, 264, 8, 48, 30, false, 120, 228],  # lightning/lightning-strike
+	"spell_fall_arcane": [232, 172, 7, 66, 30, false, 124, 150],  # arcane/star-fall
 }
 # 효과 중심이 기준점보다 얼마나 위에 있는지 (시트 픽셀). 맞은 자리 한가운데에 띄울 때 쓴다
 const FX_CENTER_UP := {"boss_rage": 30.0, "hit_spark": 20.0, "blink": 30.0, "pickup": 30.0, "diary_collect": 30.0, "enemy_death": 17.0, "parry": 30.0, "crit_hit": 8.0}
