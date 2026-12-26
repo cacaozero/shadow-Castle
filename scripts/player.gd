@@ -1905,6 +1905,7 @@ func _physics_process(delta: float) -> void:
 		velocity.y = jump_velocity * DOUBLE_JUMP_POWER * jump_mult
 		RoomFx.sfx("jump", 1.3)   # 효과음 (이단 점프는 조금 높게)
 		_double_used = true
+		_flip_t = FLIP_TIME
 		_jump_buffer = 0.0
 	if has_input and velocity.y < 0.0 and Input.is_action_just_released(_act_jump) and _stroke_cd <= 0.0:   # 헤엄 직후는 떼도 줄지 않는다
 		velocity.y *= jump_cut
@@ -3571,13 +3572,19 @@ var _trail_t := 0.0           # 대시 잔상 간격
 # 공격·방어 동작 시트 player_<캐릭터>_act.png (tools/arden_rig.py, 지금은 아르덴만): 144x112칸 16열. 있으면 아래 행을 먼저 쓴다
 const ACT_CELL := Vector2i(144, 112)
 const ACT_COLS := 16
-const ACT_ROWS := {"uplift": 3, "guard_cast": 4, "guard_stance": 5, "guard": 6, "parry_ready": 7, "parry": 8, "plunge": 9}   # 0~2 = 콤보 1·2·3타
+const ACT_ROWS := {"uplift": 3, "guard_cast": 4, "guard_stance": 5, "guard": 6, "parry_ready": 7, "parry": 8, "plunge": 9, "jump": 10, "land": 11, "flip": 12}   # 0~2 = 콤보 1·2·3타
 const GUARD_CAST_TIME := 0.62   # 방어 마법을 쓰는 동작 길이 (움직이거나 공격하면 끊긴다)
 const GUARD_CAST_PLANT := 0.24  # 남은 시간이 이만큼일 때 검이 땅에 꽂힌다
 var _act_tex: Texture2D = null
 var _base_tex: Texture2D = null
 var _act_used := false          # 이번 프레임을 동작 시트에서 골랐는지
 var _guard_cast := 0.0
+const FLIP_TIME := 0.38         # 이단 점프 공중제비 길이
+const LAND_TIME := 0.26         # 착지해서 일어서는 길이 (움직이면 앞부분만 보이고 끊긴다)
+var _flip_t := 0.0
+var _land_t := 0.0
+var _air_t := 0.0               # 공중에 뜬 뒤 지난 시간
+var _fall_v := 0.0              # 마지막으로 떨어지던 속도 (낮은 턱에서는 착지 동작을 하지 않게)
 # 콤보 1·2·3타 행과 베기 방향 (h 가로 / v 세로 / spin 한 바퀴 회전 베기 마무리). 올려베기는 uplift 행 + up. 이펙트도 이 방향으로 맞춘다
 const HD_ATK_ROWS := ["attack", "attack2", "attack3"]
 const HD_ATK_DIR := {
@@ -3909,7 +3916,14 @@ func _update_sprite_hd() -> void:
 	var air := not is_on_floor()
 	if _was_air and not air and velocity.y >= 0.0 and dodge_time <= 0.0:
 		_land_pose = 0.08
+		_land_t = LAND_TIME if _fall_v > 260.0 else 0.0
 	_was_air = air
+	var fd: float = get_physics_process_delta_time()
+	_flip_t = maxf(_flip_t - fd, 0.0) if air and not attacking and dodge_time <= 0.0 and stun <= 0.0 else 0.0
+	_land_t = 0.0 if air or attacking or dodge_time > 0.0 or (absf(velocity.x) > 20.0 and _land_t < LAND_TIME - 0.08) else maxf(_land_t - fd, 0.0)
+	_air_t = _air_t + fd if air else 0.0
+	if air:
+		_fall_v = velocity.y
 	_land_pose = maxf(_land_pose - get_physics_process_delta_time(), 0.0)
 	_spr.scale = Vector2(HD_SCALE, HD_SCALE * (0.65 if _crouched else 1.0))
 	_spr.position = Vector2(0.0, 10.0 if _crouched else 0.0)
@@ -3993,6 +4007,21 @@ func _update_sprite_hd() -> void:
 				f = _hd_frame("shootwalk", int(_move_t * float(HD_ANIMS["shootwalk"][2])) % int(HD_ANIMS["shootwalk"][1]))
 		else:
 			f = _hd_frame(sk, int(sp * float(HD_ANIMS[sk][1])))
+	elif not is_on_floor() and act and _flip_t > 0.0:
+		f = _act_frame(int(ACT_ROWS["flip"]), int((1.0 - _flip_t / FLIP_TIME) * 16.0))
+	elif not is_on_floor() and act:
+		# 0~1 박차기, 2~6 솟구침, 7~8 꼭대기, 9~11 몸을 세움, 12~15 떨어짐 되풀이 (속도에 맞춰 고른다)
+		var ay := velocity.y
+		var ac: int = 12 + int(_anim_t * 14.0) % 4
+		if ay < 0.0 and _air_t < 0.07:
+			ac = int(_air_t / 0.035)
+		elif ay < -80.0:
+			ac = 2 + int(clampf((ay + 560.0) / 480.0, 0.0, 0.99) * 5.0)
+		elif ay < 100.0:
+			ac = 7 if ay < 0.0 else 8
+		elif ay < 340.0:
+			ac = 9 + int((ay - 100.0) / 80.0)
+		f = _act_frame(int(ACT_ROWS["jump"]), ac)
 	elif not is_on_floor():
 		# 앞 두 장은 땅에서 뛰어오르는 그림이라 쓰지 않는다: 2~3 오름, 4~5 꼭대기, 6~7 떨어짐(펄럭임)
 		var vy := velocity.y
@@ -4004,6 +4033,8 @@ func _update_sprite_hd() -> void:
 		else:
 			jf = 6 + int(_anim_t * 8.0) % 2
 		f = _hd_frame("jump", jf)
+	elif act and _land_t > 0.0:
+		f = _act_frame(int(ACT_ROWS["land"]), int((1.0 - _land_t / LAND_TIME) * 16.0))
 	elif _land_pose > 0.0:
 		f = _hd_frame("dodge", 7)   # 착지 순간 살짝 웅크림
 	elif absf(velocity.x) > 20.0:

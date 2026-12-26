@@ -7,6 +7,7 @@
 결과 assets/sprites/hd/player_arden_act.png: 144x112칸 16열, 몸 가운데 x72, 발 y86 (player.gd ACT_* 와 같아야 함)
   0 가로 베기 · 1 내려 베기 · 2 회전 베기 · 3 올려베기 (예비 0~4, 타격 5~9, 거두기 10~15)
   4 방어 마법 쓰기 16 · 5 방어 태세 되풀이 16 · 6 막기 16 · 7 받아치기 자세(들기 0~3, 되풀이 4~15) · 8 튕겨내기 16 · 9 내려찍기(낙하 되풀이) 16
+  10 점프(0~1 박차기, 2~6 솟구침, 7~8 꼭대기, 9~11 몸 세움, 12~15 낙하 되풀이) · 11 착지 16 · 12 이단 점프 공중제비 16
 자세 값: 원점은 두 발 사이 땅, 오른쪽·아래가 +. 검 각도는 0 = 앞, -90 = 위, 90 = 아래
 """
 import math, os
@@ -25,7 +26,7 @@ GLOW = [hx(c) for c in ("7fb2ff", "bee6ff", "fcfbfa")]
 THIGH, SHIN, UPPER, FORE, BLADE = 13.5, 13.0, 9.5, 9.5, 26.0
 
 BASE = dict(hx=0, hy=-28, lean=0, head=0, turn=0, fx=5, fy=0, bx=-5, by=0, sx=9, sy=-24, a=48, l=1, two=0, behind=0,
-	ox=-6, oy=-23, ca=118, cb=128, cl=31, cw=0, glow=0, over=0)
+	ox=-6, oy=-23, ca=118, cb=128, cl=31, cw=0, glow=0, over=0, toe=0, spin=0)
 
 
 def px(d, x, y, c):
@@ -58,12 +59,15 @@ def bend2(p, q, a, b, side):
 	return (p[0] + dx / L * c + dy / L * h, p[1] + dy / L * c - dx / L * h), q
 
 
-def leg(d, hip, foot, far):
+def leg(d, hip, foot, far, toe=0):
 	k = 1 if far else 0; pal = NAVY if not far else [NAVY[0], NAVY[0], NAVY[1], NAVY[2]]; st = STEEL if not far else [NAVY[1], STEEL[0], STEEL[1], STEEL[2]]
 	an = (foot[0] - 1, foot[1] - 4); knee, an = bend2(hip, an, THIGH, SHIN, 1)
 	limb(d, hip, knee, 4.0, 3.0, pal, [(0.45, GOLD), (0.75, GOLD)] if not far else [(0.6, GOLD)])
 	limb(d, knee, an, 2.8, 2.1, st, [(0.92, GOLD)])
 	limb(d, (knee[0] + 0.6, knee[1]), (knee[0] + 0.7, knee[1] + 0.5), 1.6, 1.6, [STEEL[1], STEEL[2], STEEL[3], HAIR[3]] if not far else st)
+	if toe > 0.5:   # 공중: 발끝을 아래로 늘어뜨린다
+		q = (an[0] - (knee[0] - an[0]) * 0.12 + 2.6, an[1] + 3.6)
+		limb(d, an, q, 1.9, 1.5, [st[0], st[1], st[2], st[3]]); return
 	fx, fy = an[0] + 1, an[1] + 4   # 발: 납작한 쇠 신
 	for y, (a, b) in enumerate(((-2, 2), (-3, 4), (-3, 5))):
 		for x in range(a, b + 1): px(d, fx + x, fy - 3 + y, st[3] if y == 1 and x > 1 else st[2] if y == 1 else st[1])
@@ -157,9 +161,9 @@ def frame(P, k):
 	if not back: cape(d, root, p)
 	if p["behind"] > 0.5: sword(d, hand, p["a"], p["l"], p["glow"])
 	if p["two"] <= 0.5: fist(d, arm(d, far, off, True), True)
-	leg(d, (hip[0] + 2, hip[1]), at(p["fx"], p["fy"]), True) if not p["over"] > 0.5 else None
-	leg(d, (hip[0] - 1.5, hip[1]), at(p["bx"], p["by"]), False)
-	if p["over"] > 0.5: leg(d, (hip[0] + 2, hip[1]), at(p["fx"], p["fy"]), False)
+	leg(d, (hip[0] + 2, hip[1]), at(p["fx"], p["fy"]), True, p["toe"]) if not p["over"] > 0.5 else None
+	leg(d, (hip[0] - 1.5, hip[1]), at(p["bx"], p["by"]), False, p["toe"])
+	if p["over"] > 0.5: leg(d, (hip[0] + 2, hip[1]), at(p["fx"], p["fy"]), False, p["toe"])
 	P["torso"].draw(d, M)
 	if back: cape(d, pt(50, 34), p)
 	if high:
@@ -171,10 +175,12 @@ def frame(P, k):
 	if p["two"] > 0.5: fist(d, off, True)
 	if not high: arm(d, near, hand, False)
 	P["pad"].draw(d, M if not back else T(near[0] - 44.5, near[1] - 36)); fist(d, hand, False)
+	if 0.5 < p["spin"] < 359.5:   # 공중제비: 다 그린 몸을 허리 가운데로 돌린다
+		o = np.zeros_like(d); Part(d).draw(o, R(p["spin"], at(1, -32))); d = o
 	return d
 
 
-STEP = ("turn", "two", "behind", "over")
+STEP = ("turn", "two", "behind", "over", "toe")
 
 
 def play(keys, n=COLS, loop=False):
@@ -279,6 +285,26 @@ def sheet():
 		# 9 내려찍기: 두 손으로 검끝을 아래로, 망토는 위로 치솟음
 		play([(0, dict(two=1, sx=5, sy=-29, a=90, hx=0, hy=-28, lean=6, head=8, fx=6, fy=-7, bx=-9, by=-9, ca=222, cb=258, cl=30, glow=0.7)),
 			(16, dict(glow=0.7))], loop=2),
+		# 10 점프: 0~1 박차기, 2~6 솟구침, 7~8 꼭대기, 9~11 몸을 세움, 12~15 떨어짐 되풀이
+		play([(0, dict(toe=1, hx=1, hy=-29, lean=9, head=-4, sx=-6, sy=-25, a=128, behind=1, ox=9, oy=-37, fx=5, fy=-9, bx=-10, by=1, ca=122, cb=112, cl=33)),
+			(2, dict(hx=1, hy=-31, lean=11, head=-7, sx=-9, sy=-28, a=146, ox=11, oy=-43, fx=9, fy=-16, bx=-11, by=-1, ca=122, cb=108, cw=1)),
+			(5, dict(hx=1, hy=-31.5, lean=8, head=-5, sx=-9, sy=-30, a=156, ox=11, oy=-40, fx=10, fy=-18, bx=-10, by=-4, ca=130, cb=126, cw=2.4)),
+			(7, dict(hx=0, hy=-32, lean=2, head=0, sx=-9, sy=-34, a=172, ox=9, oy=-34, fx=8, fy=-15, bx=-8, by=-10, ca=150, cb=172, cw=3.6)),
+			(9, dict(hx=0, hy=-32, lean=2, head=3, sx=-9, sy=-37, a=184, ox=10, oy=-35, fx=8, fy=-10, bx=-7, by=-9, ca=184, cb=214, cw=4.8)),
+			(12, dict(hx=0, hy=-31, lean=6, head=6, sx=-9, sy=-38, a=190, ox=11, oy=-36, fx=6, fy=-6, bx=-7, by=-4, ca=214, cb=246, cw=6.28)),
+			(16, dict(hy=-31, cw=12.57))]),
+		# 11 착지: 깊게 웅크려 받아 내고 망토가 내려앉으며 일어선다
+		play([(0, dict(hx=1, hy=-20, lean=15, head=6, sx=-9, sy=-25, a=172, behind=1, ox=11, oy=-22, fx=9, bx=-9, ca=205, cb=235)),
+			(2, dict(hx=2, hy=-16, lean=21, head=8, sx=-10, sy=-21, a=164, ox=10, oy=-10, fx=10, bx=-10, ca=178, cb=196, cw=1.5)),
+			(6, dict(hx=2, hy=-18, lean=17, head=5, sx=-8, sy=-20, a=150, ox=9, oy=-14, ca=142, cb=150, cw=3)),
+			(11, dict(hx=1, hy=-24, lean=7, head=2, sx=2, sy=-22, a=88, behind=0, ox=-4, oy=-23, fx=7, bx=-7, ca=122, cb=130, cw=4.6)),
+			(15, dict(BASE, cw=6))]),
+		# 12 이단 점프: 몸을 말아 앞으로 한 바퀴 돌고 검을 펼치며 풀린다
+		play([(0, dict(toe=1, hx=0, hy=-29, lean=8, sx=-6, sy=-32, a=170, behind=1, ox=8, oy=-26, fx=7, fy=-15, bx=0, by=-12, ca=125, cb=130, spin=0)),
+			(3, dict(hy=-28, lean=18, head=10, sx=-3, sy=-27, a=182, ox=9, oy=-22, fx=8, fy=-20, bx=2, by=-16, ca=140, cb=172, cl=26, spin=75, cw=1.5)),
+			(10, dict(hy=-28, lean=18, head=10, sx=-3, sy=-27, a=188, ca=150, cb=190, spin=305, cw=4)),
+			(13, dict(hy=-31, lean=4, head=0, sx=-9, sy=-34, a=176, ox=10, oy=-36, fx=8, fy=-15, bx=-7, by=-9, ca=150, cb=170, cl=31, spin=360, cw=5)),
+			(15, dict(spin=360, cw=6))]),
 	]
 
 
