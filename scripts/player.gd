@@ -2127,12 +2127,17 @@ func _update_attack(delta: float) -> void:
 		if buffer > 0.0 and atk_time >= float(data["cancel_from"]):
 			chained = _try_chain()
 		if not chained and atk_time >= float(data["duration"]):
+			if atk_kind == "basic" and atk_index < (_kit["basic"] as Array).size():
+				_chain_idx = atk_index
+				_chain_t = CHAIN_KEEP
 			attacking = false
 			atk_index = 0
 			atk_kind = "basic"
 		queue_redraw()
 	elif buffer > 0.0:
-		_start_by_kind(_buffered_kind, 0)
+		_start_by_kind(_buffered_kind, _chain_idx if _chain_t > 0.0 else 0)
+	else:
+		_chain_t = maxf(_chain_t - delta, 0.0)
 
 
 # 현재 공격에서 입력된 다음 공격으로 이어 간다
@@ -2324,6 +2329,7 @@ func _start_attack(kind: String, index: int) -> void:
 			_auto_face()
 	_buffered_face = 0
 	attacking = true
+	_chain_t = 0.0
 	atk_kind = kind
 	atk_index = index
 	if kind == "basic":
@@ -3598,6 +3604,9 @@ const GUARD_CAST_TIME := 0.62   # 방어 마법을 쓰는 동작 길이 (움직�
 const GUARD_CAST_PLANT := 0.24  # 남은 시간이 이만큼일 때 검이 땅에 꽂힌다
 var _act_tex: Texture2D = null
 var _base_tex: Texture2D = null
+const CHAIN_KEEP := 0.3         # 한 타가 끝난 뒤 이 시간 안에 공격하면 다음 타로 이어진다 (조금 천천히 눌러도 3타까지)
+var _chain_idx := 0
+var _chain_t := 0.0
 var _act_used := false          # 이번 프레임을 동작 시트에서 골랐는지
 var _guard_cast := 0.0
 const FLIP_TIME := 0.38         # 이단 점프 공중제비 길이

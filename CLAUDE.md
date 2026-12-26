@@ -209,7 +209,7 @@
 ## 거대어 수조 · 타격음 · 도트 다듬기 (2026-12-27)
 - 방별 배경: 방 키 `"bg": "이름"` → `assets/bg/<이름>_far.png`·`_mid.png`(없으면 구역 배경), 배경 위 이펙트 `BG_ART_FX`. 수조 배경은 `python3 tools/cistern_bg.py`, 배수관 물줄기 pixelfx `drain_fall`(원본 tools/pixelfx/water)
 - 소리(tools/make_sfx.py): `strike` 때리고 맞는 타격음, `plunge` 내려찍기 휘두름, `slam` 내려찍기 착지(+ `crusher_dust` + 화면 흔들림 `_shake`). 무적(F4)이어도 맞으면 소리·흔들림은 남
-- 아르덴 3타: 회전 칸 6장이 동작 시간의 13~67%에 나뉘어 보이게 함(player.gd `_act_frame`), 3타 길이 0.58·판정 끝 0.30
+- 아르덴 3타: 회전 칸 6장이 동작 시간의 13~67%에 나뉘어 보이게 함(player.gd `_act_frame`), 3타 길이 0.58·판정 끝 0.30. 한 타가 끝나고 `CHAIN_KEEP` 0.3초 안에 누르면 다음 타로 이어짐(모든 캐릭터)
 - `python3 tools/sprite_cleanup.py [시트]`: 자동 생성 시트에 섞인 흰 줄·불꽃 얼룩·잘린 몸, 주인공 구르기를 고침. 다듬은 PNG에는 "cleaned" 표시가 있어 건너뜀. pixellab_hd.py·hero_guard.py로 시트를 다시 만들면 다시 돌릴 것
 
 ## 미완료 / 다음 후보
