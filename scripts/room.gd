@@ -1136,10 +1136,22 @@ func _looks_solid(c: int, r: int) -> bool:
 
 # 덮개 노드가 부른다: 아직 안 드러난 가짜 벽/숨은 구멍을 진짜 벽과 똑같이 그린다
 func draw_fake_cover(canvas: CanvasItem) -> void:
+	var edge: Dictionary = {}
 	for t in fake_tiles:
 		if bool(fake_tiles[t]):
 			continue
 		draw_wall_tile(canvas, t.x, t.y, Vector2(t.x * TILE, t.y * TILE))
+		if _cover_tiles.has(t):
+			for o in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1), Vector2i(1, 1), Vector2i(-1, 1), Vector2i(1, -1), Vector2i(-1, -1)]:
+				edge[t + o] = true
+	# 상자 그림(41px)은 칸(32px)보다 넓어서 옆 진짜 벽 위로 삐져나와 보인다.
+	# 숨은 구멍 둘레의 진짜 벽도 덮개에서 한 번 더 그려 상자 끝이 비치지 않게 한다
+	var rows: int = map.size()
+	for t in edge:
+		if t.y < 0 or t.y >= rows or t.x < 0 or t.x >= (map[t.y] as String).length():
+			continue
+		if (map[t.y] as String)[t.x] == "#":
+			draw_wall_tile(canvas, t.x, t.y, Vector2(t.x * TILE, t.y * TILE))
 
 
 # ---------------------------------------------------------------- 구역별 도트 그림

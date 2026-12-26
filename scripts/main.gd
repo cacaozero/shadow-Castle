@@ -3629,7 +3629,7 @@ const NG_BOSS_HP := 0.5        # 회차마다 보스 체력 배율에 더하는 
 const NG_LOOT_SHIFT := 2       # 회차마다 떨어지는 장비 구역을 몇 구역 올려 주는지 (최대 8구역)
 const NG_GOLD_BONUS := 0.5     # 회차마다 골드 배율에 더하는 값
 const NG_MAX := 5              # 이 회차부터는 더 세지지 않는다
-const VAULT_KEYS := ["bar1:T0", "throne1:T1", "lib1:T1"]   # 협동 금고 (여러 캐릭터가 차례로 여는 숨은 상자)
+const VAULT_KEYS := ["bar1:T0", "throne1:T0", "lib1:T0"]   # 협동 금고 (여러 캐릭터가 차례로 여는 숨은 상자)
 const ACH_GOLD := 10000        # 부자 업적: 한 번에 가진 골드
 const ACH_FAST_CLEAR := 3.0 * 3600.0   # 빠른 클리어 업적: 플레이 시간(초)
 # [번호, 이름, 설명]  보스별 업적(BOSS_<보스 번호>)은 _ach_defs 가 BossScript.BOSSES 를 보고 앞에 붙인다 (새 보스도 자동)
