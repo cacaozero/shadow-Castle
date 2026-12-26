@@ -134,6 +134,59 @@ def strike(a, s, base, wr, ar, back=0.10, fwd=0.20):
 	put(a, 0, ar, s, warp(base, fwd, 0.96, 1.05, 4)); put(a, 1, ar, s, warp(base, fwd * 0.6, 0.98, 1.0, 2))
 
 
+SKIN = {(213, 211, 225): (240, 190, 154), (197, 195, 208): (222, 162, 126)}
+NINA = {(157, 160, 174): (104, 170, 162), (136, 141, 153): (82, 148, 146), (123, 127, 141): (66, 132, 136), (109, 114, 129): (54, 116, 126), (97, 103, 117): (44, 102, 116),
+	(85, 91, 107): (36, 88, 104), (77, 82, 97): (32, 78, 96), (73, 73, 105): (30, 66, 92), (52, 49, 82): (28, 48, 78), (31, 26, 41): (92, 50, 34), (24, 21, 30): (72, 38, 28), (18, 15, 23): (56, 30, 24)}
+
+
+# 레오 등의 알아보기 힘든 붉은 막대(석궁)를 지울 자리: 칸마다 (왼쪽 끝 x, 아래 끝 y), 화살통 입구 (x, y)와 기울기(도)
+LEO_BACK = [(47, 43, 43, 27, 24), (47, 43, 43, 28, 24), (46, 43, 42, 29, 26), (46, 43, 42, 29, 26),
+	(47, 43, 43, 27, 24), (47, 43, 43, 27, 24), (47, 45, 42, 27, 24), (47, 45, 42, 27, 24), (50, 45, 48, 31, 8), (48, 52, 46, 37, 8)]
+
+
+def leo_quiver(a):
+	"""등에 멘 것을 화살통(가죽 통 + 흰 깃 화살 셋)으로 바꾼다. 몸 뒤에 그려 몸은 그대로"""
+	for i, (lx, ly, qx, qy, deg) in enumerate(LEO_BACK):
+		c, r = i % 4, i // 4
+		im = cell(a, c, r, 96); im[:ly, :lx] = 0
+		t = np.deg2rad(deg); ux, uy = np.sin(t), np.cos(t)   # 통의 길이 방향 (아래로 갈수록 등 쪽)
+		q = np.zeros_like(im)
+		for y in range(96):
+			for x in range(96):
+				l = (x - qx) * ux + (y - qy) * uy; w = (x - qx) * uy - (y - qy) * ux
+				col = None
+				if 0 <= l < 20 and abs(w) <= 3.2:
+					col = (150, 98, 52) if w < -1.4 else (112, 66, 38) if w < 1.4 else (76, 44, 32)
+					if l < 2.2 or 13 <= l < 15: col = (214, 160, 72) if w < 0.6 else (160, 104, 48)
+				elif -9 <= l < 0:
+					for k, top in ((-2.4, -7.2), (0.2, -9.0), (2.6, -6.4)):
+						if l < top: continue
+						if l < top + 5 and abs(w - k) <= 1.0: col = (236, 232, 220) if w - k < 0.2 else (168, 170, 182)
+						elif abs(w - k) <= 0.5: col = (156, 112, 66)
+				if col: q[y, x] = (*col, 255)
+		m = q[..., 3] > 0
+		q[ndimage.binary_dilation(m) & ~m] = (16, 14, 22, 255)
+		body = im[..., 3] > 0
+		q[body] = im[body]
+		put(a, c, r, 96, q)
+	return a
+
+
+def flesh(a, cloth=None):
+	"""하얗게 뜬 얼굴·손에 혈색을 넣는다. cloth = 옷 색 바꾸기 표"""
+	o = a.copy(); key = a[..., :3].astype(int); on = a[..., 3] > 0; is_c = lambda c: on & (key == c).all(-1)
+	skin = np.zeros(on.shape, bool)
+	for c in SKIN: skin |= is_c(c)
+	near = ndimage.convolve(skin.astype(int), np.ones((3, 3), int), mode="constant")
+	white_ = is_c((248, 246, 243)); run = ndimage.binary_opening(white_, np.ones((1, 3)))      # 가로로 긴 흰 줄은 책장·두건
+	if cloth:
+		for c, n in cloth.items(): o[is_c(c), :3] = n
+	for c, n in SKIN.items(): o[is_c(c), :3] = n
+	o[white_ & ~run & (near >= 2), :3] = (255, 216, 184)
+	for c in ((157, 160, 174), (136, 141, 153)): o[is_c(c) & (near >= 2), :3] = (200, 138, 108)
+	return o
+
+
 def fix(name, a):
 	if name.startswith("boss_"):
 		s = 192; b0 = cell(a, 0, 0, s)
@@ -181,6 +234,21 @@ def fix(name, a):
 					i[i[..., 3] < 200] = 0; f = foot(i)
 					if g: i = np.roll(i, -10, 0)
 					put(a, c, r, s, tail(i, 22 if g else 15, (3 if g else -5) + np.sin(c * 1.6) * 2, g))
+	elif name == "npc_nina":
+		b = flesh(a, NINA)
+		for r in range(3):      # 신발 앞코의 밝은 점은 살색이 아니라 가죽색
+			q = b[r * 96 + 68:r * 96 + 96]; q[(q[..., :3].astype(int) == (240, 190, 154)).all(-1) | (q[..., :3].astype(int) == (222, 162, 126)).all(-1), :3] = (150, 122, 70)
+		a = b
+	elif name == "npc_godwin":      # 흰 수염은 두고 얼굴과 팔에만 혈색
+		b = flesh(a)
+		for r in range(3):
+			for c in range(4):
+				i = cell(a, c, r, 96)
+				if not i[..., 3].any(): continue
+				top = int(np.nonzero(i[..., 3] > 200)[0].min()); j = cell(b, c, r, 96); j[top + 8:top + 17, 36:56] = i[top + 8:top + 17, 36:56]; put(b, c, r, 96, j)
+		a = b
+	elif name == "npc_marta": a = flesh(a)
+	elif name == "npc_leo": a = leo_quiver(flesh(a))
 	elif name == "npc_finn": idle4(a, 96, 0, cell(a, 0, 0, 96), (0, 0, 1, 1))
 	elif name.startswith("player_"):
 		s = 96; who = name[7:]
@@ -213,7 +281,7 @@ def fix(name, a):
 
 
 ALL = ["boss_chaos", "boss_knight", "boss_wyrm", "boss_tempest", "boss_undertaker", "boss_king", "boss_commander", "boss_captain", "enemy_firedrake", "enemy_archer", "enemy_spellblade", "enemy_mage", "enemy_shieldbearer",
-	"enemy_bonethrower", "enemy_harpy", "enemy_ghoul", "enemy_knifer", "enemy_specter", "enemy_bat", "npc_finn", "player_arden", "player_borg", "player_lisel", "player_ian"]
+	"enemy_bonethrower", "enemy_harpy", "enemy_ghoul", "enemy_knifer", "enemy_specter", "enemy_bat", "npc_finn", "npc_nina", "npc_marta", "npc_leo", "npc_godwin", "player_arden", "player_borg", "player_lisel", "player_ian"]
 
 if __name__ == "__main__":
 	for n in sys.argv[1:] or ALL:

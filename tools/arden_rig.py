@@ -12,6 +12,7 @@
 """
 import math, os
 import numpy as np
+from scipy import ndimage
 from PIL import Image
 from boss_rig import Part, T, R, hx
 
@@ -26,7 +27,7 @@ GLOW = [hx(c) for c in ("7fb2ff", "bee6ff", "fcfbfa")]
 THIGH, SHIN, UPPER, FORE, BLADE = 13.5, 13.0, 9.5, 9.5, 26.0
 
 BASE = dict(hx=0, hy=-28, lean=0, head=0, turn=0, fx=5, fy=0, bx=-5, by=0, sx=9, sy=-24, a=48, l=1, two=0, behind=0,
-	ox=-6, oy=-23, ca=118, cb=128, cl=31, cw=0, glow=0, over=0, toe=0, spin=0)
+	ox=-6, oy=-23, ca=118, cb=128, cl=31, cw=0, glow=0, over=0, toe=0, spin=0, mir=0)
 
 
 def px(d, x, y, c):
@@ -59,18 +60,61 @@ def bend2(p, q, a, b, side):
 	return (p[0] + dx / L * c + dy / L * h, p[1] + dy / L * c - dx / L * h), q
 
 
-def leg(d, hip, foot, far, toe=0):
-	k = 1 if far else 0; pal = NAVY if not far else [NAVY[0], NAVY[0], NAVY[1], NAVY[2]]; st = STEEL if not far else [NAVY[1], STEEL[0], STEEL[1], STEEL[2]]
-	an = (foot[0] - 1, foot[1] - 4); knee, an = bend2(hip, an, THIGH, SHIN, 1)
-	limb(d, hip, knee, 4.0, 3.0, pal, [(0.45, GOLD), (0.75, GOLD)] if not far else [(0.6, GOLD)])
-	limb(d, knee, an, 2.8, 2.1, st, [(0.92, GOLD)])
-	limb(d, (knee[0] + 0.6, knee[1]), (knee[0] + 0.7, knee[1] + 0.5), 1.6, 1.6, [STEEL[1], STEEL[2], STEEL[3], HAIR[3]] if not far else st)
-	if toe > 0.5:   # 공중: 발끝을 아래로 늘어뜨린다
-		q = (an[0] - (knee[0] - an[0]) * 0.12 + 2.6, an[1] + 3.6)
-		limb(d, an, q, 1.9, 1.5, [st[0], st[1], st[2], st[3]]); return
-	fx, fy = an[0] + 1, an[1] + 4   # 발: 납작한 쇠 신
-	for y, (a, b) in enumerate(((-2, 2), (-3, 4), (-3, 5))):
-		for x in range(a, b + 1): px(d, fx + x, fy - 3 + y, st[3] if y == 1 and x > 1 else st[2] if y == 1 else st[1])
+def lay(d, fn, ink=(13, 19, 33, 255)):
+	"""조각 하나를 따로 그려 어두운 테두리를 두르고 얹는다 (겹친 두 다리가 서로 구분되게)"""
+	o = np.zeros_like(d); fn(o); m = o[..., 3] > 0
+	if ink is not None: d[ndimage.binary_dilation(m) & ~m] = ink
+	d[m] = o[m]
+
+
+def plate(d, p, q, prof, pal, dirn=1, bands=()):
+	"""갑옷 한 마디. prof = [(자리 0~1, 앞 두께, 뒤 두께)]: 허벅지·종아리처럼 앞뒤가 다르게 부푼다. 앞쪽 가장자리가 빛을 받는다"""
+	dx, dy = q[0] - p[0], q[1] - p[1]; L = math.hypot(dx, dy) or 1.0; ux, uy = dx / L, dy / L; ts = [a[0] for a in prof]
+	for y in range(int(min(p[1], q[1]) - 6), int(max(p[1], q[1]) + 7)):
+		for x in range(int(min(p[0], q[0]) - 6), int(max(p[0], q[0]) + 7)):
+			ex, ey = x + 0.5 - p[0], y + 0.5 - p[1]; t = (ex * ux + ey * uy) / L; w = (ex * uy - ey * ux) * dirn   # w + = 앞쪽
+			if not -0.06 <= t <= 1.06: continue
+			f, b = (float(np.interp(t, ts, [a[i] for a in prof])) for i in (1, 2))
+			if not -b <= w <= f: continue
+			k = (w + b) / (f + b)
+			c = pal[3] if 0.62 < k < 0.86 else pal[2] if k > 0.42 else pal[1] if k > 0.16 else pal[0]
+			for t0, t1, bc in bands:
+				if t0 <= t <= t1: c = bc[2] if k > 0.4 else bc[1]
+			px(d, x, y, c)
+
+
+def boot(d, an, deg, pal, dirn=1):
+	"""발목이 원점인 쇠 장화. deg = 뒤꿈치를 든 각도"""
+	r = math.radians(deg); c, s = math.cos(r), math.sin(r)
+	for y in range(int(an[1]) - 8, int(an[1]) + 10):
+		for x in range(int(an[0]) - 9, int(an[0]) + 10):
+			ex, ey = (x + 0.5 - an[0]) * dirn, y + 0.5 - an[1]; u, v = ex * c + ey * s, -ex * s + ey * c
+			if not -1.6 <= v <= 4.1: continue
+			top = 2.4 if v < 0.6 else 2.4 + (v - 0.6) * 2.4 if v < 2.4 else 6.8
+			if not (-2.5 if v < 2.6 else -2.9) <= u <= top: continue
+			px(d, x, y, pal[0] if v > 3.2 else pal[3] if u > top - 2.2 and v > 0.4 else pal[2] if u > -0.6 else pal[1])
+
+
+KNIGHT = dict(thigh=NAVY, shin=STEEL, knee=STEEL, boot=STEEL, trim=GOLD, w=1.0, lt=THIGH, ls=SHIN)
+
+
+def heel_up(hip, foot, dirn, toe):
+	"""뒤로 뻗은 발은 뒤꿈치를 든다. 공중(toe)에서는 발끝을 늘어뜨린다"""
+	return 48 if toe > 0.5 else min(52.0, max(0.0, ((hip[0] - foot[0]) * dirn - 6.5) * 6.5))
+
+
+def leg(d, hip, foot, far, toe=0, dirn=1, S=KNIGHT, ink=(13, 19, 33, 255)):
+	sh = lambda c: [c[0], c[0], c[1], c[2]] if far else c
+	deg = heel_up(hip, foot, dirn, toe); r = math.radians(deg); w = S["w"]
+	ball = (foot[0] + 3.5 * dirn, foot[1])      # 발 앞꿈치를 축으로 뒤꿈치가 들린다
+	an = (ball[0] + (-4.0 * math.cos(r) + 4.0 * math.sin(r)) * dirn, ball[1] - 4.0 * math.cos(r) - 4.0 * math.sin(r))
+	knee, an = bend2(hip, an, S["lt"], S["ls"], dirn)
+	lay(d, lambda o: boot(o, an, deg, sh(S["boot"]), dirn), ink)
+	lay(d, lambda o: plate(o, knee, an, [(0, 2.1 * w, 2.0 * w), (0.3, 2.2 * w, 3.1 * w), (0.7, 1.9 * w, 2.2 * w), (1, 1.8 * w, 1.7 * w)], sh(S["shin"]), dirn, [(0.84, 0.97, sh(S["trim"]))] if S["trim"] else []), ink)
+	lay(d, lambda o: plate(o, hip, knee, [(0, 3.4 * w, 3.7 * w), (0.35, 3.5 * w, 3.3 * w), (1, 2.5 * w, 2.4 * w)], sh(S["thigh"]), dirn, [(0.66, 0.77, sh(S["trim"]))] if S["trim"] else []), ink)
+	if S["knee"]:
+		k = (knee[0] + 0.7 * dirn, knee[1] + 0.2)
+		lay(d, lambda o: limb(o, k, (k[0] + 0.1, k[1] + 0.6), 2.5 * w, 2.4 * w, sh([S["knee"][1], S["knee"][2], S["knee"][3], HAIR[3] if not far else S["knee"][3]])), ink)
 
 
 def cape(d, root, p):
@@ -139,7 +183,9 @@ def load():
 			if back[y, x, 3] and y >= 25 and x >= 44:
 				back[y, x] = (HAIR[2] if (x * 3 + y) % 5 < 2 and y < 29 else HAIR[1] if y < 31 else HAIR[0]) + (255,)
 			if y > 32: back[y, x] = 0
-	return dict(head=Part(head), pad=Part(pad), torso=Part(tor), back=Part(back))
+	tb = tor.copy(); c = tb[..., :3].astype(int); m = (tb[..., 3] > 0) & (np.arange(96)[:, None] < 45) & ((c[..., 0] > c[..., 2] + 15) | (c.min(-1) > 110))
+	tb[m] = NAVY[2] + (255,)      # 등판: 가슴의 금색 문장을 지운다
+	return dict(head=Part(head), pad=Part(pad), torso=Part(tor), torso_back=Part(tb), back=Part(back))
 
 
 def frame(P, k):
@@ -161,10 +207,11 @@ def frame(P, k):
 	if not back: cape(d, root, p)
 	if p["behind"] > 0.5: sword(d, hand, p["a"], p["l"], p["glow"])
 	if p["two"] <= 0.5: fist(d, arm(d, far, off, True), True)
-	leg(d, (hip[0] + 2, hip[1]), at(p["fx"], p["fy"]), True, p["toe"]) if not p["over"] > 0.5 else None
-	leg(d, (hip[0] - 1.5, hip[1]), at(p["bx"], p["by"]), False, p["toe"])
-	if p["over"] > 0.5: leg(d, (hip[0] + 2, hip[1]), at(p["fx"], p["fy"]), False, p["toe"])
-	P["torso"].draw(d, M)
+	sd = -1 if back else 1      # 등을 보이면 무릎과 발끝도 반대쪽을 본다
+	if p["over"] <= 0.5: leg(d, (hip[0] + 2 * sd, hip[1]), at(p["fx"], p["fy"]), True, p["toe"], sd)
+	leg(d, (hip[0] - 1.5 * sd, hip[1]), at(p["bx"], p["by"]), False, p["toe"], sd)
+	if p["over"] > 0.5: leg(d, (hip[0] + 2 * sd, hip[1]), at(p["fx"], p["fy"]), False, p["toe"], sd)
+	P["torso_back" if back else "torso"].draw(d, M)
 	if back: cape(d, pt(50, 34), p)
 	if high:
 		if p["two"] > 0.5: arm(d, far, off, True)
@@ -177,10 +224,12 @@ def frame(P, k):
 	P["pad"].draw(d, M if not back else T(near[0] - 44.5, near[1] - 36)); fist(d, hand, False)
 	if 0.5 < p["spin"] < 359.5:   # 공중제비: 다 그린 몸을 허리 가운데로 돌린다
 		o = np.zeros_like(d); Part(d).draw(o, R(p["spin"], at(1, -32))); d = o
+	if p["mir"] > 0.5:      # 왼쪽을 보는 장면: 몸 가운데(hx)를 축으로 뒤집는다
+		o = np.zeros_like(d); c = int(round(2 * (CX + p["hx"]))); xs = np.arange(W); ok = (c - xs >= 0) & (c - xs < W); o[:, xs[ok]] = d[:, c - xs[ok]]; d = o
 	return d
 
 
-STEP = ("turn", "two", "behind", "over", "toe")
+STEP = ("turn", "two", "behind", "over", "toe", "mir")
 
 
 def play(keys, n=COLS, loop=False):
@@ -225,19 +274,19 @@ def sheet():
 			(9, dict(sx=18, sy=-19, a=44, hy=-20.5, lean=23, head=8, ca=162, cb=196, cw=3)),
 			(11, dict(sx=18, sy=-20, a=40, hy=-21, lean=20, ca=148, cb=160, cw=4)),
 			(15, dict(sx=11, sy=-24, a=44, hx=2, hy=-26, lean=5, head=0, fx=9, bx=-7, ca=122, cb=130, cw=5.5))]),
-		# 2 회전 베기: 웅크렸다가(0~1) 베며 뛰어올라(2) 등을 보이고 한 바퀴 돌아(3~7) 길게 뻗음(8~). 도는 데만 여섯 장
-		play([(0, dict(hy=-22, hx=-2, lean=7, sx=-10, sy=-26, a=168, behind=1, ox=9, oy=-28, fx=9, bx=-10, ca=116, cb=120)),
-			(1, dict(hx=-3, hy=-19.5, lean=10, sx=-14, sy=-27, a=186, ox=10, oy=-29, ca=110, cb=112, cw=1)),
-			(2, dict(hx=2, hy=-26, lean=6, sx=17, sy=-31, a=8, l=0.95, behind=0, ox=-9, oy=-29, fx=9, fy=-1, bx=-8, ca=140, cb=166, cw=2)),
-			(3, dict(hx=4, hy=-30, lean=2, turn=1, sx=11, sy=-37, a=-28, l=0.62, behind=1, ox=-7, oy=-33, fx=6, fy=-6, bx=-3, by=-3, ca=38, cb=8, cl=29, cw=3)),
-			(4, dict(hx=5, hy=-32, sx=-1, sy=-39, a=-108, l=0.5, ox=9, oy=-32, fx=4, fy=-8, bx=-1, by=-6, ca=26, cb=-14, cl=33, cw=4)),
-			(5, dict(hx=6, hy=-32, sx=-14, sy=-36, a=190, l=0.95, ox=9, oy=-31, fx=5, fy=-8, bx=-4, by=-7, ca=62, cb=20, cw=5)),
-			(6, dict(hx=7, hy=-30, lean=3, sx=-13, sy=-30, a=164, l=0.9, behind=0, ox=8, oy=-28, fx=8, fy=-5, bx=-4, by=-4, ca=112, cb=150, cw=6)),
-			(7, dict(hx=8, hy=-25, lean=8, turn=0, sx=3, sy=-24, a=112, l=0.8, ox=-6, oy=-30, fx=14, fy=-1, bx=-7, by=0, ca=196, cb=226, cw=7)),
-			(8, dict(hx=10, hy=-22, lean=15, sx=24, sy=-31, a=16, l=1, ox=-9, oy=-34, fx=18, fy=0, bx=-10, head=4, ca=176, cb=214)),
-			(9, dict(hx=11, hy=-21, lean=18, sx=28, sy=-36, a=-4, ox=-10, oy=-35, fx=19, bx=-11, ca=168, cb=200, cw=8)),
-			(12, dict(sx=27, sy=-36, a=-7, lean=16, ca=158, cb=170, cl=31, cw=9)),
-			(15, dict(hx=4, hy=-25, lean=5, head=0, sx=14, sy=-27, a=28, ox=-6, oy=-25, fx=11, bx=-7, ca=126, cb=134, cw=10))]),
+		# 2 회전 베기: 낮게 몸을 감았다가(0~1) 앞발을 디디며 베고(2) 등을 보이고(3) 왼쪽을 보며 돌아(4~5) 정면을 지나(6) 크게 내딛어 벤다(7~)
+		play([(0, dict(hx=-1, hy=-24, lean=5, sx=-9, sy=-27, a=165, behind=1, ox=8, oy=-29, fx=8, bx=-8, ca=116, cb=122)),
+			(1, dict(hx=-3, hy=-21, lean=9, sx=-14, sy=-28, a=184, ox=10, oy=-31, fx=9, bx=-11, ca=110, cb=114, cw=1)),
+			(2, dict(hx=3, hy=-25, lean=6, sx=18, sy=-34, a=2, behind=0, ox=-9, oy=-31, fx=9, bx=-7, ca=142, cb=172, cw=2)),
+			(3, dict(hx=5, hy=-27, lean=2, turn=1, sx=8, sy=-35, a=8, l=0.55, behind=1, ox=-7, oy=-30, fx=5, bx=9, by=-5, ca=150, cb=172, cl=26, cw=3)),
+			(4, dict(hx=6, hy=-27, lean=4, turn=0, mir=1, sx=23, sy=-37, a=-4, l=0.95, behind=0, ox=-8, oy=-32, fx=10, fy=-4, bx=3, by=0, ca=152, cb=188, cl=31, cw=4)),
+			(5, dict(hx=7, hy=-26, lean=7, sx=21, sy=-31, a=18, l=0.9, fx=13, fy=0, bx=2, ca=160, cb=200, cw=5)),
+			(6, dict(hx=8, hy=-26, lean=3, mir=0, sx=-4, sy=-27, a=128, l=0.7, ox=9, oy=-30, fx=15, fy=-4, bx=6, by=0, ca=60, cb=22, cl=27, cw=6)),
+			(7, dict(hx=10, hy=-22, lean=14, sx=17, sy=-29, a=44, l=0.9, ox=-6, oy=-31, fx=22, fy=0, bx=-1, ca=150, cb=186, cl=31, cw=7)),
+			(8, dict(hx=12, hy=-20.5, lean=18, sx=30, sy=-34, a=4, l=1, ox=-9, oy=-35, fx=24, bx=-4, head=3, ca=166, cb=204)),
+			(9, dict(hx=12, hy=-20, lean=18, sx=30, sy=-38, a=-14, ox=-10, oy=-35, ca=168, cb=200, cw=8)),
+			(12, dict(sx=28, sy=-39, a=-22, lean=15, ca=156, cb=168, cw=9)),
+			(15, dict(hx=5, hy=-25, lean=5, head=0, sx=15, sy=-28, a=26, ox=-5, oy=-25, fx=12, bx=-5, ca=126, cb=134, cw=10))]),
 		# 3 올려베기: 낮게 깔린 검을 몸을 펴며 하늘까지
 		play([(0, dict(hy=-25, lean=5, sx=4, sy=-22, a=90)),
 			(2, dict(hx=-1, hy=-19, lean=14, head=2, sx=-8, sy=-19, a=150, behind=1, ox=9, oy=-24, fx=8, bx=-9, ca=130, cb=132)),
