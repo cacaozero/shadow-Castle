@@ -7759,7 +7759,11 @@ class Pickup extends Node2D:
 			"chest":
 				var ct: Texture2D = RoomScript._art_tex("res://assets/sprites/hd/chest.png")   # 새 도트 상자 (PixelLab, 1배)
 				if ct != null:
-					draw_texture(ct, Vector2(-float(ct.get_width()) * 0.5, 10.0 - float(ct.get_height())))
+					# 바닥에 붙여 그림 (2026-12-27: 상자 칸 위치는 바닥 14px 위라 예전 +10이면 4px 떠 보였음) + 바닥 접지 그림자
+					var fy: float = 0.0 if dropped else 14.0
+					var cw: float = float(ct.get_width())
+					draw_rect(Rect2(-cw * 0.5 - 2.0, fy - 2.0, cw + 4.0, 3.0), Color(0.0, 0.0, 0.0, 0.4))
+					draw_texture(ct, Vector2(-cw * 0.5, fy - float(ct.get_height())))
 					return
 				draw_rect(Rect2(-14, -6, 28, 16), Color(0.5, 0.32, 0.18))
 				draw_rect(Rect2(-14, -12, 28, 7), Color(0.38, 0.24, 0.13))

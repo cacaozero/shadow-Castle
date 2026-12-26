@@ -1587,7 +1587,10 @@ class Prop extends Node2D:
 			draw_circle(Vector2(0.0, -48.0 if kind == "torch" else -24.0), 22.0, Color(1.0, 0.85, 0.4, a))
 		# 통·나무 상자 새 도트 (assets/sprites/hd/prop_<종류>.png, PixelLab, 1배, 바닥 가운데 기준)
 		if _tex != null:
-			draw_texture(_tex, Vector2(-float(_tex.get_width()) * 0.5, -float(_tex.get_height())))
+			# 옆에서 본 새 그림(2026-12-27) + 바닥에 닿은 곳의 어두운 접지 그림자
+			var tw: float = float(_tex.get_width())
+			draw_rect(Rect2(-tw * 0.5 - 2.0, -2.0, tw + 4.0, 3.0), Color(0.0, 0.0, 0.0, 0.4))
+			draw_texture(_tex, Vector2(-tw * 0.5, -float(_tex.get_height())))
 			return
 		match kind:
 			"barrel":
