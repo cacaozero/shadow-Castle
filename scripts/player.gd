@@ -3596,10 +3596,11 @@ var _guard_pose := 0.0
 var _guard_anim := "guard"
 var _parry_len := 0.0         # 받아치기 자세의 전체 길이 (무기를 세우는 진행도 계산용)
 var _trail_t := 0.0           # 대시 잔상 간격
-# 공격·방어 동작 시트 player_<캐릭터>_act.png (tools/arden_rig.py, 지금은 아르덴만): 144x112칸 16열. 있으면 아래 행을 먼저 쓴다
+# 공격·방어 동작 시트 player_<캐릭터>_act.png (아르덴 tools/arden_rig.py, 나머지 tools/hero_rig.py): 144x112칸 16열. 있으면 아래 행을 먼저 쓴다
 const ACT_CELL := Vector2i(144, 112)
 const ACT_COLS := 16
 const ACT_ROWS := {"uplift": 3, "guard_cast": 4, "guard_stance": 5, "guard": 6, "parry_ready": 7, "parry": 8, "plunge": 9, "jump": 10, "land": 11, "flip": 12}   # 0~2 = 콤보 1·2·3타
+const ACT_SPIN := {"arden": 3, "lisel": 3, "ian": 4}   # 한 바퀴 도는 타 (칸을 고르게 나눠 보여 준다)
 const GUARD_CAST_TIME := 0.62   # 방어 마법을 쓰는 동작 길이 (움직이거나 공격하면 끊긴다)
 const GUARD_CAST_PLANT := 0.24  # 남은 시간이 이만큼일 때 검이 땅에 꽂힌다
 var _act_tex: Texture2D = null
@@ -3618,7 +3619,7 @@ var _fall_v := 0.0              # 마지막으로 떨어지던 속도 (낮은 �
 # 콤보 1·2·3타 행과 베기 방향 (h 가로 / v 세로 / spin 한 바퀴 회전 베기 마무리). 올려베기는 uplift 행 + up. 이펙트도 이 방향으로 맞춘다
 const HD_ATK_ROWS := ["attack", "attack2", "attack3"]
 const HD_ATK_DIR := {
-	"arden": ["h", "v", "spin"], "borg": ["v", "h", "spin"], "lisel": ["h", "v", "spin"], "ian": ["h", "v", "spin"],
+	"arden": ["h", "v", "spin"], "borg": ["v", "h", "spin"], "lisel": ["h", "v", "spin"], "ian": ["h", "v", "h", "spin"],
 }
 var _hd_rows := 7   # 시트에 실제로 있는 행 수 (옛 7행 시트면 2·3타도 1타 그림)
 
@@ -3638,7 +3639,7 @@ func _hd_atk_dir() -> String:
 	if atk_kind == "uplift":
 		return "up"
 	var dirs: Array = HD_ATK_DIR.get(char_id, ["h", "v", "spin"])
-	var i: int = clampi(atk_index - 1, 0, 2)
+	var i: int = clampi(atk_index - 1, 0, dirs.size() - 1)
 	if _hd_rows < 9:
 		i = 0
 	return String(dirs[i])
@@ -4009,6 +4010,8 @@ func _update_sprite_hd() -> void:
 		else:
 			col = 5 + int((t - a1) / (dur - a1) * 3.0)
 		if act:
+			if a1 - a0 < 0.05:
+				a1 = a0 + (dur - a0) * 0.4   # 탄을 쏘는 공격(리젤)은 판정이 한순간이라 내미는 동작을 볼 시간을 준다
 			# 16장: 0~4 예비, 5~9 타격(판정이 살아 있는 동안 휘두름), 10~15 거두기
 			if t < a0:
 				col = int(t / a0 * 5.0)
@@ -4016,7 +4019,10 @@ func _update_sprite_hd() -> void:
 				col = 5 + mini(int((t - a0) / (a1 - a0) * 5.0), 4)
 			else:
 				col = 10 + int((t - a1) / (dur - a1) * 6.0)
-			if atk_kind == "basic" and atk_index == 3:
+			var arow: int = int(ACT_ROWS["uplift"]) if atk_kind == "uplift" else clampi(atk_index - 1, 0, 2)
+			if char_id == "ian" and atk_kind == "basic" and atk_index == 4:
+				arow = 13   # 이안 4타: 회전 베기
+			if atk_kind == "basic" and atk_index == int(ACT_SPIN.get(char_id, 0)):
 				# 회전 베기: 등을 보이며 도는 장(2~8)이 눈에 보이도록 한 장에 약 0.045초씩 고르게
 				var sq: float = t / dur
 				if sq < 0.13:
@@ -4025,7 +4031,7 @@ func _update_sprite_hd() -> void:
 					col = 2 + int((sq - 0.13) / 0.54 * 7.0)
 				else:
 					col = 9 + int((sq - 0.67) / 0.33 * 7.0)
-			f = _act_frame(int(ACT_ROWS["uplift"]) if atk_kind == "uplift" else clampi(atk_index - 1, 0, 2), col)
+			f = _act_frame(arow, col)
 		else:
 			f = _hd_frame(_hd_atk_row(), col)
 	elif act and _guard_cast > 0.0:
