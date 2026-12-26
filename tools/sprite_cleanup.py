@@ -139,6 +139,39 @@ NINA = {(157, 160, 174): (104, 170, 162), (136, 141, 153): (82, 148, 146), (123,
 	(85, 91, 107): (36, 88, 104), (77, 82, 97): (32, 78, 96), (73, 73, 105): (30, 66, 92), (52, 49, 82): (28, 48, 78), (31, 26, 41): (92, 50, 34), (24, 21, 30): (72, 38, 28), (18, 15, 23): (56, 30, 24)}
 
 
+# 레오 등의 알아보기 힘든 붉은 막대(석궁)를 지울 자리: 칸마다 (왼쪽 끝 x, 아래 끝 y), 화살통 입구 (x, y)와 기울기(도)
+LEO_BACK = [(47, 43, 43, 27, 24), (47, 43, 43, 28, 24), (46, 43, 42, 29, 26), (46, 43, 42, 29, 26),
+	(47, 43, 43, 27, 24), (47, 43, 43, 27, 24), (47, 45, 42, 27, 24), (47, 45, 42, 27, 24), (50, 45, 48, 31, 8), (48, 52, 46, 37, 8)]
+
+
+def leo_quiver(a):
+	"""등에 멘 것을 화살통(가죽 통 + 흰 깃 화살 셋)으로 바꾼다. 몸 뒤에 그려 몸은 그대로"""
+	for i, (lx, ly, qx, qy, deg) in enumerate(LEO_BACK):
+		c, r = i % 4, i // 4
+		im = cell(a, c, r, 96); im[:ly, :lx] = 0
+		t = np.deg2rad(deg); ux, uy = np.sin(t), np.cos(t)   # 통의 길이 방향 (아래로 갈수록 등 쪽)
+		q = np.zeros_like(im)
+		for y in range(96):
+			for x in range(96):
+				l = (x - qx) * ux + (y - qy) * uy; w = (x - qx) * uy - (y - qy) * ux
+				col = None
+				if 0 <= l < 20 and abs(w) <= 3.2:
+					col = (150, 98, 52) if w < -1.4 else (112, 66, 38) if w < 1.4 else (76, 44, 32)
+					if l < 2.2 or 13 <= l < 15: col = (214, 160, 72) if w < 0.6 else (160, 104, 48)
+				elif -9 <= l < 0:
+					for k, top in ((-2.4, -7.2), (0.2, -9.0), (2.6, -6.4)):
+						if l < top: continue
+						if l < top + 5 and abs(w - k) <= 1.0: col = (236, 232, 220) if w - k < 0.2 else (168, 170, 182)
+						elif abs(w - k) <= 0.5: col = (156, 112, 66)
+				if col: q[y, x] = (*col, 255)
+		m = q[..., 3] > 0
+		q[ndimage.binary_dilation(m) & ~m] = (16, 14, 22, 255)
+		body = im[..., 3] > 0
+		q[body] = im[body]
+		put(a, c, r, 96, q)
+	return a
+
+
 def flesh(a, cloth=None):
 	"""하얗게 뜬 얼굴·손에 혈색을 넣는다. cloth = 옷 색 바꾸기 표"""
 	o = a.copy(); key = a[..., :3].astype(int); on = a[..., 3] > 0; is_c = lambda c: on & (key == c).all(-1)
@@ -214,7 +247,8 @@ def fix(name, a):
 				if not i[..., 3].any(): continue
 				top = int(np.nonzero(i[..., 3] > 200)[0].min()); j = cell(b, c, r, 96); j[top + 8:top + 17, 36:56] = i[top + 8:top + 17, 36:56]; put(b, c, r, 96, j)
 		a = b
-	elif name in ("npc_marta", "npc_leo"): a = flesh(a)
+	elif name == "npc_marta": a = flesh(a)
+	elif name == "npc_leo": a = leo_quiver(flesh(a))
 	elif name == "npc_finn": idle4(a, 96, 0, cell(a, 0, 0, 96), (0, 0, 1, 1))
 	elif name.startswith("player_"):
 		s = 96; who = name[7:]

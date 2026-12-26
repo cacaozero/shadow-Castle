@@ -210,7 +210,7 @@
 - 보르크·리젤·이안: `python3 tools/hero_rig.py` → `player_{borg,lisel,ian}_act.png`(아르덴과 같은 칸·행 순서, 13행. 이안만 콤보 4타 회전이 있어 행 13이 하나 더 있음). 캐릭터별 색·무기는 `SPEC`, 자세는 `rows_borg/rows_lisel/rows_ian`
 - 다리는 arden_rig.py `leg()`가 그림(정강이받이 `plate`, 부츠 `boot`, 무릎, 뒷발 들기 `heel_up`, 어두운 외곽선), hero_rig.py도 씀. 자세 키 `mir`는 온몸을 뒤집어 왼쪽을 보게 함(회전 베기에서 실제로 한 바퀴 돌아 보이게)
 - player.gd `ACT_SPIN` = 캐릭터별 회전하는 타(아르덴·리젤 3타, 이안 4타, 보르크 없음). 탄을 쏘는 기본 공격(리젤)은 탄이 나가는 순간에 휘두르는 칸이 오게 `a1`을 당김
-- 생존자 창백한 얼굴: tools/sprite_cleanup.py `flesh()`/`NINA`로 니나(청록 옷·갈색 머리)·마르타·레오·고드윈 살색을 고침. NPC 시트를 다시 만들면 다시 돌릴 것
+- 생존자 창백한 얼굴: tools/sprite_cleanup.py `flesh()`/`NINA`로 니나(청록 옷·갈색 머리)·마르타·레오·고드윈 살색을 고침. 레오 등의 알아보기 힘든 석궁은 `leo_quiver()`가 화살통으로 바꿈. NPC 시트를 다시 만들면 다시 돌릴 것
 
 ## 거대어 수조 · 타격음 · 도트 다듬기 (2026-12-27)
 - 방별 배경: 방 키 `"bg": "이름"` → `assets/bg/<이름>_far.png`·`_mid.png`(없으면 구역 배경), 배경 위 이펙트 `BG_ART_FX`. 수조 배경은 `python3 tools/cistern_bg.py`, 배수관 물줄기 pixelfx `drain_fall`(원본 tools/pixelfx/water)
