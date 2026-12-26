@@ -2902,6 +2902,15 @@ const FX_SHEETS := {
 	"boss_vortex": [245, 193, 8, 34, 30, false, 122, 86],  # 보스 탄 고리: 빨아들였다 터짐 (코드에서 색을 입힘)
 	"boss_lance": [249, 75, 8, 24, 40, false, 2, 37],  # 간수장 사슬 찌르기
 	"wave_ember": [104, 112, 9, 72, 30, true, 52, 102],  # pixelfx shadow/shadow-flames 불씨 색 (땅을 타는 충격파: 보르크 S+K, 보스 지진)
+	# 리젤 지팡이 속성 기술 (tools/element_fx.py, 2026-12-27): 아래+K 앞으로 달리는 벽, 위+K 하늘에서 떨어지는 마법
+	"spell_wall_fire": [148, 112, 5, 24, 30, true, 104, 100],  # projectiles/element-wall
+	"spell_wall_ice": [148, 112, 5, 24, 30, true, 104, 100],  # projectiles/element-wall
+	"spell_wall_volt": [148, 112, 5, 24, 30, true, 104, 100],  # projectiles/element-wall
+	"spell_wall_arcane": [148, 112, 5, 24, 30, true, 104, 100],  # projectiles/element-wall
+	"spell_fall_fire": [272, 232, 8, 72, 30, false, 150, 208],  # fire/meteor
+	"spell_fall_ice": [272, 232, 8, 72, 30, false, 150, 208],  # fire/meteor
+	"spell_fall_volt": [240, 264, 8, 48, 30, false, 120, 228],  # lightning/lightning-strike
+	"spell_fall_arcane": [232, 172, 7, 66, 30, false, 124, 150],  # arcane/star-fall
 }
 # 효과 중심이 기준점보다 얼마나 위에 있는지 (시트 픽셀). 맞은 자리 한가운데에 띄울 때 쓴다
 const FX_CENTER_UP := {"boss_rage": 30.0, "hit_spark": 20.0, "blink": 30.0, "pickup": 30.0, "diary_collect": 30.0, "enemy_death": 17.0, "parry": 30.0, "crit_hit": 8.0}

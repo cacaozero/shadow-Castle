@@ -218,6 +218,12 @@
 - 아르덴 3타: 회전 칸 6장이 동작 시간의 13~67%에 나뉘어 보이게 함(player.gd `_act_frame`), 3타 길이 0.58·판정 끝 0.30. 한 타가 끝나고 `CHAIN_KEEP` 0.3초 안에 누르면 다음 타로 이어짐(모든 캐릭터)
 - `python3 tools/sprite_cleanup.py [시트]`: 자동 생성 시트에 섞인 흰 줄·불꽃 얼룩·잘린 몸, 주인공 구르기를 고침. 다듬은 PNG에는 "cleaned" 표시가 있어 건너뜀. pixellab_hd.py·hero_guard.py로 시트를 다시 만들면 다시 돌릴 것
 
+## 리젤 지팡이 속성 기술 (2026-12-27)
+- 리젤의 K·위+K·아래+K는 든 지팡이·완드의 속성(불·얼음·번개·비전)에 따라 바뀜. player.gd `STAFF_ELEMENT`(지팡이 → 속성. 없으면 ITEMS "ranged" → "status" → 비전 차례로 정함, **새 지팡이를 넣으면 여기에도 추가**), `ELEMENT_SKILLS`(속성 → k 탄 / upk 떨어지는 마법 / downk 앞으로 달리는 벽), `weapon_element`/`element_of`/`element_text`. 오브 반지를 끼면 반지 속성이 먼저
+- 내부 클래스 `SpellFall`(가까운 적 자리로 떨어짐, "hits" 초마다 원 안 피해, 번개는 "strikes" 마리), `SpellWall`(바닥을 따라 달림, 벽에 닿으면 사라짐, 숨은 룬 벽을 엶)
+- 예전 위+K 순간이동은 위+회피(`updodge`), 아래+K 회복은 위+서브웨폰(`upsub`)으로 옮김
+- 이펙트 `spell_wall_*`·`spell_fall_*`(room.gd FX_SHEETS): `python3 tools/element_fx.py <pixelfx 폴더>`, 벽은 pixelfx 새 효과 `tools/pixelfx/projectiles/element-wall.js`
+
 ## 미완료 / 다음 후보
 - 하트/서브웨폰/부술 수 있는 장식: 구현됨 (아래 "하트·골드·장식" 참고). 원거리 K는 MP, 서브웨폰은 하트
 - 상점: 휴식처 두 석상 사이 상인(main.gd `_place_merchant`, `ShopMenu`, `Merchant`). 판매 목록 `_shop_stock`(소모품 → 이 구역 한정 상품 → 공통 장비. 공통은 구역별 점수 상한, 한정 상품은 ITEMS의 `"shop_zone": 구역`(drop 0, 구역마다 3개, 목록에 ★, `ShopMenu.is_local`)), 값 `ShopMenu.price_of`, 되팔기 1/4. 골드 `gold`/`add_gold`

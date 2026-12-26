@@ -220,7 +220,7 @@ static var ITEMS: Dictionary = {
 	"titan_cleaver": {"name": "타이탄 클리버", "slot": "weapon", "wtype": "greatsword", "atk": 38, "str": 8, "con": 2, "drop": 1, "hands": 2, "zone_min": 8, "status": "burn"},
 	"judgement_hammer": {"name": "심판의 망치", "slot": "weapon", "wtype": "mace", "atk": 33, "str": 5, "con": 5, "drop": 1, "hands": 2, "zone_min": 8},
 	"eclipse_fang": {"name": "일식의 송곳니", "slot": "weapon", "wtype": "dagger", "atk": 22, "str": 4, "lck": 9, "drop": 1, "zone_min": 8, "status": "poison"},
-	"starfall_staff": {"name": "유성우 지팡이", "slot": "weapon", "wtype": "staff", "mag": 28, "mp": 45, "int": 11, "mnd": 4, "drop": 1, "hands": 2, "zone_min": 8, "status": "freeze"},
+	"starfall_staff": {"name": "유성우 지팡이", "slot": "weapon", "wtype": "staff", "mag": 28, "mp": 45, "int": 11, "mnd": 4, "drop": 1, "hands": 2, "zone_min": 8, "status": "burn"},
 	"eclipse_aegis": {"name": "일식의 방패", "slot": "shield", "def": 15, "hp": 30, "con": 5, "mnd": 2, "drop": 1, "zone_min": 8},
 	"eclipse_earring": {"name": "일식의 귀걸이", "slot": "earring", "hp": 50, "con": 3, "lck": 5, "drop": 1, "zone_min": 8},
 	"starlight_earring": {"name": "별빛 귀걸이", "slot": "earring", "mp": 25, "int": 3, "mnd": 4, "lck": 3, "drop": 1, "zone_min": 8},
@@ -326,6 +326,92 @@ const RANGED := {
 	"frost_shard": {"label": "얼음 파편", "type": "proj", "mp": 12, "cd": 0.4, "damage": 15, "speed": 700.0, "life": 1.0,
 		"pierce": true, "size": 9.0, "shape": "ice", "magic": true, "color": Color(0.55, 0.85, 1.0), "status": "freeze", "status_time": 2.5},
 }
+# ---------------------------------------------------------------- 리젤 지팡이 속성 기술 (2026-12-27)
+# 지팡이·완드마다 속성이 하나 있고, K / 위+K / 아래+K 가 그 속성의 기술로 바뀐다 (element_of, element_skill).
+# 구슬 반지("ranged")를 끼면 반지 속성이 먼저다. 새 지팡이·완드를 ITEMS 에 넣으면 STAFF_ELEMENT 에도 넣을 것
+# (없으면 "ranged" → "status" 순으로 정하고, 그것도 없으면 비전). power = 마법력(MAG)을 몇 배 더하는지
+const STAFF_ELEMENT := {
+	"apprentice_wand": "fire", "rune_wand": "fire", "sage_staff": "fire", "starfall_staff": "fire",
+	"crystal_staff": "ice", "ghostlight_wand": "ice", "grimoire_wand": "ice", "lich_wand": "ice",
+	"oak_staff": "volt", "silver_wand": "volt", "crown_scepter": "volt",
+	"arcane_staff": "arcane", "void_staff": "arcane",
+}
+const ELEMENT_NAMES := {"fire": "불", "ice": "얼음", "volt": "번개", "arcane": "비전"}
+const ELEMENT_COLORS := {"fire": Color(1.0, 0.55, 0.25), "ice": Color(0.55, 0.85, 1.0), "volt": Color(1.0, 0.88, 0.35), "arcane": Color(0.8, 0.5, 1.0)}
+const ELEMENT_SKILLS := {
+	"fire": {
+		"k": {"label": "파이어볼", "type": "proj", "mp": 9, "cd": 0.45, "damage": 16, "speed": 560.0, "life": 1.1,
+			"pierce": false, "size": 13.0, "shape": "fire", "magic": true, "color": Color(1.0, 0.5, 0.2), "status": "burn", "status_time": 3.0},
+		"upk": {"label": "메테오", "type": "fall", "element": "fire", "mp": 24, "cd": 2.5, "damage": 34, "power": 1.6, "magic": true,
+			"radius": 110.0, "hits": [0.62], "size_mul": 0.75, "status": "burn", "status_time": 4.0, "color": Color(1.0, 0.5, 0.2)},
+		"downk": {"label": "블레이즈 월", "type": "wall", "element": "fire", "mp": 18, "cd": 1.4, "damage": 20, "power": 1.0, "magic": true,
+			"speed": 640.0, "life": 0.95, "status": "burn", "status_time": 3.0, "color": Color(1.0, 0.5, 0.2)},
+	},
+	"ice": {
+		"k": {"label": "얼음 파편", "type": "proj", "mp": 9, "cd": 0.42, "damage": 13, "speed": 720.0, "life": 1.0,
+			"pierce": true, "size": 9.0, "shape": "ice", "magic": true, "color": Color(0.55, 0.85, 1.0), "status": "freeze", "status_time": 2.0},
+		"upk": {"label": "빙하 낙하", "type": "fall", "element": "ice", "mp": 24, "cd": 2.5, "damage": 28, "power": 1.4, "magic": true,
+			"radius": 110.0, "hits": [0.62], "size_mul": 0.75, "status": "freeze", "status_time": 3.0, "color": Color(0.55, 0.85, 1.0)},
+		"downk": {"label": "프로스트 월", "type": "wall", "element": "ice", "mp": 18, "cd": 1.4, "damage": 18, "power": 0.9, "magic": true,
+			"speed": 580.0, "life": 1.0, "status": "freeze", "status_time": 2.5, "color": Color(0.55, 0.85, 1.0)},
+	},
+	"volt": {
+		"k": {"label": "라이트닝 볼", "type": "proj", "mp": 11, "cd": 0.6, "damage": 16, "speed": 460.0, "life": 1.2,
+			"pierce": true, "size": 14.0, "shape": "lightning", "magic": true, "color": Color(1.0, 0.95, 0.35), "stun_hit": 0.3},
+		"upk": {"label": "낙뢰", "type": "fall", "element": "volt", "mp": 24, "cd": 2.5, "damage": 15, "power": 0.6, "magic": true,
+			"radius": 46.0, "hits": [0.3], "size_mul": 0.8, "strikes": 3, "stun_hit": 0.45, "color": Color(1.0, 0.95, 0.35)},
+		"downk": {"label": "썬더 월", "type": "wall", "element": "volt", "mp": 18, "cd": 1.4, "damage": 18, "power": 0.9, "magic": true,
+			"speed": 760.0, "life": 0.8, "stun_hit": 0.4, "color": Color(1.0, 0.95, 0.35)},
+	},
+	"arcane": {
+		"k": {"label": "마탄", "type": "proj", "mp": 8, "cd": 0.35, "damage": 11, "speed": 640.0, "life": 1.0,
+			"pierce": false, "homing": true, "size": 8.0, "shape": "orb", "magic": true, "color": Color(0.8, 0.5, 1.0)},
+		"upk": {"label": "별똥별", "type": "fall", "element": "arcane", "mp": 24, "cd": 2.5, "damage": 9, "power": 0.38, "magic": true,
+			"radius": 100.0, "hits": [0.38, 0.6, 0.82, 1.04, 1.26], "size_mul": 0.95, "color": Color(0.8, 0.5, 1.0)},
+		"downk": {"label": "비전 월", "type": "wall", "element": "arcane", "mp": 16, "cd": 1.2, "damage": 21, "power": 1.05, "magic": true,
+			"speed": 640.0, "life": 0.95, "color": Color(0.8, 0.5, 1.0)},
+	},
+}
+
+
+# 원거리 번호 → 속성 (구슬 반지·속성이 적힌 무기)
+static func _ranged_element(rid: String) -> String:
+	return String({"fireball": "fire", "frost_shard": "ice", "lightning_ball": "volt"}.get(rid, ""))
+
+
+# 무기 하나의 속성. 지팡이·완드가 아니면 ""
+static func weapon_element(id: String) -> String:
+	if id == "" or not ITEMS.has(id) or not (String(ITEMS[id].get("wtype", "")) in ["staff", "wand"]):
+		return ""
+	var b: String = base_id(id)
+	if STAFF_ELEMENT.has(b):
+		return String(STAFF_ELEMENT[b])
+	var el: String = _ranged_element(String(ITEMS[id].get("ranged", "")))
+	if el != "":
+		return el
+	return String({"burn": "fire", "freeze": "ice"}.get(String(ITEMS[id].get("status", "")), "arcane"))
+
+
+# 장비 설명 칸 한 줄: "불 속성  K 파이어볼 · 위+K 메테오 · 아래+K 블레이즈 월"
+static func element_text(el: String) -> String:
+	var sk: Dictionary = ELEMENT_SKILLS[el]
+	return "%s  K %s · ↑K %s · ↓K %s" % [ELEMENT_NAMES[el], sk["k"]["label"], sk["upk"]["label"], sk["downk"]["label"]]
+
+
+# 지금 장비로 쓰는 속성 (리젤만, 다른 캐릭터는 "")
+static func element_of(char_id: String, gear: Dictionary) -> String:
+	if not bool(CHARS[char_id].get("caster", false)):
+		return ""
+	for key in EQUIP_KEYS:
+		var id: String = String(gear.get(String(key), ""))
+		if String(key) != "weapon" and id != "" and ITEMS.has(id):
+			var ring: String = _ranged_element(String(ITEMS[id].get("ranged", "")))
+			if ring != "":
+				return ring
+	var el: String = weapon_element(String(gear.get("weapon", "")))
+	return el if el != "" else "arcane"
+
+
 # 무기·원거리가 적에게 거는 상태 이상. 무기는 ITEMS 의 "status" (맞힐 때 STATUS_WEAPON_CHANCE 확률),
 # 원거리는 RANGED 의 "status"/"status_time" (항상), 번개는 "stun_hit" (짧은 경직).
 # 지속 피해 한 번 = 맞힌 피해 x 배율 (최소 1). 시간과 피해 간격은 room.gd STATUS_INFO
@@ -1352,8 +1438,10 @@ const CHARS := {
 		},
 		"sp": {
 			"k": {"type": "proj"},   # 실제 탄은 RANGED 표에서 (캐릭터 기본 또는 장비로 변경)
-			"upk": {"type": "blink", "mp": 8, "cd": 1.0, "dist": 190.0},
-			"downk": {"type": "heal", "mp": 25, "cd": 4.0, "radius": 260.0, "amount": 30},
+			"upk": {"type": "fall"},   # 위+K·아래+K 는 지팡이 속성 기술 (ELEMENT_SKILLS)
+			"downk": {"type": "wall"},
+			"updodge": {"type": "blink", "mp": 8, "cd": 1.0, "dist": 190.0},   # 위+회피: 순간이동
+			"upsub": {"type": "heal", "mp": 25, "cd": 4.0, "radius": 260.0, "amount": 30},   # 위+서브웨폰: 회복
 		},
 	},
 	"ian": {
@@ -1816,6 +1904,11 @@ func _physics_process(delta: float) -> void:
 	# 회피(구르기) / 대시: 짧은 시간 무적. 공격 후딜 중에도 사용할 수 있다
 	dodge_cooldown = maxf(dodge_cooldown - delta, 0.0)
 	_dodge_inv = maxf(_dodge_inv - delta, 0.0)
+	# 리젤 위+회피: 순간이동 (구르기 대신)
+	var blinked: bool = false
+	if has_input and not _crouched and Input.is_action_just_pressed(_act_dodge) and Input.is_action_pressed(_act_up) and (_kit["sp"] as Dictionary).has("updodge"):
+		blinked = true
+		_try_special("updodge")
 	# 슬라이드: 땅에서 S(아래) + 회피. 몸을 낮춰 한 칸 높이 통로로 미끄러져 들어간다
 	if has_input and not _crouched and bool(abilities.get("slide", false)) and is_on_floor() and not attacking \
 			and Input.is_action_just_pressed(_act_dodge) and Input.is_action_pressed(_act_down) \
@@ -1825,7 +1918,7 @@ func _physics_process(delta: float) -> void:
 		if _update_slide(dir, has_input):
 			queue_redraw()
 			return
-	if has_input and Input.is_action_just_pressed(_act_dodge) and dodge_cooldown <= 0.0 and dodge_time <= 0.0:
+	if has_input and not blinked and Input.is_action_just_pressed(_act_dodge) and dodge_cooldown <= 0.0 and dodge_time <= 0.0:
 		var max_air := 2 if bool(abilities.get("air_dash", false)) else 1
 		var can_air: bool = bool(abilities.get("dash", false)) and _air_dashes < max_air
 		if (is_on_floor() or can_air) and (not attacking or atk_time >= float(atk_data.get("active_end", 0.0))):
@@ -1854,7 +1947,10 @@ func _physics_process(delta: float) -> void:
 
 	# 서브웨폰: L (P2 ;, 패드 RT). 마나 대신 하트를 쓴다
 	if has_input and InputMap.has_action(_act_sub) and Input.is_action_just_pressed(_act_sub):
-		_try_subweapon()
+		if Input.is_action_pressed(_act_up) and (_kit["sp"] as Dictionary).has("upsub"):
+			_try_special("upsub")   # 리젤 위+서브웨폰: 회복
+		else:
+			_try_subweapon()
 
 	# 소모품: R 사용 / F 고르기 (P2 ' / \, 패드 LT / L3)
 	if has_input and InputMap.has_action(_act_item_next) and Input.is_action_just_pressed(_act_item_next):
@@ -2553,6 +2649,9 @@ func _try_special(which: String) -> void:
 	var sp: Dictionary = sps[which]
 	if which == "k":
 		sp = RANGED[ranged_id_for(char_id, equipment)]   # 캐릭터 기본 원거리 또는 장비가 바꾼 원거리
+	var el: String = element_of(char_id, equipment)
+	if el != "" and which in ["k", "upk", "downk"]:
+		sp = ELEMENT_SKILLS[el][which]   # 리젤: 지팡이 속성 기술
 	if stun > 0.0 or dodge_time > 0.0 or float(_sp_cd.get(which, 0.0)) > 0.0:
 		return
 	var mp_cost: int = int(ceil(float(sp.get("mp", 0)) * set_mp_rate))   # 천 세트 5부위면 덜 든다
@@ -2568,6 +2667,10 @@ func _try_special(which: String) -> void:
 		"proj":
 			RoomFx.sfx("magic" if bool(sp.get("magic", false)) else "shoot")   # 효과음 (마법탄 / 활·도끼·단검)
 			_launch_proj(sp, int(sp["damage"]) + _power(sp), true, "shoot")
+		"fall":
+			_cast_fall(sp)
+		"wall":
+			_cast_wall(sp)
 		"guard":
 			RoomFx.sfx("parry", 0.7, -4.0)   # 효과음
 			_cast_guard(sp)
@@ -2610,6 +2713,62 @@ func _try_special(which: String) -> void:
 			t.position = global_position + Vector2(facing * 22.0, 22.0)
 			get_parent().add_child(t)
 	queue_redraw()
+
+
+# 주문을 외우는 자세 + 손앞 마법진
+func _cast_pose(col: Color) -> void:
+	_shoot_kind = "cast"
+	_shoot_len = float(SHOOT_LEN["cast"])
+	_shoot_pose = _shoot_len
+	_cast_circle(col)
+
+
+# 위+K: 앞쪽 가장 가까운 적(없으면 앞 바닥) 위로 떨어지는 마법. "strikes" 가 있으면 여러 곳에 차례로
+const FALL_RANGE := 460.0
+
+func _cast_fall(sp: Dictionary) -> void:
+	RoomFx.sfx("magic", 0.7)   # 효과음
+	_cast_pose(sp["color"])
+	var cands: Array = []
+	for e in get_tree().get_nodes_in_group("enemies"):
+		var dx: float = (e.global_position.x - global_position.x) * float(facing)
+		if dx > -24.0 and dx < FALL_RANGE and absf(e.global_position.y - global_position.y) < 280.0:
+			cands.append(e)
+	cands.sort_custom(func(a, b): return a.global_position.distance_to(global_position) < b.global_position.distance_to(global_position))
+	var n: int = int(sp.get("strikes", 1))
+	for i in range(n):
+		var at: Vector2 = global_position + Vector2(float(facing) * (200.0 if n == 1 else 120.0 + 80.0 * float(i)), 0.0)
+		if not cands.is_empty():
+			at = cands[i % cands.size()].global_position
+			if i >= cands.size():
+				at.x += float(facing) * 56.0 * (1.0 if i % 2 == 1 else -1.0)   # 적보다 번개가 많으면 둘레에
+		else:
+			# 앞이 벽이면 벽 바로 앞에 떨어진다
+			var q := PhysicsRayQueryParameters2D.create(global_position, at, 1)
+			var hit: Dictionary = get_world_2d().direct_space_state.intersect_ray(q)
+			if not hit.is_empty():
+				at.x = float(hit["position"].x) - float(facing) * 16.0
+		var f := SpellFall.new()
+		f.data = sp
+		f.damage = int(sp["damage"]) + int(round(float(_power(sp)) * float(sp["power"])))
+		f.shooter = self
+		f.flip = facing < 0
+		f.delay = float(i) * 0.12
+		f.start = at
+		get_parent().add_child(f)
+
+
+# 아래+K: 발밑에서 솟아 바닥을 타고 앞으로 빠르게 달리는 마법의 벽
+func _cast_wall(sp: Dictionary) -> void:
+	RoomFx.sfx("magic", 0.85)   # 효과음
+	_cast_pose(sp["color"])
+	var w := SpellWall.new()
+	w.data = sp
+	w.damage = int(sp["damage"]) + int(round(float(_power(sp)) * float(sp["power"])))
+	w.shooter = self
+	w.dir = float(facing)
+	w.position = global_position + Vector2(float(facing) * 18.0, 28.0)
+	get_parent().add_child(w)
 
 
 # 몸을 따라다니는 한 번짜리 이펙트 (z 가 음수면 몸 뒤)
@@ -4658,6 +4817,171 @@ class SubBolt extends Node2D:
 		draw_line(Vector2(0, -STRIKE_H), Vector2(8, -STRIKE_H * 0.6), Color(0.85, 0.75, 1.0), 4.0)
 		draw_line(Vector2(8, -STRIKE_H * 0.6), Vector2(-6, -STRIKE_H * 0.3), Color(0.85, 0.75, 1.0), 4.0)
 		draw_line(Vector2(-6, -STRIKE_H * 0.3), Vector2(0, 0), Color(1, 1, 1), 4.0)
+
+
+# ---------------------------------------------------------------- 리젤 위+K: 하늘에서 떨어지는 마법 (메테오·빙하 낙하·낙뢰·별똥별)
+# start 아래 바닥에 spell_fall_<속성> 시트를 재생하고, "hits" 시각마다 반경 안의 적에게 피해
+class SpellFall extends Node2D:
+	var data: Dictionary = {}
+	var damage: int = 30
+	var shooter = null
+	var flip: bool = false
+	var delay: float = 0.0
+	var start: Vector2 = Vector2.ZERO
+	var _t: float = 0.0
+	var _on: bool = false
+	var _n: int = 0
+	var _boom: float = 0.0   # 시트가 없을 때 그리는 폭발
+
+	func _physics_process(delta: float) -> void:
+		_t += delta
+		if _t < delay:
+			return
+		var el: String = String(data["element"])
+		if not _on:
+			_on = true
+			var q := PhysicsRayQueryParameters2D.create(start + Vector2(0.0, -10.0), start + Vector2(0.0, 400.0), 1 | PLATFORM_LAYER)
+			var hit: Dictionary = get_world_2d().direct_space_state.intersect_ray(q)
+			global_position = start + Vector2(0.0, 28.0) if hit.is_empty() else hit["position"]
+			RoomFx.fx_spawn_at(get_parent(), "spell_fall_" + el, global_position, flip, float(data.get("size_mul", 0.75)))
+		var hits: Array = data["hits"]
+		while _n < hits.size() and _t >= delay + float(hits[_n]):
+			_strike(_n == 0 and hits.size() == 1)
+			_n += 1
+		_boom = maxf(_boom - delta, 0.0)
+		if _n >= hits.size() and _boom <= 0.0:
+			queue_free()
+			return
+		if RoomFx.fx_frames("spell_fall_" + el) == null:
+			queue_redraw()
+
+	func _strike(big: bool) -> void:
+		_boom = 0.25
+		var r: float = float(data["radius"])
+		var one: bool = int(data.get("strikes", 1)) == 1
+		if big and one:
+			RoomFx.sfx("slam", 0.9, -2.0)
+			if shooter != null and is_instance_valid(shooter):
+				shooter._shake(5.0, 0.22)
+		else:
+			RoomFx.sfx("hit", 1.3, -5.0)
+		SpellWall.hurt(self, Rect2(global_position - Vector2(r, 150.0 if one else 260.0), Vector2(r * 2.0, 158.0 if one else 268.0)), data, damage, shooter, [], 0.0)
+
+	func _draw() -> void:
+		if RoomFx.fx_frames("spell_fall_" + String(data.get("element", ""))) != null or not _on:
+			return
+		var c: Color = data["color"]
+		if _boom > 0.0:
+			draw_circle(Vector2(0.0, -20.0), float(data["radius"]) * (1.0 - _boom * 2.0), Color(c.r, c.g, c.b, _boom * 3.0))
+		else:
+			draw_circle(Vector2(0.0, -maxf(float(data["hits"][0]) + delay - _t, 0.0) * 480.0), 14.0, c)
+
+
+# ---------------------------------------------------------------- 리젤 아래+K: 바닥을 타고 달리는 마법의 벽 (블레이즈 월 등)
+# 적을 꿰뚫고 지나가며 한 번씩 맞힌다. 벽에 막히면 꺼지고, 낮은 곳에서는 바닥으로 내려간다
+class SpellWall extends Node2D:
+	var data: Dictionary = {}
+	var damage: int = 20
+	var shooter = null
+	var dir: float = 1.0
+	var _t: float = 0.0
+	var _hit: Array = []
+	var _fall: float = 0.0
+	var _fx: AnimatedSprite2D = null
+	const TALL := 104.0     # 맞는 높이
+	const BACK := 54.0      # 앞머리 뒤로 맞는 길이
+	const FADE := 0.16
+
+	func _ready() -> void:
+		z_index = 4
+		_fx = RoomFx.fx_attach(self, "spell_wall_" + String(data["element"]), 0.75)
+		if _fx != null:
+			_fx.scale.x *= dir
+			_grow(0.25)
+
+	# 바닥에서 솟아오르고 끝에서 가라앉는 높이
+	func _grow(k: float) -> void:
+		if _fx != null:
+			_fx.scale.y = absf(_fx.scale.x) * k
+
+	func _physics_process(delta: float) -> void:
+		_t += delta
+		var life: float = float(data["life"])
+		if _t >= life:
+			queue_free()
+			return
+		_grow(clampf(0.25 + _t * 7.0, 0.0, 1.0) * clampf((life - _t) / FADE, 0.0, 1.0))
+		modulate.a = clampf((life - _t) / FADE, 0.0, 1.0)
+		var space := get_world_2d().direct_space_state
+		var step: float = float(data["speed"]) * delta * dir
+		if _t < life - FADE:
+			var q := PhysicsRayQueryParameters2D.create(global_position + Vector2(0.0, -14.0), global_position + Vector2(step + dir * 12.0, -14.0), 1)
+			var wall: Dictionary = space.intersect_ray(q)
+			if not wall.is_empty():
+				var wcol = wall.get("collider")
+				if wcol != null and is_instance_valid(wcol) and wcol.has_method("hit_by"):
+					wcol.hit_by(shooter, false, true)   # 숨은 룬 벽도 마법탄처럼 연다
+				RoomFx.fx_impact(get_parent(), wall["position"], dir, true, data["color"], 0.6)
+				_t = life - FADE
+				step = 0.0
+		else:
+			step = 0.0
+		global_position.x += step
+		# 발밑 바닥을 따라간다. 바닥이 없으면 떨어진다
+		var qf := PhysicsRayQueryParameters2D.create(global_position + Vector2(0.0, -12.0), global_position + Vector2(0.0, 6.0 + _fall * delta), 1 | PLATFORM_LAYER)
+		var ground: Dictionary = space.intersect_ray(qf)
+		if ground.is_empty():
+			_fall = minf(_fall + 2200.0 * delta, 900.0)
+			global_position.y += _fall * delta
+		else:
+			_fall = 0.0
+			global_position.y = float(ground["position"].y)
+		if _t < life - FADE:
+			var x0: float = global_position.x - (BACK if dir > 0.0 else 16.0)
+			hurt(self, Rect2(x0, global_position.y - TALL, BACK + 16.0, TALL + 4.0), data, damage, shooter, _hit, dir)
+		if _fx == null:
+			queue_redraw()
+
+	# 상자 안의 적과 장식을 때린다 (_done 에 든 것은 건너뛰고, 때린 것을 넣는다). push 0 = 가운데에서 바깥으로
+	static func hurt(from: Node2D, box: Rect2, d: Dictionary, dmg: int, who, _done: Array, push: float) -> void:
+		var tags: Array = ["ranged", "magic"]
+		var el: String = String(d["element"])
+		if el == "fire":
+			tags.append("fire")
+		elif el == "ice":
+			tags.append("frost")
+		if who != null and is_instance_valid(who) and who.has_method("has_holy") and who.has_holy():
+			tags.append("holy")
+		for e in from.get_tree().get_nodes_in_group("enemies"):
+			if e in _done or not box.intersects(e.hurt_rect()):
+				continue
+			_done.append(e)
+			var edmg: int = dmg
+			if e.has_method("weak_mult"):
+				edmg = int(round(float(dmg) * float(e.weak_mult(tags))))
+			var side: float = push if push != 0.0 else signf(e.global_position.x - from.global_position.x)
+			e.take_damage(edmg, Vector2(side * 180.0, -140.0))
+			var st: String = String(d.get("status", ""))
+			if st != "" and e.has_method("apply_status"):
+				e.apply_status(st, float(d.get("status_time", 2.5)), maxi(int(round(float(dmg) * float(STATUS_POWER.get(st, 0.1)))), 1))
+			if float(d.get("stun_hit", 0.0)) > 0.0 and e.has_method("apply_stun"):
+				e.apply_stun(float(d["stun_hit"]))
+			RoomFx.fx_impact(from.get_parent(), e.global_position, side, true, d["color"], 0.45)
+			if who != null and is_instance_valid(who):
+				who._on_hit_landed()
+		for pr in from.get_tree().get_nodes_in_group("props"):
+			if not (pr in _done) and box.intersects(pr.rect()):
+				_done.append(pr)
+				pr.hit()
+
+	func _draw() -> void:
+		if _fx != null:
+			return
+		var c: Color = data["color"]
+		for i in range(4):
+			var x: float = -dir * float(i) * 14.0
+			var h: float = TALL * (1.0 - float(i) * 0.2) * (0.9 + 0.1 * sin(_t * 30.0 + float(i)))
+			draw_colored_polygon(PackedVector2Array([Vector2(x - 10.0, 0.0), Vector2(x + 10.0, 0.0), Vector2(x, -h)]), Color(c.r, c.g, c.b, 0.8))
 
 
 # ---------------------------------------------------------------- 독 함정 (이안)
