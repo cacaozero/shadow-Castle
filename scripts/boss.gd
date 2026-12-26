@@ -83,7 +83,9 @@ const RECOVER_MULT := [0.7, 0.5, 0.4]   # 페이즈별 공격 후 빈틈 배율
 const PHASE_TEMPO := 0.14       # 페이즈가 오를 때마다 빨라지는 비율
 const CHAIN_CHANCE := [0.2, 0.45, 0.6] # 페이즈별로 공격 직후 바로 다음 기술을 쓸 확률
 # 강화 난이도: 첫 보스(EASY_BOSSES)를 뺀 모든 보스에 곱해진다 (새 보스도 자동으로 포함)
+# 한꺼번에 다 걸리지 않고 구역마다 HARD_RAMP 비율만큼만 걸린다 (2026-12-27: 2번째 보스에서 갑자기 어려워지던 것)
 const EASY_BOSSES := ["knight"]
+const HARD_RAMP := [0.0, 0.3, 0.45, 0.6, 0.7, 0.8, 0.9, 1.0]   # 구역 1~8: 아래 강화 배율이 걸리는 비율 (0 = 강화 없음, 1 = 전부). 9구역부터(2회차·미궁)는 1
 const HARD_HP := 1.3            # 체력 배율
 const HARD_DMG := 1.25          # 공격력 배율
 const HARD_TEMPO := 1.1         # 움직임·패턴 속도 배율
@@ -197,7 +199,7 @@ var walk_speed: float = 90.0
 var dmg_mult: float = 1.0
 var zone: int = 1                 # 보스방 구역 (main 이 정한다). 깊을수록 기술 피해가 세진다
 const ZONE_DMG := 0.2             # 기술 피해 x (1 + 0.2 x (구역 - 1)) (2026-12-12 밸런스)
-var hard: bool = false   # 강화 난이도 보스인지 (EASY_BOSSES가 아니면 true)
+var hard_rate: float = 0.0   # 강화 난이도가 걸리는 비율 (HARD_RAMP, EASY_BOSSES는 0)
 var body_size: Vector2 = BASE_SIZE
 var phase: int = 1
 var state: String = "sleep"   # sleep, intro, idle, windup, active, recover, rage(페이즈 전환 포효), dead
@@ -239,12 +241,12 @@ var _ng_mark: int = -1           # 특수 패턴 안에서 한 번만 할 일을
 
 func _ready() -> void:
 	cfg = BOSSES[boss_id]
-	hard = not (boss_id in EASY_BOSSES)
-	max_hp = int(round(float(cfg["hp"]) * HP_MULT * hp_scale * (HARD_HP if hard else 1.0)))
+	hard_rate = 0.0 if boss_id in EASY_BOSSES else float(HARD_RAMP[clampi(zone - 1, 0, HARD_RAMP.size() - 1)])
+	max_hp = int(round(float(cfg["hp"]) * HP_MULT * hp_scale * _hard(HARD_HP)))
 	hp = max_hp
-	tempo = float(cfg["tempo"]) * (HARD_TEMPO if hard else 1.0)
+	tempo = float(cfg["tempo"]) * _hard(HARD_TEMPO)
 	walk_speed = cfg["walk"]
-	dmg_mult = float(cfg["dmg"]) * (HARD_DMG if hard else 1.0) * (1.0 + ZONE_DMG * float(maxi(zone, 1) - 1))
+	dmg_mult = float(cfg["dmg"]) * _hard(HARD_DMG) * (1.0 + ZONE_DMG * float(maxi(zone, 1) - 1))
 	skill_list = (cfg["skills"] as Array).duplicate()
 	skill_list.append(["nova", 2])   # 2페이즈 공용 패턴
 	if ng > 0 and NG_SKILLS.has(boss_id):
@@ -394,8 +396,7 @@ func _state_idle() -> void:
 	var delay := 0.32 if phase == 1 else 0.14
 	if style == "rogue":
 		delay *= 0.6
-	if hard:
-		delay *= HARD_IDLE
+	delay *= _hard(HARD_IDLE)
 	if state_time >= delay:
 		_choose_skill()
 
@@ -785,10 +786,14 @@ func _to_idle() -> void:
 		state_time = 1.0
 
 
+# 강화 배율을 이 보스의 강화 비율만큼만 건다 (비율 0이면 1배, 1이면 배율 그대로)
+func _hard(mult: float) -> float:
+	return lerpf(1.0, mult, hard_rate)
+
+
 func state_time_chain_roll() -> bool:
 	var chance: float = float(CHAIN_CHANCE[clampi(phase - 1, 0, CHAIN_CHANCE.size() - 1)])
-	if hard:
-		chance += HARD_CHAIN
+	chance += HARD_CHAIN * hard_rate
 	return randf() < chance
 
 
@@ -796,8 +801,7 @@ func _to_recover(t: float) -> void:
 	state = "recover"
 	state_time = 0.0
 	_recover_time = t * float(RECOVER_MULT[clampi(phase - 1, 0, RECOVER_MULT.size() - 1)])
-	if hard:
-		_recover_time *= HARD_RECOVER
+	_recover_time *= _hard(HARD_RECOVER)
 	stance = false
 
 
@@ -1017,7 +1021,7 @@ func _start_skill(skill_name: String) -> void:
 	state_time = 0.0
 	_hit_done = false
 	stance = false
-	cooldowns[skill_name] = float(SKILL_DEFS[skill_name]["cooldown"]) * COOLDOWN_MULT * (HARD_COOLDOWN if hard else 1.0)
+	cooldowns[skill_name] = float(SKILL_DEFS[skill_name]["cooldown"]) * COOLDOWN_MULT * _hard(HARD_COOLDOWN)
 	if skill_name == "pillar":
 		_pillar_xs = []
 		for pl in get_tree().get_nodes_in_group("players"):
@@ -1547,7 +1551,7 @@ func take_damage(amount: int, _knock: Vector2) -> void:
 	if new_phase > phase:
 		phase = new_phase
 		flash = 0.4
-		tempo = float(cfg["tempo"]) * (HARD_TEMPO if hard else 1.0) * (1.0 + PHASE_TEMPO * float(phase - 1))   # 분노: 더 빨라진다
+		tempo = float(cfg["tempo"]) * _hard(HARD_TEMPO) * (1.0 + PHASE_TEMPO * float(phase - 1))   # 분노: 더 빨라진다
 		if hp > 0:
 			_enter_rage()
 

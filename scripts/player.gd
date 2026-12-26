@@ -3064,10 +3064,35 @@ func xp_needed() -> int:
 	return 40 + n * 30 + int(1.5 * float(n * n))
 
 
-func gain_xp(amount: int) -> void:
-	if level >= MAX_LEVEL:
+# 구역마다 적정 레벨과 경험치 (2026-12-27). 적정 레벨까지는 그 구역 경험치를 다 받고, 닿으면 절반, 더 넘으면 더 줄어든다.
+# 막힌 보스 앞에서 몇 레벨 더 올리는 것은 되고, 앞 구역에서 끝없이 올리는 것은 느리게
+const ZONE_LEVELS := [6, 9, 11, 14, 17, 20, 23, 26]   # 구역 1~8 적정 레벨 (이 레벨에 닿으면 줄기 시작)
+const XP_OVER_RATES := [[6, 0.1], [3, 0.25], [0, 0.5]]   # [적정 레벨을 넘은 만큼, 경험치 비율], 큰 것부터
+
+
+# 이 레벨이 이 구역에서 받는 경험치 비율. zone 이 0이거나 표 밖이면(2회차·미궁) 줄지 않는다
+static func xp_rate(lv: int, zone: int) -> float:
+	if zone < 1 or zone > ZONE_LEVELS.size():
+		return 1.0
+	var over: int = lv - int(ZONE_LEVELS[zone - 1])
+	for r in XP_OVER_RATES:
+		if over >= int(r[0]):
+			return float(r[1])
+	return 1.0
+
+
+# 구역 적정 레벨 글 ("Lv 6~9")
+static func zone_level_text(zone: int) -> String:
+	if zone < 1 or zone > ZONE_LEVELS.size():
+		return ""
+	return "Lv %d~%d" % [1 if zone == 1 else int(ZONE_LEVELS[zone - 2]), int(ZONE_LEVELS[zone - 1])]
+
+
+# zone: 경험치를 얻은 구역 (0이면 레벨이 높아도 줄지 않는다: 보스 첫 처치, 2회차, 미궁)
+func gain_xp(amount: int, zone: int = 0) -> void:
+	if level >= MAX_LEVEL or amount <= 0:
 		return
-	amount = int(round(float(amount) * diff("xp")))   # 난이도 (어려움 +20%)
+	amount = maxi(int(round(float(amount) * diff("xp") * xp_rate(level, zone))), 1)   # 난이도 (어려움 +20%), 구역 적정 레벨
 	xp += amount
 	var leveled := false
 	var old_level: int = level

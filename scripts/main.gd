@@ -769,6 +769,8 @@ func _load_room(id: String, entry: String) -> void:
 	_curse_on_enter()
 	_trial_on_enter(id)   # 시련의 방 제단
 	_maze_on_load(id)   # 그림자 미궁: 새 층 연출, 미궁 밖으로 나가면 정리
+	for p in _actives():
+		p._emit_xp()   # 경험치 바에 이 구역에서 받는 비율을 다시 쓴다
 
 
 # 살아 있는 플레이어들을 입구 근처에 나란히 세운다
@@ -1040,7 +1042,7 @@ func _on_boss_defeated(pos: Vector2) -> void:
 	RoomScript.bgm("", 1.2)   # 보스 곡을 끄고 잠깐 조용히
 
 	for p in _actives():
-		p.gain_xp(int(cfg["xp"]))
+		p.gain_xp(int(cfg["xp"]))   # 첫 처치 경험치는 레벨이 높아도 줄지 않는다
 		if p.is_down:
 			p.revive_at(pos, 1.0)  # 보스를 쓰러뜨리면 쓰러진 동료도 일어난다
 		else:
@@ -1143,7 +1145,7 @@ func _on_enemy_killed(pos: Vector2, xp: int) -> void:
 	_quest_on_kill()   # 처치 의뢰
 	var best_luck := 0
 	for p in _actives():
-		p.gain_xp(xp)  # 경험치는 모두에게 똑같이 들어간다
+		p.gain_xp(xp, _xp_zone())  # 모두에게 들어간다. 구역 적정 레벨을 넘은 사람은 줄어든다
 		if not p.is_down:
 			best_luck = maxi(best_luck, p.luck)
 	# 행운이 높을수록 아이템이 더 자주 떨어진다
@@ -1855,7 +1857,7 @@ func _open_warp_menu() -> void:
 	for id in _warps:
 		var d: Dictionary = RoomsData.ROOMS[id]
 		var zi: int = clampi(int(d.get("zone", 1)) - 1, 0, ZONE_NAMES.size() - 1)
-		var wlabel: String = "구역 %d   %s" % [int(d.get("zone", 1)), ZONE_NAMES[zi]]
+		var wlabel: String = "구역 %d   %s   %s" % [int(d.get("zone", 1)), ZONE_NAMES[zi], PlayerScript.zone_level_text(zi + 1)]
 		if String(d.get("name", "")) != "Save & Warp Room":
 			wlabel += "   " + String(d["name"])   # 한 구역에 휴식처가 둘이면 이름으로 가른다 (8구역 마지막 안식처)
 		entries.append({"id": id, "label": wlabel})
@@ -1865,6 +1867,7 @@ func _open_warp_menu() -> void:
 	if maze_label != "":
 		entries.append({"id": "@maze", "label": maze_label})   # 그림자 미궁 (엔드 콘텐츠)
 	_prompt_label.visible = false
+	_warp_menu.set_title("WARP  -  이동할 워프 룸을 고르세요", 720.0)   # 구역 적정 레벨까지 보이게 넓게
 	_warp_menu.open(entries, current_room_id)
 
 
@@ -1950,7 +1953,7 @@ func _rematch_defeated(pos: Vector2, fight_time: float, record_msg: String) -> v
 	_transitioning = true
 	RoomScript.bgm("", 1.2)
 	for p in _actives():
-		p.gain_xp(int(float(cfg["xp"]) * REMATCH_XP))
+		p.gain_xp(int(float(cfg["xp"]) * REMATCH_XP), _xp_zone())
 		if p.is_down:
 			p.revive_at(pos, 1.0)
 		elif not rush:
@@ -3440,8 +3443,17 @@ func _on_combo_changed(count: int, slot: int) -> void:
 
 func _on_xp_changed(level: int, current: int, needed: int, slot: int) -> void:
 	if slot == 1:
-		_set_bar(_xp_bar, current, needed, "Lv %d  XP" % level)
+		var rate: float = PlayerScript.xp_rate(level, _xp_zone())
+		var tag: String = "" if rate >= 1.0 or level >= PlayerScript.MAX_LEVEL else " %d%%" % int(round(rate * 100.0))
+		_set_bar(_xp_bar, current, needed, "Lv %d  XP%s" % [level, tag])   # 적정 레벨을 넘은 구역이면 받는 비율을 함께
 	_refresh_status()
+
+
+# 경험치를 줄일지 정하는 구역. 0이면 줄이지 않는다 (2회차와 미궁은 적이 원래 구역보다 세다)
+func _xp_zone() -> int:
+	if room == null or current_room_id == MAZE_ROOM or _ng_level() > 0:
+		return 0
+	return int(room.zone)
 
 
 func _on_level_up(level: int, slot: int) -> void:
@@ -3449,6 +3461,10 @@ func _on_level_up(level: int, slot: int) -> void:
 	for p in _actives():
 		if p.player_id == slot:
 			gains = String(p.level_gains)
+	if level < PlayerScript.MAX_LEVEL:
+		var rate: float = PlayerScript.xp_rate(level, _xp_zone())
+		if rate < PlayerScript.xp_rate(level - 1, _xp_zone()):
+			gains += "\n이 구역 적정 레벨을 채워서 여기서 얻는 경험치가 %d%%로 줄어요" % int(round(rate * 100.0))
 	if gains != "":
 		_show_message("%sLEVEL UP!  Lv %d   %s" % [_tag(slot), level, gains])
 	else:
