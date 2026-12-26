@@ -211,7 +211,7 @@ const BOSSES := {
 		"song": "boss_gravekeeper", "bonus_maxup": "mp_up", "bonus_loot": 2},
 	# 혼돈의 목소리 (숨겨진 진보스): 왕실 묘지 밑 옛 우물에 사는 목소리. 왕과 계약한 존재.
 	# 왕의 일기 12장 + 그림자 조각 5개를 모두 모아야 우물 봉인이 풀린다 (main.gd "숨겨진 진보스" 구역). 3페이즈, 능력 보상 없음
-	"chaos": {"name": "Voice of Chaos", "style": "mage", "hp": 2100, "tempo": 1.5, "scale": 1.5, "dmg": 2.0, "xp": 2400, "walk": 95.0,
+	"chaos": {"name": "Voice of Chaos", "style": "mage", "hp": 2100, "tempo": 1.5, "scale": 1.5, "dmg": 1.8, "xp": 2400, "walk": 95.0,
 		"approach": 340.0, "retreat": 200.0, "hover": 40.0,
 		"color": Color(0.30, 0.06, 0.24), "rage": Color(0.75, 0.15, 0.5), "orb": Color(1.0, 0.4, 0.7), "phases": [0.66, 0.33],
 		"skills": [["maw", 1], ["echo", 1], ["gaze", 1], ["teleport", 1], ["voidpull", 2], ["tendrils", 2], ["summon", 3]], "rage_skill": ["voidpull", "gaze"],
