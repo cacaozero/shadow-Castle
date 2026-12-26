@@ -1,0 +1,107 @@
+{
+ "frames": [
+  {
+   "filename": "bolt_arcane 0",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 70,
+    "h": 29
+   },
+   "duration": 42
+  },
+  {
+   "filename": "bolt_arcane 1",
+   "frame": {
+    "x": 70,
+    "y": 0,
+    "w": 70,
+    "h": 29
+   },
+   "duration": 42
+  },
+  {
+   "filename": "bolt_arcane 2",
+   "frame": {
+    "x": 140,
+    "y": 0,
+    "w": 70,
+    "h": 29
+   },
+   "duration": 42
+  },
+  {
+   "filename": "bolt_arcane 3",
+   "frame": {
+    "x": 210,
+    "y": 0,
+    "w": 70,
+    "h": 29
+   },
+   "duration": 42
+  },
+  {
+   "filename": "bolt_arcane 4",
+   "frame": {
+    "x": 280,
+    "y": 0,
+    "w": 70,
+    "h": 29
+   },
+   "duration": 42
+  },
+  {
+   "filename": "bolt_arcane 5",
+   "frame": {
+    "x": 350,
+    "y": 0,
+    "w": 70,
+    "h": 29
+   },
+   "duration": 42
+  },
+  {
+   "filename": "bolt_arcane 6",
+   "frame": {
+    "x": 420,
+    "y": 0,
+    "w": 70,
+    "h": 29
+   },
+   "duration": 42
+  },
+  {
+   "filename": "bolt_arcane 7",
+   "frame": {
+    "x": 490,
+    "y": 0,
+    "w": 70,
+    "h": 29
+   },
+   "duration": 42
+  }
+ ],
+ "meta": {
+  "image": "bolt_arcane.png",
+  "format": "RGBA8888",
+  "size": {
+   "w": 560,
+   "h": 29
+  },
+  "source": "R06_energy_bolt_local_sheet",
+  "pixelfx": {
+   "fps": 24,
+   "loop": true,
+   "frame": {
+    "w": 70,
+    "h": 29
+   },
+   "columns": 8,
+   "count": 8,
+   "pivot": {
+    "x": 58,
+    "y": 14
+   }
+  }
+ }
+}

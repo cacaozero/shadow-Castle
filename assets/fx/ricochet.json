@@ -1,0 +1,127 @@
+{
+ "frames": [
+  {
+   "filename": "ricochet 0",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 100,
+    "h": 81
+   },
+   "duration": 28
+  },
+  {
+   "filename": "ricochet 1",
+   "frame": {
+    "x": 100,
+    "y": 0,
+    "w": 100,
+    "h": 81
+   },
+   "duration": 28
+  },
+  {
+   "filename": "ricochet 2",
+   "frame": {
+    "x": 200,
+    "y": 0,
+    "w": 100,
+    "h": 81
+   },
+   "duration": 28
+  },
+  {
+   "filename": "ricochet 3",
+   "frame": {
+    "x": 300,
+    "y": 0,
+    "w": 100,
+    "h": 81
+   },
+   "duration": 28
+  },
+  {
+   "filename": "ricochet 4",
+   "frame": {
+    "x": 400,
+    "y": 0,
+    "w": 100,
+    "h": 81
+   },
+   "duration": 28
+  },
+  {
+   "filename": "ricochet 5",
+   "frame": {
+    "x": 500,
+    "y": 0,
+    "w": 100,
+    "h": 81
+   },
+   "duration": 28
+  },
+  {
+   "filename": "ricochet 6",
+   "frame": {
+    "x": 600,
+    "y": 0,
+    "w": 100,
+    "h": 81
+   },
+   "duration": 28
+  },
+  {
+   "filename": "ricochet 7",
+   "frame": {
+    "x": 700,
+    "y": 0,
+    "w": 100,
+    "h": 81
+   },
+   "duration": 28
+  },
+  {
+   "filename": "ricochet 8",
+   "frame": {
+    "x": 0,
+    "y": 81,
+    "w": 100,
+    "h": 81
+   },
+   "duration": 28
+  },
+  {
+   "filename": "ricochet 9",
+   "frame": {
+    "x": 100,
+    "y": 81,
+    "w": 100,
+    "h": 81
+   },
+   "duration": 28
+  }
+ ],
+ "meta": {
+  "image": "ricochet.png",
+  "format": "RGBA8888",
+  "size": {
+   "w": 800,
+   "h": 162
+  },
+  "source": "R05_ricochet_sheet",
+  "pixelfx": {
+   "fps": 36,
+   "loop": false,
+   "frame": {
+    "w": 100,
+    "h": 81
+   },
+   "columns": 8,
+   "count": 10,
+   "pivot": {
+    "x": 34,
+    "y": 58
+   }
+  }
+ }
+}

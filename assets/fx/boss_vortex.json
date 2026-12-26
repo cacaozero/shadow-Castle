@@ -1,0 +1,367 @@
+{
+ "frames": [
+  {
+   "filename": "boss_vortex 0",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 245,
+    "h": 193
+   },
+   "duration": 33
+  },
+  {
+   "filename": "boss_vortex 1",
+   "frame": {
+    "x": 245,
+    "y": 0,
+    "w": 245,
+    "h": 193
+   },
+   "duration": 33
+  },
+  {
+   "filename": "boss_vortex 2",
+   "frame": {
+    "x": 490,
+    "y": 0,
+    "w": 245,
+    "h": 193
+   },
+   "duration": 33
+  },
+  {
+   "filename": "boss_vortex 3",
+   "frame": {
+    "x": 735,
+    "y": 0,
+    "w": 245,
+    "h": 193
+   },
+   "duration": 33
+  },
+  {
+   "filename": "boss_vortex 4",
+   "frame": {
+    "x": 980,
+    "y": 0,
+    "w": 245,
+    "h": 193
+   },
+   "duration": 33
+  },
+  {
+   "filename": "boss_vortex 5",
+   "frame": {
+    "x": 1225,
+    "y": 0,
+    "w": 245,
+    "h": 193
+   },
+   "duration": 33
+  },
+  {
+   "filename": "boss_vortex 6",
+   "frame": {
+    "x": 1470,
+    "y": 0,
+    "w": 245,
+    "h": 193
+   },
+   "duration": 33
+  },
+  {
+   "filename": "boss_vortex 7",
+   "frame": {
+    "x": 1715,
+    "y": 0,
+    "w": 245,
+    "h": 193
+   },
+   "duration": 33
+  },
+  {
+   "filename": "boss_vortex 8",
+   "frame": {
+    "x": 0,
+    "y": 193,
+    "w": 245,
+    "h": 193
+   },
+   "duration": 33
+  },
+  {
+   "filename": "boss_vortex 9",
+   "frame": {
+    "x": 245,
+    "y": 193,
+    "w": 245,
+    "h": 193
+   },
+   "duration": 33
+  },
+  {
+   "filename": "boss_vortex 10",
+   "frame": {
+    "x": 490,
+    "y": 193,
+    "w": 245,
+    "h": 193
+   },
+   "duration": 33
+  },
+  {
+   "filename": "boss_vortex 11",
+   "frame": {
+    "x": 735,
+    "y": 193,
+    "w": 245,
+    "h": 193
+   },
+   "duration": 33
+  },
+  {
+   "filename": "boss_vortex 12",
+   "frame": {
+    "x": 980,
+    "y": 193,
+    "w": 245,
+    "h": 193
+   },
+   "duration": 33
+  },
+  {
+   "filename": "boss_vortex 13",
+   "frame": {
+    "x": 1225,
+    "y": 193,
+    "w": 245,
+    "h": 193
+   },
+   "duration": 33
+  },
+  {
+   "filename": "boss_vortex 14",
+   "frame": {
+    "x": 1470,
+    "y": 193,
+    "w": 245,
+    "h": 193
+   },
+   "duration": 33
+  },
+  {
+   "filename": "boss_vortex 15",
+   "frame": {
+    "x": 1715,
+    "y": 193,
+    "w": 245,
+    "h": 193
+   },
+   "duration": 33
+  },
+  {
+   "filename": "boss_vortex 16",
+   "frame": {
+    "x": 0,
+    "y": 386,
+    "w": 245,
+    "h": 193
+   },
+   "duration": 33
+  },
+  {
+   "filename": "boss_vortex 17",
+   "frame": {
+    "x": 245,
+    "y": 386,
+    "w": 245,
+    "h": 193
+   },
+   "duration": 33
+  },
+  {
+   "filename": "boss_vortex 18",
+   "frame": {
+    "x": 490,
+    "y": 386,
+    "w": 245,
+    "h": 193
+   },
+   "duration": 33
+  },
+  {
+   "filename": "boss_vortex 19",
+   "frame": {
+    "x": 735,
+    "y": 386,
+    "w": 245,
+    "h": 193
+   },
+   "duration": 33
+  },
+  {
+   "filename": "boss_vortex 20",
+   "frame": {
+    "x": 980,
+    "y": 386,
+    "w": 245,
+    "h": 193
+   },
+   "duration": 33
+  },
+  {
+   "filename": "boss_vortex 21",
+   "frame": {
+    "x": 1225,
+    "y": 386,
+    "w": 245,
+    "h": 193
+   },
+   "duration": 33
+  },
+  {
+   "filename": "boss_vortex 22",
+   "frame": {
+    "x": 1470,
+    "y": 386,
+    "w": 245,
+    "h": 193
+   },
+   "duration": 33
+  },
+  {
+   "filename": "boss_vortex 23",
+   "frame": {
+    "x": 1715,
+    "y": 386,
+    "w": 245,
+    "h": 193
+   },
+   "duration": 33
+  },
+  {
+   "filename": "boss_vortex 24",
+   "frame": {
+    "x": 0,
+    "y": 579,
+    "w": 245,
+    "h": 193
+   },
+   "duration": 33
+  },
+  {
+   "filename": "boss_vortex 25",
+   "frame": {
+    "x": 245,
+    "y": 579,
+    "w": 245,
+    "h": 193
+   },
+   "duration": 33
+  },
+  {
+   "filename": "boss_vortex 26",
+   "frame": {
+    "x": 490,
+    "y": 579,
+    "w": 245,
+    "h": 193
+   },
+   "duration": 33
+  },
+  {
+   "filename": "boss_vortex 27",
+   "frame": {
+    "x": 735,
+    "y": 579,
+    "w": 245,
+    "h": 193
+   },
+   "duration": 33
+  },
+  {
+   "filename": "boss_vortex 28",
+   "frame": {
+    "x": 980,
+    "y": 579,
+    "w": 245,
+    "h": 193
+   },
+   "duration": 33
+  },
+  {
+   "filename": "boss_vortex 29",
+   "frame": {
+    "x": 1225,
+    "y": 579,
+    "w": 245,
+    "h": 193
+   },
+   "duration": 33
+  },
+  {
+   "filename": "boss_vortex 30",
+   "frame": {
+    "x": 1470,
+    "y": 579,
+    "w": 245,
+    "h": 193
+   },
+   "duration": 33
+  },
+  {
+   "filename": "boss_vortex 31",
+   "frame": {
+    "x": 1715,
+    "y": 579,
+    "w": 245,
+    "h": 193
+   },
+   "duration": 33
+  },
+  {
+   "filename": "boss_vortex 32",
+   "frame": {
+    "x": 0,
+    "y": 772,
+    "w": 245,
+    "h": 193
+   },
+   "duration": 33
+  },
+  {
+   "filename": "boss_vortex 33",
+   "frame": {
+    "x": 245,
+    "y": 772,
+    "w": 245,
+    "h": 193
+   },
+   "duration": 33
+  }
+ ],
+ "meta": {
+  "image": "boss_vortex.png",
+  "format": "RGBA8888",
+  "size": {
+   "w": 1960,
+   "h": 965
+  },
+  "source": "R7_AbyssalVortex",
+  "pixelfx": {
+   "fps": 30,
+   "loop": false,
+   "frame": {
+    "w": 245,
+    "h": 193
+   },
+   "columns": 8,
+   "count": 34,
+   "pivot": {
+    "x": 122,
+    "y": 86
+   }
+  }
+ }
+}

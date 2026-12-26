@@ -1,0 +1,267 @@
+{
+ "frames": [
+  {
+   "filename": "boss_pillar 0",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 76,
+    "h": 185
+   },
+   "duration": 25
+  },
+  {
+   "filename": "boss_pillar 1",
+   "frame": {
+    "x": 76,
+    "y": 0,
+    "w": 76,
+    "h": 185
+   },
+   "duration": 25
+  },
+  {
+   "filename": "boss_pillar 2",
+   "frame": {
+    "x": 152,
+    "y": 0,
+    "w": 76,
+    "h": 185
+   },
+   "duration": 25
+  },
+  {
+   "filename": "boss_pillar 3",
+   "frame": {
+    "x": 228,
+    "y": 0,
+    "w": 76,
+    "h": 185
+   },
+   "duration": 25
+  },
+  {
+   "filename": "boss_pillar 4",
+   "frame": {
+    "x": 304,
+    "y": 0,
+    "w": 76,
+    "h": 185
+   },
+   "duration": 25
+  },
+  {
+   "filename": "boss_pillar 5",
+   "frame": {
+    "x": 380,
+    "y": 0,
+    "w": 76,
+    "h": 185
+   },
+   "duration": 25
+  },
+  {
+   "filename": "boss_pillar 6",
+   "frame": {
+    "x": 456,
+    "y": 0,
+    "w": 76,
+    "h": 185
+   },
+   "duration": 25
+  },
+  {
+   "filename": "boss_pillar 7",
+   "frame": {
+    "x": 532,
+    "y": 0,
+    "w": 76,
+    "h": 185
+   },
+   "duration": 25
+  },
+  {
+   "filename": "boss_pillar 8",
+   "frame": {
+    "x": 0,
+    "y": 185,
+    "w": 76,
+    "h": 185
+   },
+   "duration": 25
+  },
+  {
+   "filename": "boss_pillar 9",
+   "frame": {
+    "x": 76,
+    "y": 185,
+    "w": 76,
+    "h": 185
+   },
+   "duration": 25
+  },
+  {
+   "filename": "boss_pillar 10",
+   "frame": {
+    "x": 152,
+    "y": 185,
+    "w": 76,
+    "h": 185
+   },
+   "duration": 25
+  },
+  {
+   "filename": "boss_pillar 11",
+   "frame": {
+    "x": 228,
+    "y": 185,
+    "w": 76,
+    "h": 185
+   },
+   "duration": 25
+  },
+  {
+   "filename": "boss_pillar 12",
+   "frame": {
+    "x": 304,
+    "y": 185,
+    "w": 76,
+    "h": 185
+   },
+   "duration": 25
+  },
+  {
+   "filename": "boss_pillar 13",
+   "frame": {
+    "x": 380,
+    "y": 185,
+    "w": 76,
+    "h": 185
+   },
+   "duration": 25
+  },
+  {
+   "filename": "boss_pillar 14",
+   "frame": {
+    "x": 456,
+    "y": 185,
+    "w": 76,
+    "h": 185
+   },
+   "duration": 25
+  },
+  {
+   "filename": "boss_pillar 15",
+   "frame": {
+    "x": 532,
+    "y": 185,
+    "w": 76,
+    "h": 185
+   },
+   "duration": 25
+  },
+  {
+   "filename": "boss_pillar 16",
+   "frame": {
+    "x": 0,
+    "y": 370,
+    "w": 76,
+    "h": 185
+   },
+   "duration": 25
+  },
+  {
+   "filename": "boss_pillar 17",
+   "frame": {
+    "x": 76,
+    "y": 370,
+    "w": 76,
+    "h": 185
+   },
+   "duration": 25
+  },
+  {
+   "filename": "boss_pillar 18",
+   "frame": {
+    "x": 152,
+    "y": 370,
+    "w": 76,
+    "h": 185
+   },
+   "duration": 25
+  },
+  {
+   "filename": "boss_pillar 19",
+   "frame": {
+    "x": 228,
+    "y": 370,
+    "w": 76,
+    "h": 185
+   },
+   "duration": 25
+  },
+  {
+   "filename": "boss_pillar 20",
+   "frame": {
+    "x": 304,
+    "y": 370,
+    "w": 76,
+    "h": 185
+   },
+   "duration": 25
+  },
+  {
+   "filename": "boss_pillar 21",
+   "frame": {
+    "x": 380,
+    "y": 370,
+    "w": 76,
+    "h": 185
+   },
+   "duration": 25
+  },
+  {
+   "filename": "boss_pillar 22",
+   "frame": {
+    "x": 456,
+    "y": 370,
+    "w": 76,
+    "h": 185
+   },
+   "duration": 25
+  },
+  {
+   "filename": "boss_pillar 23",
+   "frame": {
+    "x": 532,
+    "y": 370,
+    "w": 76,
+    "h": 185
+   },
+   "duration": 25
+  }
+ ],
+ "meta": {
+  "image": "boss_pillar.png",
+  "format": "RGBA8888",
+  "size": {
+   "w": 608,
+   "h": 555
+  },
+  "source": "M6_RisingDragon",
+  "pixelfx": {
+   "fps": 40,
+   "loop": false,
+   "frame": {
+    "w": 76,
+    "h": 185
+   },
+   "columns": 8,
+   "count": 24,
+   "pivot": {
+    "x": 38,
+    "y": 186
+   }
+  }
+ }
+}

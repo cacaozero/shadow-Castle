@@ -40,16 +40,7 @@ const WALL_DEEP_MOD := Color(0.78, 0.78, 0.84)   # 사방이 벽인 깊은 칸�
 const BG_FAR_SCROLL := 0.1    # 먼 배경이 카메라를 따라 움직이는 정도 (0 = 화면에 붙음, 1 = 벽과 같이 움직임)
 const BG_MID_SCROLL := 0.5
 # mid 배경 그림 위 촛대 자리 (그림 좌표, tools/make_tiles.py 가 출력하는 값과 같아야 한다)
-const BG_FLAMES := {
-	1: [Vector2(69, 200), Vector2(187, 200)],
-	2: [Vector2(40, 252), Vector2(50, 252), Vector2(60, 252), Vector2(196, 252), Vector2(206, 252), Vector2(216, 252)],
-	3: [Vector2(30, 230), Vector2(158, 230)],
-	4: [Vector2(112, 250)],
-	5: [Vector2(96, 110), Vector2(224, 110)],
-	6: [Vector2(125, 230)],
-	7: [Vector2(49, 230), Vector2(113, 230)],
-	8: [Vector2(54, 242), Vector2(64, 242), Vector2(74, 242), Vector2(182, 242), Vector2(192, 242), Vector2(202, 242)],
-}
+const BG_FLAMES := {}   # 새 배경 v2(tools/hd_bg.py v2)는 그림 안에 횃불이 있어 불꽃 시트를 얹지 않는다. 얹으려면 {구역: [mid 그림 좌표(불꽃 밑동)]}
 # 배경 불꽃 pixelfx 시트 (없는 구역은 candle). 부술 수 있는 촛대보다 작고 어둡게 그려서 배경인 걸 알 수 있게
 const BG_FLAME_ID := {3: "bg_wisp", 5: "bg_arcane", 7: "bg_brazier"}
 const BG_FLAME_SIZE := {"candle": 0.35, "bg_arcane": 0.35, "bg_wisp": 0.3, "bg_brazier": 0.4}
@@ -1005,6 +996,11 @@ func _place_props() -> void:
 				continue   # 가짜 벽으로 덮인 숨은 구멍에는 장식을 두지 않는다
 			if String(map[r - 1])[c] != ".":
 				continue
+			# 벽에 바짝 붙은 칸이나 한 칸짜리 틈은 피한다: 양옆 중 적어도 한쪽은 사람이 설 만큼 비어 있어야 (부순 뒤 떨어진 물건을 주울 수 있게, 2026-12-20)
+			var open_l: bool = line[c - 1] == "." and String(map[r - 1])[c - 1] == "."
+			var open_r: bool = line[c + 1] == "." and String(map[r - 1])[c + 1] == "."
+			if not (open_l and open_r):
+				continue
 			var spot := Vector2(c * TILE + TILE / 2.0, (r + 1) * TILE)
 			var ok := true
 			for a in avoid:
@@ -1296,6 +1292,7 @@ class BgLayer extends Node2D:
 
 	func _ready() -> void:
 		texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		process_mode = Node.PROCESS_MODE_ALWAYS   # 대화·메뉴로 멈춘 동안에도 배경이 비지 않게 (처음 들어온 방에서 까맣게 보이던 것)
 
 	func _process(_delta: float) -> void:
 		if room == null or tex == null:
@@ -1437,13 +1434,7 @@ func _draw() -> void:
 	_draw_doors()
 	_draw_hints()
 
-	# 세이브 지점 (파란 수정)
-	for s in save_stands:
-		draw_circle(Vector2(s.x, s.y + 8.0), 22.0, Color(0.4, 0.7, 1.0, 0.18))
-		draw_colored_polygon(PackedVector2Array([
-			Vector2(s.x, s.y - 10.0), Vector2(s.x + 10.0, s.y + 8.0),
-			Vector2(s.x, s.y + 26.0), Vector2(s.x - 10.0, s.y + 8.0),
-		]), Color(0.5, 0.8, 1.0))
+	# 세이브 지점의 파란 수정은 그리지 않는다 (2026-12-20: 여신상만 보이고, 다가가면 세이브 안내문은 그대로 뜬다)
 
 
 # 얇은 발판: 나무 널빤지와 받침대. 난간 발판(-)은 위에 난간을 그린다
@@ -1806,8 +1797,16 @@ class Prop extends Node2D:
 	var _done: bool = false
 	var _t: float = 0.0
 
+	var _tex: Texture2D = null   # 통·나무 상자 새 도트 (assets/sprites/hd/prop_<종류>.png)
+
 	func _ready() -> void:
 		add_to_group("props")   # 방의 자식이라 캐릭터(방 다음에 그려짐) 뒤에 보인다
+		if kind == "barrel" or kind == "crate":
+			var pp: String = "res://assets/sprites/hd/prop_%s.png" % kind
+			if ResourceLoader.exists(pp):
+				_tex = load(pp)
+				has_sprite = true   # 그림은 한 번만 그리면 됨
+				queue_redraw()
 
 	func _process(delta: float) -> void:
 		if not has_sprite or sub != "":
@@ -1836,6 +1835,13 @@ class Prop extends Node2D:
 			# 서브웨폰이 든 횃불: 은은한 금빛 고리로 표시
 			var a: float = 0.18 + 0.1 * sin(_t * 3.0)
 			draw_circle(Vector2(0.0, -48.0 if kind == "torch" else -24.0), 22.0, Color(1.0, 0.85, 0.4, a))
+		# 통·나무 상자 새 도트 (assets/sprites/hd/prop_<종류>.png, PixelLab, 1배, 바닥 가운데 기준)
+		if _tex != null:
+			# 옆에서 본 새 그림(2026-12-27) + 바닥에 닿은 곳의 어두운 접지 그림자
+			var tw: float = float(_tex.get_width())
+			draw_rect(Rect2(-tw * 0.5 - 2.0, -2.0, tw + 4.0, 3.0), Color(0.0, 0.0, 0.0, 0.4))
+			draw_texture(_tex, Vector2(-tw * 0.5, -float(_tex.get_height())))
+			return
 		match kind:
 			"barrel":
 				var wood := Color(0.42, 0.27, 0.15)
@@ -2496,11 +2502,16 @@ func _process(delta: float) -> void:
 
 # 휴식처 석상 그림 한 장을 발밑 가운데(foot) 기준으로 2배로 그린다. 그림이 없으면 false
 func _draw_statue(id: String, foot: Vector2, flip: bool = false) -> bool:
-	var tex: Texture2D = _art_tex(STATUE_DIR + id + ".png")
+	var k: float = STATUE_PIXEL
+	var tex: Texture2D = _art_tex(STATUE_DIR + "hd/" + id + ".png")   # 새 그림체(PixelLab, 1배)가 있으면 먼저
+	if tex != null:
+		k = 1.0
+	else:
+		tex = _art_tex(STATUE_DIR + id + ".png")
 	if tex == null:
 		return false
-	var w: float = float(tex.get_width()) * STATUE_PIXEL
-	var h: float = float(tex.get_height()) * STATUE_PIXEL
+	var w: float = float(tex.get_width()) * k
+	var h: float = float(tex.get_height()) * k
 	var dst := Rect2(foot.x - w * 0.5, foot.y - h, w, h)
 	if flip:
 		draw_set_transform(Vector2(foot.x * 2.0, 0.0), 0.0, Vector2(-1.0, 1.0))
@@ -2535,21 +2546,29 @@ func _draw_statue_pillar(cx: float, top_y: float, floor_y: float) -> bool:
 # 석상의 빛: 세이브 여신상이 받쳐 든 푸른 구슬, 워프 문 안의 포털 (pixelfx 시트, 계속 재생)
 const SAVE_ORB_UP := 104.0    # 바닥에서 구슬 이펙트 기준점까지 (구슬 한가운데는 그보다 52 위 = 여신상의 모은 손)
 const WARP_PORTAL_SIZE := 1.0
+const SHOW_SAVE_ORB := true   # 여신상 손 위 빛나는 구슬 (2026-12-20: 파란 수정만 숨기고 구슬은 그대로)
+const HD_SAVE_ORB_UP := 128.0   # 새 여신상(hd/statue_save.png): 모은 두 손 바로 위
+const HD_WARP_PORTAL := Vector2(0.62, 22.0)   # 새 아치 문(hd/statue_warp.png): 포털 크기, 바닥에서 띄우는 높이
+func _statue_hd(id: String) -> bool:
+	return _art_tex(STATUE_DIR + "hd/" + id + ".png") != null
+
+
 func _place_hub_fx() -> void:
 	if kind != "hub":
 		return
-	if save_stands.size() > 0 and _art_tex(STATUE_DIR + "statue_save.png") != null:
+	if SHOW_SAVE_ORB and save_stands.size() > 0 and _art_tex(STATUE_DIR + "statue_save.png") != null:
 		var s: Vector2 = save_stands[0]
 		var orb: AnimatedSprite2D = fx_make("save_orb", false, 0.5)
 		if orb != null:
-			orb.position = Vector2(s.x, s.y + 28.0 - SAVE_ORB_UP)
+			orb.position = Vector2(s.x, s.y + 28.0 - (HD_SAVE_ORB_UP if _statue_hd("statue_save") else SAVE_ORB_UP))
 			add_child(orb)
 			orb.play()
 	if warp_stands.size() > 0 and _art_tex(STATUE_DIR + "statue_warp.png") != null:
 		var w: Vector2 = warp_stands[0]
-		var portal: AnimatedSprite2D = fx_make("warp_portal", false, WARP_PORTAL_SIZE)
+		var hd_arch: bool = _statue_hd("statue_warp")
+		var portal: AnimatedSprite2D = fx_make("warp_portal", false, HD_WARP_PORTAL.x if hd_arch else WARP_PORTAL_SIZE)
 		if portal != null:
-			portal.position = Vector2(w.x, w.y + 28.0 - 6.0)
+			portal.position = Vector2(w.x, w.y + 28.0 - (HD_WARP_PORTAL.y if hd_arch else 6.0))
 			add_child(portal)
 			portal.play()
 
@@ -2560,8 +2579,9 @@ func _draw_save_decor() -> void:
 	var floor_y := s.y + 28.0
 	# 도트 그림이 있으면 그것으로 (기둥 둘 + 여신상, 빛은 pixelfx 구슬)
 	if _draw_statue("statue_save", Vector2(s.x, floor_y)):
-		for dx in [-250.0, 250.0]:
-			_draw_statue_pillar(s.x + dx, 120.0, floor_y)
+		if not _statue_hd("statue_save"):   # 새 여신상은 옛 기둥과 그림체가 달라 기둥을 뺌
+			for dx in [-250.0, 250.0]:
+				_draw_statue_pillar(s.x + dx, 120.0, floor_y)
 		draw_string(ThemeDB.fallback_font, Vector2(s.x - 60.0, floor_y - 282.0), "SAVE", HORIZONTAL_ALIGNMENT_CENTER, 120.0, 20, Color(0.6, 0.85, 1.0, 0.9))
 		return
 	var stone := Color(0.16, 0.18, 0.28)
@@ -2603,8 +2623,9 @@ func _draw_warp_decor() -> void:
 	var floor_y := s.y + 28.0
 	# 도트 그림이 있으면 그것으로: 작아진 아치 문(128x184) + 그리핀 둘, 문 안의 빛은 pixelfx 포털
 	if _draw_statue("statue_warp", Vector2(s.x, floor_y)):
-		_draw_statue("statue_griffin", Vector2(s.x - 112.0, floor_y))
-		_draw_statue("statue_griffin", Vector2(s.x + 112.0, floor_y), true)
+		if not _statue_hd("statue_warp"):   # 새 아치 문은 옛 그리핀과 그림체가 달라 뺌
+			_draw_statue("statue_griffin", Vector2(s.x - 112.0, floor_y))
+			_draw_statue("statue_griffin", Vector2(s.x + 112.0, floor_y), true)
 		draw_string(ThemeDB.fallback_font, Vector2(s.x - 60.0, floor_y - 196.0), "WARP", HORIZONTAL_ALIGNMENT_CENTER, 120.0, 20, Color(0.8, 0.7, 1.0, 0.9))
 		return
 	var stone := Color(0.20, 0.17, 0.12)
@@ -2758,7 +2779,7 @@ func _draw_boss_decor(pal: Dictionary) -> void:
 				draw_rect(Rect2(x2 + sw - 8, 150, 16, 22), Color(1.0, 0.75, 0.35))
 			for i in range(3):
 				draw_rect(Rect2(w * (0.2 + 0.3 * float(i)), floor_y - 36, 44, 36), Color(0.22, 0.15, 0.12))
-		"gravekeeper":   # 사령술사: 비석과 떠다니는 안개, 도깨비불
+		"gravekeeper", "undertaker":   # 사령술사: 비석과 떠다니는 안개, 도깨비불 (금서의 묘지기도 같은 묘지)
 			for i in range(7):
 				var x3 := w * (0.06 + 0.14 * float(i))
 				var hh := 56.0 + float(i % 3) * 16.0
@@ -3024,9 +3045,59 @@ const FX_SHEETS := {
 	"smash_dark": [208, 112, 8, 57, 30, false, 80, 92],  # melee/hammer-smash 어둠 보라 (보스 내려찍기/도약 착지)
 	"cleave": [208, 116, 8, 28, 40, false, 68, 96],  # melee/heavy-cleave 8~35프레임 (대검: 머리 위에서 바닥까지 내려찍는 불씨 궤적)
 	"staff_sweep": [216, 84, 8, 24, 40, false, 104, 70],  # melee/spear-sweep 1~24프레임 보라 (지팡이: 낮고 넓게 쓸어내기)
+	"slash_arcane": [136, 104, 5, 24, 40, false, 44, 92],  # melee/sword-slash 보라 마력 (리젤의 지팡이·완드 베기)
+	"dagger_flurry": [148, 104, 5, 30, 40, false, 36, 86],  # melee/dagger-flurry 핏빛 (이안 단검 콤보 마무리: 잔칼질 뒤 큰 한 번)
+	"crit_hit": [216, 136, 5, 28, 30, false, 84, 106],  # impacts/crit-hit (치명타가 터진 자리 금빛 섬광)
+	"slash_h": [156, 48, 8, 24, 40, false, 40, 17],  # melee/sword-slash 뒤집어 납작하게 = 가로베기 (기준점 = 가슴 높이, 새 그림체 가로 휘두르기)
+	"slash_h_ember": [156, 48, 8, 24, 36, false, 40, 17],  # 가로베기 불씨 색 (보르크)
+	"slash_h_arcane": [156, 48, 5, 24, 40, false, 40, 17],  # 가로베기 보라 마력 (리젤)
+	# 스킬 이펙트 팩 (2026-12-26): 사용자가 준 도트 이펙트를 tools/skill_fx.py 로 색·선·길이를 고친 시트
+	"arc_h_steel": [138, 52, 8, 12, 40, false, 42, 25],  # 가로 베기 (아르덴·이안)
+	"arc_v_steel": [102, 115, 8, 13, 40, false, 17, 75],  # 세로 베기 (아르덴·이안)
+	"arc_up_steel": [92, 108, 8, 12, 40, false, 10, 55],  # 올려베기 (아르덴·이안)
+	"arc_h_ember": [138, 52, 8, 12, 40, false, 42, 25],  # 가로 베기 (보르크)
+	"arc_v_ember": [102, 115, 8, 13, 40, false, 17, 75],  # 세로 베기 (보르크)
+	"arc_up_ember": [92, 108, 8, 12, 40, false, 10, 55],  # 올려베기 (보르크)
+	"arc_h_arcane": [138, 52, 8, 12, 40, false, 42, 25],  # 가로 베기 (리젤)
+	"arc_v_arcane": [102, 115, 8, 13, 40, false, 17, 75],  # 세로 베기 (리젤)
+	"arc_up_arcane": [92, 108, 8, 12, 40, false, 10, 55],  # 올려베기 (리젤)
+	"whirl_gold": [145, 97, 8, 14, 36, false, 69, 48],  # 회전 베기 마무리 (아르덴)
+	"whirl_ember": [145, 97, 8, 14, 36, false, 69, 48],  # 회전 베기 마무리 (보르크)
+	"whirl_arcane": [145, 97, 8, 14, 36, false, 69, 48],  # 회전 베기 마무리 (리젤)
+	"flurry_venom": [201, 148, 8, 26, 60, false, 92, 70],  # 세 갈래 난무 (이안 콤보 마무리)
+	"cleave_gold": [109, 110, 8, 13, 40, false, 32, 56],  # 대검 세로 베기 (아르덴)
+	"plunge_gold": [118, 99, 8, 16, 30, false, 59, 62],  # 내려찍기 착지 (아르덴)
+	"plunge_ember": [232, 200, 8, 24, 40, false, 119, 156],  # 내려찍기 착지: 대지 문양 (보르크)
+	"plunge_arcane": [232, 200, 8, 24, 40, false, 119, 156],  # 내려찍기 착지: 마법진 (리젤)
+	"plunge_venom": [127, 96, 8, 15, 30, false, 64, 75],  # 내려찍기 착지 (이안)
+	"slam_ember": [127, 96, 8, 15, 30, false, 64, 75],  # 땅을 치는 순간 (보르크 S+K, 보스 지진)
+	"guard_cross": [237, 215, 8, 31, 40, false, 112, 102],  # 아르덴 W+K 심판의 십자 문양
+	"guard_whirl": [255, 133, 8, 29, 36, false, 128, 114],  # 보르크 W+K 핏빛 기세
+	"riposte": [121, 100, 8, 12, 36, false, 30, 41],  # 받아치기 반격
+	"smoke_vortex": [245, 193, 8, 30, 36, false, 122, 86],  # 이안 W+K 연막 소용돌이
+	"cast_circle": [64, 90, 8, 17, 36, false, 40, 44],  # 마법을 쏘는 손앞 마법진 (코드에서 색을 입힘)
+	"bolt_arcane": [70, 29, 8, 8, 24, true, 58, 14],  # 리젤 마탄
+	"hit_magic": [121, 94, 8, 14, 36, false, 60, 47],  # 마법탄이 터지는 자리 (코드에서 색을 입힘)
+	"ricochet": [100, 81, 8, 10, 36, false, 34, 58],  # 화살·단검·도끼가 벽에 튕기는 불꽃
+	"deflect": [150, 120, 4, 20, 30, false, 46, 66],  # 받아치기 성공: 칼날에 부딪힌 힘이 온 쪽으로 튄다 (새 효과, 원본 tools/pixelfx/impacts/deflect.js)
+	"guard_hit": [108, 96, 5, 19, 30, false, 36, 50],  # 방어 마법이 걸린 채 맞음: 빛 방패가 막고 부서짐 (새 효과, 원본 tools/pixelfx/impacts/guard-ward.js)
+	"parry_ready": [40, 60, 5, 16, 30, false, 16, 36],  # 받아치기 자세: 칼날을 훑는 빛 (새 효과 impacts/blade-ready)
+	"sub_dagger_fly": [150, 96, 3, 12, 30, true, 96, 48],  # 서브웨폰이 날아가는 모습 (새 효과, 원본 tools/pixelfx/projectiles/sub-throw.js)
+	"sub_axe_fly": [150, 96, 3, 12, 30, true, 96, 48],
+	"sub_flask_fly": [150, 96, 3, 12, 30, true, 96, 48],
+	"sub_cross_fly": [150, 96, 3, 12, 30, true, 96, 48],
+	"sub_shield_fly": [150, 96, 3, 12, 30, true, 96, 48],
+	"sub_flask_burst": [180, 110, 4, 24, 30, false, 90, 92],  # 성수 병이 깨짐 (새 효과, 원본 tools/pixelfx/holy/flask-burst.js)
+	"muzzle": [63, 40, 8, 9, 30, false, 4, 21],  # 활시위·포구 섬광 (코드에서 색을 입힘)
+	"boss_sigil": [68, 20, 8, 12, 10, false, 33, 8],  # 보스 기둥 예고 문양
+	"boss_pillar": [76, 185, 8, 24, 40, false, 38, 186],  # 보스 기둥 (코드에서 색을 입힘)
+	"boss_crash": [230, 225, 8, 26, 36, false, 124, 167],  # 보스 도약 착지
+	"boss_vortex": [245, 193, 8, 34, 30, false, 122, 86],  # 보스 탄 고리: 빨아들였다 터짐 (코드에서 색을 입힘)
+	"boss_lance": [249, 75, 8, 24, 40, false, 2, 37],  # 간수장 사슬 찌르기
+	"wave_ember": [104, 112, 9, 72, 30, true, 52, 102],  # pixelfx shadow/shadow-flames 불씨 색 (땅을 타는 충격파: 보르크 S+K, 보스 지진)
 }
 # 효과 중심이 기준점보다 얼마나 위에 있는지 (시트 픽셀). 맞은 자리 한가운데에 띄울 때 쓴다
-const FX_CENTER_UP := {"boss_rage": 30.0, "hit_spark": 20.0, "blink": 30.0, "pickup": 30.0, "diary_collect": 30.0, "enemy_death": 17.0, "parry": 30.0}
+const FX_CENTER_UP := {"boss_rage": 30.0, "hit_spark": 20.0, "blink": 30.0, "pickup": 30.0, "diary_collect": 30.0, "enemy_death": 17.0, "parry": 30.0, "crit_hit": 8.0}
 
 static var _fx_cache: Dictionary = {}
 
@@ -3094,6 +3165,36 @@ static func fx_spawn_at(parent: Node, id: String, pos: Vector2, flip: bool = fal
 static func fx_spawn_centered(parent: Node, id: String, center: Vector2, flip: bool = false, size_mul: float = 1.0) -> AnimatedSprite2D:
 	var up: float = float(FX_CENTER_UP.get(id, 0.0)) * FX_PIXEL * size_mul
 	return fx_spawn_at(parent, id, center + Vector2(0.0, up), flip, size_mul)
+
+
+# 탄이 부딪힌 자리: 마법탄은 그 탄 색의 파동, 쇠붙이는 튕기는 불꽃 (tools/skill_fx.py)
+static func fx_impact(parent: Node, pos: Vector2, dir_x: float, magic: bool, col: Color, size_mul: float = 0.35) -> void:
+	if magic:
+		var spr: AnimatedSprite2D = fx_spawn_at(parent, "hit_magic", pos, dir_x < 0.0, size_mul)
+		if spr != null:
+			spr.self_modulate = col.lightened(0.25)
+	else:
+		fx_spawn_at(parent, "ricochet", pos, dir_x > 0.0, size_mul)   # 온 쪽으로 되튄다
+
+
+# 받아쳐서 튕겨 나간 탄: 그림만 떼어 온 쪽 위로 빙글빙글 날리다가 사라지게 한다 (피해 없음)
+static func fx_deflected(parent: Node, shot: Node2D, spr: Node2D, vel: Vector2) -> void:
+	if parent == null or spr == null or not is_instance_valid(spr):
+		return
+	var from: Vector2 = shot.global_position
+	spr.get_parent().remove_child(spr)
+	parent.add_child(spr)
+	spr.global_position = from
+	spr.z_index = 5
+	var dir: float = -signf(vel.x) if vel.x != 0.0 else 1.0
+	var tw: Tween = spr.create_tween()
+	tw.set_parallel(true)
+	tw.tween_property(spr, "global_position:x", from.x + dir * 230.0, 0.5)
+	tw.tween_property(spr, "global_position:y", from.y - 85.0, 0.24).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tw.tween_property(spr, "global_position:y", from.y + 10.0, 0.26).set_delay(0.24).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	tw.tween_property(spr, "rotation", spr.rotation + dir * TAU * 2.0, 0.5)
+	tw.tween_property(spr, "modulate:a", 0.0, 0.16).set_delay(0.34)
+	tw.chain().tween_callback(spr.queue_free)
 
 
 # 노드(탄 등)에 붙여 계속 재생한다
@@ -3375,14 +3476,21 @@ const ITEM_ICON_SIZE := 20.0
 static var _item_icon_cache: Dictionary = {}
 
 
+const HD_ICON_SIZES := {1: 24, 2: 32, 3: 48}
+
+
 static func item_icon(id: String) -> Texture2D:
 	if id == "":
 		return null
 	if _item_icon_cache.has(id):
 		return _item_icon_cache[id]
-	var path := "res://assets/items/%s.png" % id.get_slice("+", 0)   # 대장간 강화품(번호+N)은 원래 장비 그림
+	var base := id.get_slice("+", 0)   # 대장간 강화품(번호+N)은 원래 장비 그림
 	var tex: Texture2D = null
-	if ResourceLoader.exists(path):
+	var hd_path := "res://assets/items/hd/%s.png" % base   # 새 도트 아이콘 32x32 (PixelLab, 2026-12-20)
+	var path := "res://assets/items/%s.png" % base
+	if ResourceLoader.exists(hd_path):
+		tex = load(hd_path) as Texture2D
+	elif ResourceLoader.exists(path):
 		tex = load(path) as Texture2D
 	_item_icon_cache[id] = tex
 	return tex
@@ -3394,6 +3502,8 @@ static func draw_item_icon(ci: CanvasItem, id: String, ctr: Vector2, mul: int, t
 	if tex == null:
 		return false
 	var sz: float = ITEM_ICON_SIZE * float(maxi(mul, 1))
+	if tex.get_width() == 32:   # 새 도트 아이콘: 2배 자리는 원래 크기(1:1)로 또렷하게
+		sz = float(HD_ICON_SIZES.get(mul, 16 * mul))
 	var pos := Vector2(round(ctr.x - sz * 0.5), round(ctr.y - sz * 0.5))
 	ci.draw_texture_rect(tex, Rect2(pos, Vector2(sz, sz)), false, tint)
 	return true

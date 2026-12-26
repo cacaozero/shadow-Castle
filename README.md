@@ -52,3 +52,8 @@
 
 
 > 새 세션/협업자용 인계 문서는 [CLAUDE.md](CLAUDE.md), 단계별 개발 기록은 [DEVLOG.md](DEVLOG.md)를 보세요.
+
+## 이펙트 그림 사용 안내
+스킬 이펙트 팩 그림(`tools/fx_src/`의 원본과 그것을 고쳐 만든 `assets/fx/` 시트)은 지인이 만든 것으로, 이 게임에만 씁니다. 다른 사람이 가져다 쓰거나 다시 배포할 수 없습니다. 대상 목록은 [NOTICE](tools/fx_src/NOTICE.md)에 있습니다.
+
+The skill effect pack art may not be used or redistributed by anyone else. See the [NOTICE](tools/fx_src/NOTICE.md).

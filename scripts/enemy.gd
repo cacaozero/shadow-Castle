@@ -266,6 +266,11 @@ func _physics_process(delta: float) -> void:
 			_specter(player, delta)
 		elif ai == "harpy":
 			_harpy(player, delta)
+		elif _wind > 0.0 or _dash_t > 0.0 or _recover > 0.0:
+			# 기술을 쓰는 중(예고·돌진·숨 고르기)에는 방향·높이를 다시 맞추지 않는다 (2026-12-20):
+			# 예고를 시작할 때 정한 방향으로만 나가고, 플레이어가 점프로 피해도 따라 뛰지 않는다
+			_intended_vx = 0.0
+			_special(player, delta)
 		else:
 			var dir := _decide_direction(player, delta)
 			var speed := move_speed if _chasing else patrol_speed
@@ -291,7 +296,7 @@ func _physics_process(delta: float) -> void:
 				velocity.y *= slow
 
 		# 접촉 피해 (모든 플레이어가 대상). 돌진 중에는 더 아프다
-		if contact_damage > 0 and (ai != "specter" or _fade > 0.5):
+		if contact_damage > 0 and (ai != "specter" or _fade > 0.5) and not (ai in SWING_AIS):   # 칼을 휘두르는 적은 휘두를 때만 피해 (_swing)
 			var cdmg := contact_damage if _dash_t <= 0.0 else int(round(float(contact_damage) * 1.5))
 			for pl in get_tree().get_nodes_in_group("players"):
 				if hurt_rect().intersects(pl.hurt_rect()):
@@ -330,6 +335,8 @@ func _decide_direction(player, delta: float) -> float:
 		var dx: float = player.global_position.x - global_position.x
 		var dy: float = player.global_position.y - global_position.y
 		var dy_limit := 150.0 if hover <= 0.0 else 220.0
+		if _barrel != null:
+			dy_limit = 340.0   # 돔형 포탑은 위아래로도 조준
 		if absf(dx) < detect_range and absf(dy) < dy_limit:
 			_chasing = true
 			dir = signf(dx) if absf(dx) > 10.0 else 0.0
@@ -344,11 +351,14 @@ func _decide_direction(player, delta: float) -> float:
 				elif absf(dx) < kmax:
 					dir = 0.0
 					var aim_dy := 90.0 if hover <= 0.0 else 150.0
+					if _barrel != null:
+						aim_dy = 340.0
 					if _shoot_cd <= 0.0 and absf(dy) < aim_dy and _burst_left <= 0:
 						_start_shot()
 						_shoot_cd = float(cfg["shot"]["cd"])
 			else:
-				var player_above := dy < -40.0
+				# 플레이어가 더 높은 땅에 서 있을 때만 뛰어 올라간다. 플레이어가 그냥 점프한 것이면 따라 뛰지 않는다 (2026-12-20)
+				var player_above: bool = dy < -40.0 and bool(player.is_on_floor())
 				if player_above and is_on_floor():
 					if absf(dx) < 140.0 and jump_cooldown <= 0.0 and _head_clear():
 						_jump(CLIMB_JUMP)
@@ -398,6 +408,22 @@ func _special(player, delta: float) -> void:
 		dx = player.global_position.x - global_position.x
 		dy = player.global_position.y - global_position.y
 	match ai:
+		"melee", "heavy":
+			# 붙으면 느낌표와 함께 칼을 들어 올렸다가(예고), 휘두르는 그 순간에 피해가 들어간다 (2026-12-20)
+			if _wind > 0.0:
+				_wind -= delta
+				velocity.x = 0.0
+				if _wind <= 0.0:
+					_swing()
+				return
+			if _recover > 0.0:
+				_recover -= delta
+				velocity.x = 0.0
+				return
+			if _chasing and player != null and _cd <= 0.0 and absf(dx) < SWING_RANGE and absf(dy) < 56.0:
+				facing = 1 if dx > 0.0 else -1
+				_wind = SWING_WIND_HEAVY if ai == "heavy" else SWING_WIND
+				_cd = 1.5 + randf() * 0.8
 		"lunger":
 			if _dash_t > 0.0:
 				_dash_t -= delta
@@ -491,6 +517,30 @@ func _special(player, delta: float) -> void:
 					_dread_move = 1
 					_wind = 0.5
 					_cd = 2.4 + randf()
+
+
+# 칼을 휘두르는 적(melee/heavy): 휘두르는 그림(공격 행)과 같은 순간에 앞쪽 상자 안 플레이어에게 피해
+const SWING_AIS := ["melee", "heavy"]
+const SHOOT_TELL := 0.45   # 쏘는 적: 이만큼 전부터 시위를 당기고 느낌표
+const SWING_RANGE := 58.0
+const SWING_WIND := 0.4
+const SWING_WIND_HEAVY := 0.55
+
+
+func _swing() -> void:
+	_pose_atk = 0.3
+	_recover = 0.35
+	RoomFx.sfx("swing", 0.8 if ai == "heavy" else 1.0, -5.0)
+	var f := float(facing)
+	var reach: float = 64.0 if ai == "heavy" else 56.0
+	var box := Rect2(global_position + Vector2(-SIZE.x * 0.5 if f > 0.0 else -reach, -SIZE.y * 0.5 - 8.0), Vector2(reach + SIZE.x * 0.5, SIZE.y + 12.0))
+	var dmg := int(round(float(contact_damage) * (1.25 if ai == "heavy" else 1.1)))
+	for pl in get_tree().get_nodes_in_group("players"):
+		if box.intersects(pl.hurt_rect()):
+			var hp_before: int = int(pl.hp)
+			pl.take_damage(dmg, Vector2(f * 320.0, -250.0), false, String(cfg.get("status", "")), float(cfg.get("status_time", 0.0)))
+			if int(pl.hp) < hp_before:
+				_melee_hit_fx(pl, f)
 
 
 # 흑기사: 대검을 내려찍는다. 앞을 크게 베고, 양옆으로 그림자 불길 충격파가 땅을 타고 달려간다
@@ -714,7 +764,14 @@ func _fire_one() -> void:
 	b.position = global_position + Vector2(facing * 18.0, -4.0)
 	var spd: float = float(sh.get("speed", 360.0))
 	var dir := Vector2(float(facing), 0.0)
-	if bool(sh.get("aim", false)):
+	if _barrel != null:   # 돔형 포탑: 포구에서 포신이 가리키는 쪽으로
+		b.position = _turret_muzzle()
+		dir = Vector2.from_angle(_aim)
+		var mz: AnimatedSprite2D = RoomFx.fx_spawn_at(get_parent(), "muzzle", b.position, false, 0.45)   # 포구 불꽃 (포신이 가리키는 쪽)
+		if mz != null:
+			mz.rotation = _aim
+			mz.self_modulate = Color(1.0, 0.72, 0.35)
+	if bool(sh.get("aim", false)) and _barrel == null:
 		var tp = _find_player()   # 하피 깃털: 가장 가까운 플레이어를 노린다
 		if tp != null and tp.global_position.distance_to(b.position) > 1.0:
 			dir = (tp.global_position - b.position).normalized()
@@ -903,8 +960,92 @@ const SPRITE_COLS := 4
 const SPRITE_ROWS := 4
 
 
+# 공격을 힘차게 보이게: 예고 때 몸을 떨며 힘을 모으고, 내려치는 순간 앞으로 내딛으며 늘어났다 돌아온다
+const PUNCH_TIME := 0.1       # 타격 순간 늘어나는 시간
+const PUNCH_STRETCH := 0.16   # 가로로 늘어나는 비율
+const PUNCH_LUNGE := 6.0      # 앞으로 내딛는 거리 (픽셀)
+var _spr_scale0 := Vector2.ONE
+var _spr_pos0 := Vector2.ZERO
+var _punch_row := -1
+# 2026-12-20: 다리를 땅에 붙이고 상체만 움직이는 4장 공격 시트(tools/pixellab_hd.py SWING)를 쓰는 적.
+# 예고 1행 4장은 예고 시간 동안 차례로(들어 올림 → 버팀), 공격 2행 4장은 공격 동작 시간 동안 차례로. 몸을 늘이거나 떨지 않는다
+const SWING4 := ["grunt", "soldier", "skeleton", "automaton", "guard", "sentinel", "dread_knight"]
+var _wind0 := 0.0
+var _atk0 := 0.0
+var _swing4 := false
+var _punch_at := -10.0
+
+
+# 돔형 포탑 (새 그림체): 움직이지 않는 돔 위에서 포신이 플레이어를 따라 돌며 조준해 쏜다
+const TURRET_DOME := "res://assets/sprites/hd/turret_dome.png"
+const TURRET_BARREL := "res://assets/sprites/hd/turret_barrel.png"
+const TURRET_PIVOT_UP := 39.0      # 발에서 포신 축까지 높이 (돔 가운데)
+const TURRET_BARREL_PIVOT := Vector2(10.0, 9.0)   # 포신 그림에서 도는 축 (뒤쪽 끝)
+const TURRET_MUZZLE := 38.0        # 축에서 포구까지 거리
+const TURRET_TURN := 3.5           # 조준 회전 속도 (초당 라디안)
+var _barrel: Sprite2D = null
+var _aim := 0.0
+
+
+func _setup_turret() -> bool:
+	if variant != "turret" or not ResourceLoader.exists(TURRET_DOME) or not ResourceLoader.exists(TURRET_BARREL):
+		return false
+	_spr = Sprite2D.new()
+	_spr.texture = load(TURRET_DOME)
+	_spr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_spr.position = Vector2(0.0, SIZE.y / 2.0 - _spr.texture.get_height() / 2.0)   # 돔 바닥 = 발
+	_spr.show_behind_parent = true
+	_barrel = Sprite2D.new()
+	_barrel.texture = load(TURRET_BARREL)
+	_barrel.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_barrel.centered = false
+	_barrel.offset = -TURRET_BARREL_PIVOT
+	_barrel.position = Vector2(0.0, SIZE.y / 2.0 - TURRET_PIVOT_UP)
+	_barrel.scale = Vector2(0.8, 0.8)
+	_barrel.show_behind_parent = true
+	add_child(_barrel)   # 포신이 먼저 = 돔 뒤에서 튀어나옴
+	add_child(_spr)
+	_spr_scale0 = _spr.scale
+	_spr_pos0 = _spr.position
+	_aim = 0.0 if facing > 0 else PI
+	return true
+
+
+func _turret_muzzle() -> Vector2:
+	return global_position + _barrel.position + Vector2.from_angle(_aim) * TURRET_MUZZLE
+
+
+func _update_turret(delta: float) -> void:
+	var tp = _find_player()
+	if tp != null:
+		var want: float = (tp.global_position - (global_position + _barrel.position)).angle()
+		var diff: float = wrapf(want - _aim, -PI, PI)
+		_aim += clampf(diff, -TURRET_TURN * delta, TURRET_TURN * delta)
+	facing = 1 if cos(_aim) >= 0.0 else -1
+	_barrel.rotation = _aim
+	_barrel.flip_v = cos(_aim) < 0.0
+	_barrel.offset = Vector2(-TURRET_BARREL_PIVOT.x, -TURRET_BARREL_PIVOT.y if not _barrel.flip_v else -(float(_barrel.texture.get_height()) - TURRET_BARREL_PIVOT.y))
+	var recoil: float = clampf(_pose_atk / 0.3, 0.0, 1.0) * 5.0   # 쏠 때 포신이 뒤로 밀림
+	_barrel.position = Vector2(0.0, SIZE.y / 2.0 - TURRET_PIVOT_UP) - Vector2.from_angle(_aim) * recoil
+	var m := Color(1, 1, 1)
+	if elite:
+		m = Color(1.25, 1.15, 0.9)
+	if flash > 0.0:
+		m = Color(2.6, 2.6, 2.6)
+	elif _shoot_cd < 0.35:
+		m = m.lightened(0.15 + 0.15 * sin(_t * 40.0))   # 쏘기 직전 달아오름
+	_spr.self_modulate = m
+	_barrel.self_modulate = m
+
+
 func _setup_sprite() -> void:
-	var path := "res://assets/sprites/enemy_%s.png" % variant
+	if _setup_turret():
+		return
+	# 새 그림체 시트(assets/sprites/hd, 96칸 1배, tools/pixellab_hd.py enemy)가 있으면 먼저 쓴다. 행 순서와 발 위치는 같음
+	var path := "res://assets/sprites/hd/enemy_%s.png" % variant
+	var hd := ResourceLoader.exists(path)
+	if not hd:
+		path = "res://assets/sprites/enemy_%s.png" % variant
 	if not ResourceLoader.exists(path):
 		return
 	_spr = Sprite2D.new()
@@ -913,14 +1054,20 @@ func _setup_sprite() -> void:
 	_spr.vframes = SPRITE_ROWS
 	_spr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	var sc: float = float(cfg.get("sprite_scale", 2.0))
-	_spr.scale = Vector2(sc, sc)
+	_spr.scale = Vector2(sc, sc) * (0.5 if hd else 1.0)
 	_spr.position = Vector2(0.0, -(sc - 2.0) * 10.0)   # 큰 그림도 발이 바닥에 닿게 (시트 발 위치는 가운데에서 10픽셀 아래)
 	_spr.show_behind_parent = true   # 체력 바와 느낌표는 그림 위에
 	add_child(_spr)
+	_spr_scale0 = _spr.scale
+	_spr_pos0 = _spr.position
+	_swing4 = hd and variant in SWING4
 
 
 func _update_sprite() -> void:
 	if _spr == null:
+		return
+	if _barrel != null:
+		_update_turret(get_physics_process_delta_time())
 		return
 	var row := 0
 	var col := 0
@@ -938,19 +1085,41 @@ func _update_sprite() -> void:
 	elif _wind > 0.0:
 		row = 1
 		col = int(_t * 10.0) % 2
+		if _swing4:
+			if _wind > _wind0:
+				_wind0 = _wind
+			col = clampi(int((1.0 - _wind / maxf(_wind0, 0.01)) * 4.0), 0, 3)
 	elif _pose_atk > 0.0 or _burst_left > 0 or _dash_t > 0.0:
 		row = 2
 		col = 0 if _pose_atk > 0.15 or _dash_t > 0.0 else 1
-	elif _ranged and _chasing and _shoot_cd < 0.35:
-		row = 1   # 활시위를 당기는 모습
-		col = int(_t * 10.0) % 2
-	elif not _ranged and _chasing and _near_x < 46.0 and ai != "shield" and ai != "bat":
-		row = 2   # 붙어서 휘두르기
-		col = int(_t * 6.0) % 2
+		if _swing4:
+			if _pose_atk > _atk0:
+				_atk0 = _pose_atk
+			col = 0 if _dash_t > 0.0 else clampi(int((1.0 - _pose_atk / maxf(_atk0, 0.01)) * 4.0), 0, 3)
+	elif _ranged and _chasing and _shoot_cd < SHOOT_TELL:
+		row = 1   # 활시위를 당기는 모습: 들어 올림 → 끝까지 당김
+		col = 0 if _shoot_cd > SHOOT_TELL * 0.5 else 1
 	elif absf(velocity.x) > 5.0 or ai == "specter":
 		col = int(_t * 8.0) % 4
+		if velocity.x * float(facing) < -5.0:
+			col = 3 - int(_t * 6.0) % 4   # 플레이어를 보며 물러날 때는 걷기를 거꾸로 = 뒷걸음질
+	if row != 1:
+		_wind0 = 0.0
+	if row != 2:
+		_atk0 = 0.0
 	_spr.frame = row * SPRITE_COLS + col
 	_spr.flip_h = facing < 0
+	if row == 2 and _punch_row != 2:
+		_punch_at = _t
+	_punch_row = row
+	var pk: float = clampf(1.0 - (_t - _punch_at) / PUNCH_TIME, 0.0, 1.0) if row == 2 else 0.0
+	_spr.scale = _spr_scale0 * Vector2(1.0 + PUNCH_STRETCH * pk, 1.0 - PUNCH_STRETCH * 0.5 * pk)
+	_spr.position = _spr_pos0 + Vector2(float(facing) * PUNCH_LUNGE * pk, 0.0)
+	if (_ranged or _swing4) and (row == 1 or row == 2):
+		_spr.scale = _spr_scale0   # 쏘는 적은 몸을 늘이거나 떨지 않는다 (활을 쏘는 그림 그대로)
+		_spr.position = _spr_pos0
+	elif row == 1 and ai != "bat":
+		_spr.position.x += sin(_t * 70.0) * 1.0   # 힘을 모으며 부르르 떤다
 	var m := Color(1, 1, 1)
 	if elite:
 		m = Color(1.25, 1.15, 0.9)
@@ -1120,8 +1289,8 @@ func _draw() -> void:
 
 	if elite:
 		draw_rect(Rect2(-SIZE.x / 2.0, -SIZE.y / 2.0 - 4.0, SIZE.x, 3.0), Color(1.0, 0.85, 0.3))
-	# 공격 예고: 머리 위 느낌표
-	if _wind > 0.0:
+	# 공격 예고: 머리 위 느낌표 (쏘는 적은 시위를 당기는 동안)
+	if _wind > 0.0 or (_ranged and _chasing and _shoot_cd < SHOOT_TELL and _shoot_cd > 0.0 and stun <= 0.0):
 		draw_rect(Rect2(-2, -SIZE.y / 2.0 - 22.0, 4, 10), Color(1.0, 0.25, 0.2))
 		draw_rect(Rect2(-2, -SIZE.y / 2.0 - 9.0, 4, 4), Color(1.0, 0.25, 0.2))
 
@@ -1180,6 +1349,7 @@ class Bolt extends Node2D:
 		var next_pos := global_position + velocity * delta
 		var q := PhysicsRayQueryParameters2D.create(global_position, next_pos, 1)
 		if not get_world_2d().direct_space_state.intersect_ray(q).is_empty():
+			_impact()
 			queue_free()
 			return
 		global_position = next_pos
@@ -1195,12 +1365,22 @@ class Bolt extends Node2D:
 			if box.intersects(p.hurt_rect()):
 				if p.has_method("dodges_shots") and p.dodges_shots():
 					continue   # 회피 중: 사라지지 않고 몸을 통과해 계속 날아간다
+				var parried: bool = p.has_method("parries") and p.parries()
 				p.take_damage(damage, Vector2(signf(velocity.x) * 200.0, -150.0), radius > 0.0 and gravity <= 0.0, status, status_time)  # 구슬 모양 마법탄은 마법 피해
+				if parried and not ground:
+					RoomFx.fx_deflected(get_parent(), self, _fx, velocity)   # 받아친 탄은 튕겨 날아간다
+				elif radius > 0.0:
+					_impact()
 				queue_free()
 				return
 		if _fx != null and not ground:
 			_fx.rotation = velocity.angle()
 		queue_redraw()
+
+	# 부딪힌 자리: 구슬은 그 색 파동, 화살은 튕기는 불꽃
+	func _impact() -> void:
+		if not ground:
+			RoomFx.fx_impact(get_parent(), global_position, velocity.x, radius > 0.0, color, 0.32)
 
 	func _draw() -> void:
 		if _fx != null:

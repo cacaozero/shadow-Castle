@@ -24,239 +24,241 @@ const RoomFx := preload("res://scripts/room.gd")   # pixelfx 이펙트 재생 (f
 ## hands: 2 이면 양손 무기 (방패 칸 사용 불가). drop: 일반 적의 드롭 가중치 (0이면 상자/보스 전용). 0인 능력치는 적지 않는다.
 # static var: 대장간 강화품("번호+N")을 게임 중에 넣는다 (ensure_item). 그 밖에는 const 처럼 쓴다
 static var ITEMS: Dictionary = {
-	"wanderer_sword": {"name": "Wanderer's Sword", "slot": "weapon", "wtype": "sword", "atk": 2, "drop": 0},
-	"iron_sword": {"name": "Iron Sword", "slot": "weapon", "wtype": "sword", "atk": 5, "drop": 6},
-	"knight_blade": {"name": "Knight's Blade", "slot": "weapon", "wtype": "sword", "atk": 9, "drop": 0},
-	"silver_sword": {"name": "Silver Sword", "slot": "weapon", "wtype": "sword", "atk": 12, "drop": 0, "holy": true},
-	"arcane_blade": {"name": "Arcane Blade", "slot": "weapon", "wtype": "sword", "atk": 12, "mag": 6, "mp": 10, "int": 2, "drop": 0},
-	"royal_blade": {"name": "Royal Blade", "slot": "weapon", "wtype": "sword", "atk": 17, "str": 2, "drop": 0},
-	"dragon_fang": {"name": "Dragon Fang", "slot": "weapon", "wtype": "sword", "atk": 20, "str": 3, "drop": 0, "status": "burn"},
-	"greatsword": {"name": "Greatsword", "slot": "weapon", "wtype": "greatsword", "atk": 10, "str": 2, "drop": 4, "hands": 2},
-	"knight_greatsword": {"name": "Knight's Greatsword", "slot": "weapon", "wtype": "greatsword", "atk": 15, "str": 3, "drop": 1, "hands": 2},
-	"doom_greatsword": {"name": "Doom Greatsword", "slot": "weapon", "wtype": "greatsword", "atk": 25, "str": 5, "drop": 1, "hands": 2, "zone_min": 6},
-	"rusty_axe": {"name": "Rusty Axe", "slot": "weapon", "wtype": "axe", "atk": 3, "drop": 0},
-	"hand_axe": {"name": "Hand Axe", "slot": "weapon", "wtype": "axe", "atk": 6, "str": 1, "drop": 5},
-	"battle_axe": {"name": "Battle Axe", "slot": "weapon", "wtype": "axe", "atk": 16, "str": 3, "drop": 2, "hands": 2},
-	"iron_mace": {"name": "Iron Mace", "slot": "weapon", "wtype": "mace", "atk": 6, "con": 1, "drop": 5},
-	"morning_star": {"name": "Morning Star", "slot": "weapon", "wtype": "mace", "atk": 12, "con": 2, "drop": 2},
-	"war_hammer": {"name": "War Hammer", "slot": "weapon", "wtype": "mace", "atk": 18, "str": 3, "con": 2, "drop": 1, "hands": 2},
-	"rusty_dagger": {"name": "Rusty Dagger", "slot": "weapon", "wtype": "dagger", "atk": 2, "lck": 1, "drop": 0},
-	"iron_dagger": {"name": "Iron Dagger", "slot": "weapon", "wtype": "dagger", "atk": 4, "lck": 1, "drop": 6},
-	"steel_dagger": {"name": "Steel Dagger", "slot": "weapon", "wtype": "dagger", "atk": 8, "str": 1, "lck": 2, "drop": 3, "status": "poison"},
-	"shadow_dagger": {"name": "Shadow Dagger", "slot": "weapon", "wtype": "dagger", "atk": 13, "str": 2, "lck": 4, "drop": 1, "status": "poison"},
-	"oak_staff": {"name": "Oak Staff", "slot": "weapon", "wtype": "staff", "mag": 5, "mp": 8, "int": 2, "drop": 6, "hands": 2},
-	"crystal_staff": {"name": "Crystal Staff", "slot": "weapon", "wtype": "staff", "mag": 10, "mp": 15, "int": 4, "drop": 2, "hands": 2, "status": "freeze"},
-	"arcane_staff": {"name": "Arcane Staff", "slot": "weapon", "wtype": "staff", "mag": 16, "mp": 25, "int": 6, "mnd": 2, "drop": 1, "hands": 2},
-	"apprentice_wand": {"name": "Apprentice's Wand", "slot": "weapon", "wtype": "wand", "mag": 2, "int": 1, "drop": 0},
-	"silver_wand": {"name": "Silver Wand", "slot": "weapon", "wtype": "wand", "mag": 7, "mp": 8, "int": 2, "drop": 5},
-	"rune_wand": {"name": "Rune Wand", "slot": "weapon", "wtype": "wand", "mag": 12, "int": 4, "mnd": 2, "drop": 2},
+	"wanderer_sword": {"name": "방랑자의 검", "slot": "weapon", "wtype": "sword", "atk": 2, "drop": 0},
+	"iron_sword": {"name": "철검", "slot": "weapon", "wtype": "sword", "atk": 5, "drop": 6},
+	"knight_blade": {"name": "기사의 검", "slot": "weapon", "wtype": "sword", "atk": 9, "drop": 0},
+	"silver_sword": {"name": "은검", "slot": "weapon", "wtype": "sword", "atk": 12, "drop": 0, "holy": true},
+	"arcane_blade": {"name": "비전의 검", "slot": "weapon", "wtype": "sword", "atk": 12, "mag": 6, "mp": 10, "int": 2, "drop": 0},
+	"royal_blade": {"name": "왕실의 검", "slot": "weapon", "wtype": "sword", "atk": 17, "str": 2, "drop": 0},
+	"dragon_fang": {"name": "용의 송곳니", "slot": "weapon", "wtype": "sword", "atk": 20, "str": 3, "drop": 0, "status": "burn"},
+	"greatsword": {"name": "대검", "slot": "weapon", "wtype": "greatsword", "atk": 10, "str": 2, "drop": 4, "hands": 2},
+	"knight_greatsword": {"name": "기사의 대검", "slot": "weapon", "wtype": "greatsword", "atk": 15, "str": 3, "drop": 1, "hands": 2},
+	"doom_greatsword": {"name": "파멸의 대검", "slot": "weapon", "wtype": "greatsword", "atk": 25, "str": 5, "drop": 1, "hands": 2, "zone_min": 6},
+	"rusty_axe": {"name": "녹슨 양날 도끼", "slot": "weapon", "wtype": "axe", "atk": 3, "drop": 0},
+	"hand_axe": {"name": "양날 도끼", "slot": "weapon", "wtype": "axe", "atk": 6, "str": 1, "drop": 5},
+	"battle_axe": {"name": "전투 도끼", "slot": "weapon", "wtype": "axe", "atk": 16, "str": 3, "drop": 2, "hands": 2},
+	"iron_mace": {"name": "철퇴", "slot": "weapon", "wtype": "mace", "atk": 6, "con": 1, "drop": 5},
+	"morning_star": {"name": "모닝스타", "slot": "weapon", "wtype": "mace", "atk": 12, "con": 2, "drop": 2},
+	"war_hammer": {"name": "전쟁 망치", "slot": "weapon", "wtype": "mace", "atk": 18, "str": 3, "con": 2, "drop": 1, "hands": 2},
+	"rusty_dagger": {"name": "녹슨 단검", "slot": "weapon", "wtype": "dagger", "atk": 2, "lck": 1, "drop": 0},
+	"iron_dagger": {"name": "철 단검", "slot": "weapon", "wtype": "dagger", "atk": 4, "lck": 1, "drop": 6},
+	"steel_dagger": {"name": "강철 단검", "slot": "weapon", "wtype": "dagger", "atk": 8, "str": 1, "lck": 2, "drop": 3, "status": "poison"},
+	"shadow_dagger": {"name": "그림자 단검", "slot": "weapon", "wtype": "dagger", "atk": 13, "str": 2, "lck": 4, "drop": 1, "status": "poison"},
+	"oak_staff": {"name": "참나무 지팡이", "slot": "weapon", "wtype": "staff", "mag": 5, "mp": 8, "int": 2, "drop": 6, "hands": 2},
+	"crystal_staff": {"name": "수정 지팡이", "slot": "weapon", "wtype": "staff", "mag": 10, "mp": 15, "int": 4, "drop": 2, "hands": 2, "status": "freeze"},
+	"arcane_staff": {"name": "비전의 지팡이", "slot": "weapon", "wtype": "staff", "mag": 16, "mp": 25, "int": 6, "mnd": 2, "drop": 1, "hands": 2},
+	"apprentice_wand": {"name": "견습생의 완드", "slot": "weapon", "wtype": "wand", "mag": 2, "int": 1, "drop": 0},
+	"silver_wand": {"name": "은 완드", "slot": "weapon", "wtype": "wand", "mag": 7, "mp": 8, "int": 2, "drop": 5},
+	"rune_wand": {"name": "룬 완드", "slot": "weapon", "wtype": "wand", "mag": 12, "int": 4, "mnd": 2, "drop": 2},
 
-	"wooden_shield": {"name": "Wooden Shield", "slot": "shield", "def": 2, "drop": 6},
-	"iron_shield": {"name": "Iron Shield", "slot": "shield", "def": 4, "hp": 5, "con": 1, "drop": 4},
-	"knight_shield": {"name": "Knight's Shield", "slot": "shield", "def": 6, "hp": 10, "con": 2, "drop": 2},
-	"tower_shield": {"name": "Tower Shield", "slot": "shield", "def": 9, "hp": 15, "con": 3, "drop": 1},
+	"wooden_shield": {"name": "나무 방패", "slot": "shield", "def": 2, "drop": 6},
+	"iron_shield": {"name": "철 방패", "slot": "shield", "def": 4, "hp": 5, "con": 1, "drop": 4},
+	"knight_shield": {"name": "기사의 방패", "slot": "shield", "def": 6, "hp": 10, "con": 2, "drop": 2},
+	"tower_shield": {"name": "탑 방패", "slot": "shield", "def": 9, "hp": 15, "con": 3, "drop": 1},
 
-	"cloth1_helmet": {"name": "Apprentice Hood", "slot": "helmet", "atype": "cloth", "mp": 4, "int": 1, "mnd": 1, "drop": 3},
-	"cloth2_helmet": {"name": "Mystic Hood", "slot": "helmet", "atype": "cloth", "def": 1, "mp": 7, "int": 2, "mnd": 2, "drop": 2},
-	"cloth3_helmet": {"name": "Archmage Hood", "slot": "helmet", "atype": "cloth", "def": 2, "mp": 12, "int": 4, "mnd": 4, "drop": 1},
-	"leather1_helmet": {"name": "Hunter Cap", "slot": "helmet", "atype": "leather", "def": 1, "hp": 2, "str": 1, "lck": 1, "drop": 3},
-	"leather2_helmet": {"name": "Shadow Cap", "slot": "helmet", "atype": "leather", "def": 2, "hp": 4, "str": 1, "lck": 1, "drop": 2},
-	"leather3_helmet": {"name": "Nightstalker Cap", "slot": "helmet", "atype": "leather", "def": 3, "hp": 6, "str": 2, "lck": 2, "drop": 1},
-	"mail1_helmet": {"name": "Chain Coif", "slot": "helmet", "atype": "mail", "def": 1, "hp": 4, "con": 1, "drop": 3},
-	"mail2_helmet": {"name": "Veteran Coif", "slot": "helmet", "atype": "mail", "def": 3, "hp": 7, "str": 1, "con": 2, "drop": 2},
-	"mail3_helmet": {"name": "Knight Coif", "slot": "helmet", "atype": "mail", "def": 5, "hp": 12, "str": 1, "con": 4, "drop": 1},
-	"plate1_helmet": {"name": "Steel Helm", "slot": "helmet", "atype": "plate", "def": 2, "hp": 5, "str": 1, "con": 2, "drop": 3},
-	"plate2_helmet": {"name": "Guardian Helm", "slot": "helmet", "atype": "plate", "def": 4, "hp": 10, "str": 2, "con": 3, "drop": 2},
-	"plate3_helmet": {"name": "Dragon Helm", "slot": "helmet", "atype": "plate", "def": 7, "hp": 16, "str": 3, "con": 5, "drop": 1},
+	"cloth1_helmet": {"name": "견습생 두건", "slot": "helmet", "atype": "cloth", "mp": 4, "int": 1, "mnd": 1, "drop": 3},
+	"cloth2_helmet": {"name": "신비의 두건", "slot": "helmet", "atype": "cloth", "def": 1, "mp": 7, "int": 2, "mnd": 2, "drop": 2},
+	"cloth3_helmet": {"name": "대마법사 두건", "slot": "helmet", "atype": "cloth", "def": 2, "mp": 12, "int": 4, "mnd": 4, "drop": 1},
+	"leather1_helmet": {"name": "사냥꾼 모자", "slot": "helmet", "atype": "leather", "def": 1, "hp": 2, "str": 1, "lck": 1, "drop": 3},
+	"leather2_helmet": {"name": "그림자 모자", "slot": "helmet", "atype": "leather", "def": 2, "hp": 4, "str": 1, "lck": 1, "drop": 2},
+	"leather3_helmet": {"name": "밤추적자 모자", "slot": "helmet", "atype": "leather", "def": 3, "hp": 6, "str": 2, "lck": 2, "drop": 1},
+	"mail1_helmet": {"name": "사슬 두건", "slot": "helmet", "atype": "mail", "def": 1, "hp": 4, "con": 1, "drop": 3},
+	"mail2_helmet": {"name": "역전의 사슬 두건", "slot": "helmet", "atype": "mail", "def": 3, "hp": 7, "str": 1, "con": 2, "drop": 2},
+	"mail3_helmet": {"name": "기사 사슬 두건", "slot": "helmet", "atype": "mail", "def": 5, "hp": 12, "str": 1, "con": 4, "drop": 1},
+	"plate1_helmet": {"name": "강철 투구", "slot": "helmet", "atype": "plate", "def": 2, "hp": 5, "str": 1, "con": 2, "drop": 3},
+	"plate2_helmet": {"name": "수호자 투구", "slot": "helmet", "atype": "plate", "def": 4, "hp": 10, "str": 2, "con": 3, "drop": 2},
+	"plate3_helmet": {"name": "용 투구", "slot": "helmet", "atype": "plate", "def": 7, "hp": 16, "str": 3, "con": 5, "drop": 1},
 
-	"cloth1_armor": {"name": "Apprentice Robe", "slot": "armor", "atype": "cloth", "def": 1, "mp": 6, "int": 2, "mnd": 2, "drop": 3},
-	"cloth2_armor": {"name": "Mystic Robe", "slot": "armor", "atype": "cloth", "def": 2, "mp": 12, "int": 4, "mnd": 4, "drop": 2},
-	"cloth3_armor": {"name": "Archmage Robe", "slot": "armor", "atype": "cloth", "def": 3, "mp": 20, "int": 7, "mnd": 7, "drop": 1},
-	"leather1_armor": {"name": "Hunter Jerkin", "slot": "armor", "atype": "leather", "def": 2, "hp": 3, "str": 1, "lck": 1, "drop": 3},
-	"leather2_armor": {"name": "Shadow Jerkin", "slot": "armor", "atype": "leather", "def": 3, "hp": 6, "str": 2, "lck": 2, "drop": 2},
-	"leather3_armor": {"name": "Nightstalker Jerkin", "slot": "armor", "atype": "leather", "def": 5, "hp": 10, "str": 4, "lck": 4, "drop": 1},
-	"mail1_armor": {"name": "Chain Hauberk", "slot": "armor", "atype": "mail", "def": 2, "hp": 6, "str": 1, "con": 2, "drop": 3},
-	"mail2_armor": {"name": "Veteran Hauberk", "slot": "armor", "atype": "mail", "def": 5, "hp": 12, "str": 1, "con": 4, "drop": 2},
-	"mail3_armor": {"name": "Knight Hauberk", "slot": "armor", "atype": "mail", "def": 8, "hp": 20, "str": 2, "con": 7, "drop": 1},
-	"plate1_armor": {"name": "Steel Plate", "slot": "armor", "atype": "plate", "def": 3, "hp": 8, "str": 2, "con": 3, "drop": 3},
-	"plate2_armor": {"name": "Guardian Plate", "slot": "armor", "atype": "plate", "def": 6, "hp": 16, "str": 3, "con": 5, "drop": 2},
-	"plate3_armor": {"name": "Dragon Plate", "slot": "armor", "atype": "plate", "def": 11, "hp": 27, "str": 5, "con": 9, "drop": 1},
-	"worn_tunic": {"name": "Worn Tunic", "slot": "armor", "atype": "leather", "def": 1, "drop": 0},
-	"leather_armor": {"name": "Leather Armor", "slot": "armor", "atype": "leather", "def": 2, "str": 1, "lck": 1, "hp": 10, "drop": 0},
-	"chain_mail": {"name": "Chain Mail", "slot": "armor", "atype": "mail", "def": 4, "con": 2, "hp": 15, "drop": 0},
-	"rusty_mail": {"name": "Rusty Mail", "slot": "armor", "atype": "mail", "def": 2, "con": 1, "drop": 0},
-	"novice_robe": {"name": "Novice Robe", "slot": "armor", "atype": "cloth", "mp": 5, "int": 1, "mnd": 1, "drop": 0},
-	"knight_armor": {"name": "Knight's Armor", "slot": "armor", "atype": "mail", "def": 6, "hp": 30, "str": 1, "con": 3, "drop": 0},
-	"guardian_plate": {"name": "Guardian Plate", "slot": "armor", "atype": "plate", "def": 9, "hp": 40, "str": 2, "con": 4, "drop": 0},
+	"cloth1_armor": {"name": "견습생 로브", "slot": "armor", "atype": "cloth", "def": 1, "mp": 6, "int": 2, "mnd": 2, "drop": 3},
+	"cloth2_armor": {"name": "신비의 로브", "slot": "armor", "atype": "cloth", "def": 2, "mp": 12, "int": 4, "mnd": 4, "drop": 2},
+	"cloth3_armor": {"name": "대마법사 로브", "slot": "armor", "atype": "cloth", "def": 3, "mp": 20, "int": 7, "mnd": 7, "drop": 1},
+	"leather1_armor": {"name": "사냥꾼 가죽옷", "slot": "armor", "atype": "leather", "def": 2, "hp": 3, "str": 1, "lck": 1, "drop": 3},
+	"leather2_armor": {"name": "그림자 가죽옷", "slot": "armor", "atype": "leather", "def": 3, "hp": 6, "str": 2, "lck": 2, "drop": 2},
+	"leather3_armor": {"name": "밤추적자 가죽옷", "slot": "armor", "atype": "leather", "def": 5, "hp": 10, "str": 4, "lck": 4, "drop": 1},
+	"mail1_armor": {"name": "사슬 갑옷", "slot": "armor", "atype": "mail", "def": 2, "hp": 6, "str": 1, "con": 2, "drop": 3},
+	"mail2_armor": {"name": "역전의 사슬 갑옷", "slot": "armor", "atype": "mail", "def": 5, "hp": 12, "str": 1, "con": 4, "drop": 2},
+	"mail3_armor": {"name": "기사 사슬 갑옷", "slot": "armor", "atype": "mail", "def": 8, "hp": 20, "str": 2, "con": 7, "drop": 1},
+	"plate1_armor": {"name": "강철 판금", "slot": "armor", "atype": "plate", "def": 3, "hp": 8, "str": 2, "con": 3, "drop": 3},
+	"plate2_armor": {"name": "수호자 판금", "slot": "armor", "atype": "plate", "def": 6, "hp": 16, "str": 3, "con": 5, "drop": 2},
+	"plate3_armor": {"name": "용 판금", "slot": "armor", "atype": "plate", "def": 11, "hp": 27, "str": 5, "con": 9, "drop": 1},
+	"worn_tunic": {"name": "낡은 튜닉", "slot": "armor", "atype": "leather", "def": 1, "drop": 0},
+	"leather_armor": {"name": "가죽 갑옷", "slot": "armor", "atype": "leather", "def": 2, "str": 1, "lck": 1, "hp": 10, "drop": 0},
+	"chain_mail": {"name": "사슬 갑옷", "slot": "armor", "atype": "mail", "def": 4, "con": 2, "hp": 15, "drop": 0},
+	"rusty_mail": {"name": "녹슨 사슬 갑옷", "slot": "armor", "atype": "mail", "def": 2, "con": 1, "drop": 0},
+	"novice_robe": {"name": "초보자 로브", "slot": "armor", "atype": "cloth", "mp": 5, "int": 1, "mnd": 1, "drop": 0},
+	"knight_armor": {"name": "기사 갑옷", "slot": "armor", "atype": "mail", "def": 6, "hp": 30, "str": 1, "con": 3, "drop": 0},
+	"guardian_plate": {"name": "수호자의 판금", "slot": "armor", "atype": "plate", "def": 9, "hp": 40, "str": 2, "con": 4, "drop": 0},
 
-	"cloth1_pants": {"name": "Apprentice Trousers", "slot": "pants", "atype": "cloth", "def": 1, "mp": 4, "int": 1, "mnd": 1, "drop": 3},
-	"cloth2_pants": {"name": "Mystic Trousers", "slot": "pants", "atype": "cloth", "def": 1, "mp": 8, "int": 3, "mnd": 3, "drop": 2},
-	"cloth3_pants": {"name": "Archmage Trousers", "slot": "pants", "atype": "cloth", "def": 2, "mp": 14, "int": 5, "mnd": 5, "drop": 1},
-	"leather1_pants": {"name": "Hunter Pants", "slot": "pants", "atype": "leather", "def": 1, "hp": 2, "str": 1, "lck": 1, "drop": 3},
-	"leather2_pants": {"name": "Shadow Pants", "slot": "pants", "atype": "leather", "def": 2, "hp": 4, "str": 2, "lck": 2, "drop": 2},
-	"leather3_pants": {"name": "Nightstalker Pants", "slot": "pants", "atype": "leather", "def": 4, "hp": 7, "str": 3, "lck": 3, "drop": 1},
-	"mail1_pants": {"name": "Chain Chausses", "slot": "pants", "atype": "mail", "def": 2, "hp": 4, "con": 1, "drop": 3},
-	"mail2_pants": {"name": "Veteran Chausses", "slot": "pants", "atype": "mail", "def": 3, "hp": 8, "str": 1, "con": 3, "drop": 2},
-	"mail3_pants": {"name": "Knight Chausses", "slot": "pants", "atype": "mail", "def": 6, "hp": 14, "str": 1, "con": 5, "drop": 1},
-	"plate1_pants": {"name": "Steel Greaves", "slot": "pants", "atype": "plate", "def": 2, "hp": 6, "str": 1, "con": 2, "drop": 3},
-	"plate2_pants": {"name": "Guardian Greaves", "slot": "pants", "atype": "plate", "def": 4, "hp": 11, "str": 2, "con": 4, "drop": 2},
-	"plate3_pants": {"name": "Dragon Greaves", "slot": "pants", "atype": "plate", "def": 8, "hp": 19, "str": 4, "con": 6, "drop": 1},
+	"cloth1_pants": {"name": "견습생 바지", "slot": "pants", "atype": "cloth", "def": 1, "mp": 4, "int": 1, "mnd": 1, "drop": 3},
+	"cloth2_pants": {"name": "신비의 바지", "slot": "pants", "atype": "cloth", "def": 1, "mp": 8, "int": 3, "mnd": 3, "drop": 2},
+	"cloth3_pants": {"name": "대마법사 바지", "slot": "pants", "atype": "cloth", "def": 2, "mp": 14, "int": 5, "mnd": 5, "drop": 1},
+	"leather1_pants": {"name": "사냥꾼 바지", "slot": "pants", "atype": "leather", "def": 1, "hp": 2, "str": 1, "lck": 1, "drop": 3},
+	"leather2_pants": {"name": "그림자 바지", "slot": "pants", "atype": "leather", "def": 2, "hp": 4, "str": 2, "lck": 2, "drop": 2},
+	"leather3_pants": {"name": "밤추적자 바지", "slot": "pants", "atype": "leather", "def": 4, "hp": 7, "str": 3, "lck": 3, "drop": 1},
+	"mail1_pants": {"name": "사슬 각반", "slot": "pants", "atype": "mail", "def": 2, "hp": 4, "con": 1, "drop": 3},
+	"mail2_pants": {"name": "역전의 사슬 각반", "slot": "pants", "atype": "mail", "def": 3, "hp": 8, "str": 1, "con": 3, "drop": 2},
+	"mail3_pants": {"name": "기사 사슬 각반", "slot": "pants", "atype": "mail", "def": 6, "hp": 14, "str": 1, "con": 5, "drop": 1},
+	"plate1_pants": {"name": "강철 다리 갑옷", "slot": "pants", "atype": "plate", "def": 2, "hp": 6, "str": 1, "con": 2, "drop": 3},
+	"plate2_pants": {"name": "수호자 다리 갑옷", "slot": "pants", "atype": "plate", "def": 4, "hp": 11, "str": 2, "con": 4, "drop": 2},
+	"plate3_pants": {"name": "용 다리 갑옷", "slot": "pants", "atype": "plate", "def": 8, "hp": 19, "str": 4, "con": 6, "drop": 1},
 
-	"cloth1_gloves": {"name": "Apprentice Gloves", "slot": "gloves", "atype": "cloth", "mp": 3, "int": 1, "mnd": 1, "drop": 3},
-	"cloth2_gloves": {"name": "Mystic Gloves", "slot": "gloves", "atype": "cloth", "def": 1, "mp": 5, "int": 2, "mnd": 2, "drop": 2},
-	"cloth3_gloves": {"name": "Archmage Gloves", "slot": "gloves", "atype": "cloth", "def": 1, "mp": 9, "int": 3, "mnd": 3, "drop": 1},
-	"leather1_gloves": {"name": "Hunter Gloves", "slot": "gloves", "atype": "leather", "def": 1, "hp": 1, "str": 1, "lck": 1, "drop": 3},
-	"leather2_gloves": {"name": "Shadow Gloves", "slot": "gloves", "atype": "leather", "def": 1, "hp": 3, "str": 1, "lck": 1, "drop": 2},
-	"leather3_gloves": {"name": "Nightstalker Gloves", "slot": "gloves", "atype": "leather", "def": 2, "hp": 5, "str": 2, "lck": 2, "drop": 1},
-	"mail1_gloves": {"name": "Chain Gauntlets", "slot": "gloves", "atype": "mail", "def": 1, "hp": 3, "con": 1, "drop": 3},
-	"mail2_gloves": {"name": "Veteran Gauntlets", "slot": "gloves", "atype": "mail", "def": 2, "hp": 5, "str": 1, "con": 2, "drop": 2},
-	"mail3_gloves": {"name": "Knight Gauntlets", "slot": "gloves", "atype": "mail", "def": 4, "hp": 9, "str": 1, "con": 3, "drop": 1},
-	"plate1_gloves": {"name": "Steel Gauntlets", "slot": "gloves", "atype": "plate", "def": 1, "hp": 4, "str": 1, "con": 1, "drop": 3},
-	"plate2_gloves": {"name": "Guardian Gauntlets", "slot": "gloves", "atype": "plate", "def": 3, "hp": 7, "str": 1, "con": 2, "drop": 2},
-	"plate3_gloves": {"name": "Dragon Gauntlets", "slot": "gloves", "atype": "plate", "def": 5, "hp": 12, "str": 2, "con": 4, "drop": 1},
+	"cloth1_gloves": {"name": "견습생 장갑", "slot": "gloves", "atype": "cloth", "mp": 3, "int": 1, "mnd": 1, "drop": 3},
+	"cloth2_gloves": {"name": "신비의 장갑", "slot": "gloves", "atype": "cloth", "def": 1, "mp": 5, "int": 2, "mnd": 2, "drop": 2},
+	"cloth3_gloves": {"name": "대마법사 장갑", "slot": "gloves", "atype": "cloth", "def": 1, "mp": 9, "int": 3, "mnd": 3, "drop": 1},
+	"leather1_gloves": {"name": "사냥꾼 장갑", "slot": "gloves", "atype": "leather", "def": 1, "hp": 1, "str": 1, "lck": 1, "drop": 3},
+	"leather2_gloves": {"name": "그림자 장갑", "slot": "gloves", "atype": "leather", "def": 1, "hp": 3, "str": 1, "lck": 1, "drop": 2},
+	"leather3_gloves": {"name": "밤추적자 장갑", "slot": "gloves", "atype": "leather", "def": 2, "hp": 5, "str": 2, "lck": 2, "drop": 1},
+	"mail1_gloves": {"name": "사슬 건틀릿", "slot": "gloves", "atype": "mail", "def": 1, "hp": 3, "con": 1, "drop": 3},
+	"mail2_gloves": {"name": "역전의 사슬 건틀릿", "slot": "gloves", "atype": "mail", "def": 2, "hp": 5, "str": 1, "con": 2, "drop": 2},
+	"mail3_gloves": {"name": "기사 사슬 건틀릿", "slot": "gloves", "atype": "mail", "def": 4, "hp": 9, "str": 1, "con": 3, "drop": 1},
+	"plate1_gloves": {"name": "강철 건틀릿", "slot": "gloves", "atype": "plate", "def": 1, "hp": 4, "str": 1, "con": 1, "drop": 3},
+	"plate2_gloves": {"name": "수호자 건틀릿", "slot": "gloves", "atype": "plate", "def": 3, "hp": 7, "str": 1, "con": 2, "drop": 2},
+	"plate3_gloves": {"name": "용 건틀릿", "slot": "gloves", "atype": "plate", "def": 5, "hp": 12, "str": 2, "con": 4, "drop": 1},
 
-	"cloth1_boots": {"name": "Apprentice Shoes", "slot": "boots", "atype": "cloth", "mp": 3, "int": 1, "mnd": 1, "drop": 3},
-	"cloth2_boots": {"name": "Mystic Shoes", "slot": "boots", "atype": "cloth", "def": 1, "mp": 5, "int": 2, "mnd": 2, "drop": 2},
-	"cloth3_boots": {"name": "Archmage Shoes", "slot": "boots", "atype": "cloth", "def": 1, "mp": 9, "int": 3, "mnd": 3, "drop": 1},
-	"leather1_boots": {"name": "Hunter Boots", "slot": "boots", "atype": "leather", "def": 1, "hp": 1, "str": 1, "lck": 1, "drop": 3},
-	"leather2_boots": {"name": "Shadow Boots", "slot": "boots", "atype": "leather", "def": 1, "hp": 3, "str": 1, "lck": 1, "drop": 2},
-	"leather3_boots": {"name": "Nightstalker Boots", "slot": "boots", "atype": "leather", "def": 2, "hp": 5, "str": 2, "lck": 2, "drop": 1},
-	"mail1_boots": {"name": "Chain Boots", "slot": "boots", "atype": "mail", "def": 1, "hp": 3, "con": 1, "drop": 3},
-	"mail2_boots": {"name": "Veteran Boots", "slot": "boots", "atype": "mail", "def": 2, "hp": 5, "str": 1, "con": 2, "drop": 2},
-	"mail3_boots": {"name": "Knight Boots", "slot": "boots", "atype": "mail", "def": 4, "hp": 9, "str": 1, "con": 3, "drop": 1},
-	"plate1_boots": {"name": "Steel Sabatons", "slot": "boots", "atype": "plate", "def": 1, "hp": 4, "str": 1, "con": 1, "drop": 3},
-	"plate2_boots": {"name": "Guardian Sabatons", "slot": "boots", "atype": "plate", "def": 3, "hp": 7, "str": 1, "con": 2, "drop": 2},
-	"plate3_boots": {"name": "Dragon Sabatons", "slot": "boots", "atype": "plate", "def": 5, "hp": 12, "str": 2, "con": 4, "drop": 1},
+	"cloth1_boots": {"name": "견습생 신발", "slot": "boots", "atype": "cloth", "mp": 3, "int": 1, "mnd": 1, "drop": 3},
+	"cloth2_boots": {"name": "신비의 신발", "slot": "boots", "atype": "cloth", "def": 1, "mp": 5, "int": 2, "mnd": 2, "drop": 2},
+	"cloth3_boots": {"name": "대마법사 신발", "slot": "boots", "atype": "cloth", "def": 1, "mp": 9, "int": 3, "mnd": 3, "drop": 1},
+	"leather1_boots": {"name": "사냥꾼 장화", "slot": "boots", "atype": "leather", "def": 1, "hp": 1, "str": 1, "lck": 1, "drop": 3},
+	"leather2_boots": {"name": "그림자 장화", "slot": "boots", "atype": "leather", "def": 1, "hp": 3, "str": 1, "lck": 1, "drop": 2},
+	"leather3_boots": {"name": "밤추적자 장화", "slot": "boots", "atype": "leather", "def": 2, "hp": 5, "str": 2, "lck": 2, "drop": 1},
+	"mail1_boots": {"name": "사슬 장화", "slot": "boots", "atype": "mail", "def": 1, "hp": 3, "con": 1, "drop": 3},
+	"mail2_boots": {"name": "역전의 사슬 장화", "slot": "boots", "atype": "mail", "def": 2, "hp": 5, "str": 1, "con": 2, "drop": 2},
+	"mail3_boots": {"name": "기사 사슬 장화", "slot": "boots", "atype": "mail", "def": 4, "hp": 9, "str": 1, "con": 3, "drop": 1},
+	"plate1_boots": {"name": "강철 철제화", "slot": "boots", "atype": "plate", "def": 1, "hp": 4, "str": 1, "con": 1, "drop": 3},
+	"plate2_boots": {"name": "수호자 철제화", "slot": "boots", "atype": "plate", "def": 3, "hp": 7, "str": 1, "con": 2, "drop": 2},
+	"plate3_boots": {"name": "용 철제화", "slot": "boots", "atype": "plate", "def": 5, "hp": 12, "str": 2, "con": 4, "drop": 1},
 
-	"power_band": {"name": "Power Band", "slot": "ring", "str": 3, "drop": 7},
-	"iron_ring": {"name": "Iron Ring", "slot": "ring", "def": 1, "con": 2, "drop": 6},
-	"mana_ring": {"name": "Mana Ring", "slot": "ring", "mp": 15, "int": 2, "drop": 0},
-	"clock_gear": {"name": "Clock Gear", "slot": "ring", "atk": 2, "mp": 10, "str": 2, "drop": 0},
-	"scholar_ring": {"name": "Scholar's Ring", "slot": "ring", "mp": 20, "int": 4, "drop": 0},
-	"ruby_ring": {"name": "Ruby Ring", "slot": "ring", "hp": 10, "str": 2, "drop": 3},
-	"mind_ring": {"name": "Mind Ring", "slot": "ring", "mnd": 3, "drop": 4},
-	"lightning_orb": {"name": "Lightning Orb", "slot": "ring", "int": 2, "mp": 10, "ranged": "lightning_ball", "drop": 2},
-	"flame_orb": {"name": "Flame Orb", "slot": "ring", "str": 2, "mp": 10, "ranged": "fireball", "drop": 2},
-	"frost_orb": {"name": "Frost Orb", "slot": "ring", "mnd": 2, "mp": 10, "ranged": "frost_shard", "drop": 2},
+	"power_band": {"name": "힘의 팔찌", "slot": "ring", "str": 3, "drop": 7},
+	"iron_ring": {"name": "철 반지", "slot": "ring", "def": 1, "con": 2, "drop": 6},
+	"mana_ring": {"name": "마나 반지", "slot": "ring", "mp": 15, "int": 2, "drop": 0},
+	"clock_gear": {"name": "시계 톱니", "slot": "ring", "atk": 2, "mp": 10, "str": 2, "drop": 0},
+	"scholar_ring": {"name": "학자의 반지", "slot": "ring", "mp": 20, "int": 4, "drop": 0},
+	"ruby_ring": {"name": "루비 반지", "slot": "ring", "hp": 10, "str": 2, "drop": 3},
+	"mind_ring": {"name": "정신의 반지", "slot": "ring", "mnd": 3, "drop": 4},
+	"lightning_orb": {"name": "번개 구슬", "slot": "ring", "int": 2, "mp": 10, "ranged": "lightning_ball", "drop": 2},
+	"flame_orb": {"name": "화염 구슬", "slot": "ring", "str": 2, "mp": 10, "ranged": "fireball", "drop": 2},
+	"frost_orb": {"name": "서리 구슬", "slot": "ring", "mnd": 2, "mp": 10, "ranged": "frost_shard", "drop": 2},
 
-	"lucky_charm": {"name": "Lucky Charm", "slot": "earring", "lck": 6, "drop": 8},
-	"vital_pendant": {"name": "Vital Pendant", "slot": "earring", "hp": 25, "con": 1, "drop": 8},
-	"silver_earring": {"name": "Silver Earring", "slot": "earring", "mp": 8, "int": 1, "mnd": 2, "drop": 6},
-	"ruby_earring": {"name": "Ruby Earring", "slot": "earring", "hp": 10, "str": 1, "drop": 3},
-	"grave_charm": {"name": "Grave Charm", "slot": "earring", "hp": 30, "mnd": 2, "lck": 2, "drop": 0},
-	"phoenix_charm": {"name": "Phoenix Charm", "slot": "earring", "hp": 40, "con": 2, "lck": 4, "drop": 0},
+	"lucky_charm": {"name": "행운의 부적", "slot": "earring", "lck": 6, "drop": 8},
+	"vital_pendant": {"name": "생명의 펜던트", "slot": "earring", "hp": 25, "con": 1, "drop": 8},
+	"silver_earring": {"name": "은 귀걸이", "slot": "earring", "mp": 8, "int": 1, "mnd": 2, "drop": 6},
+	"ruby_earring": {"name": "루비 귀걸이", "slot": "earring", "hp": 10, "str": 1, "drop": 3},
+	"grave_charm": {"name": "무덤 부적", "slot": "earring", "hp": 30, "mnd": 2, "lck": 2, "drop": 0},
+	"phoenix_charm": {"name": "불사조 부적", "slot": "earring", "hp": 40, "con": 2, "lck": 4, "drop": 0},
 
 	# 구역 한정 상품: 그 구역 휴식처 상인만 판다 (shop_zone = 구역 번호). drop 0 이라 적에게서는 나오지 않는다
 	# 1 성 입구
-	"gatekeeper_sword": {"name": "Gatekeeper's Sword", "slot": "weapon", "wtype": "sword", "atk": 6, "con": 2, "drop": 0, "shop_zone": 1},
-	"watchman_helm": {"name": "Watchman's Helm", "slot": "helmet", "atype": "mail", "def": 2, "hp": 8, "con": 1, "drop": 0, "shop_zone": 1},
-	"lantern_charm": {"name": "Lantern Charm", "slot": "earring", "hp": 10, "mnd": 1, "lck": 3, "drop": 0, "shop_zone": 1, "light": 1},
+	"gatekeeper_sword": {"name": "문지기의 검", "slot": "weapon", "wtype": "sword", "atk": 6, "con": 2, "drop": 0, "shop_zone": 1},
+	"watchman_helm": {"name": "파수꾼 투구", "slot": "helmet", "atype": "mail", "def": 2, "hp": 8, "con": 1, "drop": 0, "shop_zone": 1},
+	"lantern_charm": {"name": "등불 부적", "slot": "earring", "hp": 10, "mnd": 1, "lck": 3, "drop": 0, "shop_zone": 1, "light": 1},
 	# 2 대연회장
-	"feast_knife": {"name": "Feast Knife", "slot": "weapon", "wtype": "dagger", "atk": 7, "str": 1, "lck": 3, "drop": 0, "shop_zone": 2, "status": "burn"},
-	"ballroom_robe": {"name": "Ballroom Robe", "slot": "armor", "atype": "cloth", "def": 1, "mp": 12, "int": 3, "mnd": 2, "drop": 0, "shop_zone": 2},
-	"waltz_ring": {"name": "Waltz Ring", "slot": "ring", "mp": 5, "str": 1, "lck": 4, "drop": 0, "shop_zone": 2},
+	"feast_knife": {"name": "연회 나이프", "slot": "weapon", "wtype": "dagger", "atk": 7, "str": 1, "lck": 3, "drop": 0, "shop_zone": 2, "status": "burn"},
+	"ballroom_robe": {"name": "무도회 로브", "slot": "armor", "atype": "cloth", "def": 1, "mp": 12, "int": 3, "mnd": 2, "drop": 0, "shop_zone": 2},
+	"waltz_ring": {"name": "왈츠 반지", "slot": "ring", "mp": 5, "str": 1, "lck": 4, "drop": 0, "shop_zone": 2},
 	# 3 지하 묘지
-	"grave_shovel": {"name": "Grave Shovel", "slot": "weapon", "wtype": "mace", "atk": 10, "str": 1, "con": 2, "drop": 0, "shop_zone": 3, "status": "poison"},
-	"bone_mail": {"name": "Bone Mail", "slot": "armor", "atype": "mail", "def": 5, "hp": 15, "con": 2, "mnd": 1, "drop": 0, "shop_zone": 3},
-	"ghostlight_wand": {"name": "Ghostlight Wand", "slot": "weapon", "wtype": "wand", "mag": 9, "mp": 10, "int": 3, "drop": 0, "shop_zone": 3, "status": "freeze"},
+	"grave_shovel": {"name": "무덤 삽", "slot": "weapon", "wtype": "mace", "atk": 10, "str": 1, "con": 2, "drop": 0, "shop_zone": 3, "status": "poison"},
+	"bone_mail": {"name": "뼈 갑옷", "slot": "armor", "atype": "mail", "def": 5, "hp": 15, "con": 2, "mnd": 1, "drop": 0, "shop_zone": 3},
+	"ghostlight_wand": {"name": "도깨비불 완드", "slot": "weapon", "wtype": "wand", "mag": 9, "mp": 10, "int": 3, "drop": 0, "shop_zone": 3, "status": "freeze"},
 	# "holy": true = 이 장비를 끼면 근접·원거리(K) 공격이 성스러움 약점에 들어간다 (_attack_tags / Wave.tags, 2026-12-16)
-	"saint_rosary": {"name": "Saint's Rosary", "slot": "ring", "hp": 10, "mnd": 3, "drop": 0, "shop_zone": 3, "holy": true},
-	"old_lantern": {"name": "Old Lantern", "slot": "earring", "hp": 10, "mnd": 2, "lck": 2, "drop": 0, "shop_zone": 3, "light": 2},   # 어두운 방 불빛 반경 2단계
+	"saint_rosary": {"name": "성자의 묵주", "slot": "ring", "hp": 10, "mnd": 3, "drop": 0, "shop_zone": 3, "holy": true},
+	"old_lantern": {"name": "낡은 등불", "slot": "earring", "hp": 10, "mnd": 2, "lck": 2, "drop": 0, "shop_zone": 3, "light": 2},   # 어두운 방 불빛 반경 2단계
 	# 4 시계탑 (지하 수로도 4구역)
-	"clockwork_axe": {"name": "Clockwork Axe", "slot": "weapon", "wtype": "axe", "atk": 12, "str": 2, "con": 1, "drop": 0, "shop_zone": 4},
-	"pendulum_shield": {"name": "Pendulum Shield", "slot": "shield", "def": 7, "hp": 10, "con": 2, "drop": 0, "shop_zone": 4},
-	"chrono_earring": {"name": "Chrono Earring", "slot": "earring", "mp": 10, "int": 2, "lck": 4, "drop": 0, "shop_zone": 4},
+	"clockwork_axe": {"name": "태엽 도끼", "slot": "weapon", "wtype": "axe", "atk": 12, "str": 2, "con": 1, "drop": 0, "shop_zone": 4},
+	"pendulum_shield": {"name": "진자 방패", "slot": "shield", "def": 7, "hp": 10, "con": 2, "drop": 0, "shop_zone": 4},
+	"chrono_earring": {"name": "시간의 귀걸이", "slot": "earring", "mp": 10, "int": 2, "lck": 4, "drop": 0, "shop_zone": 4},
 	# 5 대도서관
-	"sage_staff": {"name": "Sage's Staff", "slot": "weapon", "wtype": "staff", "mag": 15, "mp": 25, "int": 5, "mnd": 2, "drop": 0, "hands": 2, "shop_zone": 5},
-	"scholar_cowl": {"name": "Scholar's Cowl", "slot": "helmet", "atype": "cloth", "def": 2, "mp": 15, "int": 3, "mnd": 3, "drop": 0, "shop_zone": 5},
-	"ink_dagger": {"name": "Ink Dagger", "slot": "weapon", "wtype": "dagger", "atk": 11, "str": 2, "lck": 4, "drop": 0, "shop_zone": 5, "status": "poison"},
+	"sage_staff": {"name": "현자의 지팡이", "slot": "weapon", "wtype": "staff", "mag": 15, "mp": 25, "int": 5, "mnd": 2, "drop": 0, "hands": 2, "shop_zone": 5},
+	"scholar_cowl": {"name": "학자의 두건", "slot": "helmet", "atype": "cloth", "def": 2, "mp": 15, "int": 3, "mnd": 3, "drop": 0, "shop_zone": 5},
+	"ink_dagger": {"name": "먹물 단검", "slot": "weapon", "wtype": "dagger", "atk": 11, "str": 2, "lck": 4, "drop": 0, "shop_zone": 5, "status": "poison"},
 	# 6 감옥 (버려진 병영도 6구역)
-	"jailer_flail": {"name": "Jailer's Flail", "slot": "weapon", "wtype": "mace", "atk": 16, "str": 3, "con": 2, "drop": 0, "shop_zone": 6},
-	"shackle_gauntlets": {"name": "Shackle Gauntlets", "slot": "gloves", "atype": "plate", "def": 5, "hp": 12, "str": 2, "con": 3, "drop": 0, "shop_zone": 6},
-	"iron_maiden_ring": {"name": "Iron Maiden Ring", "slot": "ring", "def": 3, "hp": 15, "con": 4, "drop": 0, "shop_zone": 6},
+	"jailer_flail": {"name": "간수의 도리깨", "slot": "weapon", "wtype": "mace", "atk": 16, "str": 3, "con": 2, "drop": 0, "shop_zone": 6},
+	"shackle_gauntlets": {"name": "족쇄 건틀릿", "slot": "gloves", "atype": "plate", "def": 5, "hp": 12, "str": 2, "con": 3, "drop": 0, "shop_zone": 6},
+	"iron_maiden_ring": {"name": "철의 처녀 반지", "slot": "ring", "def": 3, "hp": 15, "con": 4, "drop": 0, "shop_zone": 6},
 	# 7 성벽
-	"rampart_greatsword": {"name": "Rampart Greatsword", "slot": "weapon", "wtype": "greatsword", "atk": 24, "str": 4, "con": 2, "drop": 0, "hands": 2, "shop_zone": 7},
-	"stormguard_boots": {"name": "Stormguard Boots", "slot": "boots", "atype": "mail", "def": 5, "hp": 12, "con": 2, "lck": 3, "drop": 0, "shop_zone": 7},
-	"storm_orb": {"name": "Storm Orb", "slot": "ring", "int": 3, "mnd": 2, "mp": 15, "ranged": "lightning_ball", "drop": 0, "shop_zone": 7},
+	"rampart_greatsword": {"name": "성벽의 대검", "slot": "weapon", "wtype": "greatsword", "atk": 24, "str": 4, "con": 2, "drop": 0, "hands": 2, "shop_zone": 7},
+	"stormguard_boots": {"name": "폭풍 수호 장화", "slot": "boots", "atype": "mail", "def": 5, "hp": 12, "con": 2, "lck": 3, "drop": 0, "shop_zone": 7},
+	"storm_orb": {"name": "폭풍 구슬", "slot": "ring", "int": 3, "mnd": 2, "mp": 15, "ranged": "lightning_ball", "drop": 0, "shop_zone": 7},
 	# 8 옥좌로 가는 길
-	"crown_scepter": {"name": "Crown Scepter", "slot": "weapon", "wtype": "wand", "mag": 18, "mp": 15, "int": 5, "mnd": 3, "drop": 0, "shop_zone": 8},
-	"usurper_plate": {"name": "Usurper's Plate", "slot": "armor", "atype": "plate", "def": 11, "hp": 45, "str": 2, "con": 5, "drop": 0, "shop_zone": 8},
-	"kings_signet": {"name": "King's Signet", "slot": "ring", "hp": 15, "mp": 10, "str": 3, "int": 3, "lck": 3, "drop": 0, "shop_zone": 8},
+	"crown_scepter": {"name": "왕관 홀", "slot": "weapon", "wtype": "wand", "mag": 18, "mp": 15, "int": 5, "mnd": 3, "drop": 0, "shop_zone": 8},
+	"usurper_plate": {"name": "찬탈자의 판금", "slot": "armor", "atype": "plate", "def": 11, "hp": 45, "str": 2, "con": 5, "drop": 0, "shop_zone": 8},
+	"kings_signet": {"name": "왕의 인장 반지", "slot": "ring", "hp": 15, "mp": 10, "str": 3, "int": 3, "lck": 3, "drop": 0, "shop_zone": 8},
 	# 후반 전리품: zone_min 구역부터만 적에게서 떨어진다 (상점에서는 팔지 않는다). 기존 3단계보다 한 단계 위
 	# 6구역부터: 4단계 방어구 (재질 4 x 부위 5)
-	"cloth4_helmet": {"name": "Voidweave Hood", "slot": "helmet", "atype": "cloth", "def": 3, "mp": 17, "int": 6, "mnd": 6, "drop": 2, "zone_min": 6},
-	"leather4_helmet": {"name": "Duskreaver Cap", "slot": "helmet", "atype": "leather", "def": 4, "hp": 9, "str": 3, "lck": 3, "drop": 2, "zone_min": 6},
-	"mail4_helmet": {"name": "Wraithguard Coif", "slot": "helmet", "atype": "mail", "def": 7, "hp": 17, "str": 2, "con": 6, "drop": 2, "zone_min": 6},
-	"plate4_helmet": {"name": "Abyssal Helm", "slot": "helmet", "atype": "plate", "def": 10, "hp": 23, "str": 4, "con": 7, "drop": 2, "zone_min": 6},
-	"cloth4_armor": {"name": "Voidweave Robe", "slot": "armor", "atype": "cloth", "def": 4, "mp": 29, "int": 10, "mnd": 10, "drop": 2, "zone_min": 6},
-	"leather4_armor": {"name": "Duskreaver Jerkin", "slot": "armor", "atype": "leather", "def": 7, "hp": 14, "str": 6, "lck": 6, "drop": 2, "zone_min": 6},
-	"mail4_armor": {"name": "Wraithguard Hauberk", "slot": "armor", "atype": "mail", "def": 12, "hp": 29, "str": 3, "con": 10, "drop": 2, "zone_min": 6},
-	"plate4_armor": {"name": "Abyssal Plate", "slot": "armor", "atype": "plate", "def": 16, "hp": 39, "str": 7, "con": 13, "drop": 2, "zone_min": 6},
-	"cloth4_pants": {"name": "Voidweave Trousers", "slot": "pants", "atype": "cloth", "def": 3, "mp": 20, "int": 7, "mnd": 7, "drop": 2, "zone_min": 6},
-	"leather4_pants": {"name": "Duskreaver Pants", "slot": "pants", "atype": "leather", "def": 6, "hp": 10, "str": 4, "lck": 4, "drop": 2, "zone_min": 6},
-	"mail4_pants": {"name": "Wraithguard Chausses", "slot": "pants", "atype": "mail", "def": 9, "hp": 20, "str": 2, "con": 7, "drop": 2, "zone_min": 6},
-	"plate4_pants": {"name": "Abyssal Greaves", "slot": "pants", "atype": "plate", "def": 12, "hp": 28, "str": 6, "con": 9, "drop": 2, "zone_min": 6},
-	"cloth4_gloves": {"name": "Voidweave Gloves", "slot": "gloves", "atype": "cloth", "def": 2, "mp": 13, "int": 4, "mnd": 4, "drop": 2, "zone_min": 6},
-	"leather4_gloves": {"name": "Duskreaver Gloves", "slot": "gloves", "atype": "leather", "def": 3, "hp": 7, "str": 3, "lck": 3, "drop": 2, "zone_min": 6},
-	"mail4_gloves": {"name": "Wraithguard Gauntlets", "slot": "gloves", "atype": "mail", "def": 6, "hp": 13, "str": 2, "con": 4, "drop": 2, "zone_min": 6},
-	"plate4_gloves": {"name": "Abyssal Gauntlets", "slot": "gloves", "atype": "plate", "def": 7, "hp": 17, "str": 3, "con": 6, "drop": 2, "zone_min": 6},
-	"cloth4_boots": {"name": "Voidweave Shoes", "slot": "boots", "atype": "cloth", "def": 2, "mp": 13, "int": 4, "mnd": 4, "drop": 2, "zone_min": 6},
-	"leather4_boots": {"name": "Duskreaver Boots", "slot": "boots", "atype": "leather", "def": 3, "hp": 7, "str": 3, "lck": 3, "drop": 2, "zone_min": 6},
-	"mail4_boots": {"name": "Wraithguard Boots", "slot": "boots", "atype": "mail", "def": 6, "hp": 13, "str": 2, "con": 4, "drop": 2, "zone_min": 6},
-	"plate4_boots": {"name": "Abyssal Sabatons", "slot": "boots", "atype": "plate", "def": 7, "hp": 17, "str": 3, "con": 6, "drop": 2, "zone_min": 6},
+	"cloth4_helmet": {"name": "공허직 두건", "slot": "helmet", "atype": "cloth", "def": 3, "mp": 17, "int": 6, "mnd": 6, "drop": 2, "zone_min": 6},
+	"leather4_helmet": {"name": "황혼사냥꾼 모자", "slot": "helmet", "atype": "leather", "def": 4, "hp": 9, "str": 3, "lck": 3, "drop": 2, "zone_min": 6},
+	"mail4_helmet": {"name": "망령수호 사슬 두건", "slot": "helmet", "atype": "mail", "def": 7, "hp": 17, "str": 2, "con": 6, "drop": 2, "zone_min": 6},
+	"plate4_helmet": {"name": "심연 투구", "slot": "helmet", "atype": "plate", "def": 10, "hp": 23, "str": 4, "con": 7, "drop": 2, "zone_min": 6},
+	"cloth4_armor": {"name": "공허직 로브", "slot": "armor", "atype": "cloth", "def": 4, "mp": 29, "int": 10, "mnd": 10, "drop": 2, "zone_min": 6},
+	"leather4_armor": {"name": "황혼사냥꾼 가죽옷", "slot": "armor", "atype": "leather", "def": 7, "hp": 14, "str": 6, "lck": 6, "drop": 2, "zone_min": 6},
+	"mail4_armor": {"name": "망령수호 사슬 갑옷", "slot": "armor", "atype": "mail", "def": 12, "hp": 29, "str": 3, "con": 10, "drop": 2, "zone_min": 6},
+	"plate4_armor": {"name": "심연 판금", "slot": "armor", "atype": "plate", "def": 16, "hp": 39, "str": 7, "con": 13, "drop": 2, "zone_min": 6},
+	"cloth4_pants": {"name": "공허직 바지", "slot": "pants", "atype": "cloth", "def": 3, "mp": 20, "int": 7, "mnd": 7, "drop": 2, "zone_min": 6},
+	"leather4_pants": {"name": "황혼사냥꾼 바지", "slot": "pants", "atype": "leather", "def": 6, "hp": 10, "str": 4, "lck": 4, "drop": 2, "zone_min": 6},
+	"mail4_pants": {"name": "망령수호 사슬 각반", "slot": "pants", "atype": "mail", "def": 9, "hp": 20, "str": 2, "con": 7, "drop": 2, "zone_min": 6},
+	"plate4_pants": {"name": "심연 다리 갑옷", "slot": "pants", "atype": "plate", "def": 12, "hp": 28, "str": 6, "con": 9, "drop": 2, "zone_min": 6},
+	"cloth4_gloves": {"name": "공허직 장갑", "slot": "gloves", "atype": "cloth", "def": 2, "mp": 13, "int": 4, "mnd": 4, "drop": 2, "zone_min": 6},
+	"leather4_gloves": {"name": "황혼사냥꾼 장갑", "slot": "gloves", "atype": "leather", "def": 3, "hp": 7, "str": 3, "lck": 3, "drop": 2, "zone_min": 6},
+	"mail4_gloves": {"name": "망령수호 건틀릿", "slot": "gloves", "atype": "mail", "def": 6, "hp": 13, "str": 2, "con": 4, "drop": 2, "zone_min": 6},
+	"plate4_gloves": {"name": "심연 건틀릿", "slot": "gloves", "atype": "plate", "def": 7, "hp": 17, "str": 3, "con": 6, "drop": 2, "zone_min": 6},
+	"cloth4_boots": {"name": "공허직 신발", "slot": "boots", "atype": "cloth", "def": 2, "mp": 13, "int": 4, "mnd": 4, "drop": 2, "zone_min": 6},
+	"leather4_boots": {"name": "황혼사냥꾼 장화", "slot": "boots", "atype": "leather", "def": 3, "hp": 7, "str": 3, "lck": 3, "drop": 2, "zone_min": 6},
+	"mail4_boots": {"name": "망령수호 장화", "slot": "boots", "atype": "mail", "def": 6, "hp": 13, "str": 2, "con": 4, "drop": 2, "zone_min": 6},
+	"plate4_boots": {"name": "심연 철제화", "slot": "boots", "atype": "plate", "def": 7, "hp": 17, "str": 3, "con": 6, "drop": 2, "zone_min": 6},
 	# 7구역부터: 4단계 무기와 방패
-	"abyssal_saber": {"name": "Abyssal Saber", "slot": "weapon", "wtype": "sword", "atk": 23, "str": 4, "con": 1, "drop": 2, "zone_min": 7},
-	"nightfall_greatsword": {"name": "Nightfall Greatsword", "slot": "weapon", "wtype": "greatsword", "atk": 31, "str": 6, "drop": 2, "hands": 2, "zone_min": 7},
-	"executioner_axe": {"name": "Executioner's Axe", "slot": "weapon", "wtype": "axe", "atk": 27, "str": 6, "con": 1, "drop": 2, "hands": 2, "zone_min": 7},
-	"abyssal_flail": {"name": "Abyssal Flail", "slot": "weapon", "wtype": "mace", "atk": 20, "str": 3, "con": 4, "drop": 2, "zone_min": 7},
-	"nightfang": {"name": "Nightfang", "slot": "weapon", "wtype": "dagger", "atk": 17, "str": 3, "lck": 6, "drop": 2, "zone_min": 7, "status": "poison"},
-	"void_staff": {"name": "Void Staff", "slot": "weapon", "wtype": "staff", "mag": 22, "mp": 35, "int": 8, "mnd": 3, "drop": 2, "hands": 2, "zone_min": 7},
-	"lich_wand": {"name": "Lich Wand", "slot": "weapon", "wtype": "wand", "mag": 17, "mp": 12, "int": 6, "mnd": 3, "drop": 2, "zone_min": 7, "status": "freeze"},
-	"abyssal_shield": {"name": "Abyssal Shield", "slot": "shield", "def": 12, "hp": 22, "con": 4, "drop": 2, "zone_min": 7},
-	"blood_moon_ring": {"name": "Blood Moon Ring", "slot": "ring", "hp": 25, "str": 6, "lck": 3, "drop": 2, "zone_min": 7},
-	"abyss_ring": {"name": "Abyss Ring", "slot": "ring", "mp": 30, "int": 6, "mnd": 3, "drop": 2, "zone_min": 7},
+	"abyssal_saber": {"name": "심연의 군도", "slot": "weapon", "wtype": "sword", "atk": 23, "str": 4, "con": 1, "drop": 2, "zone_min": 7},
+	"nightfall_greatsword": {"name": "해질녘 대검", "slot": "weapon", "wtype": "greatsword", "atk": 31, "str": 6, "drop": 2, "hands": 2, "zone_min": 7},
+	"executioner_axe": {"name": "처형인의 도끼", "slot": "weapon", "wtype": "axe", "atk": 27, "str": 6, "con": 1, "drop": 2, "hands": 2, "zone_min": 7},
+	"abyssal_flail": {"name": "심연의 도리깨", "slot": "weapon", "wtype": "mace", "atk": 20, "str": 3, "con": 4, "drop": 2, "zone_min": 7},
+	"nightfang": {"name": "밤송곳니", "slot": "weapon", "wtype": "dagger", "atk": 17, "str": 3, "lck": 6, "drop": 2, "zone_min": 7, "status": "poison"},
+	"void_staff": {"name": "공허의 지팡이", "slot": "weapon", "wtype": "staff", "mag": 22, "mp": 35, "int": 8, "mnd": 3, "drop": 2, "hands": 2, "zone_min": 7},
+	"lich_wand": {"name": "리치 완드", "slot": "weapon", "wtype": "wand", "mag": 17, "mp": 12, "int": 6, "mnd": 3, "drop": 2, "zone_min": 7, "status": "freeze"},
+	"abyssal_shield": {"name": "심연의 방패", "slot": "shield", "def": 12, "hp": 22, "con": 4, "drop": 2, "zone_min": 7},
+	"blood_moon_ring": {"name": "핏빛 달 반지", "slot": "ring", "hp": 25, "str": 6, "lck": 3, "drop": 2, "zone_min": 7},
+	"abyss_ring": {"name": "심연의 반지", "slot": "ring", "mp": 30, "int": 6, "mnd": 3, "drop": 2, "zone_min": 7},
 	# 8구역부터: 전설 장비 (드물게 떨어진다, 주황색 등급)
-	"sunbreaker": {"name": "Sunbreaker", "slot": "weapon", "wtype": "sword", "atk": 29, "str": 5, "con": 2, "drop": 1, "zone_min": 8, "status": "burn"},
-	"titan_cleaver": {"name": "Titan Cleaver", "slot": "weapon", "wtype": "greatsword", "atk": 38, "str": 8, "con": 2, "drop": 1, "hands": 2, "zone_min": 8, "status": "burn"},
-	"judgement_hammer": {"name": "Judgement Hammer", "slot": "weapon", "wtype": "mace", "atk": 33, "str": 5, "con": 5, "drop": 1, "hands": 2, "zone_min": 8},
-	"eclipse_fang": {"name": "Eclipse Fang", "slot": "weapon", "wtype": "dagger", "atk": 22, "str": 4, "lck": 9, "drop": 1, "zone_min": 8, "status": "poison"},
-	"starfall_staff": {"name": "Starfall Staff", "slot": "weapon", "wtype": "staff", "mag": 28, "mp": 45, "int": 11, "mnd": 4, "drop": 1, "hands": 2, "zone_min": 8, "status": "freeze"},
-	"eclipse_aegis": {"name": "Eclipse Aegis", "slot": "shield", "def": 15, "hp": 30, "con": 5, "mnd": 2, "drop": 1, "zone_min": 8},
-	"eclipse_earring": {"name": "Eclipse Earring", "slot": "earring", "hp": 50, "con": 3, "lck": 5, "drop": 1, "zone_min": 8},
-	"starlight_earring": {"name": "Starlight Earring", "slot": "earring", "mp": 25, "int": 3, "mnd": 4, "lck": 3, "drop": 1, "zone_min": 8},
-	"sunstone_lantern": {"name": "Sunstone Lantern", "slot": "earring", "hp": 20, "int": 2, "mnd": 4, "lck": 4, "drop": 1, "zone_min": 6, "light": 3},   # 어두운 방 불빛 반경 3단계 (6구역부터 떨어짐)
+	"sunbreaker": {"name": "태양 파괴자", "slot": "weapon", "wtype": "sword", "atk": 29, "str": 5, "con": 2, "drop": 1, "zone_min": 8, "status": "burn"},
+	"titan_cleaver": {"name": "타이탄 클리버", "slot": "weapon", "wtype": "greatsword", "atk": 38, "str": 8, "con": 2, "drop": 1, "hands": 2, "zone_min": 8, "status": "burn"},
+	"judgement_hammer": {"name": "심판의 망치", "slot": "weapon", "wtype": "mace", "atk": 33, "str": 5, "con": 5, "drop": 1, "hands": 2, "zone_min": 8},
+	"eclipse_fang": {"name": "일식의 송곳니", "slot": "weapon", "wtype": "dagger", "atk": 22, "str": 4, "lck": 9, "drop": 1, "zone_min": 8, "status": "poison"},
+	"starfall_staff": {"name": "유성우 지팡이", "slot": "weapon", "wtype": "staff", "mag": 28, "mp": 45, "int": 11, "mnd": 4, "drop": 1, "hands": 2, "zone_min": 8, "status": "freeze"},
+	"eclipse_aegis": {"name": "일식의 방패", "slot": "shield", "def": 15, "hp": 30, "con": 5, "mnd": 2, "drop": 1, "zone_min": 8},
+	"eclipse_earring": {"name": "일식의 귀걸이", "slot": "earring", "hp": 50, "con": 3, "lck": 5, "drop": 1, "zone_min": 8},
+	"starlight_earring": {"name": "별빛 귀걸이", "slot": "earring", "mp": 25, "int": 3, "mnd": 4, "lck": 3, "drop": 1, "zone_min": 8},
+	"sunstone_lantern": {"name": "태양석 등불", "slot": "earring", "hp": 20, "int": 2, "mnd": 4, "lck": 4, "drop": 1, "zone_min": 6, "light": 3},   # 어두운 방 불빛 반경 3단계 (6구역부터 떨어짐)
 	# 몬스터 고유 전리품: 그 몬스터(enemy.gd KINDS 이름 = "monster")를 쓰러뜨렸을 때만 가끔 떨어진다 (main _on_enemy_unique_drop)
 	# drop 0 이라 다른 적·상점에서는 나오지 않는다. 능력치는 그 몬스터가 나오는 구역의 상점 장비 정도
-	"gate_badge": {"name": "Gate Guard's Badge", "slot": "earring", "hp": 12, "con": 2, "drop": 0, "monster": "grunt"},
-	"fletcher_gloves": {"name": "Fletcher's Gloves", "slot": "gloves", "atype": "leather", "def": 1, "hp": 3, "str": 1, "lck": 3, "drop": 0, "monster": "archer"},
-	"raider_saber": {"name": "Raider's Saber", "slot": "weapon", "wtype": "sword", "atk": 8, "str": 1, "lck": 2, "drop": 0, "monster": "soldier"},
-	"thief_hood": {"name": "Thief's Hood", "slot": "helmet", "atype": "leather", "def": 2, "hp": 4, "lck": 5, "drop": 0, "monster": "thief"},
-	"bloody_stiletto": {"name": "Bloody Stiletto", "slot": "weapon", "wtype": "dagger", "atk": 9, "str": 1, "lck": 3, "drop": 0, "monster": "knifer", "status": "poison"},
-	"bone_buckler": {"name": "Bone Buckler", "slot": "shield", "def": 5, "hp": 8, "con": 2, "drop": 0, "monster": "skeleton"},
-	"ghoul_claws": {"name": "Ghoul Claws", "slot": "gloves", "atype": "leather", "def": 2, "hp": 4, "str": 3, "drop": 0, "monster": "ghoul"},
-	"femur_club": {"name": "Femur Club", "slot": "weapon", "wtype": "mace", "atk": 11, "str": 2, "con": 1, "drop": 0, "monster": "bonethrower"},
-	"cog_ring": {"name": "Cog Ring", "slot": "ring", "mp": 5, "str": 3, "con": 2, "drop": 0, "monster": "automaton"},
-	"sentinel_plate": {"name": "Sentinel Plate", "slot": "armor", "atype": "plate", "def": 7, "hp": 18, "str": 1, "con": 4, "drop": 0, "monster": "sentinel"},
-	"turret_lens": {"name": "Turret Lens", "slot": "earring", "mp": 10, "int": 2, "lck": 4, "drop": 0, "monster": "turret"},
-	"runed_saber": {"name": "Runed Saber", "slot": "weapon", "wtype": "sword", "atk": 13, "mag": 6, "mp": 10, "int": 2, "drop": 0, "monster": "spellblade"},
-	"acolyte_cowl": {"name": "Acolyte's Cowl", "slot": "helmet", "atype": "cloth", "def": 2, "mp": 14, "int": 3, "mnd": 4, "drop": 0, "monster": "acolyte"},
-	"grimoire_wand": {"name": "Grimoire Wand", "slot": "weapon", "wtype": "wand", "mag": 13, "mp": 12, "int": 4, "mnd": 1, "drop": 0, "monster": "mage", "status": "freeze"},
-	"warden_shield": {"name": "Warden's Shield", "slot": "shield", "def": 9, "hp": 18, "con": 4, "drop": 0, "monster": "guard"},
-	"broken_shackle": {"name": "Broken Shackle", "slot": "ring", "hp": 10, "str": 4, "lck": 3, "drop": 0, "monster": "prisoner"},
-	"marksman_boots": {"name": "Marksman Boots", "slot": "boots", "atype": "leather", "def": 3, "hp": 6, "str": 2, "lck": 3, "drop": 0, "monster": "crossbow"},
-	"gargoyle_hide": {"name": "Gargoyle Hide", "slot": "armor", "atype": "mail", "def": 10, "hp": 25, "str": 2, "con": 6, "drop": 0, "monster": "gargoyle"},
-	"imp_horn": {"name": "Imp Horn", "slot": "earring", "hp": 15, "str": 2, "int": 2, "lck": 4, "drop": 0, "monster": "imp"},
-	"drakefire_orb": {"name": "Dragon Orb", "slot": "ring", "mp": 15, "str": 3, "int": 2, "ranged": "fireball", "drop": 0, "monster": "firedrake"},
-	"shade_shroud": {"name": "Shade Shroud", "slot": "armor", "atype": "cloth", "def": 4, "mp": 26, "int": 9, "mnd": 9, "drop": 0, "monster": "shade"},
-	"bulwark_shield": {"name": "Bulwark Shield", "slot": "shield", "def": 10, "hp": 20, "con": 4, "drop": 0, "monster": "shieldbearer"},
-	"batwing_boots": {"name": "Batwing Boots", "slot": "boots", "atype": "leather", "def": 2, "hp": 5, "str": 2, "lck": 4, "drop": 0, "monster": "bat"},
-	"spectral_veil": {"name": "Spectral Veil", "slot": "helmet", "atype": "cloth", "def": 2, "mp": 14, "int": 4, "mnd": 5, "drop": 0, "monster": "specter"},
-	"dread_greatsword": {"name": "Dread Greatsword", "slot": "weapon", "wtype": "greatsword", "atk": 24, "str": 5, "con": 2, "drop": 0, "hands": 2, "monster": "dread_knight", "status": "burn"},
-	"harpy_talons": {"name": "Harpy Talons", "slot": "gloves", "atype": "leather", "def": 5, "hp": 10, "str": 3, "lck": 5, "drop": 0, "monster": "harpy"},
+	"gate_badge": {"name": "문지기 휘장", "slot": "earring", "hp": 12, "con": 2, "drop": 0, "monster": "grunt"},
+	"fletcher_gloves": {"name": "화살장이 장갑", "slot": "gloves", "atype": "leather", "def": 1, "hp": 3, "str": 1, "lck": 3, "drop": 0, "monster": "archer"},
+	"raider_saber": {"name": "약탈자의 군도", "slot": "weapon", "wtype": "sword", "atk": 8, "str": 1, "lck": 2, "drop": 0, "monster": "soldier"},
+	"thief_hood": {"name": "도적의 두건", "slot": "helmet", "atype": "leather", "def": 2, "hp": 4, "lck": 5, "drop": 0, "monster": "thief"},
+	"bloody_stiletto": {"name": "피 묻은 스틸레토", "slot": "weapon", "wtype": "dagger", "atk": 9, "str": 1, "lck": 3, "drop": 0, "monster": "knifer", "status": "poison"},
+	"bone_buckler": {"name": "뼈 버클러", "slot": "shield", "def": 5, "hp": 8, "con": 2, "drop": 0, "monster": "skeleton"},
+	"ghoul_claws": {"name": "구울 발톱", "slot": "gloves", "atype": "leather", "def": 2, "hp": 4, "str": 3, "drop": 0, "monster": "ghoul"},
+	"femur_club": {"name": "넓적다리뼈 곤봉", "slot": "weapon", "wtype": "mace", "atk": 11, "str": 2, "con": 1, "drop": 0, "monster": "bonethrower"},
+	"cog_ring": {"name": "톱니 반지", "slot": "ring", "mp": 5, "str": 3, "con": 2, "drop": 0, "monster": "automaton"},
+	"sentinel_plate": {"name": "파수 기계 판금", "slot": "armor", "atype": "plate", "def": 7, "hp": 18, "str": 1, "con": 4, "drop": 0, "monster": "sentinel"},
+	"turret_lens": {"name": "포탑 렌즈", "slot": "earring", "mp": 10, "int": 2, "lck": 4, "drop": 0, "monster": "turret"},
+	"runed_saber": {"name": "룬 새긴 군도", "slot": "weapon", "wtype": "sword", "atk": 13, "mag": 6, "mp": 10, "int": 2, "drop": 0, "monster": "spellblade"},
+	"acolyte_cowl": {"name": "수도승 두건", "slot": "helmet", "atype": "cloth", "def": 2, "mp": 14, "int": 3, "mnd": 4, "drop": 0, "monster": "acolyte"},
+	"grimoire_wand": {"name": "마도서 완드", "slot": "weapon", "wtype": "wand", "mag": 13, "mp": 12, "int": 4, "mnd": 1, "drop": 0, "monster": "mage", "status": "freeze"},
+	"warden_shield": {"name": "간수장의 방패", "slot": "shield", "def": 9, "hp": 18, "con": 4, "drop": 0, "monster": "guard"},
+	"broken_shackle": {"name": "부서진 족쇄", "slot": "ring", "hp": 10, "str": 4, "lck": 3, "drop": 0, "monster": "prisoner"},
+	"marksman_boots": {"name": "명사수 장화", "slot": "boots", "atype": "leather", "def": 3, "hp": 6, "str": 2, "lck": 3, "drop": 0, "monster": "crossbow"},
+	"gargoyle_hide": {"name": "가고일 가죽", "slot": "armor", "atype": "mail", "def": 10, "hp": 25, "str": 2, "con": 6, "drop": 0, "monster": "gargoyle"},
+	"imp_horn": {"name": "임프 뿔", "slot": "earring", "hp": 15, "str": 2, "int": 2, "lck": 4, "drop": 0, "monster": "imp"},
+	"drakefire_orb": {"name": "용불 구슬", "slot": "ring", "mp": 15, "str": 3, "int": 2, "ranged": "fireball", "drop": 0, "monster": "firedrake"},
+	"shade_shroud": {"name": "그림자 수의", "slot": "armor", "atype": "cloth", "def": 4, "mp": 26, "int": 9, "mnd": 9, "drop": 0, "monster": "shade"},
+	"bulwark_shield": {"name": "방벽 방패", "slot": "shield", "def": 10, "hp": 20, "con": 4, "drop": 0, "monster": "shieldbearer"},
+	"batwing_boots": {"name": "박쥐날개 장화", "slot": "boots", "atype": "leather", "def": 2, "hp": 5, "str": 2, "lck": 4, "drop": 0, "monster": "bat"},
+	"spectral_veil": {"name": "원령의 면사포", "slot": "helmet", "atype": "cloth", "def": 2, "mp": 14, "int": 4, "mnd": 5, "drop": 0, "monster": "specter"},
+	"dread_greatsword": {"name": "공포의 대검", "slot": "weapon", "wtype": "greatsword", "atk": 24, "str": 5, "con": 2, "drop": 0, "hands": 2, "monster": "dread_knight", "status": "burn"},
+	"harpy_talons": {"name": "하피 발톱", "slot": "gloves", "atype": "leather", "def": 5, "hp": 10, "str": 3, "lck": 5, "drop": 0, "monster": "harpy"},
 	# 폭풍의 여왕(7구역 곁가지 보스 tempest)이 떨어뜨리는 귀걸이. drop 0 이라 다른 데서는 나오지 않는다
-	"tempest_plume": {"name": "Tempest Plume", "slot": "earring", "hp": 30, "mp": 20, "str": 3, "int": 3, "lck": 6, "drop": 0},
+	# 금서의 묘지기(5구역 곁가지 보스 undertaker)가 떨어뜨리는 귀걸이. drop 0
+	"undertaker_bell": {"name": "묘지기의 종", "slot": "earring", "hp": 30, "mp": 30, "int": 3, "mnd": 4, "con": 2, "drop": 0},
+	"tempest_plume": {"name": "폭풍의 깃털", "slot": "earring", "hp": 30, "mp": 20, "str": 3, "int": 3, "lck": 6, "drop": 0},
 	# 혼돈의 목소리(숨겨진 진보스 chaos)가 떨어뜨리는 전설 반지. zone_min 8 은 주황 등급 표시용, drop 0 이라 다른 데서는 나오지 않는다
-	"chaos_heart": {"name": "Heart of Chaos", "slot": "ring", "hp": 45, "mp": 30, "str": 5, "con": 3, "int": 5, "mnd": 3, "lck": 6, "drop": 0, "zone_min": 8},
+	"chaos_heart": {"name": "혼돈의 심장", "slot": "ring", "hp": 45, "mp": 30, "str": 5, "con": 3, "int": 5, "mnd": 3, "lck": 6, "drop": 0, "zone_min": 8},
 }
 
 # 몬스터 고유 전리품 설명에 쓰는 몬스터 이름 (enemy.gd KINDS 키)
@@ -338,27 +340,29 @@ const STATUS_LABELS := {"poison": "독", "burn": "화상", "freeze": "빙결"}
 # 하트와 서브웨폰은 횃불·촛대·통·나무 상자를 부수거나 적을 쓰러뜨리면 떨어진다.
 # hearts: 한 번 던질 때 드는 하트, power: 공격력(ATK)의 몇 배를 더하는지
 const SUBWEAPONS := {
-	"dagger": {"label": "Dagger", "hearts": 1, "cd": 0.22, "damage": 10, "power": 0.5, "speed": 900.0, "life": 0.7,
+	"dagger": {"label": "단검", "hearts": 1, "cd": 0.22, "damage": 10, "power": 0.5, "speed": 900.0, "life": 0.7,
 		"pierce": false, "size": 7.0, "shape": "dagger", "color": Color(0.9, 0.92, 0.95)},
 	# 도끼: 포물선 없이 앞으로 곧게 날아간다 (관통·벽 통과, 사거리 약 460px)
-	"axe": {"label": "Axe", "hearts": 1, "cd": 0.55, "damage": 22, "power": 0.8, "speed": 460.0, "life": 1.0,
+	"axe": {"label": "도끼", "hearts": 1, "cd": 0.55, "damage": 22, "power": 0.8, "speed": 460.0, "life": 1.0,
 		"pierce": true, "size": 12.0, "shape": "axe", "walls": false, "color": Color(0.78, 0.8, 0.85)},
-	"holy_water": {"label": "Holy Water", "hearts": 2, "cd": 0.7, "damage": 6, "power": 0.3, "speed": 330.0, "life": 1.6,
+	"holy_water": {"label": "성수", "hearts": 2, "cd": 0.7, "damage": 6, "power": 0.3, "speed": 330.0, "life": 1.6,
 		"pierce": false, "size": 7.0, "shape": "flask", "gravity": 1200.0, "vy": -300.0, "flask": true, "color": Color(0.55, 0.75, 1.0)},
-	"cross": {"label": "Cross", "hearts": 3, "cd": 0.9, "damage": 16, "power": 0.6, "speed": 620.0, "life": 2.2,
+	"cross": {"label": "십자가", "hearts": 3, "cd": 0.9, "damage": 16, "power": 0.6, "speed": 620.0, "life": 2.2,
 		"pierce": true, "size": 12.0, "shape": "cross", "boomerang": true, "walls": false, "color": Color(1.0, 0.85, 0.4)},
 	# ---- 새 서브웨폰 (2026-12-16). "rare": 장식에서 무작위로 떨어지지 않고 정해진 방에서만 얻는다 (room.gd SUB_ROOMS)
 	# 날아가는 방패: 앞으로 날아갔다 되돌아온다 (관통·벽 통과). 닿은 적의 탄을 막아 없앤다 (회오리는 못 막음)
-	"shield": {"label": "Flying Shield", "hearts": 2, "cd": 0.8, "damage": 14, "power": 0.6, "speed": 560.0, "life": 2.0,
+	"shield": {"label": "날아가는 방패", "hearts": 2, "cd": 0.8, "damage": 14, "power": 0.6, "speed": 560.0, "life": 2.0,
 		"pierce": true, "size": 13.0, "shape": "shield", "boomerang": true, "walls": false, "blocker": true, "rare": true,
 		"color": Color(0.8, 0.84, 0.92)},
 	# 번개 책: 앞쪽 가까운 적 3마리(없으면 앞 바닥)에 낙뢰. 잠깐 굳힘. 약점 태그 ranged·magic
-	"tome": {"label": "Thunder Tome", "hearts": 2, "cd": 1.0, "damage": 18, "power": 0.7, "rare": true,
+	"tome": {"label": "번개 책", "hearts": 2, "cd": 1.0, "damage": 18, "power": 0.7, "rare": true,
 		"kind": "thunder", "targets": 3, "range": 460.0, "stun": 0.45, "color": Color(0.75, 0.6, 1.0)},
 	# 시간 멈추는 시계: 방 안의 모든 적을 멈춘다 (보스는 멈추지 않고 빙결로 느려지기만 한다)
-	"stopwatch": {"label": "Stopwatch", "hearts": 5, "cd": 6.0, "damage": 0, "power": 0.0, "rare": true,
+	"stopwatch": {"label": "시간 멈추는 시계", "hearts": 5, "cd": 6.0, "damage": 0, "power": 0.0, "rare": true,
 		"kind": "timestop", "time": 2.6, "boss_time": 1.6, "color": Color(1.0, 0.85, 0.4)},
 }
+# 던지는 서브웨폰 모양 → 새 도트 아이콘 (Wave.tex)
+const SUB_TEX := {"dagger": "sub_dagger", "axe": "sub_axe", "flask": "sub_holy_water", "cross": "sub_cross", "shield": "sub_shield"}
 const HEART_MAX := 99
 const HEART_START := 5
 # 하트는 파티 공용, 서브웨폰은 캐릭터마다 하나 (static 이라 캐릭터를 바꿔도 남는다. 새 게임 때 main 이 되돌린다)
@@ -884,19 +888,29 @@ static func weapon_style_text(wtype: String) -> String:
 
 
 # 이 캐릭터가 이 아이템을 쓸 수 있는가. 쓸 수 있으면 "", 아니면 이유.
+# 한국어 조사 은/는: 마지막 글자에 받침이 있으면 "은", 없으면 "는" (영어 글자 등은 "는")
+static func topic_ko(w: String) -> String:
+	if w == "":
+		return w
+	var code: int = w.unicode_at(w.length() - 1)
+	if code >= 0xAC00 and code <= 0xD7A3 and (code - 0xAC00) % 28 != 0:
+		return w + "은"
+	return w + "는"
+
+
 static func can_use(char_id: String, id: String) -> String:
 	var kit: Dictionary = CHARS[char_id]
 	var it: Dictionary = ITEMS[id]
 	var slot: String = String(it["slot"])
 	if slot == "weapon":
 		if not (kit["weapons"] as Array).has(String(it["wtype"])):
-			return "%s은(는) %s 계열 무기를 쓸 수 없습니다" % [kit["job"], WTYPE_LABELS[it["wtype"]]]
+			return "%s %s 계열 무기를 쓸 수 없습니다" % [topic_ko(String(kit["job"])), WTYPE_LABELS[it["wtype"]]]
 	elif slot == "shield":
 		if not bool(kit["shield"]):
-			return "%s은(는) 방패를 쓸 수 없습니다" % kit["job"]
+			return "%s 방패를 쓸 수 없습니다" % topic_ko(String(kit["job"]))
 	elif it.has("atype"):
 		if not (kit["armors"] as Array).has(String(it["atype"])):
-			return "%s은(는) %s 방어구를 입을 수 없습니다" % [kit["job"], ATYPE_LABELS[it["atype"]]]
+			return "%s %s 방어구를 입을 수 없습니다" % [topic_ko(String(kit["job"])), ATYPE_LABELS[it["atype"]]]
 	return ""
 
 
@@ -1402,6 +1416,13 @@ const SLIDE_SPEED := 620.0          # 슬라이드 능력: S + 회피로 낮게 
 const SLIDE_DURATION := 0.42
 const CRAWL_SPEED := 140.0          # 낮은 통로 안에서 기어가는 속도 (일어설 자리가 없으면 계속 엎드려 있다)
 const TAP_TIME := 0.25              # 방향키를 누른 직후 이 시간 안에 공격하면 '방향 + 공격'
+# 걷기 / 달리기: 방향키를 그냥 누르면 걷고, 같은 방향을 빠르게 두 번 누르면(두 번째는 누른 채로) 달린다
+const WALK_RATE := 0.72             # 걷기 속도 = move_speed x 이 값
+const RUN_RATE := 1.12              # 달리기 속도
+const DOUBLE_TAP := 0.3             # 두 번 누르기 사이 최대 시간
+var _running := false
+var _last_tap_dir := 0
+var _last_tap_at := -10.0
 const BUFFER_TIME := 0.15           # 공격 입력 선행
 const ASSIST_RANGE := 160.0         # 공격 시작 시 이 거리 안의 적 쪽으로 자동으로 돌아봄
 const COMBO_TIMEOUT := 1.5          # 이 시간 동안 못 맞히면 콤보가 끊긴다
@@ -1480,6 +1501,7 @@ var _sp_cd: Dictionary = {}
 var _mp_acc: float = 0.0
 var _spr: Sprite2D = null        # 도트 스프라이트 (시트가 있으면 도형 대신 사용)
 var _spr_char: String = ""
+var _hd := false                  # 새 그림체 시트(assets/sprites/hd)를 쓰는 중인지
 var _pal_applied: int = -1   # 스프라이트에 씌운 팔레트 번호 (캐릭터 색 바꾸기)
 var _anim_t: float = 0.0
 var buffs: Dictionary = {}       # 물약 강화 (BUFFS 이름 -> 남은 초)
@@ -1669,6 +1691,7 @@ func _physics_process(delta: float) -> void:
 	_update_stair_mask()
 	parry_time = maxf(parry_time - delta, 0.0)
 	guard_time = maxf(guard_time - delta, 0.0)
+	_guard_pose = maxf(_guard_pose - delta, 0.0)
 	_wall_lock = maxf(_wall_lock - delta, 0.0)
 	_swamp_time = maxf(_swamp_time - delta, 0.0)
 	_water_time = maxf(_water_time - delta, 0.0)
@@ -1756,6 +1779,14 @@ func _physics_process(delta: float) -> void:
 	if dir != 0.0 and dir != _prev_dir:
 		_tap_timer = TAP_TIME
 		_tap_dir = int(dir)
+		# 같은 방향 두 번 → 달리기
+		var now := float(Time.get_ticks_msec()) / 1000.0
+		_running = int(dir) == _last_tap_dir and now - _last_tap_at <= DOUBLE_TAP
+		_last_tap_dir = int(dir)
+		_last_tap_at = now
+	var since_tap: float = float(Time.get_ticks_msec()) / 1000.0 - _last_tap_at
+	if is_on_floor() and (dir == 0.0 or (absf(velocity.x) < 20.0 and since_tap > 0.2 and dodge_time <= 0.0 and not attacking)):
+		_running = false   # 방향키를 떼거나 벽에 막혀 멈추면 걷기로 (공중에서는 달리던 속도 유지)
 	_prev_dir = dir
 	_tap_timer = maxf(_tap_timer - delta, 0.0)
 
@@ -1912,6 +1943,7 @@ func _physics_process(delta: float) -> void:
 
 	# 좌우 이동 (공격 중에는 느려지고, 공격 초반에는 바라보는 방향으로 전진한다)
 	var speed := move_speed * float(_kit.get("speed", 1.0)) * RoomFx.status_speed(statuses)   # 빙결이면 느려진다
+	speed *= RUN_RATE if _running else WALK_RATE
 	if _swamp_time > 0.0:
 		speed *= SWAMP_SLOW   # 독 늪 안에서는 느리게 걷는다
 	if _water_time > 0.0:
@@ -2239,10 +2271,14 @@ func _spawn_melee_fx(data: Dictionary) -> void:
 	var id: String = "slash"
 	var mul: float = clampf((reach + 10.0) / 112.0, 0.5, 0.85)
 	var pos: Vector2 = Vector2(0.0, 28.0)   # 발밑 (몸 높이 56)
+	var tone: String = "_ember" if char_id == "borg" else ("_arcane" if char_id == "lisel" else "_steel")   # 캐릭터마다 베기 색
 	match atk_kind:
 		"uplift":
 			id = "slash_up"
 			pos = Vector2(0.0, 28.0 - 150.0 * mul)   # 뒤집은 시트는 기준점이 위쪽: 궤적이 발밑에서 머리 위로 올라간다
+			if RoomFx.fx_frames("arc_up" + tone) != null:
+				id = "arc_up" + tone   # 캐릭터 색 초승달 (tools/skill_fx.py, 기준점 = 몸 가운데)
+				pos = Vector2(0.0, -14.0)
 		"thrust":
 			id = "thrust"
 			mul = clampf((reach + 30.0) / 300.0, 0.4, 0.6)
@@ -2267,12 +2303,40 @@ func _spawn_melee_fx(data: Dictionary) -> void:
 					id = "slash_ember"
 				_:
 					id = "slash"
+			if id == "slash" and char_id == "lisel":
+				id = "slash_arcane"   # 리젤: 보라 마력 궤적
 			if last:
 				if id == "slash":
 					id = "slash_gold"
+				elif id == "thrust" and style_fx == "stab" and RoomFx.fx_frames("dagger_flurry") != null:
+					id = "dagger_flurry"   # 단검 콤보 마무리: 잔칼질 뒤 큰 한 번
+					mul = 0.55
+					pos = Vector2(-facing * 4.0, 28.0)
 				mul *= 1.15
 			if RoomFx.fx_frames(id) == null and id != "slash":
 				id = "slash"   # 새 시트가 아직 없으면 기본 베기
+			if _hd and _spr != null and _hd_rows >= 9:
+				# 새 그림체: 그림의 휘두르는 방향과 같은 궤적 (가로 / 세로 / 올려베기 / 회전). 시트는 tools/skill_fx.py
+				mul = clampf((reach + 10.0) / 112.0, 0.45, 0.85) * (1.15 if last else 1.0)
+				pos = Vector2(0.0, -4.0)   # 기준점 = 몸 가운데
+				match _hd_atk_dir():
+					"h":
+						id = "arc_h" + tone
+					"spin":
+						if char_id == "ian":
+							id = "flurry_venom"   # 이안: 세 갈래 난무
+							pos.x = facing * (reach * 0.6 + 10.0)
+							mul *= 0.75
+						else:
+							id = "whirl" + ("_gold" if tone == "_steel" else tone)   # 몸을 한 바퀴 감는 회전 베기
+					_:
+						id = "arc_v" + tone
+						if wt == "greatsword" and char_id == "arden":
+							id = "cleave_gold"   # 대검: 불꽃이 이는 묵직한 한 번
+							pos.y = -16.0
+				if RoomFx.fx_frames(id) == null:
+					id = "slash"
+					pos = Vector2(0.0, 28.0)
 	var spr: AnimatedSprite2D = RoomFx.fx_make(id, facing < 0, mul)
 	if spr == null:
 		return
@@ -2364,6 +2428,10 @@ func _start_attack(kind: String, index: int) -> void:
 	queue_redraw()
 
 
+# 내려찍기 착지 이펙트: 캐릭터 → [시트, 크기 1배일 때 문양의 반 폭]. 문양 크기가 실제 충격 범위(radius)와 맞는다
+const PLUNGE_FX := {"arden": ["plunge_gold", 110.0], "borg": ["plunge_ember", 230.0], "lisel": ["plunge_arcane", 230.0], "ian": ["plunge_venom", 120.0]}
+
+
 # 내려찍기: 아래로 급강하하며 아래에 있는 적을 치고, 착지하면 주변에 충격을 준다
 func _update_plunge() -> void:
 	velocity.x = 0.0
@@ -2379,7 +2447,10 @@ func _update_plunge() -> void:
 		var rad: float = float(data["radius"])
 		_hit_list.clear()
 		var land_box := Rect2(gp + Vector2(-rad, -20.0), Vector2(rad * 2.0, 90.0))
-		RoomFx.fx_spawn_at(get_parent(), "smash", gp + Vector2(0.0, 28.0), facing < 0, clampf(rad / 130.0, 0.6, 1.0))   # 착지 충격 (pixelfx)
+		var pf: Array = PLUNGE_FX.get(char_id, ["smash", 130.0])
+		if RoomFx.fx_frames(String(pf[0])) == null:
+			pf = ["smash", 130.0]
+		RoomFx.fx_spawn_at(get_parent(), String(pf[0]), gp + Vector2(0.0, 28.0), facing < 0, rad / float(pf[1]))   # 착지 충격 (캐릭터마다 다른 문양)
 		_hit_in_box(land_box, dmg, Vector2(0.0, float(data["launch"])), bool(data.get("breaker", false)), float(data["knockback"]))
 		attacking = false
 		atk_index = 0
@@ -2467,6 +2538,7 @@ func _hit_in_box(box: Rect2, base_dmg: int, knock: Vector2, breaker: bool, radia
 			_weapon_status(e, edmg)
 			if is_crit:
 				RoomFx.sfx("crit")   # 효과음 (치명타)
+				RoomFx.fx_spawn_centered(get_parent(), "crit_hit", e.global_position, facing < 0, 0.5)   # 치명타 금빛 섬광 (pixelfx impacts/crit-hit)
 			_on_hit_landed()
 	# 횃불·촛대·통·나무 상자는 어떤 공격으로도 부서진다
 	for pr in get_tree().get_nodes_in_group("props"):
@@ -2565,12 +2637,18 @@ func _try_special(which: String) -> void:
 	match String(sp["type"]):
 		"proj":
 			RoomFx.sfx("magic" if bool(sp.get("magic", false)) else "shoot")   # 효과음 (마법탄 / 활·도끼·단검)
-			_spawn_proj(sp, int(sp["damage"]) + _power(sp), true)
+			_launch_proj(sp, int(sp["damage"]) + _power(sp), true, "shoot")
 		"guard":
 			RoomFx.sfx("parry", 0.7, -4.0)   # 효과음
 			_cast_guard(sp)
+			if sp.has("taunt_radius"):
+				_body_fx("guard_whirl", Vector2(0.0, 28.0), 0.55)   # 보르크: 발밑 문양과 몸을 도는 핏빛 기세
+			else:
+				_body_fx("guard_cross", Vector2(0.0, -4.0), 0.6, -1)   # 아르덴: 등 뒤에 펼쳐지는 심판의 십자
 		"parry":
 			parry_time = float(sp["duration"])
+			_parry_len = parry_time
+			_body_fx("parry_ready", Vector2(facing * 20.0, -6.0), 0.6)   # 세운 칼날에 빛이 훑고 지나간다 (= 받아칠 수 있는 시간)
 			_parry_damage = int(sp["damage"])
 		"taunt":
 			RoomFx.sfx("boss_roar", 1.7, -8.0)   # 효과음 (기합)
@@ -2589,6 +2667,7 @@ func _try_special(which: String) -> void:
 					p.heal(amount)
 		"smoke":
 			RoomFx.sfx("dodge", 0.6)   # 효과음
+			RoomFx.fx_spawn_at(get_parent(), "smoke_vortex", global_position + Vector2(0.0, 20.0), facing < 0, float(sp["radius"]) / 220.0)   # 범위만큼 퍼지는 연막 소용돌이
 			for e in get_tree().get_nodes_in_group("enemies"):
 				if e.global_position.distance_to(global_position) <= float(sp["radius"]) and e.has_method("apply_stun"):
 					e.apply_stun(float(sp["duration"]))
@@ -2600,6 +2679,29 @@ func _try_special(which: String) -> void:
 			t.position = global_position + Vector2(facing * 22.0, 22.0)
 			get_parent().add_child(t)
 	queue_redraw()
+
+
+# 몸을 따라다니는 한 번짜리 이펙트 (z 가 음수면 몸 뒤)
+func _body_fx(id: String, at: Vector2, mul: float, z: int = 5) -> void:
+	var spr: AnimatedSprite2D = RoomFx.fx_make(id, facing < 0, mul)
+	if spr == null:
+		return
+	spr.position = at
+	spr.z_index = z
+	add_child(spr)
+	spr.play()
+
+
+# 마법을 쏘는 손앞에 뜨는 마법진 (탄 색)
+func _cast_circle(col: Color) -> void:
+	var spr: AnimatedSprite2D = RoomFx.fx_make("cast_circle", facing < 0, 0.45)
+	if spr == null:
+		return
+	spr.position = Vector2(facing * 30.0, -6.0)
+	spr.z_index = 5
+	spr.self_modulate = col.lightened(0.2)
+	add_child(spr)
+	spr.play()
 
 
 # 서브웨폰 던지기 (하트 소모). 서브웨폰이 없거나 하트가 모자라면 아무 일도 없다
@@ -2624,7 +2726,33 @@ func _try_subweapon() -> void:
 		"timestop":
 			_sub_timestop(sw)
 		_:
-			_spawn_proj(sw, dmg, true)
+			_launch_proj(sw, dmg, true, "throw")   # 손으로 던짐: 팔을 앞으로 뻗는 순간 손에서 나감
+	# 번개 책·시계는 손을 들어 주문을 거는 자세
+	if String(sw.get("kind", "")) in ["thunder", "timestop"]:
+		_shoot_kind = "cast"
+		_cast_circle(Color(0.75, 0.55, 1.0) if String(sw["kind"]) == "thunder" else Color(1.0, 0.8, 0.35))
+		_shoot_len = float(SHOOT_LEN["cast"])
+		_shoot_pose = _shoot_len
+		_raise_sub(sid)
+
+
+# 번개 책·시계: 든 손 위로 물건이 떠올라 빛나다가 사라진다
+func _raise_sub(sid: String) -> void:
+	var path: String = "res://assets/items/hd/sub_%s.png" % sid
+	if not ResourceLoader.exists(path):
+		return
+	var sp := Sprite2D.new()
+	sp.texture = load(path)
+	sp.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	sp.position = Vector2(facing * 12.0, -34.0)
+	sp.z_index = 6
+	add_child(sp)
+	var tw: Tween = sp.create_tween()
+	tw.tween_property(sp, "position:y", -58.0, 0.22).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.parallel().tween_property(sp, "modulate", Color(1.8, 1.7, 1.5), 0.22)
+	tw.tween_interval(0.2)
+	tw.tween_property(sp, "modulate:a", 0.0, 0.18)
+	tw.tween_callback(sp.queue_free)
 
 
 # 번개 책: 앞쪽(바라보는 쪽) 사거리 안에서 가까운 적부터 targets 마리에 낙뢰를 떨어뜨린다
@@ -2793,8 +2921,38 @@ func on_max_up(stat: String, amount: int) -> void:
 
 
 # 탄 발사. special이면 sp 딕셔너리(damage는 이미 계산됨), 기본 공격이면 proj 딕셔너리를 쓴다.
-func _spawn_proj(p: Dictionary, dmg: int, special: bool) -> void:
-	_shoot_pose = 0.25
+# 원거리 자세 길이와 탄이 나가는 순간(자세 시작부터 초). 활은 당겨 겨눈 뒤, 던지기는 팔을 뻗을 때 나간다
+const SHOOT_LEN := {"shoot": 0.6, "throw": 0.52, "cast": 0.5}
+const SHOOT_RELEASE := {"shoot": 0.36, "throw": 0.34}
+# 아르덴 장궁: 들어 올림 → 시위를 끝까지 당겨 잠깐 버팀 → 놓음(5번 장은 화살이 떠난 그림). 진행도마다 쓸 장
+const BOW_LEN := 0.85
+const BOW_RELEASE := 0.61
+const BOW_CURVE := [0, 1, 2, 3, 3, 4, 4, 4, 4, 4, 5, 5, 5, 5]
+
+
+# 자세를 먼저 시작하고, 놓는 순간에 탄을 만든다
+func _launch_proj(p: Dictionary, dmg: int, special: bool, kind: String) -> void:
+	_shoot_kind = kind
+	_shoot_len = float(SHOOT_LEN.get(kind, 0.25))
+	var wait: float = float(SHOOT_RELEASE.get(kind, 0.0))
+	if kind == "shoot" and char_id == "arden":
+		_shoot_len = BOW_LEN
+		wait = BOW_RELEASE
+	_shoot_pose = _shoot_len
+	if not _hd or wait <= 0.0:
+		_spawn_proj(p, dmg, special, kind)
+		return
+	await get_tree().create_timer(wait, false).timeout
+	if not is_instance_valid(self) or is_down or get_parent() == null:
+		return
+	_spawn_proj(p, dmg, special, kind)
+
+
+func _spawn_proj(p: Dictionary, dmg: int, special: bool, kind: String = "") -> void:
+	if kind == "":
+		_shoot_pose = 0.25
+		_shoot_len = 0.25
+		_shoot_kind = "shoot"
 	var w := Wave.new()
 	w.shooter = self
 	w.velocity = Vector2(facing * float(p["speed"]), 0.0)
@@ -2815,11 +2973,30 @@ func _spawn_proj(p: Dictionary, dmg: int, special: bool) -> void:
 	w.status_time = float(p.get("status_time", 0.0))
 	w.stun_hit = float(p.get("stun_hit", 0.0))
 	w.blocker = bool(p.get("blocker", false))
+	if kind == "throw" and SUB_TEX.has(w.shape):
+		var tp: String = "res://assets/items/hd/%s.png" % SUB_TEX[w.shape]
+		if ResourceLoader.exists(tp):
+			w.tex = load(tp)
 	var y := -4.0
+	var fx := 28.0
+	if kind == "throw" and _hd:
+		y = -16.0   # 뻗은 손 높이, 몸 앞에서 (들고 있는 무기와 겹치지 않게)
+		fx = 40.0
+	elif kind == "shoot" and _hd and char_id == "arden":
+		y = -18.0   # 장궁: 어깨 높이로 끝까지 당긴 화살 줄 (2026-12-20 꼿꼿이 선 자세)
+		fx = 40.0
 	if w.ground:
 		y = 20.0
-	w.position = global_position + Vector2(facing * 28.0, y)
+	w.position = global_position + Vector2(facing * fx, y)
 	get_parent().add_child(w)
+	if w.ground:
+		RoomFx.fx_spawn_at(get_parent(), "slam_ember", global_position + Vector2(facing * 26.0, 28.0), facing < 0, 0.6)   # 보르크: 땅을 치는 순간
+	elif special and w.is_magic():
+		_cast_circle(w.color)
+	elif special and w.shape == "arrow":
+		var mz: AnimatedSprite2D = RoomFx.fx_spawn_at(get_parent(), "muzzle", w.position, facing < 0, 0.4)   # 시위를 놓는 섬광
+		if mz != null:
+			mz.self_modulate = Color(0.8, 0.9, 1.0)
 
 
 # 범위 안(자신 포함)의 동료가 받는 피해를 줄인다
@@ -2988,10 +3165,35 @@ func xp_needed() -> int:
 	return 40 + n * 30 + int(1.5 * float(n * n))
 
 
-func gain_xp(amount: int) -> void:
-	if level >= MAX_LEVEL:
+# 구역마다 적정 레벨과 경험치 (2026-12-27). 적정 레벨까지는 그 구역 경험치를 다 받고, 닿으면 절반, 더 넘으면 더 줄어든다.
+# 막힌 보스 앞에서 몇 레벨 더 올리는 것은 되고, 앞 구역에서 끝없이 올리는 것은 느리게
+const ZONE_LEVELS := [6, 9, 11, 14, 17, 20, 23, 26]   # 구역 1~8 적정 레벨 (이 레벨에 닿으면 줄기 시작)
+const XP_OVER_RATES := [[6, 0.1], [3, 0.25], [0, 0.5]]   # [적정 레벨을 넘은 만큼, 경험치 비율], 큰 것부터
+
+
+# 이 레벨이 이 구역에서 받는 경험치 비율. zone 이 0이거나 표 밖이면(2회차·미궁) 줄지 않는다
+static func xp_rate(lv: int, zone: int) -> float:
+	if zone < 1 or zone > ZONE_LEVELS.size():
+		return 1.0
+	var over: int = lv - int(ZONE_LEVELS[zone - 1])
+	for r in XP_OVER_RATES:
+		if over >= int(r[0]):
+			return float(r[1])
+	return 1.0
+
+
+# 구역 적정 레벨 글 ("Lv 6~9")
+static func zone_level_text(zone: int) -> String:
+	if zone < 1 or zone > ZONE_LEVELS.size():
+		return ""
+	return "Lv %d~%d" % [1 if zone == 1 else int(ZONE_LEVELS[zone - 2]), int(ZONE_LEVELS[zone - 1])]
+
+
+# zone: 경험치를 얻은 구역 (0이면 레벨이 높아도 줄지 않는다: 보스 첫 처치, 2회차, 미궁)
+func gain_xp(amount: int, zone: int = 0) -> void:
+	if level >= MAX_LEVEL or amount <= 0:
 		return
-	amount = int(round(float(amount) * diff("xp")))   # 난이도 (어려움 +20%)
+	amount = maxi(int(round(float(amount) * diff("xp") * xp_rate(level, zone))), 1)   # 난이도 (어려움 +20%), 구역 적정 레벨
 	xp += amount
 	var leveled := false
 	var old_level: int = level
@@ -3197,6 +3399,21 @@ func dodges_shots() -> bool:
 	return hp > 0 and _dodge_inv > 0.0 and invincible > 0.0
 
 
+# 지금 맞으면 받아치는지 (적·보스 투사체가 튕겨 나가는 모습을 보여 줄 때 묻는다)
+func parries() -> bool:
+	return parry_time > 0.0 and invincible <= 0.0 and hp > 0 and not god_mode
+
+
+# 방어 마법이 걸린 동안의 몸빛: 푸르스름하게 숨 쉬듯 밝아지고, 끝나기 0.8초 전부터 깜빡인다
+func _guard_tint() -> Color:
+	if guard_time <= 0.0:
+		return Color(1, 1, 1)
+	var k: float = 0.55 + 0.45 * sin(_anim_t * 5.0)
+	if guard_time < 0.8:
+		k = 1.0 if int(guard_time * 12.0) % 2 == 0 else 0.0
+	return Color(1, 1, 1).lerp(Color(0.8, 1.12, 1.55), k)
+
+
 func take_damage(amount: int, knock: Vector2, magic: bool = false, status: String = "", status_time: float = 0.0) -> void:
 	if god_mode or invincible > 0.0 or hp <= 0:
 		return
@@ -3204,8 +3421,10 @@ func take_damage(amount: int, knock: Vector2, magic: bool = false, status: Strin
 	# 받아치기: 자세를 취한 동안 맞으면 피해를 받지 않고 바로 반격한다
 	if parry_time > 0.0:
 		parry_time = 0.0
+		_guard_pose = GUARD_POSE_TIME
+		_guard_anim = "parry"
 		invincible = 0.5
-		_do_parry()
+		_do_parry(-signf(knock.x))
 		return
 
 	# 난이도(쉬움 0.6 / 어려움 1.4)와 판금 세트 5부위(-12%)
@@ -3218,6 +3437,11 @@ func take_damage(amount: int, knock: Vector2, magic: bool = false, status: Strin
 	# 보호막: 받는 피해가 줄어든다
 	if guard_time > 0.0:
 		amount = int(ceil(float(amount) * guard_mult))
+		var gd: float = -signf(knock.x) if knock.x != 0.0 else float(facing)
+		RoomFx.fx_spawn_at(get_parent(), "guard_hit", global_position + Vector2(gd * -8.0, 2.0), gd < 0.0, 0.5)   # 몸 앞에 빛 방패가 서서 받아 내고 부서진다
+		_guard_pose = GUARD_POSE_TIME
+		_guard_anim = "guard"
+		facing = 1 if gd > 0.0 else -1   # 맞은 쪽을 보고 막는다
 	# 물리 피해는 방어력, 마법 피해는 마법 방어로 비율만큼 줄어든다: 피해 x DEF_SCALE / (DEF_SCALE + 방어) (최소 원래 피해의 MIN_DAMAGE_RATE, 1 이상)
 	var floor_rate: float = MIN_DAMAGE_RATE * (guard_mult if guard_time > 0.0 else 1.0)
 	var floor_amount: int = maxi(int(ceil(maxf(diff_amount * floor_rate, float(raw_amount) * MIN_TOTAL_RATE * (guard_mult if guard_time > 0.0 else 1.0)))), 1)
@@ -3517,9 +3741,12 @@ func hazard_dot(amount: int) -> void:
 		_die()
 
 
-func _do_parry() -> void:
+# from: 공격이 날아온 쪽 (-1 왼쪽 / 1 오른쪽, 0 이면 보는 쪽). 튕겨 나가는 이펙트만 그쪽을 보고, 반격 판정은 보는 쪽 그대로
+func _do_parry(from: float = 0.0) -> void:
 	RoomFx.sfx("parry")   # 효과음
-	RoomFx.fx_spawn_at(get_parent(), "parry", global_position + Vector2(facing * 16.0, 28.0))   # 칼날이 부딪히는 불꽃 (pixelfx)
+	var d: float = from if from != 0.0 else float(facing)
+	if RoomFx.fx_spawn_at(get_parent(), "deflect", global_position + Vector2(d * 22.0, -8.0), d < 0.0, 0.85) == null:
+		RoomFx.fx_spawn_at(get_parent(), "parry", global_position + Vector2(d * 16.0, 28.0))
 	var box := Rect2(global_position + Vector2(-70.0 if facing < 0 else -10.0, -40.0), Vector2(80.0, 80.0))
 	_hit_list.clear()
 	_hit_in_box(box, _parry_damage + _power({}), Vector2(facing * 300.0, -250.0), false, 0.0)
@@ -3617,6 +3844,91 @@ func restore_full() -> void:
 const SPRITE_COLS := 6
 const SPRITE_ROWS := 7
 
+# ---------------------------------------------------------------- 새 그림체 시트 (PixelLab, 2026-12-19)
+# assets/sprites/hd/player_<캐릭터>.png 가 있으면 위 시트 대신 쓴다 (tools/pixellab_hd.py 로 생성)
+# 칸 96x96, 8열, 1배. 발바닥은 칸 위에서 78px = 가운데에서 30px 아래 (예전 48칸 2배와 같은 발 위치)
+# 행: [행, 프레임 수, 초당 프레임]. pixellab_hd.py 의 ANIMS 와 같아야 함
+# 무기마다 다른 그림과 캐릭터 색 바꾸기는 새 시트에는 아직 없음 (새 시트를 쓰면 꺼짐)
+const HD_COLS := 8
+const HD_ROWS := 17
+const HD_SCALE := 1.0
+const HD_ANIMS := {
+	"idle": [0, 4, 6], "run": [1, 8, 15], "jump": [2, 8, 12], "attack": [3, 8, 16],
+	"hit": [4, 4, 12], "dodge": [5, 8, 16], "shoot": [6, 6, 16],
+	"attack2": [7, 8, 16], "attack3": [8, 8, 16],
+	"dash": [9, 8, 16], "throw": [10, 6, 16], "cast": [11, 6, 12], "uplift": [12, 8, 16],
+	"walk": [13, 8, 10],
+	"guard": [15, 8, 12], "parry": [16, 6, 14],   # 막기·튕겨내기 (tools/hero_guard.py)
+	"shootwalk": [14, 8, 10],   # 아르덴만: 활을 끝까지 당긴 채 걷기 (2026-12-20)
+}
+var _move_anim := ""   # 지금 땅에서 재생 중인 이동 동작 (walk/run)
+var _move_t := 0.0
+# 원거리 자세 종류: shoot 기본 원거리(K), throw 서브웨폰 던지기, cast 번개 책·시계
+var _shoot_kind := "shoot"
+var _shoot_len := 0.25        # 이번 원거리 자세 길이 (진행도 계산용)
+var _was_air := false
+var _land_pose := 0.0         # 착지 순간 잠깐 웅크리는 시간
+# 막기·튕겨내기 (tools/hero_guard.py): 받아치기 자세 동안 무기를 세우고, 막거나 튕겨내면 _guard_pose 동안 그 동작
+const GUARD_POSE_TIME := 0.42
+var _guard_pose := 0.0
+var _guard_anim := "guard"
+var _parry_len := 0.0         # 받아치기 자세의 전체 길이 (무기를 세우는 진행도 계산용)
+var _trail_t := 0.0           # 대시 잔상 간격
+# 콤보 1·2·3타 행과 베기 방향 (h 가로 / v 세로 / spin 한 바퀴 회전 베기 마무리). 올려베기는 uplift 행 + up. 이펙트도 이 방향으로 맞춘다
+const HD_ATK_ROWS := ["attack", "attack2", "attack3"]
+const HD_ATK_DIR := {
+	"arden": ["h", "v", "spin"], "borg": ["v", "h", "spin"], "lisel": ["h", "v", "spin"], "ian": ["h", "v", "spin"],
+}
+var _hd_rows := 7   # 시트에 실제로 있는 행 수 (옛 7행 시트면 2·3타도 1타 그림)
+
+
+# 지금 공격이 쓰는 시트 행 (콤보 번호, 올려베기)
+func _hd_atk_row() -> String:
+	if atk_kind == "uplift" and _hd_has("uplift"):
+		return "uplift"
+	var i: int = 2 if atk_kind == "uplift" else clampi(atk_index - 1, 0, 2)
+	var row: String = HD_ATK_ROWS[i]
+	if int(HD_ANIMS[row][0]) >= _hd_rows:
+		return "attack"
+	return row
+
+
+func _hd_atk_dir() -> String:
+	if atk_kind == "uplift":
+		return "up"
+	var dirs: Array = HD_ATK_DIR.get(char_id, ["h", "v", "spin"])
+	var i: int = clampi(atk_index - 1, 0, 2)
+	if _hd_rows < 9:
+		i = 0
+	return String(dirs[i])
+
+
+# 시트에 그 행이 있는지 (옛 시트면 false)
+func _hd_has(anim: String) -> bool:
+	return int(HD_ANIMS[anim][0]) < _hd_rows
+
+
+# 대시 잔상: 지금 프레임을 그 자리에 남겨 흐려지게 한다
+func _dash_ghost() -> void:
+	if _spr == null or get_parent() == null:
+		return
+	var g := Sprite2D.new()
+	g.texture = _spr.texture
+	g.hframes = _spr.hframes
+	g.vframes = _spr.vframes
+	g.frame = _spr.frame
+	g.flip_h = _spr.flip_h
+	g.scale = _spr.scale
+	g.offset = _spr.offset
+	g.centered = _spr.centered
+	g.global_position = _spr.global_position
+	g.z_index = z_index - 1
+	g.modulate = Color(0.55, 0.75, 1.0, 0.45)
+	get_parent().add_child(g)
+	var tw := g.create_tween()
+	tw.tween_property(g, "modulate:a", 0.0, 0.22)
+	tw.tween_callback(g.queue_free)
+
 
 # ---------------------------------------------------------------- 캐릭터 색 바꾸기 (팔레트 교체 셰이더)
 # 스프라이트는 make_sprites.py 의 정해진 색으로만 그려지므로, 옷 색(main)과 둘째 색(sub)을 정확한 색으로 찾아 바꾼다.
@@ -3625,10 +3937,11 @@ const SPRITE_ROWS := 7
 # sub: 아르덴 갑옷, 보르크 투구·망토, 리젤 머리카락, 이안 두건
 const PALETTE_SLOTS := {
 	"arden": {"main": ["24346e", "2e4a9a", "19244d", "3a5bbf", "2e4898"],
-		"sub": ["9aa4b4", "b8c0cc", "8890a0", "5a6070", "3a3e48", "737b87", "b3bac6", "80868e"]},
-	"borg": {"main": ["7a3a2a", "5b2b1f"], "sub": ["6e5238", "4d3927", "6a6e78", "4a4d54"]},
-	"lisel": {"main": ["54388e", "3e2a6e", "3f2a6a", "2b1d4d", "322155", "281e50", "2a1e3e", "1d152b"], "sub": ["c4b0e8"]},
-	"ian": {"main": ["b02a30"], "sub": ["3a4436", "282f25", "222820"]},
+		"sub": ["9aa4b4", "b8c0cc", "8890a0", "5a6070", "3a3e48", "737b87", "b3bac6", "80868e", "4a5060"]},
+	"borg": {"main": ["9a4a36", "7a3a2a", "5b2b1f"], "sub": ["8e7050", "6e5238", "4d3927", "8a8e98", "6a6e78", "4a4d54", "30323a"]},
+	"lisel": {"main": ["5a3e9e", "3e2a6e", "2b1d4d", "7454b8", "54388e", "3f2a6a", "322155", "1d152b", "4a3a5e", "2a1e3e"],
+		"sub": ["ece0fc", "c4b0e8", "9a84c8"]},
+	"ian": {"main": ["d03a40", "b02a30", "7a1a22", "8a1e26"], "sub": ["56644e", "3a4436", "282f25", "1a1f18"]},
 }
 # 바꾸는 법: h 색상(도, 없으면 그대로) / s 채도 배율 / sa 채도 더하기(회색에 색 입히기) / v 밝기 배율
 # 캐릭터 번호 키가 있으면 그 캐릭터만 그 값으로 (원래 색과 겹치는 팔레트를 다르게 보이게)
@@ -3770,8 +4083,11 @@ func _update_sprite(delta: float) -> void:
 	if _spr_char != spr_key:
 		_spr_char = spr_key
 		# 무기 아이템마다 다른 그림(player_<캐릭터>_<아이템 번호>.png) → 무기 종류 시트 → 캐릭터 기본 시트
-		var path := "res://assets/sprites/player_%s_%s.png" % [char_id, item_id]
-		if item_id == "" or not ResourceLoader.exists(path):
+		var path := "res://assets/sprites/hd/player_%s.png" % char_id
+		_hd = ResourceLoader.exists(path)
+		if not _hd:
+			path = "res://assets/sprites/player_%s_%s.png" % [char_id, item_id]
+		if not _hd and (item_id == "" or not ResourceLoader.exists(path)):
 			path = "res://assets/sprites/player_%s.png" % wtype_key
 		if not ResourceLoader.exists(path):
 			path = "res://assets/sprites/player_%s.png" % char_id
@@ -3784,13 +4100,22 @@ func _update_sprite(delta: float) -> void:
 				add_child(_spr)
 				_pal_applied = -1
 			_spr.texture = load(path)
-			_spr.hframes = SPRITE_COLS
-			_spr.vframes = SPRITE_ROWS
+			_spr.hframes = HD_COLS if _hd else SPRITE_COLS
+			if _hd:
+				_hd_rows = clampi(int(_spr.texture.get_height() / 96), 1, HD_ROWS)
+			_spr.vframes = _hd_rows if _hd else SPRITE_ROWS
+			_spr.scale = Vector2(HD_SCALE, HD_SCALE) if _hd else Vector2(2.0, 2.0)
+			_pal_applied = -1
+			if _hd:
+				_spr.material = null
 		elif _spr != null:
 			_spr.queue_free()
 			_spr = null
 		queue_redraw()
 	if _spr == null:
+		return
+	if _hd:
+		_update_sprite_hd()
 		return
 	var pal_i: int = color_of(char_id)   # 캐릭터 색 바꾸기 (인벤토리 C)
 	if pal_i != _pal_applied:
@@ -3839,7 +4164,121 @@ func _update_sprite(delta: float) -> void:
 		col = int(_anim_t * 5.0) % 4
 	_spr.frame = row * SPRITE_COLS + col
 	_spr.flip_h = facing < 0
-	_spr.self_modulate = RoomFx.status_tint(statuses, _anim_t)   # 독은 초록, 화상은 주황, 빙결은 푸르게
+	_spr.self_modulate = RoomFx.status_tint(statuses, _anim_t) * _guard_tint()   # 독은 초록, 화상은 주황, 빙결은 푸르게
+
+
+# 새 그림체 시트의 프레임 고르기. 동작 판단 순서는 _update_sprite 와 같다
+func _hd_frame(anim: String, col: int) -> int:
+	var a: Array = HD_ANIMS[anim]
+	return int(a[0]) * HD_COLS + clampi(col, 0, int(a[1]) - 1)
+
+
+func _hd_loop(anim: String) -> int:
+	var a: Array = HD_ANIMS[anim]
+	return int(_anim_t * float(a[2])) % int(a[1])
+
+
+func _update_sprite_hd() -> void:
+	var f := 0
+	var moving := false
+	var air := not is_on_floor()
+	if _was_air and not air and velocity.y >= 0.0 and dodge_time <= 0.0:
+		_land_pose = 0.08
+	_was_air = air
+	_land_pose = maxf(_land_pose - get_physics_process_delta_time(), 0.0)
+	_spr.scale = Vector2(HD_SCALE, HD_SCALE * (0.65 if _crouched else 1.0))
+	_spr.position = Vector2(0.0, 10.0 if _crouched else 0.0)
+	if _crouched:
+		f = _hd_frame("dodge", 6)   # 낮게 웅크린 자세
+	elif dodge_time > 0.0 and bool(abilities.get("dash", false)) and _dodge_dir == facing and _hd_has("dash"):
+		# 대시(능력): 몸을 앞으로 숙이고 내달림 + 잔상
+		# 앞 세 장은 서 있는 그림이라 건너뜀: 3~4 숙이며 출발, 그다음 5~7 내달림 반복
+		var prog_d: float = clampf(1.0 - dodge_time / maxf(DASH_DURATION, 0.01), 0.0, 0.999)
+		var dcol: int = 3 + int(prog_d * 8.0) if prog_d < 0.25 else 5 + int(_anim_t * 16.0) % 3
+		f = _hd_frame("dash", dcol)
+		_trail_t -= get_physics_process_delta_time()
+		if _trail_t <= 0.0:
+			_trail_t = 0.045
+			_dash_ghost()
+	elif dodge_time > 0.0:
+		# 구르기는 처음부터 끝까지 한 번: 뛰어듦 → 몸을 말아 구름 → 웅크려 착지 (시트 8장을 회피 시간에 나눠 씀)
+		var total: float = DASH_DURATION if bool(abilities.get("dash", false)) else DODGE_DURATION
+		var prog: float = clampf(1.0 - dodge_time / maxf(total, 0.01), 0.0, 0.999)
+		f = _hd_frame("dodge", int(prog * float(HD_ANIMS["dodge"][1])))
+	elif _guard_pose > 0.0 and not attacking and _hd_has(_guard_anim):
+		var gq: float = clampf(1.0 - _guard_pose / GUARD_POSE_TIME, 0.0, 0.999)
+		if _guard_anim == "parry":
+			f = _hd_frame("parry", [0, 1, 2, 2, 3, 3, 4, 5][int(gq * 8.0)])   # 맞물렸다가 앞으로 쳐낸다
+			_spr.position.x = float(facing) * 5.0 * sin(gq * PI)
+		else:
+			f = _hd_frame("guard", [4, 4, 5, 5, 6, 6, 3, 7][int(gq * 8.0)])   # 충격에 밀리며 버틴다
+			_spr.position.x = -float(facing) * 6.0 * sin(sqrt(gq) * PI)
+	elif parry_time > 0.0 and not attacking and _hd_has("guard"):
+		var pt: float = _parry_len - parry_time
+		f = _hd_frame("guard", int(pt / 0.05) if pt < 0.1 else 2 + int(pt * 7.0) % 2)
+	elif stun > 0.0:
+		f = _hd_frame("hit", 3 - int(stun / 0.06))
+	elif attacking and atk_kind == "plunge":
+		f = _hd_frame("attack", 5)
+	elif attacking:
+		# 8장: 0~2 준비, 3~4 타격, 5~7 마무리 (공격마다 길이가 달라도 진행도에 맞춤)
+		var t := atk_time
+		var a0: float = maxf(float(atk_data.get("active_start", 0.0)), 0.001)
+		var a1: float = maxf(float(atk_data.get("active_end", 0.0)), a0 + 0.001)
+		var dur: float = maxf(float(atk_data.get("duration", a1 + 0.1)), a1 + 0.001)
+		var col := 0
+		if t < a0:
+			col = int(t / a0 * 3.0)
+		elif t <= a1:
+			col = 3 + int((t - a0) / (a1 - a0) * 2.0)
+		else:
+			col = 5 + int((t - a1) / (dur - a1) * 3.0)
+		f = _hd_frame(_hd_atk_row(), col)
+	elif _shoot_pose > 0.0:
+		var sk: String = _shoot_kind if _hd_has(_shoot_kind) else "shoot"
+		var sp: float = clampf(1.0 - _shoot_pose / maxf(_shoot_len, 0.01), 0.0, 0.999)
+		if sk == "shoot" and char_id == "arden":
+			var bc: int = int(BOW_CURVE[int(sp * float(BOW_CURVE.size()))])
+			f = _hd_frame(sk, bc)
+			# 활을 당긴 채 땅에서 움직이면 다리가 걷는 그림으로 (양발이 붙은 채 미끄러지지 않게). 놓는 순간(5번)은 그대로
+			if is_on_floor() and absf(velocity.x) > 20.0 and bc >= 2 and bc < 5 and _hd_has("shootwalk"):
+				moving = true
+				if _move_anim != "shootwalk":
+					_move_anim = "shootwalk"
+					_move_t = 0.0
+				_move_t += get_physics_process_delta_time()
+				f = _hd_frame("shootwalk", int(_move_t * float(HD_ANIMS["shootwalk"][2])) % int(HD_ANIMS["shootwalk"][1]))
+		else:
+			f = _hd_frame(sk, int(sp * float(HD_ANIMS[sk][1])))
+	elif not is_on_floor():
+		# 앞 두 장은 땅에서 뛰어오르는 그림이라 쓰지 않는다: 2~3 오름, 4~5 꼭대기, 6~7 떨어짐(펄럭임)
+		var vy := velocity.y
+		var jf := 0
+		if vy < -100.0:
+			jf = 2 if vy < -320.0 else 3
+		elif vy < 320.0:
+			jf = 4 if vy < 120.0 else 5
+		else:
+			jf = 6 + int(_anim_t * 8.0) % 2
+		f = _hd_frame("jump", jf)
+	elif _land_pose > 0.0:
+		f = _hd_frame("dodge", 7)   # 착지 순간 살짝 웅크림
+	elif absf(velocity.x) > 20.0:
+		moving = true
+		var mv: String = "run" if _running or not _hd_has("walk") else "walk"
+		if mv != _move_anim:   # 걷기 ↔ 달리기가 바뀌거나 새로 움직이기 시작하면 첫 장부터
+			_move_anim = mv
+			_move_t = 0.0
+		_move_t += get_physics_process_delta_time()
+		var ma: Array = HD_ANIMS[mv]
+		f = _hd_frame(mv, int(_move_t * float(ma[2])) % int(ma[1]))
+	else:
+		f = _hd_frame("idle", _hd_loop("idle"))
+	if not moving:
+		_move_anim = ""   # 멈추거나 뛰어오르거나 공격하면 다음 걸음은 처음부터
+	_spr.frame = f
+	_spr.flip_h = facing < 0
+	_spr.self_modulate = RoomFx.status_tint(statuses, _anim_t) * _guard_tint()
 
 
 # ---------------------------------------------------------------- 그리기 (효과와, 스프라이트가 없을 때의 임시 도형)
@@ -3889,10 +4328,10 @@ func _draw() -> void:
 	for i in range(player_id):
 		draw_circle(Vector2((float(i) - float(player_id - 1) / 2.0) * 9.0, -50.0), 2.5, body_color)
 
-	if guard_time > 0.0:
-		draw_arc(Vector2(0, 0), 36.0, 0.0, TAU, 28, Color(0.5, 0.8, 1.0, 0.7), 3.0)
-	if parry_time > 0.0:
-		draw_arc(Vector2(facing * 14.0, 0), 26.0, -1.2, 1.2, 12, Color(1.0, 0.9, 0.4, 0.9), 5.0)
+	# 방어 마법·받아치기 자세의 원은 없앴다 (2026-12-27). 방어는 몸빛(_guard_tint), 받아치기는 칼날 빛(parry_ready)으로 보인다
+	# 이펙트 시트가 없을 때만 칼날 한 줄로 알린다
+	if parry_time > 0.0 and RoomFx.fx_frames("parry_ready") == null:
+		draw_line(Vector2(facing * 16.0, 10.0), Vector2(facing * 24.0, -28.0), Color(1.0, 0.95, 0.7), 3.0)
 
 	if not attacking:
 		return
@@ -3955,6 +4394,7 @@ class Wave extends Node2D:
 	var shape: String = "orb"    # orb 구슬 / arrow 화살 / axe 투척 도끼 / dagger 단검 / lightning 번개 / fire 불 / ice 얼음
 	var gravity: float = 0.0     # 포물선으로 날아가는 탄 (투척 도끼)
 	var boomerang: bool = false  # 서브웨폰 십자가: 앞으로 날아갔다가 되돌아온다
+	var tex: Texture2D = null    # 서브웨폰 새 도트 아이콘 (assets/items/hd/sub_*.png, 2026-12-20). 있으면 도형 대신 이 그림을 던진다
 	var flask: bool = false      # 서브웨폰 성수: 땅이나 적에 닿으면 깨져서 푸른 불길이 남는다
 	var walls: bool = true       # false 면 벽을 뚫고 날아간다 (서브웨폰 도끼/십자가)
 	var status: String = ""      # 맞은 적에게 거는 상태 이상 (파이어볼 화상, 얼음 파편 빙결)
@@ -3967,11 +4407,19 @@ class Wave extends Node2D:
 	var _t: float = 0.0
 	var _rot: float = 0.0
 	var _fx = null   # pixelfx 탄 그림 (시트가 없으면 null 이고 아래 _draw 로 그린다)
+	var _spins: bool = false   # 시트 안에서 스스로 도는 그림: 각도 대신 좌우만 뒤집는다
+	const SUB_FLY_SIZE := 0.5  # 시트 한 점 = 화면 한 점 (캐릭터 도트와 같은 크기)
+
+	func _aim_fx() -> void:
+		if _spins:
+			_fx.scale.x = absf(_fx.scale.x) * (-1.0 if velocity.x < 0.0 else 1.0)
+		else:
+			_fx.rotation = velocity.angle()
 
 	# 약점 태그 (enemy.gd WEAKNESS): 모든 탄은 ranged, 모양과 상태 이상으로 마법·불·얼음·성스러움·무거운 무기
 	func tags() -> Array:
 		var t: Array = ["ranged"]
-		if shape in ["orb", "lightning", "fire", "ice"]:
+		if is_magic():
 			t.append("magic")
 		if shape == "fire" or status == "burn":
 			t.append("fire")
@@ -3983,8 +4431,27 @@ class Wave extends Node2D:
 			t.append("heavy")
 		return t
 
+	func is_magic() -> bool:
+		return shape in ["orb", "lightning", "fire", "ice"]
+
+	# 부딪힌 자리 이펙트. 성수·십자가·방패는 제 이펙트가 따로 있다
+	func _impact(at: Vector2, on_wall: bool) -> void:
+		if ground:
+			return
+		if is_magic():
+			RoomFx.fx_impact(get_parent(), at, velocity.x, true, color, clampf(radius / 28.0, 0.35, 0.6))
+		elif on_wall and shape in ["arrow", "dagger", "axe"]:
+			RoomFx.fx_impact(get_parent(), at, velocity.x, false, color, 0.45)
+		elif not on_wall and shape == "cross":
+			RoomFx.fx_impact(get_parent(), at, velocity.x, true, color, 0.5)   # 금빛 파동
+		elif not on_wall and shape in ["dagger", "axe", "shield"] and _fx != null:
+			RoomFx.fx_impact(get_parent(), at, velocity.x, false, color, 0.45)
+
 	func _ready() -> void:
 		if ground:
+			_fx = RoomFx.fx_attach(self, "wave_ember", 0.45)   # 땅을 타는 불씨 충격파 (pixelfx shadow/shadow-flames)
+			if _fx != null:
+				_fx.position = Vector2(0.0, 8.0)   # 불길 밑동을 바닥에
 			return
 		match shape:
 			"arrow":
@@ -3995,14 +4462,15 @@ class Wave extends Node2D:
 				_fx = RoomFx.fx_attach(self, "proj_ice", 0.75)
 			"lightning":
 				_fx = RoomFx.fx_attach(self, "proj_lightning", clampf(radius / 10.0, 0.8, 1.5))
-			"shield":
-				_fx = RoomFx.fx_attach(self, "sub_shield", 0.75)   # pixelfx projectiles/shield-throw (새 효과)
+			"dagger", "axe", "flask", "cross", "shield":
+				# 서브웨폰·투척 무기: 스스로 돌고 꼬리빛이 달린 새 시트 (pixelfx projectiles/sub-throw, 2026-12-27)
+				if tex != null or shape == "shield":
+					_fx = RoomFx.fx_attach(self, "sub_%s_fly" % shape, SUB_FLY_SIZE)
+					_spins = _fx != null and shape != "dagger"
 			"orb":
-				_fx = RoomFx.fx_attach(self, "proj_orb", clampf(radius / 10.0, 0.8, 1.5))
-				if _fx != null:
-					_fx.self_modulate = color.lightened(0.3)
+				_fx = RoomFx.fx_attach(self, "bolt_arcane", clampf(radius / 20.0, 0.45, 0.65))   # 리젤 마탄 (tools/skill_fx.py)
 		if _fx != null:
-			_fx.rotation = velocity.angle()
+			_aim_fx()
 		_dir0 = signf(velocity.x) if velocity.x != 0.0 else 1.0
 
 	func _physics_process(delta: float) -> void:
@@ -4042,6 +4510,7 @@ class Wave extends Node2D:
 		if not wall_hit.is_empty() and (walls or flask):
 			if flask:
 				_burst(wall_hit["position"])
+			_impact(wall_hit["position"], true)
 			queue_free()
 			return
 		global_position = next_pos
@@ -4061,6 +4530,7 @@ class Wave extends Node2D:
 					e.apply_status(status, status_time, maxi(int(round(float(damage) * float(STATUS_POWER.get(status, 0.1)))), 1))
 				if stun_hit > 0.0 and e.has_method("apply_stun"):
 					e.apply_stun(stun_hit)
+				_impact(global_position, false)
 				if shooter != null and is_instance_valid(shooter):
 					shooter._on_hit_landed()
 				if flask:
@@ -4086,8 +4556,8 @@ class Wave extends Node2D:
 					return
 		if blocker:
 			_block_shots()
-		if _fx != null:
-			_fx.rotation = velocity.angle()
+		if _fx != null and not ground:
+			_aim_fx()
 		queue_redraw()
 
 	# 서브웨폰 방패: 가까이 온 적의 탄(enemy.gd Bolt, boss.gd Projectile)을 없앤다. 땅을 타는 회오리는 못 막는다
@@ -4120,6 +4590,7 @@ class Wave extends Node2D:
 		var down: Dictionary = get_world_2d().direct_space_state.intersect_ray(q)
 		if not down.is_empty():
 			floor_y = float(down["position"].y)
+		RoomFx.fx_spawn_at(parent, "sub_flask_burst", Vector2(at.x, floor_y), randf() < 0.5, 0.6)   # 유리와 물이 왕관처럼 튄다
 		RoomFx.sfx("magic", 1.4, -3.0)   # 유리가 깨지며 불이 붙는 소리
 		var f := HolyFire.new()
 		f.damage = damage
@@ -4150,6 +4621,9 @@ class Wave extends Node2D:
 			draw_rect(Rect2(-radius, -radius * 0.8, radius * 2.0, radius * 1.6), Color(color.r, color.g, color.b, 0.85))
 			return
 		var r := radius
+		if tex != null:
+			_draw_tex(dir)
+			return
 		match shape:
 			"arrow":
 				draw_set_transform(Vector2.ZERO, 0.0, Vector2(dir, 1.0))
@@ -4221,6 +4695,26 @@ class Wave extends Node2D:
 				draw_circle(Vector2.ZERO, r * 0.5, Color(1, 1, 1, 0.9))
 				draw_circle(Vector2(-dir * r * 0.9, 0.0), r * 0.7, Color(color.r, color.g, color.b, 0.35))
 
+	# 서브웨폰 아이콘 그림으로 그리기: 단검은 날끝이 날아가는 쪽, 도끼·십자가·성수는 빙글빙글, 방패는 납작해졌다 펴지며 돈다
+	func _draw_tex(dir: float) -> void:
+		var half := tex.get_size() * 0.5
+		match shape:
+			"dagger":
+				draw_set_transform(Vector2.ZERO, velocity.angle() - PI * 0.75, Vector2.ONE)   # 아이콘의 날끝은 왼쪽 아래(135도)
+			"axe":
+				draw_set_transform(Vector2.ZERO, _rot, Vector2(dir, 1.0))
+			"cross":
+				draw_set_transform(Vector2.ZERO, _rot * 1.4, Vector2.ONE)
+				draw_circle(Vector2.ZERO, half.x * 0.9, Color(color.r, color.g, color.b, 0.18))
+			"flask":
+				draw_set_transform(Vector2.ZERO, _rot * 0.6, Vector2.ONE)
+			"shield":
+				draw_set_transform(Vector2.ZERO, 0.0, Vector2(maxf(absf(cos(_rot * 0.5)), 0.2), 1.0))
+			_:
+				draw_set_transform(Vector2.ZERO, 0.0, Vector2(dir, 1.0))
+		draw_texture(tex, -half)
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
 
 # ---------------------------------------------------------------- 성수의 푸른 불길 (서브웨폰)
 # 바닥을 따라 잠깐 타오르며 안에 있는 적에게 0.25초마다 피해를 준다. 그림은 pixelfx fire/spirit-flame 시트
@@ -4235,7 +4729,7 @@ class HolyFire extends Node2D:
 	func _ready() -> void:
 		z_index = 4
 		for i in range(3):
-			var spr: AnimatedSprite2D = RoomFx.fx_make("holy_flame", i == 1, 0.5)
+			var spr: AnimatedSprite2D = RoomFx.fx_make("holy_flame", i == 1, 0.72 if i == 1 else 0.55)   # 가운데가 가장 높은 불길
 			if spr == null:
 				break
 			spr.position = Vector2(float(i - 1) * 22.0, 0.0)
@@ -4300,7 +4794,7 @@ class SubBolt extends Node2D:
 		if not _fired and _t >= delay:
 			_fired = true
 			global_position = _floor_below(start)
-			var sp: AnimatedSprite2D = RoomFx.fx_spawn_at(get_parent(), "sub_thunder", global_position, randf() < 0.5, 0.6)
+			var sp: AnimatedSprite2D = RoomFx.fx_spawn_at(get_parent(), "sub_thunder", global_position, randf() < 0.5, 0.8)
 			if sp != null:
 				sp.frame = BOLT_FRAME
 			RoomFx.sfx("magic", 1.6, -4.0)

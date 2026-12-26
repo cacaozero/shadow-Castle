@@ -1,0 +1,267 @@
+{
+ "frames": [
+  {
+   "filename": "plunge_arcane 0",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 232,
+    "h": 200
+   },
+   "duration": 25
+  },
+  {
+   "filename": "plunge_arcane 1",
+   "frame": {
+    "x": 232,
+    "y": 0,
+    "w": 232,
+    "h": 200
+   },
+   "duration": 25
+  },
+  {
+   "filename": "plunge_arcane 2",
+   "frame": {
+    "x": 464,
+    "y": 0,
+    "w": 232,
+    "h": 200
+   },
+   "duration": 25
+  },
+  {
+   "filename": "plunge_arcane 3",
+   "frame": {
+    "x": 696,
+    "y": 0,
+    "w": 232,
+    "h": 200
+   },
+   "duration": 25
+  },
+  {
+   "filename": "plunge_arcane 4",
+   "frame": {
+    "x": 928,
+    "y": 0,
+    "w": 232,
+    "h": 200
+   },
+   "duration": 25
+  },
+  {
+   "filename": "plunge_arcane 5",
+   "frame": {
+    "x": 1160,
+    "y": 0,
+    "w": 232,
+    "h": 200
+   },
+   "duration": 25
+  },
+  {
+   "filename": "plunge_arcane 6",
+   "frame": {
+    "x": 1392,
+    "y": 0,
+    "w": 232,
+    "h": 200
+   },
+   "duration": 25
+  },
+  {
+   "filename": "plunge_arcane 7",
+   "frame": {
+    "x": 1624,
+    "y": 0,
+    "w": 232,
+    "h": 200
+   },
+   "duration": 25
+  },
+  {
+   "filename": "plunge_arcane 8",
+   "frame": {
+    "x": 0,
+    "y": 200,
+    "w": 232,
+    "h": 200
+   },
+   "duration": 25
+  },
+  {
+   "filename": "plunge_arcane 9",
+   "frame": {
+    "x": 232,
+    "y": 200,
+    "w": 232,
+    "h": 200
+   },
+   "duration": 25
+  },
+  {
+   "filename": "plunge_arcane 10",
+   "frame": {
+    "x": 464,
+    "y": 200,
+    "w": 232,
+    "h": 200
+   },
+   "duration": 25
+  },
+  {
+   "filename": "plunge_arcane 11",
+   "frame": {
+    "x": 696,
+    "y": 200,
+    "w": 232,
+    "h": 200
+   },
+   "duration": 25
+  },
+  {
+   "filename": "plunge_arcane 12",
+   "frame": {
+    "x": 928,
+    "y": 200,
+    "w": 232,
+    "h": 200
+   },
+   "duration": 25
+  },
+  {
+   "filename": "plunge_arcane 13",
+   "frame": {
+    "x": 1160,
+    "y": 200,
+    "w": 232,
+    "h": 200
+   },
+   "duration": 25
+  },
+  {
+   "filename": "plunge_arcane 14",
+   "frame": {
+    "x": 1392,
+    "y": 200,
+    "w": 232,
+    "h": 200
+   },
+   "duration": 25
+  },
+  {
+   "filename": "plunge_arcane 15",
+   "frame": {
+    "x": 1624,
+    "y": 200,
+    "w": 232,
+    "h": 200
+   },
+   "duration": 25
+  },
+  {
+   "filename": "plunge_arcane 16",
+   "frame": {
+    "x": 0,
+    "y": 400,
+    "w": 232,
+    "h": 200
+   },
+   "duration": 25
+  },
+  {
+   "filename": "plunge_arcane 17",
+   "frame": {
+    "x": 232,
+    "y": 400,
+    "w": 232,
+    "h": 200
+   },
+   "duration": 25
+  },
+  {
+   "filename": "plunge_arcane 18",
+   "frame": {
+    "x": 464,
+    "y": 400,
+    "w": 232,
+    "h": 200
+   },
+   "duration": 25
+  },
+  {
+   "filename": "plunge_arcane 19",
+   "frame": {
+    "x": 696,
+    "y": 400,
+    "w": 232,
+    "h": 200
+   },
+   "duration": 25
+  },
+  {
+   "filename": "plunge_arcane 20",
+   "frame": {
+    "x": 928,
+    "y": 400,
+    "w": 232,
+    "h": 200
+   },
+   "duration": 25
+  },
+  {
+   "filename": "plunge_arcane 21",
+   "frame": {
+    "x": 1160,
+    "y": 400,
+    "w": 232,
+    "h": 200
+   },
+   "duration": 25
+  },
+  {
+   "filename": "plunge_arcane 22",
+   "frame": {
+    "x": 1392,
+    "y": 400,
+    "w": 232,
+    "h": 200
+   },
+   "duration": 25
+  },
+  {
+   "filename": "plunge_arcane 23",
+   "frame": {
+    "x": 1624,
+    "y": 400,
+    "w": 232,
+    "h": 200
+   },
+   "duration": 25
+  }
+ ],
+ "meta": {
+  "image": "plunge_arcane.png",
+  "format": "RGBA8888",
+  "size": {
+   "w": 1856,
+   "h": 600
+  },
+  "source": "M4_Earthsplitter",
+  "pixelfx": {
+   "fps": 40,
+   "loop": false,
+   "frame": {
+    "w": 232,
+    "h": 200
+   },
+   "columns": 8,
+   "count": 24,
+   "pivot": {
+    "x": 119,
+    "y": 156
+   }
+  }
+ }
+}

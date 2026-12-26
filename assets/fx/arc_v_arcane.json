@@ -1,0 +1,157 @@
+{
+ "frames": [
+  {
+   "filename": "arc_v_arcane 0",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 102,
+    "h": 115
+   },
+   "duration": 25
+  },
+  {
+   "filename": "arc_v_arcane 1",
+   "frame": {
+    "x": 102,
+    "y": 0,
+    "w": 102,
+    "h": 115
+   },
+   "duration": 25
+  },
+  {
+   "filename": "arc_v_arcane 2",
+   "frame": {
+    "x": 204,
+    "y": 0,
+    "w": 102,
+    "h": 115
+   },
+   "duration": 25
+  },
+  {
+   "filename": "arc_v_arcane 3",
+   "frame": {
+    "x": 306,
+    "y": 0,
+    "w": 102,
+    "h": 115
+   },
+   "duration": 25
+  },
+  {
+   "filename": "arc_v_arcane 4",
+   "frame": {
+    "x": 408,
+    "y": 0,
+    "w": 102,
+    "h": 115
+   },
+   "duration": 25
+  },
+  {
+   "filename": "arc_v_arcane 5",
+   "frame": {
+    "x": 510,
+    "y": 0,
+    "w": 102,
+    "h": 115
+   },
+   "duration": 25
+  },
+  {
+   "filename": "arc_v_arcane 6",
+   "frame": {
+    "x": 612,
+    "y": 0,
+    "w": 102,
+    "h": 115
+   },
+   "duration": 25
+  },
+  {
+   "filename": "arc_v_arcane 7",
+   "frame": {
+    "x": 714,
+    "y": 0,
+    "w": 102,
+    "h": 115
+   },
+   "duration": 25
+  },
+  {
+   "filename": "arc_v_arcane 8",
+   "frame": {
+    "x": 0,
+    "y": 115,
+    "w": 102,
+    "h": 115
+   },
+   "duration": 25
+  },
+  {
+   "filename": "arc_v_arcane 9",
+   "frame": {
+    "x": 102,
+    "y": 115,
+    "w": 102,
+    "h": 115
+   },
+   "duration": 25
+  },
+  {
+   "filename": "arc_v_arcane 10",
+   "frame": {
+    "x": 204,
+    "y": 115,
+    "w": 102,
+    "h": 115
+   },
+   "duration": 25
+  },
+  {
+   "filename": "arc_v_arcane 11",
+   "frame": {
+    "x": 306,
+    "y": 115,
+    "w": 102,
+    "h": 115
+   },
+   "duration": 25
+  },
+  {
+   "filename": "arc_v_arcane 12",
+   "frame": {
+    "x": 408,
+    "y": 115,
+    "w": 102,
+    "h": 115
+   },
+   "duration": 25
+  }
+ ],
+ "meta": {
+  "image": "arc_v_arcane.png",
+  "format": "RGBA8888",
+  "size": {
+   "w": 816,
+   "h": 230
+  },
+  "source": "M03_overhead_sheet",
+  "pixelfx": {
+   "fps": 40,
+   "loop": false,
+   "frame": {
+    "w": 102,
+    "h": 115
+   },
+   "columns": 8,
+   "count": 13,
+   "pivot": {
+    "x": 17,
+    "y": 75
+   }
+  }
+ }
+}
