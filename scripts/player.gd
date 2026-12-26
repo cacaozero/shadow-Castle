@@ -1525,8 +1525,9 @@ var _act_item_next: StringName   # 소모품 고르기 (P1 F, P2 \, 패드 L3)
 var _item_cd: float = 0.0
 var pouch_sel: String = "potion"   # 이 플레이어가 고른 소모품 (HUD 에 보인다)
 static var _reg_done: Dictionary = {}  # 입력 등록이 끝난 플레이어 번호
-# 테스트용 무적 (F4로 켜고 끔). 모든 플레이어에게 함께 적용된다
+# 테스트용 무적 (F4로 켜고 끔). 모든 플레이어에게 함께 적용된다. 켜 둔 동안 하트·MP 를 쓰지 않고 더 빨리 움직인다
 const GOD_KEY: Key = KEY_F4
+const GOD_SPEED := 1.6   # 무적 중 걷기·달리기 속도 배율
 static var god_mode: bool = false
 static var _god_frame: int = -1
 static var _god_font: SystemFont = null
@@ -1690,6 +1691,16 @@ func _physics_process(delta: float) -> void:
 	parry_time = maxf(parry_time - delta, 0.0)
 	guard_time = maxf(guard_time - delta, 0.0)
 	_guard_pose = maxf(_guard_pose - delta, 0.0)
+	if _guard_cast > 0.0:
+		var cast_was: float = _guard_cast
+		_guard_cast = maxf(_guard_cast - delta, 0.0)
+		if attacking or dodge_time > 0.0 or stun > 0.0 or _shoot_pose > 0.0 or not is_on_floor() or absf(velocity.x) > 20.0:
+			_guard_cast = 0.0
+		elif cast_was > GUARD_CAST_PLANT and _guard_cast <= GUARD_CAST_PLANT:
+			var seal: AnimatedSprite2D = RoomFx.fx_spawn_at(get_parent(), "hit_magic", global_position + Vector2(float(facing) * 13.0, 22.0), facing < 0, 0.55)   # 검을 꽂은 자리에서 퍼지는 푸른 파동
+			if seal != null:
+				seal.self_modulate = Color(0.6, 0.82, 1.0)
+			RoomFx.sfx("parry", 0.5, -8.0)
 	_wall_lock = maxf(_wall_lock - delta, 0.0)
 	_swamp_time = maxf(_swamp_time - delta, 0.0)
 	_water_time = maxf(_water_time - delta, 0.0)
@@ -1714,7 +1725,9 @@ func _physics_process(delta: float) -> void:
 		if _combo_timer <= 0.0:
 			_set_combo(0)
 
-	# MP 자연 회복
+	# MP 자연 회복 (무적 중에는 늘 가득)
+	if god_mode and mp < max_mp:
+		_add_mp(max_mp)
 	if mp < max_mp:
 		_mp_acc += MP_REGEN * delta
 		if _mp_acc >= 1.0:
@@ -1905,6 +1918,8 @@ func _physics_process(delta: float) -> void:
 		speed *= WATER_SLOW   # 물속에서는 물살을 헤치느라 느리다
 	if buffs.has("haste"):
 		speed *= 1.0 + float(BUFFS["haste"]["value"])   # 신속의 물약
+	if god_mode:
+		speed *= GOD_SPEED
 	if _wall_lock > 0.0:
 		pass  # 벽 점프 직후에는 잠깐 입력을 무시하고 튕겨 나간다
 	elif attacking and atk_kind != "plunge":
@@ -2131,6 +2146,8 @@ func _start_by_kind(kind: String, from_index: int) -> bool:
 	var skills: Dictionary = _kit["skills"]
 	if skills.has(kind):
 		var cost: int = int(ceil(float(skills[kind].get("cost", 0)) * SKILL_MP_RATE * set_mp_rate))   # 천 세트 5부위면 덜 든다
+		if god_mode:
+			cost = 0
 		var air_ok: bool = kind != "plunge" or not is_on_floor()
 		if mp >= cost and air_ok:
 			if cost > 0:
@@ -2527,6 +2544,8 @@ func _try_special(which: String) -> void:
 	if stun > 0.0 or dodge_time > 0.0 or float(_sp_cd.get(which, 0.0)) > 0.0:
 		return
 	var mp_cost: int = int(ceil(float(sp.get("mp", 0)) * set_mp_rate))   # 천 세트 5부위면 덜 든다
+	if god_mode:
+		mp_cost = 0
 	if mp < mp_cost:
 		return
 	mp -= mp_cost
@@ -2540,6 +2559,7 @@ func _try_special(which: String) -> void:
 		"guard":
 			RoomFx.sfx("parry", 0.7, -4.0)   # 효과음
 			_cast_guard(sp)
+			_guard_cast = GUARD_CAST_TIME if _act_tex != null else 0.0
 			if sp.has("taunt_radius"):
 				_body_fx("guard_whirl", Vector2(0.0, 28.0), 0.55)   # 보르크: 발밑 문양과 몸을 도는 핏빛 기세
 			else:
@@ -2611,7 +2631,7 @@ func _try_subweapon() -> void:
 	if stun > 0.0 or dodge_time > 0.0 or _sub_cd > 0.0 or is_down:
 		return
 	var sw: Dictionary = SUBWEAPONS[sid]
-	var cost: int = int(sw["hearts"])
+	var cost: int = 0 if god_mode else int(sw["hearts"])   # 무적 중에는 하트를 쓰지 않는다
 	if HEARTS < cost:
 		RoomFx.sfx("ui_move", 0.7, -6.0)   # 하트가 모자람
 		return
@@ -3548,6 +3568,16 @@ var _guard_pose := 0.0
 var _guard_anim := "guard"
 var _parry_len := 0.0         # 받아치기 자세의 전체 길이 (무기를 세우는 진행도 계산용)
 var _trail_t := 0.0           # 대시 잔상 간격
+# 공격·방어 동작 시트 player_<캐릭터>_act.png (tools/arden_rig.py, 지금은 아르덴만): 144x112칸 16열. 있으면 아래 행을 먼저 쓴다
+const ACT_CELL := Vector2i(144, 112)
+const ACT_COLS := 16
+const ACT_ROWS := {"uplift": 3, "guard_cast": 4, "guard_stance": 5, "guard": 6, "parry_ready": 7, "parry": 8, "plunge": 9}   # 0~2 = 콤보 1·2·3타
+const GUARD_CAST_TIME := 0.62   # 방어 마법을 쓰는 동작 길이 (움직이거나 공격하면 끊긴다)
+const GUARD_CAST_PLANT := 0.24  # 남은 시간이 이만큼일 때 검이 땅에 꽂힌다
+var _act_tex: Texture2D = null
+var _base_tex: Texture2D = null
+var _act_used := false          # 이번 프레임을 동작 시트에서 골랐는지
+var _guard_cast := 0.0
 # 콤보 1·2·3타 행과 베기 방향 (h 가로 / v 세로 / spin 한 바퀴 회전 베기 마무리). 올려베기는 uplift 행 + up. 이펙트도 이 방향으로 맞춘다
 const HD_ATK_ROWS := ["attack", "attack2", "attack3"]
 const HD_ATK_DIR := {
@@ -3778,6 +3808,9 @@ func _update_sprite(delta: float) -> void:
 			if _hd:
 				_hd_rows = clampi(int(_spr.texture.get_height() / 96), 1, HD_ROWS)
 			_spr.vframes = _hd_rows if _hd else SPRITE_ROWS
+			_base_tex = _spr.texture
+			var act_path: String = "res://assets/sprites/hd/player_%s_act.png" % char_id
+			_act_tex = load(act_path) if _hd and ResourceLoader.exists(act_path) else null
 			_spr.scale = Vector2(HD_SCALE, HD_SCALE) if _hd else Vector2(2.0, 2.0)
 			_pal_applied = -1
 			if _hd:
@@ -3847,6 +3880,22 @@ func _hd_frame(anim: String, col: int) -> int:
 	return int(a[0]) * HD_COLS + clampi(col, 0, int(a[1]) - 1)
 
 
+# 동작 시트의 프레임 고르기 (고른 뒤 _hd_sheet 가 그림을 바꿔 끼운다)
+func _act_frame(row: int, col: int) -> int:
+	_act_used = true
+	return row * ACT_COLS + clampi(col, 0, ACT_COLS - 1)
+
+
+func _hd_sheet() -> void:
+	var tex: Texture2D = _act_tex if _act_used else _base_tex
+	if tex == null or _spr.texture == tex:
+		return
+	_spr.frame = 0
+	_spr.texture = tex
+	_spr.hframes = ACT_COLS if _act_used else HD_COLS
+	_spr.vframes = int(tex.get_height() / ACT_CELL.y) if _act_used else _hd_rows
+
+
 func _hd_loop(anim: String) -> int:
 	var a: Array = HD_ANIMS[anim]
 	return int(_anim_t * float(a[2])) % int(a[1])
@@ -3855,6 +3904,8 @@ func _hd_loop(anim: String) -> int:
 func _update_sprite_hd() -> void:
 	var f := 0
 	var moving := false
+	_act_used = false
+	var act: bool = _act_tex != null
 	var air := not is_on_floor()
 	if _was_air and not air and velocity.y >= 0.0 and dodge_time <= 0.0:
 		_land_pose = 0.08
@@ -3881,7 +3932,10 @@ func _update_sprite_hd() -> void:
 		f = _hd_frame("dodge", int(prog * float(HD_ANIMS["dodge"][1])))
 	elif _guard_pose > 0.0 and not attacking and _hd_has(_guard_anim):
 		var gq: float = clampf(1.0 - _guard_pose / GUARD_POSE_TIME, 0.0, 0.999)
-		if _guard_anim == "parry":
+		if act:
+			f = _act_frame(int(ACT_ROWS[_guard_anim]), int(gq * 16.0))
+			_spr.position.x = float(facing) * (4.0 if _guard_anim == "parry" else -4.0) * sin(sqrt(gq) * PI)
+		elif _guard_anim == "parry":
 			f = _hd_frame("parry", [0, 1, 2, 2, 3, 3, 4, 5][int(gq * 8.0)])   # 맞물렸다가 앞으로 쳐낸다
 			_spr.position.x = float(facing) * 5.0 * sin(gq * PI)
 		else:
@@ -3889,11 +3943,14 @@ func _update_sprite_hd() -> void:
 			_spr.position.x = -float(facing) * 6.0 * sin(sqrt(gq) * PI)
 	elif parry_time > 0.0 and not attacking and _hd_has("guard"):
 		var pt: float = _parry_len - parry_time
-		f = _hd_frame("guard", int(pt / 0.05) if pt < 0.1 else 2 + int(pt * 7.0) % 2)
+		if act:
+			f = _act_frame(int(ACT_ROWS["parry_ready"]), int(pt / 0.03) if pt < 0.12 else 4 + int((pt - 0.12) * 20.0) % 12)
+		else:
+			f = _hd_frame("guard", int(pt / 0.05) if pt < 0.1 else 2 + int(pt * 7.0) % 2)
 	elif stun > 0.0:
 		f = _hd_frame("hit", 3 - int(stun / 0.06))
 	elif attacking and atk_kind == "plunge":
-		f = _hd_frame("attack", 5)
+		f = _act_frame(int(ACT_ROWS["plunge"]), int(_anim_t * 24.0) % ACT_COLS) if act else _hd_frame("attack", 5)
 	elif attacking:
 		# 8장: 0~2 준비, 3~4 타격, 5~7 마무리 (공격마다 길이가 달라도 진행도에 맞춤)
 		var t := atk_time
@@ -3907,7 +3964,19 @@ func _update_sprite_hd() -> void:
 			col = 3 + int((t - a0) / (a1 - a0) * 2.0)
 		else:
 			col = 5 + int((t - a1) / (dur - a1) * 3.0)
-		f = _hd_frame(_hd_atk_row(), col)
+		if act:
+			# 16장: 0~4 예비, 5~9 타격(판정이 살아 있는 동안 휘두름), 10~15 거두기
+			if t < a0:
+				col = int(t / a0 * 5.0)
+			elif t <= a1:
+				col = 5 + mini(int((t - a0) / (a1 - a0) * 5.0), 4)
+			else:
+				col = 10 + int((t - a1) / (dur - a1) * 6.0)
+			f = _act_frame(int(ACT_ROWS["uplift"]) if atk_kind == "uplift" else clampi(atk_index - 1, 0, 2), col)
+		else:
+			f = _hd_frame(_hd_atk_row(), col)
+	elif act and _guard_cast > 0.0:
+		f = _act_frame(int(ACT_ROWS["guard_cast"]), int((1.0 - _guard_cast / GUARD_CAST_TIME) * 16.0))
 	elif _shoot_pose > 0.0:
 		var sk: String = _shoot_kind if _hd_has(_shoot_kind) else "shoot"
 		var sp: float = clampf(1.0 - _shoot_pose / maxf(_shoot_len, 0.01), 0.0, 0.999)
@@ -3946,10 +4015,13 @@ func _update_sprite_hd() -> void:
 		_move_t += get_physics_process_delta_time()
 		var ma: Array = HD_ANIMS[mv]
 		f = _hd_frame(mv, int(_move_t * float(ma[2])) % int(ma[1]))
+	elif act and guard_time > 0.0:
+		f = _act_frame(int(ACT_ROWS["guard_stance"]), int(_anim_t * 12.0) % ACT_COLS)   # 방어 마법이 걸린 동안: 검을 비껴 세우고 버틴다
 	else:
 		f = _hd_frame("idle", _hd_loop("idle"))
 	if not moving:
 		_move_anim = ""   # 멈추거나 뛰어오르거나 공격하면 다음 걸음은 처음부터
+	_hd_sheet()
 	_spr.frame = f
 	_spr.flip_h = facing < 0
 	_spr.self_modulate = RoomFx.status_tint(statuses, _anim_t) * _guard_tint()
@@ -4033,7 +4105,8 @@ func _draw() -> void:
 				draw_line(from, to, Color(1.0, 0.85, 0.4, 0.9), 8.0)
 				draw_line(from, to, Color(1.0, 1.0, 1.0, 0.95), 3.0)
 		"plunge":
-			draw_rect(Rect2(-8, 20, 16, 40), Color(1.0, 1.0, 1.0, 0.35))
+			if _act_tex == null:   # 새 동작 시트는 검이 아래를 향한 그림이라 흰 칸이 필요 없다
+				draw_rect(Rect2(-8, 20, 16, 40), Color(1.0, 1.0, 1.0, 0.35))
 		_:
 			# 기본 베기 (탄을 쏘는 기본 공격은 별도로 그리지 않는다)
 			if in_active and float(data.get("reach", 0.0)) > 0.0:
@@ -4127,7 +4200,7 @@ class Wave extends Node2D:
 			return
 		match shape:
 			"arrow":
-				_fx = RoomFx.fx_attach(self, "proj_arrow", 0.5)   # 아르덴 화살: 화면에서 약 60px (1.0이면 120px로 너무 큼)
+				_fx = RoomFx.fx_attach(self, "proj_arrow", 0.5)   # 화살: 그림을 60%로 줄여 그림. 0.5 = 시트 한 점이 화면 한 점 (더 낮추면 얇은 화살대가 사라진다)
 			"fire":
 				_fx = RoomFx.fx_attach(self, "proj_fire", clampf(radius / 8.0, 1.0, 1.6))
 			"ice":

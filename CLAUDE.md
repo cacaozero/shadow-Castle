@@ -199,6 +199,13 @@
 - 받아치기: 원 대신 `parry_ready`(칼날 빛), 튕겨내면 `deflect`(pixelfx 새 효과 impacts/deflect), 탄은 room.gd `fx_deflected`가 그림만 튕겨 날림(피해 없음). 방어 마법은 몸빛 `_guard_tint`, 맞으면 `guard_hit`(빛 방패가 막고 부서짐, impacts/guard-ward). 막기·튕겨내기 동작은 플레이어 HD 시트 15행 guard 8장·16행 parry 6장, `python3 tools/hero_guard.py`가 시트의 무기 세운 그림으로 만들어 붙임(pixellab_hd.py로 시트를 다시 만들면 다시 돌릴 것), `_guard_pose`/`_guard_anim`. 보스 막기 자세도 원 대신 푸른 몸빛
 - 하트 공격: 던지는 5종은 `sub_<모양>_fly`(pixelfx 새 효과 projectiles/sub-throw, 크기는 `scale` 0.6으로 다시 찍음), 성수 깨짐 `sub_flask_burst`, 번개 책·시계는 `_raise_sub`로 손 위에 아이콘. 피해·범위는 그대로
 
+## 아르덴 공격·방어 동작 시트 (2026-12-27)
+- `python3 tools/arden_rig.py` → `assets/sprites/hd/player_arden_act.png`(144x112칸 16열 10행, 몸 가운데 x72, 발 y86). 머리·가슴·어깨 갑옷은 player_arden.png 서기 그림에서 자르고 팔다리·검·망토는 새로 그림. 핵심 자세는 `sheet()`에 (프레임, {값})으로 적음
+- 행: 0~2 콤보 1·2·3타(가로·내려·회전), 3 올려베기, 4 방어 마법 쓰기, 5 방어 태세 되풀이, 6 막기, 7 받아치기 자세, 8 튕겨내기, 9 내려찍기 낙하. 공격 줄은 0~4 예비 / 5~9 타격 / 10~15 거두기로 판정 시간에 맞춤
+- player.gd `ACT_*`, `_act_frame`/`_hd_sheet`(그림 바꿔 끼우기). `player_<캐릭터>_act.png`가 있으면 그 캐릭터도 자동으로 씀(지금은 아르덴만). 방어 마법 동작 `_guard_cast`는 움직이거나 공격하면 끊김, 피해·범위·시간은 그대로
+- 무적(F4) 중에는 하트·MP를 쓰지 않고 MP가 늘 가득, 이동 `GOD_SPEED` 1.6배
+- 화살 `proj_arrow` 그림은 pixelfx 시트를 60%로 줄인 것(배율은 플레이어·적 모두 0.5)
+
 ## 미완료 / 다음 후보
 - 하트/서브웨폰/부술 수 있는 장식: 구현됨 (아래 "하트·골드·장식" 참고). 원거리 K는 MP, 서브웨폰은 하트
 - 상점: 휴식처 두 석상 사이 상인(main.gd `_place_merchant`, `ShopMenu`, `Merchant`). 판매 목록 `_shop_stock`(소모품 → 이 구역 한정 상품 → 공통 장비. 공통은 구역별 점수 상한, 한정 상품은 ITEMS의 `"shop_zone": 구역`(drop 0, 구역마다 3개, 목록에 ★, `ShopMenu.is_local`)), 값 `ShopMenu.price_of`, 되팔기 1/4. 골드 `gold`/`add_gold`

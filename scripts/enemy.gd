@@ -1323,7 +1323,7 @@ class Bolt extends Node2D:
 			if _fx != null:
 				_fx.self_modulate = color.lightened(0.25)
 		else:
-			_fx = RoomFx.fx_attach(self, "proj_arrow", 0.6)
+			_fx = RoomFx.fx_attach(self, "proj_arrow", 0.5)
 		if _fx != null:
 			_fx.rotation = velocity.angle()
 
