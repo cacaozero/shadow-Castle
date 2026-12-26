@@ -1,0 +1,1623 @@
+{
+ "frames": [
+  {
+   "filename": "ember-drift 0",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 384,
+    "h": 216
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 384,
+    "h": 216
+   },
+   "sourceSize": {
+    "w": 384,
+    "h": 216
+   },
+   "duration": 83
+  },
+  {
+   "filename": "ember-drift 1",
+   "frame": {
+    "x": 384,
+    "y": 0,
+    "w": 384,
+    "h": 216
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 384,
+    "h": 216
+   },
+   "sourceSize": {
+    "w": 384,
+    "h": 216
+   },
+   "duration": 83
+  },
+  {
+   "filename": "ember-drift 2",
+   "frame": {
+    "x": 768,
+    "y": 0,
+    "w": 384,
+    "h": 216
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 384,
+    "h": 216
+   },
+   "sourceSize": {
+    "w": 384,
+    "h": 216
+   },
+   "duration": 83
+  },
+  {
+   "filename": "ember-drift 3",
+   "frame": {
+    "x": 1152,
+    "y": 0,
+    "w": 384,
+    "h": 216
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 384,
+    "h": 216
+   },
+   "sourceSize": {
+    "w": 384,
+    "h": 216
+   },
+   "duration": 83
+  },
+  {
+   "filename": "ember-drift 4",
+   "frame": {
+    "x": 1536,
+    "y": 0,
+    "w": 384,
+    "h": 216
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 384,
+    "h": 216
+   },
+   "sourceSize": {
+    "w": 384,
+    "h": 216
+   },
+   "duration": 83
+  },
+  {
+   "filename": "ember-drift 5",
+   "frame": {
+    "x": 1920,
+    "y": 0,
+    "w": 384,
+    "h": 216
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 384,
+    "h": 216
+   },
+   "sourceSize": {
+    "w": 384,
+    "h": 216
+   },
+   "duration": 83
+  },
+  {
+   "filename": "ember-drift 6",
+   "frame": {
+    "x": 2304,
+    "y": 0,
+    "w": 384,
+    "h": 216
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 384,
+    "h": 216
+   },
+   "sourceSize": {
+    "w": 384,
+    "h": 216
+   },
+   "duration": 83
+  },
+  {
+   "filename": "ember-drift 7",
+   "frame": {
+    "x": 0,
+    "y": 216,
+    "w": 384,
+    "h": 216
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 384,
+    "h": 216
+   },
+   "sourceSize": {
+    "w": 384,
+    "h": 216
+   },
+   "duration": 83
+  },
+  {
+   "filename": "ember-drift 8",
+   "frame": {
+    "x": 384,
+    "y": 216,
+    "w": 384,
+    "h": 216
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 384,
+    "h": 216
+   },
+   "sourceSize": {
+    "w": 384,
+    "h": 216
+   },
+   "duration": 83
+  },
+  {
+   "filename": "ember-drift 9",
+   "frame": {
+    "x": 768,
+    "y": 216,
+    "w": 384,
+    "h": 216
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 384,
+    "h": 216
+   },
+   "sourceSize": {
+    "w": 384,
+    "h": 216
+   },
+   "duration": 83
+  },
+  {
+   "filename": "ember-drift 10",
+   "frame": {
+    "x": 1152,
+    "y": 216,
+    "w": 384,
+    "h": 216
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 384,
+    "h": 216
+   },
+   "sourceSize": {
+    "w": 384,
+    "h": 216
+   },
+   "duration": 83
+  },
+  {
+   "filename": "ember-drift 11",
+   "frame": {
+    "x": 1536,
+    "y": 216,
+    "w": 384,
+    "h": 216
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 384,
+    "h": 216
+   },
+   "sourceSize": {
+    "w": 384,
+    "h": 216
+   },
+   "duration": 83
+  },
+  {
+   "filename": "ember-drift 12",
+   "frame": {
+    "x": 1920,
+    "y": 216,
+    "w": 384,
+    "h": 216
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 384,
+    "h": 216
+   },
+   "sourceSize": {
+    "w": 384,
+    "h": 216
+   },
+   "duration": 83
+  },
+  {
+   "filename": "ember-drift 13",
+   "frame": {
+    "x": 2304,
+    "y": 216,
+    "w": 384,
+    "h": 216
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 384,
+    "h": 216
+   },
+   "sourceSize": {
+    "w": 384,
+    "h": 216
+   },
+   "duration": 83
+  },
+  {
+   "filename": "ember-drift 14",
+   "frame": {
+    "x": 0,
+    "y": 432,
+    "w": 384,
+    "h": 216
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 384,
+    "h": 216
+   },
+   "sourceSize": {
+    "w": 384,
+    "h": 216
+   },
+   "duration": 83
+  },
+  {
+   "filename": "ember-drift 15",
+   "frame": {
+    "x": 384,
+    "y": 432,
+    "w": 384,
+    "h": 216
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 384,
+    "h": 216
+   },
+   "sourceSize": {
+    "w": 384,
+    "h": 216
+   },
+   "duration": 83
+  },
+  {
+   "filename": "ember-drift 16",
+   "frame": {
+    "x": 768,
+    "y": 432,
+    "w": 384,
+    "h": 216
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 384,
+    "h": 216
+   },
+   "sourceSize": {
+    "w": 384,
+    "h": 216
+   },
+   "duration": 83
+  },
+  {
+   "filename": "ember-drift 17",
+   "frame": {
+    "x": 1152,
+    "y": 432,
+    "w": 384,
+    "h": 216
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 384,
+    "h": 216
+   },
+   "sourceSize": {
+    "w": 384,
+    "h": 216
+   },
+   "duration": 83
+  },
+  {
+   "filename": "ember-drift 18",
+   "frame": {
+    "x": 1536,
+    "y": 432,
+    "w": 384,
+    "h": 216
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 384,
+    "h": 216
+   },
+   "sourceSize": {
+    "w": 384,
+    "h": 216
+   },
+   "duration": 83
+  },
+  {
+   "filename": "ember-drift 19",
+   "frame": {
+    "x": 1920,
+    "y": 432,
+    "w": 384,
+    "h": 216
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 384,
+    "h": 216
+   },
+   "sourceSize": {
+    "w": 384,
+    "h": 216
+   },
+   "duration": 83
+  },
+  {
+   "filename": "ember-drift 20",
+   "frame": {
+    "x": 2304,
+    "y": 432,
+    "w": 384,
+    "h": 216
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 384,
+    "h": 216
+   },
+   "sourceSize": {
+    "w": 384,
+    "h": 216
+   },
+   "duration": 83
+  },
+  {
+   "filename": "ember-drift 21",
+   "frame": {
+    "x": 0,
+    "y": 648,
+    "w": 384,
+    "h": 216
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 384,
+    "h": 216
+   },
+   "sourceSize": {
+    "w": 384,
+    "h": 216
+   },
+   "duration": 83
+  },
+  {
+   "filename": "ember-drift 22",
+   "frame": {
+    "x": 384,
+    "y": 648,
+    "w": 384,
+    "h": 216
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 384,
+    "h": 216
+   },
+   "sourceSize": {
+    "w": 384,
+    "h": 216
+   },
+   "duration": 83
+  },
+  {
+   "filename": "ember-drift 23",
+   "frame": {
+    "x": 768,
+    "y": 648,
+    "w": 384,
+    "h": 216
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 384,
+    "h": 216
+   },
+   "sourceSize": {
+    "w": 384,
+    "h": 216
+   },
+   "duration": 83
+  },
+  {
+   "filename": "ember-drift 24",
+   "frame": {
+    "x": 1152,
+    "y": 648,
+    "w": 384,
+    "h": 216
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 384,
+    "h": 216
+   },
+   "sourceSize": {
+    "w": 384,
+    "h": 216
+   },
+   "duration": 83
+  },
+  {
+   "filename": "ember-drift 25",
+   "frame": {
+    "x": 1536,
+    "y": 648,
+    "w": 384,
+    "h": 216
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 384,
+    "h": 216
+   },
+   "sourceSize": {
+    "w": 384,
+    "h": 216
+   },
+   "duration": 83
+  },
+  {
+   "filename": "ember-drift 26",
+   "frame": {
+    "x": 1920,
+    "y": 648,
+    "w": 384,
+    "h": 216
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 384,
+    "h": 216
+   },
+   "sourceSize": {
+    "w": 384,
+    "h": 216
+   },
+   "duration": 83
+  },
+  {
+   "filename": "ember-drift 27",
+   "frame": {
+    "x": 2304,
+    "y": 648,
+    "w": 384,
+    "h": 216
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 384,
+    "h": 216
+   },
+   "sourceSize": {
+    "w": 384,
+    "h": 216
+   },
+   "duration": 83
+  },
+  {
+   "filename": "ember-drift 28",
+   "frame": {
+    "x": 0,
+    "y": 864,
+    "w": 384,
+    "h": 216
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 384,
+    "h": 216
+   },
+   "sourceSize": {
+    "w": 384,
+    "h": 216
+   },
+   "duration": 83
+  },
+  {
+   "filename": "ember-drift 29",
+   "frame": {
+    "x": 384,
+    "y": 864,
+    "w": 384,
+    "h": 216
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 384,
+    "h": 216
+   },
+   "sourceSize": {
+    "w": 384,
+    "h": 216
+   },
+   "duration": 83
+  },
+  {
+   "filename": "ember-drift 30",
+   "frame": {
+    "x": 768,
+    "y": 864,
+    "w": 384,
+    "h": 216
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 384,
+    "h": 216
+   },
+   "sourceSize": {
+    "w": 384,
+    "h": 216
+   },
+   "duration": 83
+  },
+  {
+   "filename": "ember-drift 31",
+   "frame": {
+    "x": 1152,
+    "y": 864,
+    "w": 384,
+    "h": 216
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 384,
+    "h": 216
+   },
+   "sourceSize": {
+    "w": 384,
+    "h": 216
+   },
+   "duration": 83
+  },
+  {
+   "filename": "ember-drift 32",
+   "frame": {
+    "x": 1536,
+    "y": 864,
+    "w": 384,
+    "h": 216
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 384,
+    "h": 216
+   },
+   "sourceSize": {
+    "w": 384,
+    "h": 216
+   },
+   "duration": 83
+  },
+  {
+   "filename": "ember-drift 33",
+   "frame": {
+    "x": 1920,
+    "y": 864,
+    "w": 384,
+    "h": 216
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 384,
+    "h": 216
+   },
+   "sourceSize": {
+    "w": 384,
+    "h": 216
+   },
+   "duration": 83
+  },
+  {
+   "filename": "ember-drift 34",
+   "frame": {
+    "x": 2304,
+    "y": 864,
+    "w": 384,
+    "h": 216
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 384,
+    "h": 216
+   },
+   "sourceSize": {
+    "w": 384,
+    "h": 216
+   },
+   "duration": 83
+  },
+  {
+   "filename": "ember-drift 35",
+   "frame": {
+    "x": 0,
+    "y": 1080,
+    "w": 384,
+    "h": 216
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 384,
+    "h": 216
+   },
+   "sourceSize": {
+    "w": 384,
+    "h": 216
+   },
+   "duration": 83
+  },
+  {
+   "filename": "ember-drift 36",
+   "frame": {
+    "x": 384,
+    "y": 1080,
+    "w": 384,
+    "h": 216
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 384,
+    "h": 216
+   },
+   "sourceSize": {
+    "w": 384,
+    "h": 216
+   },
+   "duration": 83
+  },
+  {
+   "filename": "ember-drift 37",
+   "frame": {
+    "x": 768,
+    "y": 1080,
+    "w": 384,
+    "h": 216
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 384,
+    "h": 216
+   },
+   "sourceSize": {
+    "w": 384,
+    "h": 216
+   },
+   "duration": 83
+  },
+  {
+   "filename": "ember-drift 38",
+   "frame": {
+    "x": 1152,
+    "y": 1080,
+    "w": 384,
+    "h": 216
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 384,
+    "h": 216
+   },
+   "sourceSize": {
+    "w": 384,
+    "h": 216
+   },
+   "duration": 83
+  },
+  {
+   "filename": "ember-drift 39",
+   "frame": {
+    "x": 1536,
+    "y": 1080,
+    "w": 384,
+    "h": 216
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 384,
+    "h": 216
+   },
+   "sourceSize": {
+    "w": 384,
+    "h": 216
+   },
+   "duration": 83
+  },
+  {
+   "filename": "ember-drift 40",
+   "frame": {
+    "x": 1920,
+    "y": 1080,
+    "w": 384,
+    "h": 216
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 384,
+    "h": 216
+   },
+   "sourceSize": {
+    "w": 384,
+    "h": 216
+   },
+   "duration": 83
+  },
+  {
+   "filename": "ember-drift 41",
+   "frame": {
+    "x": 2304,
+    "y": 1080,
+    "w": 384,
+    "h": 216
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 384,
+    "h": 216
+   },
+   "sourceSize": {
+    "w": 384,
+    "h": 216
+   },
+   "duration": 83
+  },
+  {
+   "filename": "ember-drift 42",
+   "frame": {
+    "x": 0,
+    "y": 1296,
+    "w": 384,
+    "h": 216
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 384,
+    "h": 216
+   },
+   "sourceSize": {
+    "w": 384,
+    "h": 216
+   },
+   "duration": 83
+  },
+  {
+   "filename": "ember-drift 43",
+   "frame": {
+    "x": 384,
+    "y": 1296,
+    "w": 384,
+    "h": 216
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 384,
+    "h": 216
+   },
+   "sourceSize": {
+    "w": 384,
+    "h": 216
+   },
+   "duration": 83
+  },
+  {
+   "filename": "ember-drift 44",
+   "frame": {
+    "x": 768,
+    "y": 1296,
+    "w": 384,
+    "h": 216
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 384,
+    "h": 216
+   },
+   "sourceSize": {
+    "w": 384,
+    "h": 216
+   },
+   "duration": 83
+  },
+  {
+   "filename": "ember-drift 45",
+   "frame": {
+    "x": 1152,
+    "y": 1296,
+    "w": 384,
+    "h": 216
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 384,
+    "h": 216
+   },
+   "sourceSize": {
+    "w": 384,
+    "h": 216
+   },
+   "duration": 83
+  },
+  {
+   "filename": "ember-drift 46",
+   "frame": {
+    "x": 1536,
+    "y": 1296,
+    "w": 384,
+    "h": 216
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 384,
+    "h": 216
+   },
+   "sourceSize": {
+    "w": 384,
+    "h": 216
+   },
+   "duration": 83
+  },
+  {
+   "filename": "ember-drift 47",
+   "frame": {
+    "x": 1920,
+    "y": 1296,
+    "w": 384,
+    "h": 216
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 384,
+    "h": 216
+   },
+   "sourceSize": {
+    "w": 384,
+    "h": 216
+   },
+   "duration": 83
+  },
+  {
+   "filename": "ember-drift 48",
+   "frame": {
+    "x": 2304,
+    "y": 1296,
+    "w": 384,
+    "h": 216
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 384,
+    "h": 216
+   },
+   "sourceSize": {
+    "w": 384,
+    "h": 216
+   },
+   "duration": 83
+  },
+  {
+   "filename": "ember-drift 49",
+   "frame": {
+    "x": 0,
+    "y": 1512,
+    "w": 384,
+    "h": 216
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 384,
+    "h": 216
+   },
+   "sourceSize": {
+    "w": 384,
+    "h": 216
+   },
+   "duration": 83
+  },
+  {
+   "filename": "ember-drift 50",
+   "frame": {
+    "x": 384,
+    "y": 1512,
+    "w": 384,
+    "h": 216
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 384,
+    "h": 216
+   },
+   "sourceSize": {
+    "w": 384,
+    "h": 216
+   },
+   "duration": 83
+  },
+  {
+   "filename": "ember-drift 51",
+   "frame": {
+    "x": 768,
+    "y": 1512,
+    "w": 384,
+    "h": 216
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 384,
+    "h": 216
+   },
+   "sourceSize": {
+    "w": 384,
+    "h": 216
+   },
+   "duration": 83
+  },
+  {
+   "filename": "ember-drift 52",
+   "frame": {
+    "x": 1152,
+    "y": 1512,
+    "w": 384,
+    "h": 216
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 384,
+    "h": 216
+   },
+   "sourceSize": {
+    "w": 384,
+    "h": 216
+   },
+   "duration": 83
+  },
+  {
+   "filename": "ember-drift 53",
+   "frame": {
+    "x": 1536,
+    "y": 1512,
+    "w": 384,
+    "h": 216
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 384,
+    "h": 216
+   },
+   "sourceSize": {
+    "w": 384,
+    "h": 216
+   },
+   "duration": 83
+  },
+  {
+   "filename": "ember-drift 54",
+   "frame": {
+    "x": 1920,
+    "y": 1512,
+    "w": 384,
+    "h": 216
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 384,
+    "h": 216
+   },
+   "sourceSize": {
+    "w": 384,
+    "h": 216
+   },
+   "duration": 83
+  },
+  {
+   "filename": "ember-drift 55",
+   "frame": {
+    "x": 2304,
+    "y": 1512,
+    "w": 384,
+    "h": 216
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 384,
+    "h": 216
+   },
+   "sourceSize": {
+    "w": 384,
+    "h": 216
+   },
+   "duration": 83
+  },
+  {
+   "filename": "ember-drift 56",
+   "frame": {
+    "x": 0,
+    "y": 1728,
+    "w": 384,
+    "h": 216
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 384,
+    "h": 216
+   },
+   "sourceSize": {
+    "w": 384,
+    "h": 216
+   },
+   "duration": 83
+  },
+  {
+   "filename": "ember-drift 57",
+   "frame": {
+    "x": 384,
+    "y": 1728,
+    "w": 384,
+    "h": 216
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 384,
+    "h": 216
+   },
+   "sourceSize": {
+    "w": 384,
+    "h": 216
+   },
+   "duration": 83
+  },
+  {
+   "filename": "ember-drift 58",
+   "frame": {
+    "x": 768,
+    "y": 1728,
+    "w": 384,
+    "h": 216
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 384,
+    "h": 216
+   },
+   "sourceSize": {
+    "w": 384,
+    "h": 216
+   },
+   "duration": 83
+  },
+  {
+   "filename": "ember-drift 59",
+   "frame": {
+    "x": 1152,
+    "y": 1728,
+    "w": 384,
+    "h": 216
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 384,
+    "h": 216
+   },
+   "sourceSize": {
+    "w": 384,
+    "h": 216
+   },
+   "duration": 83
+  },
+  {
+   "filename": "ember-drift 60",
+   "frame": {
+    "x": 1536,
+    "y": 1728,
+    "w": 384,
+    "h": 216
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 384,
+    "h": 216
+   },
+   "sourceSize": {
+    "w": 384,
+    "h": 216
+   },
+   "duration": 83
+  },
+  {
+   "filename": "ember-drift 61",
+   "frame": {
+    "x": 1920,
+    "y": 1728,
+    "w": 384,
+    "h": 216
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 384,
+    "h": 216
+   },
+   "sourceSize": {
+    "w": 384,
+    "h": 216
+   },
+   "duration": 83
+  },
+  {
+   "filename": "ember-drift 62",
+   "frame": {
+    "x": 2304,
+    "y": 1728,
+    "w": 384,
+    "h": 216
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 384,
+    "h": 216
+   },
+   "sourceSize": {
+    "w": 384,
+    "h": 216
+   },
+   "duration": 83
+  },
+  {
+   "filename": "ember-drift 63",
+   "frame": {
+    "x": 0,
+    "y": 1944,
+    "w": 384,
+    "h": 216
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 384,
+    "h": 216
+   },
+   "sourceSize": {
+    "w": 384,
+    "h": 216
+   },
+   "duration": 83
+  },
+  {
+   "filename": "ember-drift 64",
+   "frame": {
+    "x": 384,
+    "y": 1944,
+    "w": 384,
+    "h": 216
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 384,
+    "h": 216
+   },
+   "sourceSize": {
+    "w": 384,
+    "h": 216
+   },
+   "duration": 83
+  },
+  {
+   "filename": "ember-drift 65",
+   "frame": {
+    "x": 768,
+    "y": 1944,
+    "w": 384,
+    "h": 216
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 384,
+    "h": 216
+   },
+   "sourceSize": {
+    "w": 384,
+    "h": 216
+   },
+   "duration": 83
+  },
+  {
+   "filename": "ember-drift 66",
+   "frame": {
+    "x": 1152,
+    "y": 1944,
+    "w": 384,
+    "h": 216
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 384,
+    "h": 216
+   },
+   "sourceSize": {
+    "w": 384,
+    "h": 216
+   },
+   "duration": 83
+  },
+  {
+   "filename": "ember-drift 67",
+   "frame": {
+    "x": 1536,
+    "y": 1944,
+    "w": 384,
+    "h": 216
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 384,
+    "h": 216
+   },
+   "sourceSize": {
+    "w": 384,
+    "h": 216
+   },
+   "duration": 83
+  },
+  {
+   "filename": "ember-drift 68",
+   "frame": {
+    "x": 1920,
+    "y": 1944,
+    "w": 384,
+    "h": 216
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 384,
+    "h": 216
+   },
+   "sourceSize": {
+    "w": 384,
+    "h": 216
+   },
+   "duration": 83
+  },
+  {
+   "filename": "ember-drift 69",
+   "frame": {
+    "x": 2304,
+    "y": 1944,
+    "w": 384,
+    "h": 216
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 384,
+    "h": 216
+   },
+   "sourceSize": {
+    "w": 384,
+    "h": 216
+   },
+   "duration": 83
+  },
+  {
+   "filename": "ember-drift 70",
+   "frame": {
+    "x": 0,
+    "y": 2160,
+    "w": 384,
+    "h": 216
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 384,
+    "h": 216
+   },
+   "sourceSize": {
+    "w": 384,
+    "h": 216
+   },
+   "duration": 83
+  },
+  {
+   "filename": "ember-drift 71",
+   "frame": {
+    "x": 384,
+    "y": 2160,
+    "w": 384,
+    "h": 216
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 384,
+    "h": 216
+   },
+   "sourceSize": {
+    "w": 384,
+    "h": 216
+   },
+   "duration": 83
+  }
+ ],
+ "meta": {
+  "app": "https://github.com/patch-gg/pixelfx",
+  "version": "1",
+  "image": "ember-drift.png",
+  "format": "RGBA8888",
+  "size": {
+   "w": 2688,
+   "h": 2376
+  },
+  "scale": "1",
+  "frameTags": [
+   {
+    "name": "ember-drift",
+    "from": 0,
+    "to": 71,
+    "direction": "forward"
+   }
+  ],
+  "pixelfx": {
+   "id": "weather/ember-drift",
+   "name": "Ember Drift",
+   "fps": 12,
+   "loop": true,
+   "frames": 72,
+   "frameSize": [
+    384,
+    216
+   ],
+   "pivot": [
+    192,
+    216
+   ],
+   "columns": 7
+  }
+ }
+}
