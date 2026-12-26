@@ -309,6 +309,7 @@ func _physics_process(delta: float) -> void:
 						_melee_hit_fx(pl, kdir)   # 실제로 맞았을 때만 할퀴기/베기 이펙트
 
 	move_and_slide()
+	_keep_in_room(delta)
 
 	# 끼임 방지: 움직이려는데 계속 못 움직이면 점프하거나 반대로 돌아선다
 	if not (ai in FLOATERS) and stun <= 0.0 and absf(_intended_vx) > 1.0 and absf(get_real_velocity().x) < 5.0 and is_on_floor() and _dash_t <= 0.0:
@@ -324,6 +325,82 @@ func _physics_process(delta: float) -> void:
 
 	_update_sprite()
 	queue_redraw()
+
+
+# 방 밖으로 나가지 못하게 한다 (2026-12-18). 가장자리 출구 칸·벽을 통과하는 원령·밀려난 적 모두
+# 방 왼쪽/오른쪽 끝 한 칸 안쪽에서 멈추고 돌아선다. 나는 적은 천장·바닥 한 칸 안쪽까지만.
+# 걷는 적은 바닥 구덩이로 떨어지는 것은 그대로 둔다 (위 y > 1500 에서 사라짐).
+# 2026-12-19: 벽 속에 박히면(가장자리로 밀려난 자리가 두꺼운 벽 속 등) 마지막으로 서 있던 빈자리나
+# 가장 가까운 빈자리로 옮긴다. 벽을 지나다니는 원령은 빼고, 0.25초마다 한 번만 검사한다.
+const ROOM_EDGE_PAD := 44.0
+const WALL_CHECK_TIME := 0.25
+var _wall_check: float = 0.0
+var _last_free: Vector2 = Vector2.INF   # 마지막으로 벽 밖에 있던 자리 (방 기준 좌표)
+
+func _room_size() -> Vector2:
+	var room = get_parent()
+	if room == null or not ("width_px" in room):
+		return Vector2.ZERO
+	return Vector2(float(room.width_px), float(room.height_px))
+
+func _keep_in_room(delta: float) -> void:
+	var rs: Vector2 = _room_size()
+	var w: float = rs.x
+	var h: float = rs.y
+	if w <= 0.0:
+		return
+	var moved: bool = false
+	var lo: float = ROOM_EDGE_PAD
+	var hi: float = w - ROOM_EDGE_PAD
+	if position.x < lo:
+		position.x = lo
+		velocity.x = maxf(velocity.x, 0.0)
+		patrol_dir = 1
+		moved = true
+	elif position.x > hi:
+		position.x = hi
+		velocity.x = minf(velocity.x, 0.0)
+		patrol_dir = -1
+		moved = true
+	if ai in FLOATERS and h > 0.0:
+		var cy: float = clampf(position.y, ROOM_EDGE_PAD, h - ROOM_EDGE_PAD)
+		if cy != position.y:
+			position.y = cy
+			moved = true
+	if ai == "specter":
+		return   # 원령은 원래 벽을 지나다닌다
+	_wall_check -= delta
+	if not moved and _wall_check > 0.0:
+		return
+	_wall_check = WALL_CHECK_TIME
+	if _spot_free(global_position):
+		_last_free = position
+		return
+	var spot: Vector2 = _find_free_spot(rs)
+	if spot != Vector2.INF:
+		position = spot
+		velocity = Vector2.ZERO
+		_last_free = spot
+
+# 벽 속에 박혔을 때 옮겨 갈 빈자리 (방 기준 좌표). 없으면 Vector2.INF
+func _find_free_spot(rs: Vector2) -> Vector2:
+	var parent_off: Vector2 = global_position - position
+	if _last_free != Vector2.INF and _spot_free(_last_free + parent_off):
+		return _last_free
+	var dirs: Array = [Vector2(-1, 0), Vector2(1, 0), Vector2(0, -1), Vector2(0, 1), Vector2(-1, -1), Vector2(1, -1), Vector2(-1, 1), Vector2(1, 1)]
+	# 방 가운데 쪽을 먼저 본다
+	if position.x > rs.x * 0.5:
+		dirs = [Vector2(-1, 0), Vector2(-1, -1), Vector2(-1, 1), Vector2(0, -1), Vector2(0, 1), Vector2(1, 0), Vector2(1, -1), Vector2(1, 1)]
+	var r: float = 16.0
+	while r <= 320.0:
+		for dv in dirs:
+			var p: Vector2 = position + (dv as Vector2) * r
+			if p.x < ROOM_EDGE_PAD or p.x > rs.x - ROOM_EDGE_PAD or p.y < ROOM_EDGE_PAD or p.y > rs.y - 8.0:
+				continue
+			if _spot_free(p + parent_off):
+				return p
+		r += 16.0
+	return Vector2.INF
 
 
 # 어느 쪽으로 움직일지 정한다 (-1 왼쪽, 0 멈춤, 1 오른쪽)
@@ -711,6 +788,12 @@ func _teleport_away(dx: float) -> void:
 
 
 func _spot_free(pos: Vector2) -> bool:
+	# 방 밖(벽이 없는 허공)으로 순간이동하지 않게 방 안쪽인지도 본다
+	var rs: Vector2 = _room_size()
+	if rs.x > 0.0:
+		var local: Vector2 = pos - (global_position - position)
+		if local.x < ROOM_EDGE_PAD or local.x > rs.x - ROOM_EDGE_PAD or local.y < 8.0 or local.y > rs.y - 8.0:
+			return false
 	var sh := RectangleShape2D.new()
 	sh.size = SIZE - Vector2(4.0, 4.0)
 	var q := PhysicsShapeQueryParameters2D.new()

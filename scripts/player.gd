@@ -2069,11 +2069,7 @@ func _read_skill_input() -> String:
 		return "plunge"
 	if InputMap.has_action(_act_up) and Input.is_action_pressed(_act_up):
 		return "uplift"
-	if _tap_timer > 0.0:
-		# 콤보 도중에 반대 방향을 눌러 몸을 돌리는 것은 돌진 찌르기가 아니라 기본 공격 (방향 전환 공격)
-		if attacking and atk_kind == "basic" and _tap_dir != facing:
-			return "basic"
-		return "thrust"
+	# 앞+공격 돌진 찌르기는 2026-12-18에 뺐음: 방향을 누르고 공격해도 기본 공격(그 방향으로 돌아섬)
 	return "basic"
 
 
