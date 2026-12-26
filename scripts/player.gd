@@ -225,6 +225,49 @@ static var ITEMS: Dictionary = {
 	"eclipse_earring": {"name": "일식의 귀걸이", "slot": "earring", "hp": 50, "con": 3, "lck": 5, "drop": 1, "zone_min": 8},
 	"starlight_earring": {"name": "별빛 귀걸이", "slot": "earring", "mp": 25, "int": 3, "mnd": 4, "lck": 3, "drop": 1, "zone_min": 8},
 	"sunstone_lantern": {"name": "태양석 등불", "slot": "earring", "hp": 20, "int": 2, "mnd": 4, "lck": 4, "drop": 1, "zone_min": 6, "light": 3},   # 어두운 방 불빛 반경 3단계 (6구역부터 떨어짐)
+	# 숨은 유물(2026-12-26, 사용자 "상자에서 얻는 건 진짜 희귀한 고유 아이템"): 숨은 상자(T)에서만 하나씩 나온다. drop 0 · 상점 X
+	# "relic": true = 청록 금빛 등급(rarity_color)과 설명 칸 "숨은 유물" 줄. 능력치는 그 구역 장비의 약 1.25배 + 특수(상태 이상·성스러움·등불·원거리)
+	"relic_wanderer_boots": {"name": "방랑 기사의 장화", "slot": "boots", "atype": "leather", "def": 1, "hp": 4, "str": 2, "lck": 2, "drop": 0, "relic": true},
+	"relic_oath_ring": {"name": "첫 맹세의 반지", "slot": "ring", "hp": 10, "str": 2, "int": 2, "lck": 2, "drop": 0, "holy": true, "relic": true},
+	"relic_dawn_buckler": {"name": "새벽 순찰대 방패", "slot": "shield", "def": 4, "hp": 9, "con": 2, "drop": 0, "relic": true},
+	"relic_heartwood_charm": {"name": "심장나무 부적", "slot": "earring", "hp": 10, "str": 2, "int": 2, "lck": 2, "drop": 0, "relic": true},
+	"relic_feastbreaker": {"name": "연회 파괴자", "slot": "weapon", "wtype": "greatsword", "atk": 18, "str": 2, "con": 1, "hands": 2, "drop": 0, "status": "burn", "relic": true},
+	"relic_carver_axe": {"name": "왕실 고기 칼잡이의 도끼", "slot": "weapon", "wtype": "axe", "atk": 15, "str": 2, "con": 1, "drop": 0, "status": "poison", "relic": true},
+	"relic_moonlit_earring": {"name": "달빛 무도회 귀걸이", "slot": "earring", "hp": 14, "str": 2, "int": 2, "lck": 2, "drop": 0, "relic": true},
+	"relic_gravelight": {"name": "묘지기의 촛불", "slot": "earring", "hp": 18, "mnd": 3, "lck": 3, "drop": 0, "light": 2, "relic": true},
+	"relic_ossuary_staff": {"name": "납골당 지팡이", "slot": "weapon", "wtype": "staff", "mag": 20, "mp": 25, "int": 3, "mnd": 2, "hands": 2, "drop": 0, "status": "freeze", "relic": true},
+	"relic_bonewhisper": {"name": "뼈속삭임 단검", "slot": "weapon", "wtype": "dagger", "atk": 13, "str": 3, "lck": 4, "drop": 0, "status": "poison", "relic": true},
+	"relic_pendulum_star": {"name": "진자 철퇴", "slot": "weapon", "wtype": "mace", "atk": 21, "str": 4, "con": 2, "drop": 0, "relic": true},
+	"relic_gearwalker": {"name": "톱니걸음 장화", "slot": "boots", "atype": "mail", "def": 5, "hp": 12, "str": 3, "con": 4, "drop": 0, "relic": true},
+	"relic_errata_wand": {"name": "금서 정오표 완드", "slot": "weapon", "wtype": "wand", "mag": 20, "mp": 21, "int": 5, "mnd": 2, "drop": 0, "status": "freeze", "relic": true},
+	"relic_unwritten_staff": {"name": "쓰이지 않은 장의 지팡이", "slot": "weapon", "wtype": "staff", "mag": 29, "mp": 36, "int": 5, "mnd": 2, "hands": 2, "drop": 0, "ranged": "frost_shard", "relic": true},
+	"relic_marginalia": {"name": "여백의 반지", "slot": "ring", "mp": 28, "int": 5, "mnd": 3, "drop": 0, "ranged": "lightning_ball", "relic": true},
+	"relic_lockpick": {"name": "탈옥수의 송곳", "slot": "weapon", "wtype": "dagger", "atk": 21, "str": 5, "lck": 6, "drop": 0, "status": "poison", "relic": true},
+	"relic_warden_visor": {"name": "간수장의 면갑", "slot": "helmet", "atype": "plate", "def": 10, "hp": 25, "str": 5, "con": 6, "drop": 0, "relic": true},
+	"relic_stormrider": {"name": "폭풍 기수의 검", "slot": "weapon", "wtype": "sword", "atk": 30, "str": 6, "con": 3, "drop": 0, "status": "freeze", "relic": true},
+	"relic_ashen_urn": {"name": "잿빛 유골함 반지", "slot": "ring", "mp": 36, "int": 7, "mnd": 4, "drop": 0, "ranged": "fireball", "relic": true},
+	"relic_belltower": {"name": "종지기의 반지", "slot": "ring", "hp": 34, "str": 5, "int": 5, "lck": 6, "drop": 0, "holy": true, "relic": true},
+	"relic_herald_helm": {"name": "전령의 투구", "slot": "helmet", "atype": "mail", "def": 3, "hp": 9, "str": 2, "con": 3, "drop": 0, "relic": true},
+	"relic_dancer_gloves": {"name": "가면무도회 장갑", "slot": "gloves", "atype": "cloth", "def": 1, "mp": 7, "int": 2, "mnd": 2, "drop": 0, "relic": true},
+	"relic_sexton_axe": {"name": "무덤지기의 도끼", "slot": "weapon", "wtype": "axe", "atk": 19, "str": 3, "con": 2, "drop": 0, "holy": true, "relic": true},
+	"relic_crypt_greaves": {"name": "지하묘지 정강이받이", "slot": "pants", "atype": "mail", "def": 6, "hp": 16, "str": 4, "con": 4, "drop": 0, "relic": true},
+	"relic_tick_blade": {"name": "초침 검", "slot": "weapon", "wtype": "sword", "atk": 20, "str": 4, "con": 2, "drop": 0, "status": "burn", "relic": true},
+	"relic_oilcap": {"name": "기름때 정비공 모자", "slot": "helmet", "atype": "leather", "def": 4, "hp": 11, "str": 4, "lck": 4, "drop": 0, "relic": true},
+	"relic_palimpsest": {"name": "거듭 쓴 양피지 로브", "slot": "armor", "atype": "cloth", "def": 5, "mp": 33, "int": 9, "mnd": 9, "drop": 0, "relic": true},
+	"relic_inkstained": {"name": "먹물 밴 사서 바지", "slot": "pants", "atype": "cloth", "def": 4, "mp": 25, "int": 7, "mnd": 7, "drop": 0, "relic": true},
+	"relic_escape_coat": {"name": "탈주자의 외투", "slot": "armor", "atype": "leather", "def": 10, "hp": 28, "str": 8, "lck": 8, "drop": 0, "light": 2, "relic": true},
+	"relic_silent_steps": {"name": "소리 없는 걸음", "slot": "boots", "atype": "cloth", "def": 3, "mp": 17, "int": 5, "mnd": 5, "drop": 0, "relic": true},
+	"relic_rampart_aegis": {"name": "무너진 성벽의 방패", "slot": "shield", "def": 16, "hp": 33, "con": 5, "drop": 0, "holy": true, "relic": true},
+	"relic_gale_wand": {"name": "돌풍 완드", "slot": "weapon", "wtype": "wand", "mag": 25, "mp": 27, "int": 7, "mnd": 3, "drop": 0, "ranged": "lightning_ball", "relic": true},
+	"relic_eel_knife": {"name": "장어잡이 칼", "slot": "weapon", "wtype": "dagger", "atk": 15, "str": 4, "lck": 5, "drop": 0, "status": "freeze", "relic": true},
+	"relic_diver_hood": {"name": "잠수부 두건", "slot": "helmet", "atype": "leather", "def": 4, "hp": 11, "str": 4, "lck": 4, "drop": 0, "relic": true},
+	"relic_drowned_hands": {"name": "물에 잠긴 성가대 장갑", "slot": "gloves", "atype": "mail", "def": 5, "hp": 12, "str": 3, "con": 4, "drop": 0, "holy": true, "relic": true},
+	"relic_sluice_boots": {"name": "수문지기 장화", "slot": "boots", "atype": "plate", "def": 6, "hp": 15, "str": 3, "con": 4, "drop": 0, "light": 2, "relic": true},
+	"relic_deserter": {"name": "탈영병의 바지", "slot": "pants", "atype": "leather", "def": 7, "hp": 21, "str": 6, "lck": 6, "drop": 0, "relic": true},
+	"relic_quartermaster": {"name": "보급관의 망토", "slot": "armor", "atype": "cloth", "def": 6, "mp": 38, "int": 10, "mnd": 10, "drop": 0, "relic": true},
+	"relic_powder_helm": {"name": "화약고 투구", "slot": "helmet", "atype": "plate", "def": 10, "hp": 25, "str": 5, "con": 6, "drop": 0, "light": 2, "relic": true},
+	"relic_harpy_quill": {"name": "하피 깃 단검", "slot": "weapon", "wtype": "dagger", "atk": 23, "str": 6, "lck": 7, "drop": 0, "status": "burn", "relic": true},
+	"relic_eye_of_storm": {"name": "폭풍의 눈", "slot": "ring", "mp": 36, "int": 7, "mnd": 4, "drop": 0, "ranged": "lightning_ball", "relic": true},
 	# 몬스터 고유 전리품: 그 몬스터(enemy.gd KINDS 이름 = "monster")를 쓰러뜨렸을 때만 가끔 떨어진다 (main _on_enemy_unique_drop)
 	# drop 0 이라 다른 적·상점에서는 나오지 않는다. 능력치는 그 몬스터가 나오는 구역의 상점 장비 정도
 	"gate_badge": {"name": "문지기 휘장", "slot": "earring", "hp": 12, "con": 2, "drop": 0, "monster": "grunt"},
@@ -1173,6 +1216,8 @@ static func slot_color(slot: String) -> Color:
 # 등급 색: 점수가 높을수록 회색 -> 초록 -> 파랑 -> 보라 (후반 전설은 주황)
 static func rarity_color(id: String) -> Color:
 	# 후반 전리품: 8구역 전설은 주황, 6~7구역은 보라
+	if ITEMS.has(id) and bool(ITEMS[id].get("relic", false)):
+		return Color(0.35, 1.0, 0.85)   # 숨은 유물: 청록
 	var zmin: int = int(ITEMS[id].get("zone_min", 0)) if ITEMS.has(id) else 0
 	if zmin >= 8:
 		return Color(1.0, 0.6, 0.2)

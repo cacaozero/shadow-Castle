@@ -5140,6 +5140,10 @@ class InvMenu extends CanvasLayer:
 				ly += 18.0
 				c.draw_string(font, Vector2(tx, my), "고유 전리품 · %s만 떨어뜨림" % String(PS.MONSTER_NAMES.get(String(it["monster"]), "몬스터")),
 					HORIZONTAL_ALIGNMENT_LEFT, 372.0, 14, Color(0.5, 0.95, 0.9))
+			if it.has("relic"):
+				c.draw_string(font, Vector2(tx, ly), "숨은 유물 · 세상에 하나뿐, 숨은 상자에서만 나옴",
+					HORIZONTAL_ALIGNMENT_LEFT, 372.0, 14, Color(0.35, 1.0, 0.85))
+				ly += 18.0
 			var piece: Dictionary = PS.set_piece(sel)
 			if it.has("zone_min"):
 				var zm: int = int(it["zone_min"])
