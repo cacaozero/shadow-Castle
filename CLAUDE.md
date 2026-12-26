@@ -172,6 +172,11 @@
 - 세트: player.gd "방어구 세트 효과" 구역 `ARMOR_SETS`(cloth 현자/leather 그림자 사냥꾼/mail 기사단/plate 철벽, p3·p5). 같은 재질·같은 단계(`cloth1_helmet`~`plate4_boots`, 강화품 포함) 3부위/5부위. 능력치 보너스 x 단계, 특수(`SET_SPECIAL`: crit, mp_cost, atk_rate, dmg_cut)는 단계 무관. `set_piece`/`armor_set_of`/`set_bonus`가 `stats_for`에 더해짐, stats에 `set_mat/set_tier/set_count/dmg_cut/mp_cost_rate`. 플레이어 `set_dmg_cut`(take_damage), `set_mp_rate`(기술·K MP), 켜지면 `notice` 안내. 이름은 `armor_set_name`(Node.set_name과 겹치지 않게). 인벤토리 능력치 아래에 세트 줄, 설명 칸에 세트 이름. 상점·몬스터 고유 방어구는 세트 아님
 - 난이도: player.gd `DIFFICULTIES`(쉬움 taken 0.6·enemy_hp 0.75·boss_hp 0.75 / 보통 1 / 어려움 1.4·1.3·1.3·xp 1.2), `static var DIFFICULTY`, `diff(key)`, `diff_name`. 적용: take_damage·hazard_dot(받는 피해), gain_xp, main `_spawn_enemy`/`_spawn_boss`의 hp_scale에 곱함(다른 배율 위에 얹기). 타이틀 새 게임/N회차 → `TitleScreen` "difficulty" 단계, 설정 메뉴 "난이도" 줄(게임 중 바꾸면 바로, 적 체력은 다음 방부터). 저장: 세이브 키 "difficulty", settings.cfg [game] difficulty(`_opt_diff`, 새 게임 기본값)
 
+## 모바일(안드로이드) 테스트 빌드 (2026-12-18)
+- 터치 조작: main.gd 끝 `TouchPad` 내부 클래스(CanvasLayer 70). 휴대폰에서만 보이고(PC는 화면을 터치하면 나타남), 버튼이 1번 플레이어 키(`PlayerScript.key_for(1, 동작)`)와 메뉴 키(Esc/M/I/Tab/B/N/H)를 `Input.parse_input_event`로 보냄. 그래서 게임과 모든 메뉴가 키보드와 똑같이 움직임(메뉴 확인 = 공격 J, 뒤로 = 원거리 K). Enter는 2P 참가라 쓰지 않음. 새 단축키를 만들면 `_buttons()`의 위쪽 메뉴 줄에 넣을 것
+- project.godot: 가로 화면 `window/handheld/orientation=4`, 안드로이드에서 터치→마우스 흉내 끔(마우스 클릭 = 공격이라서), 모바일은 `gl_compatibility` 렌더러, ETC2/ASTC 가져오기 켬
+- `export_presets.cfg` "Android" 프리셋(그래들 없음, arm64, 서명 끔). AI 빌드: 고도 4.8 리눅스 + 내보내기 템플릿, 가짜 SDK 폴더(platform-tools/adb, build-tools/36.1.0/apksigner, platforms/android-36 빈 파일)를 editor settings `android_sdk_path`에 넣고 `--headless --export-debug "Android" build/ShadowCastle.apk` → uber-apk-signer로 디버그 서명
+
 ## 조작
 - H 업적 목록 (게임 중), N 몬스터 도감
 - 장비 프리셋(2026-12-16): 인벤토리에서 1·2 입기, Shift+1·2 저장(다른 게 있으면 두 번), 프리셋 칸 왼쪽 클릭 입기·오른쪽 클릭 저장, 패드 L3 다음 프리셋 입기·LT/RT 1·2 저장. player.gd "장비 프리셋" 구역 `PRESETS`/`PRESET_LAST`/`preset_wear`(가방+그 캐릭터 장비에서 찾음, 강화로 번호가 바뀐 것도 원래 번호로, 없으면 지금 것 유지), 캐릭터별 `PRESET_COUNT` 2벌. 세이브·2회차 키 "presets"

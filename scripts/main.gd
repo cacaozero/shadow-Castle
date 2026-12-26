@@ -124,6 +124,7 @@ var _opt_diff: int = 1    # 난이도 기본값 (0 쉬움 / 1 보통 / 2 어려�
 const WINDOW_SIZES := [Vector2i(1152, 648), Vector2i(1280, 720), Vector2i(1600, 900), Vector2i(1920, 1080)]
 static var _applied_win: int = -1   # 마지막으로 맞춘 창 크기 (장면을 다시 불러도 창을 또 옮기지 않게)
 var _options = null       # 설정 / 일시정지 메뉴 (OptionsMenu)
+var _touch_pad = null     # 모바일 터치 조작 (TouchPad)
 var _play_time: float = 0.0   # 플레이 시간(초). 세이브에 함께 저장, 엔딩 크레딧에 표시
 var _title = null
 
@@ -200,6 +201,9 @@ func _ready() -> void:
 	_options.keys_changed.connect(_save_settings)
 	_options.pause_action.connect(_on_pause_action)
 	_options.closed.connect(_on_options_closed)
+	_touch_pad = TouchPad.new()   # 모바일 화면 버튼 (휴대폰에서만 보임)
+	add_child(_touch_pad)
+	_touch_pad.build(_font)
 	_build_room_info()
 	_make_npc_menu()   # 생존자와 이야기할 때 고르는 창
 	_ach_load()   # 업적 (세이브와 따로)
@@ -10373,3 +10377,229 @@ class ForgeMenu extends CanvasLayer:
 		if PS.is_two_handed(id):
 			s += " (양손)"
 		return s
+
+
+# ================================================================ 모바일 터치 조작
+# 휴대폰·태블릿(터치 화면)에서 1번 플레이어를 움직이는 화면 버튼.
+# 버튼을 누르면 1번 플레이어의 키보드 키를 누른 것과 똑같은 입력을 만들어 보낸다
+# (Input.parse_input_event). 그래서 게임 조작과 모든 메뉴(위아래 W/S, 확인 J, 뒤로 K)가 그대로 움직인다.
+# PC 에서는 숨어 있다가 화면을 터치하면 나타난다.
+class TouchPad extends CanvasLayer:
+	const PS := preload("res://scripts/player.gd")
+	const PAD_R := 108.0          # 방향 패드 반지름
+	const PAD_DEAD := 20.0        # 가운데 이만큼은 방향 없음
+	const ALPHA := 0.42
+	var _font: Font
+	var _canvas: Control
+	var _touches: Dictionary = {}   # 손가락 번호 -> 버튼 id ("pad" 는 방향 패드)
+	var _held: Dictionary = {}      # 지금 누르고 있는 키 코드 -> true
+	var _pad_dir: Vector2 = Vector2.ZERO
+	var _pad_touch: Vector2 = Vector2.ZERO
+	var _shown: bool = false
+
+	func _init() -> void:
+		layer = 70   # 모든 메뉴보다 위
+		process_mode = Node.PROCESS_MODE_ALWAYS   # 메뉴로 게임이 멈춰 있어도 눌린다
+
+	func build(font: Font) -> void:
+		_font = font
+		_canvas = Control.new()
+		_canvas.set_anchors_preset(Control.PRESET_FULL_RECT)
+		_canvas.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		add_child(_canvas)
+		_canvas.draw.connect(_paint)
+		_shown = OS.has_feature("mobile") or OS.has_feature("web_android") or OS.has_feature("web_ios")
+		visible = _shown
+
+	# 버튼 목록: [id, 글자, 가운데, 반지름, 동작 이름 또는 키 코드]
+	func _buttons() -> Array:
+		var s: Vector2 = get_viewport().get_visible_rect().size
+		var w: float = s.x
+		var h: float = s.y
+		var list: Array = [
+			["jump", "점프", Vector2(w - 92, h - 92), 54.0, "jump"],
+			["attack", "공격", Vector2(w - 212, h - 70), 50.0, "attack"],
+			["dodge", "회피", Vector2(w - 92, h - 214), 42.0, "dodge"],
+			["skill", "원거리", Vector2(w - 206, h - 188), 40.0, "skill"],
+			["sub", "서브", Vector2(w - 318, h - 54), 34.0, "sub"],
+			["interact", "행동", Vector2(w - 312, h - 146), 34.0, "interact"],
+			["item", "물약", Vector2(w - 86, h - 320), 32.0, "item"],
+			["item_next", "물약▶", Vector2(w - 168, h - 290), 28.0, "item_next"],
+			["switch", "교체", Vector2(64, h - 296), 32.0, "switch"],
+		]
+		# 위쪽 가운데 작은 메뉴 줄
+		var tops: Array = [["메뉴", KEY_ESCAPE], ["지도", KEY_M], ["가방", KEY_I], ["상태", KEY_TAB],
+			["일기", KEY_B], ["도감", KEY_N], ["업적", KEY_H]]
+		var bw := 58.0
+		var x0: float = w * 0.5 - bw * float(tops.size()) * 0.5
+		for i in tops.size():
+			list.append(["top%d" % i, tops[i][0], Vector2(x0 + bw * (float(i) + 0.5), 20.0), -1.0, tops[i][1]])
+		return list
+
+	func _pad_center() -> Vector2:
+		var s: Vector2 = get_viewport().get_visible_rect().size
+		return Vector2(150.0, s.y - 150.0)
+
+	func _hit(b: Array, pos: Vector2) -> bool:
+		var c: Vector2 = b[2]
+		var r: float = b[3]
+		if r < 0.0:   # 위쪽 네모 버튼
+			return absf(pos.x - c.x) < 28.0 and absf(pos.y - c.y) < 20.0
+		return pos.distance_to(c) < r + 10.0
+
+	func _code_of(b: Array) -> int:
+		var v = b[4]
+		if v is String:
+			return PS.key_for(1, String(v))
+		return int(v)
+
+	func _send(code: int, down: bool) -> void:
+		if down == _held.has(code):
+			return
+		if down:
+			_held[code] = true
+		else:
+			_held.erase(code)
+		var ev := InputEventKey.new()
+		ev.keycode = code as Key
+		ev.physical_keycode = code as Key
+		ev.pressed = down
+		Input.parse_input_event(ev)
+
+	func _input(event: InputEvent) -> void:
+		if event is InputEventScreenTouch:
+			if not _shown:
+				_shown = true
+				visible = true
+			var t := event as InputEventScreenTouch
+			if t.pressed:
+				_touch_down(t.index, t.position)
+			else:
+				_touch_up(t.index)
+		elif event is InputEventScreenDrag:
+			var d := event as InputEventScreenDrag
+			if String(_touches.get(d.index, "")) == "pad":
+				_pad_move(d.position)
+		elif event is InputEventKey and _shown and not OS.has_feature("mobile"):
+			# PC 에서 진짜 키보드를 쓰면 다시 숨긴다 (우리가 만든 입력은 device 가 같아 구분이 안 되므로 눌린 키로 판단)
+			var k := event as InputEventKey
+			if k.pressed and not _held.has(int(k.physical_keycode)) and _touches.is_empty():
+				_shown = false
+				visible = false
+
+	func _touch_down(idx: int, pos: Vector2) -> void:
+		if pos.distance_to(_pad_center()) < PAD_R + 40.0:
+			_touches[idx] = "pad"
+			_pad_move(pos)
+			get_viewport().set_input_as_handled()
+			return
+		for b in _buttons():
+			if _hit(b, pos):
+				_touches[idx] = String(b[0])
+				_send(_code_of(b), true)
+				get_viewport().set_input_as_handled()
+				_canvas.queue_redraw()
+				return
+
+	func _touch_up(idx: int) -> void:
+		if not _touches.has(idx):
+			return
+		var id: String = String(_touches[idx])
+		_touches.erase(idx)
+		if id == "pad":
+			_pad_touch = Vector2.ZERO
+			_set_dir(Vector2.ZERO)
+		else:
+			for b in _buttons():
+				if String(b[0]) == id:
+					# 같은 키를 다른 손가락이 누르고 있으면 떼지 않는다
+					var still := false
+					for other in _touches.values():
+						if String(other) == id:
+							still = true
+					if not still:
+						_send(_code_of(b), false)
+		get_viewport().set_input_as_handled()
+		_canvas.queue_redraw()
+
+	func _pad_move(pos: Vector2) -> void:
+		var v: Vector2 = pos - _pad_center()
+		_pad_touch = v.limit_length(PAD_R)
+		var dir := Vector2.ZERO
+		if v.length() > PAD_DEAD:
+			var n: Vector2 = v.normalized()
+			# 8방향: 비스듬히 누르면 두 키를 함께 누른다
+			if n.x > 0.38:
+				dir.x = 1.0
+			elif n.x < -0.38:
+				dir.x = -1.0
+			if n.y > 0.38:
+				dir.y = 1.0
+			elif n.y < -0.38:
+				dir.y = -1.0
+		_set_dir(dir)
+		_canvas.queue_redraw()
+
+	func _set_dir(dir: Vector2) -> void:
+		_pad_dir = dir
+		_send(PS.key_for(1, "left"), dir.x < 0.0)
+		_send(PS.key_for(1, "right"), dir.x > 0.0)
+		_send(PS.key_for(1, "up"), dir.y < 0.0)
+		_send(PS.key_for(1, "down"), dir.y > 0.0)
+		_canvas.queue_redraw()
+
+	# 앱이 뒤로 가거나 창이 바뀌면 눌린 키를 모두 뗀다
+	func _notification(what: int) -> void:
+		if what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_APPLICATION_PAUSED:
+			release_all()
+
+	func release_all() -> void:
+		_touches.clear()
+		_pad_touch = Vector2.ZERO
+		for code in _held.keys():
+			_send(int(code), false)
+		_pad_dir = Vector2.ZERO
+		if _canvas != null:
+			_canvas.queue_redraw()
+
+	func _paint() -> void:
+		var pc: Vector2 = _pad_center()
+		var line := Color(1, 1, 1, ALPHA)
+		var fill := Color(0.08, 0.06, 0.12, ALPHA * 0.8)
+		var lit := Color(1.0, 0.84, 0.45, 0.55)
+		# 방향 패드
+		_canvas.draw_circle(pc, PAD_R, fill)
+		_canvas.draw_arc(pc, PAD_R, 0.0, TAU, 48, line, 2.0)
+		for a in [Vector2.RIGHT, Vector2.LEFT, Vector2.UP, Vector2.DOWN]:
+			var on: bool = (a.x != 0.0 and a.x == _pad_dir.x) or (a.y != 0.0 and a.y == _pad_dir.y)
+			var tip: Vector2 = pc + a * (PAD_R - 22.0)
+			var side: Vector2 = Vector2(-a.y, a.x) * 14.0
+			_canvas.draw_colored_polygon(PackedVector2Array([tip + a * 12.0, tip - a * 8.0 + side, tip - a * 8.0 - side]),
+				lit if on else line)
+		_canvas.draw_circle(pc + _pad_touch, 30.0, Color(1, 1, 1, ALPHA * 0.6))
+		# 버튼
+		var pressed: Dictionary = {}
+		for v in _touches.values():
+			pressed[String(v)] = true
+		for b in _buttons():
+			var c: Vector2 = b[2]
+			var r: float = b[3]
+			var on: bool = pressed.has(String(b[0]))
+			var txt: String = String(b[1])
+			var fs: int = 18 if r >= 40.0 else 15
+			if r < 0.0:
+				var rect := Rect2(c - Vector2(27, 17), Vector2(54, 34))
+				_canvas.draw_rect(rect, lit if on else fill)
+				_canvas.draw_rect(rect, line, false, 1.5)
+				fs = 14
+			else:
+				_canvas.draw_circle(c, r, lit if on else fill)
+				_canvas.draw_arc(c, r, 0.0, TAU, 40, line, 2.0)
+			if _font != null:
+				var tw: float = _font.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+				_canvas.draw_string(_font, c + Vector2(-tw * 0.5, fs * 0.35), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs,
+					Color(1, 1, 1, 0.85))
+
+	func _process(_delta: float) -> void:
+		if visible and _canvas != null and not _touches.is_empty():
+			_canvas.queue_redraw()
