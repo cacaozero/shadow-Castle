@@ -1527,6 +1527,7 @@ func take_damage(amount: int, _knock: Vector2) -> void:
 		stance = false
 		flash = 0.1
 		RoomFx.sfx("parry", 0.8)   # 효과음 (방패에 막힘)
+		RoomFx.fx_spawn_centered(get_parent(), "guard_hit", global_position + Vector2(float(facing) * body_size.x * 0.5, -10.0), facing < 0)   # 막아 낸 불꽃
 		_melee_fx("slash_shadow", false)   # 막은 직후 반격 베기
 		return
 
@@ -1622,6 +1623,8 @@ func _draw() -> void:
 	if state == "windup":
 		var pulse := 0.25 + 0.2 * sin(state_time * 24.0)
 		var top := -body_size.y / 2.0 - 30.0
+		if _rig:
+			top = body_size.y / 2.0 - 122.0 * _s() - 28.0   # 큰 관절 그림은 머리 위로
 		draw_rect(Rect2(-3, top, 6, 14), Color(1.0, 0.2, 0.2))
 		draw_rect(Rect2(-3, top + 18.0, 6, 6), Color(1.0, 0.2, 0.2))
 		var s := _s()
@@ -1724,7 +1727,7 @@ func _draw() -> void:
 				var oc0: Color = cfg["orb"]
 				draw_arc(Vector2.ZERO, (36.0 + 70.0 * (1.0 - clampf(state_time / maxf(_windup_dur, 0.01), 0.0, 1.0))) * s, 0.0, TAU, 32, Color(oc0.r, oc0.g, oc0.b, pulse + 0.35), 4.0)
 
-	if stance:
+	if stance and _spr == null:   # 그림이 있으면 막기 자세는 몸빛으로 보인다 (_update_sprite)
 		draw_arc(Vector2.ZERO, 54.0 * _s(), 0.0, TAU, 32, Color(0.4, 0.7, 1.0, 0.8), 4.0)
 	# 페이즈 전환 포효: 붉은 고리가 퍼져 나간다
 	if state == "rage" and _stage == 1:
@@ -2272,6 +2275,72 @@ var _spr_scale0 := Vector2.ONE
 var _spr_pos0 := Vector2.ZERO
 
 
+# 관절로 움직이는 큰 시트 (사서·간수장, tools/boss_rig.py): 256칸 8열 6행
+# 0 서기 · 1 걷기 · 2 큰 공격 · 3 뻗기/부르기 · 4 휘두르기 (예고 4장 + 공격 4장씩) · 5 막기나 사라지기 4 + 포효 4
+const RIG_COLS := 8
+const RIG_ROWS := 6
+# 기술 → 줄 (없으면 2)
+const RIG_ROW := {
+	"warden": {"chain": 3, "ng_chainprison": 3, "frenzy": 4, "charge": 4, "counter": 5},
+	"librarian": {"pillar": 3, "rain": 3, "summon": 3, "ng_tomestorm": 3, "nova": 3, "fan": 4, "wave": 4, "teleport": 5},
+}
+var _rig := false
+
+
+# 예고는 4장을 예고 시간에 맞춰 넘기고, 때리는 순간 빠르게 4→5→6, 쉬는 동안 7을 거쳐 선 자세로 돌아온다
+func _rig_frame() -> int:
+	var row: int = int((RIG_ROW.get(boss_id, {}) as Dictionary).get(skill, 2))
+	match state:
+		"windup":
+			var u: float = clampf(state_time / maxf(_windup_dur, 0.01), 0.0, 0.999)
+			if row == 5 and skill == "counter":
+				return 5 * RIG_COLS + int(_anim * 6.0) % 4
+			return row * RIG_COLS + mini(int(u * 5.0), 3)
+		"active":
+			if skill == "counter":
+				if _stage == 0:
+					return 5 * RIG_COLS + int(_anim * 6.0) % 4   # 철퇴를 앞에 세우고 버틴다
+				return 4 * RIG_COLS + _rig_swing(state_time)
+			if skill == "teleport":
+				return 5 * RIG_COLS + 3
+			if skill == "leap":
+				return 2 * RIG_COLS + 3   # 떠 있는 동안 머리 위로 치켜든 채
+			if skill == "frenzy":
+				return (4 if _stage % 2 == 0 else 2) * RIG_COLS + _rig_swing(fmod(state_time, 0.4))   # 올려 치기와 내려찍기를 번갈아
+			if skill == "chain" and _stage == 1:
+				# 끌려온 상대에게: 들어 올렸다가 내려찍기 (판정은 0.35초부터)
+				if state_time < 0.33:
+					return 2 * RIG_COLS + mini(int(state_time / 0.33 * 4.0), 3)
+				return 2 * RIG_COLS + _rig_swing(state_time - 0.33)
+			return row * RIG_COLS + _rig_swing(state_time)
+		"recover":
+			if skill == "teleport":
+				return 5 * RIG_COLS + maxi(3 - int(state_time / 0.07), 0)
+			if skill == "leap":
+				return 2 * RIG_COLS + (5 if state_time < 0.08 else 6 if state_time < 0.4 else 7)
+			if skill == "counter" or skill == "frenzy":
+				row = 4
+			if skill == "chain" and _stage == 1:
+				row = 2
+			if state_time < 0.3:
+				return row * RIG_COLS + 6
+			if state_time < 0.45:
+				return row * RIG_COLS + 7
+		"rage":
+			return 5 * RIG_COLS + (4 + mini(int(state_time * 8.0), 1) if _stage == 0 else 6 + int(_anim * 10.0) % 2)
+		"sleep":
+			return 0
+		_:
+			if absf(velocity.x) > 5.0:
+				var w: int = int(_anim * 10.0) % RIG_COLS
+				return RIG_COLS + (RIG_COLS - 1 - w if velocity.x * float(facing) < -5.0 else w)
+	return int(_anim * 7.0) % RIG_COLS
+
+
+func _rig_swing(t: float) -> int:
+	return 4 if t < 0.05 else 5 if t < 0.14 else 6
+
+
 func _setup_sprite() -> void:
 	var path := "res://assets/sprites/boss_%s.png" % boss_id
 	# 새 그림체(PixelLab, tools/pixellab_hd.py boss): 192 칸 4열 x 4행, 같은 자리라 1배로 보여 줌
@@ -2283,8 +2352,9 @@ func _setup_sprite() -> void:
 		return
 	_spr = Sprite2D.new()
 	_spr.texture = load(path)
-	_spr.hframes = SPRITE_COLS
-	_spr.vframes = SPRITE_ROWS
+	_rig = hd and _spr.texture.get_width() == RIG_COLS * 256
+	_spr.hframes = RIG_COLS if _rig else SPRITE_COLS
+	_spr.vframes = RIG_ROWS if _rig else SPRITE_ROWS
 	_spr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	_spr.scale = Vector2(2.0, 2.0) * _s() * (0.5 if hd else 1.0)
 	if cfg.has("sprite_scale") and not hd:
@@ -2321,12 +2391,14 @@ func _update_sprite() -> void:
 				col = int(_anim * 8.0) % 4
 				if velocity.x * float(facing) < -5.0:
 					col = 3 - int(_anim * 6.0) % 4   # 보며 물러날 때는 뒷걸음질
-	_spr.frame = row * SPRITE_COLS + col
+	_spr.frame = _rig_frame() if _rig else row * SPRITE_COLS + col
 	_spr.flip_h = facing < 0
 	var pk: float = clampf(1.0 - state_time / PUNCH_TIME, 0.0, 1.0) if state == "active" else 0.0
+	if _rig:
+		pk *= 0.35   # 그림 자체가 크게 움직이므로 늘이기는 조금만
 	_spr.scale = _spr_scale0 * Vector2(1.0 + PUNCH_STRETCH * pk, 1.0 - PUNCH_STRETCH * 0.5 * pk)
 	_spr.position = _spr_pos0 + Vector2(float(facing) * PUNCH_LUNGE * pk, 0.0)
-	if state == "windup":
+	if state == "windup" and (not _rig or state_time > _windup_dur * 0.6):
 		_spr.position.x += sin(_anim * 70.0) * 1.5   # 힘을 모으며 부르르 떤다
 	var m := Color(1, 1, 1)
 	if flash > 0.0:
@@ -2334,6 +2406,8 @@ func _update_sprite() -> void:
 	elif phase >= 2:
 		var rage: Color = cfg["rage"]
 		m = Color(1, 1, 1).lerp(Color(rage.r * 1.6, rage.g * 1.6, rage.b * 1.6), 0.35)
+	if stance and flash <= 0.0:
+		m = m * Color(1, 1, 1).lerp(Color(0.8, 1.15, 1.7), 0.6 + 0.4 * sin(_anim * 9.0))   # 막기 자세는 푸른 몸빛 (원 대신)
 	if not statuses.is_empty() and flash <= 0.0:
 		m = m * RoomFx.status_tint(statuses, _anim)   # 독은 초록, 화상은 주황, 빙결은 푸르게
 	_spr.self_modulate = m
@@ -2586,7 +2660,12 @@ class Projectile extends Node2D:
 			if box.intersects(p.hurt_rect()):
 				if p.has_method("dodges_shots") and p.dodges_shots():
 					continue   # 회피 중: 사라지지 않고 몸을 통과해 계속 날아간다
+				var parried: bool = p.has_method("parries") and p.parries()
 				p.take_damage(damage, Vector2(signf(velocity.x) * 300.0, -250.0), not ground and not gear, status, status_time)  # 충격파/톱니바퀴가 아니면 마법 피해
+				if parried and not ground:
+					RoomFx.fx_deflected(get_parent(), self, _fx, velocity)   # 받아친 탄은 튕겨 날아간다
+					queue_free()
+					return
 				_impact()
 				queue_free()
 				return

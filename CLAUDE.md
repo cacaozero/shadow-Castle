@@ -191,6 +191,12 @@
 - 탄이 부딪힌 자리: room.gd `fx_impact`(마법탄 = 탄 색 파동 `hit_magic`, 쇠붙이 = `ricochet`). player Wave·enemy Bolt·boss Projectile의 `_impact`
 - 보스: 기둥 예고 `boss_sigil` → `boss_pillar`(보스 구슬 색), 도약 착지 `boss_crash`, 탄 고리·왕의 일식 `boss_vortex`(`_timed_fx`가 예고 끝에 터지게 빠르기를 맞춤), 간수장 사슬 `boss_lance`, 지진 `slam_ember`+`wave_ember`. 시트가 있으면 옛 네모 도형은 안 그림
 
+## 관절 보스 · 패링 · 하트 공격 도트 (2026-12-27)
+- 간수장(warden)·사서(librarian)는 `python3 tools/boss_rig.py [warden] [librarian]`이 `tools/hd_src/boss/<번호>/base.png`를 관절별로 잘라 만든 시트 `assets/sprites/hd/boss_<번호>.png`(256칸 8열x6행, 발 y166: 서기 / 걷기 / 큰 공격(예고 4+타격 4) / 찌르기·들기 / 휘두르기 / 막기 또는 사라짐 4 + 포효 4). `pixellab_hd.py boss`로 다시 만들면 덮어쓰니 주의. boss.gd는 시트 폭이 2048이면 `_rig`, 기술 → 행은 `RIG_ROW`, 칸은 `_rig_frame()`
+- 발밑 그림자 지우기: `python3 tools/boss_rig.py unshadow`(numpy+scipy). 새 적·보스 시트를 만들면 다시 돌릴 것
+- 받아치기: 원 대신 `parry_ready`(칼날 빛), 튕겨내면 `deflect`(pixelfx 새 효과 impacts/deflect), 탄은 room.gd `fx_deflected`가 그림만 튕겨 날림(피해 없음). 방어 마법은 몸빛 `_guard_tint`, 맞으면 `guard_hit`. 보스 막기 자세도 원 대신 푸른 몸빛
+- 하트 공격: 던지는 5종은 `sub_<모양>_fly`(pixelfx 새 효과 projectiles/sub-throw), 성수 깨짐 `sub_flask_burst`, 번개 책·시계는 `_raise_sub`로 손 위에 아이콘. 피해·범위는 그대로
+
 ## 미완료 / 다음 후보
 - 하트/서브웨폰/부술 수 있는 장식: 구현됨 (아래 "하트·골드·장식" 참고). 원거리 K는 MP, 서브웨폰은 하트
 - 상점: 휴식처 두 석상 사이 상인(main.gd `_place_merchant`, `ShopMenu`, `Merchant`). 판매 목록 `_shop_stock`(소모품 → 이 구역 한정 상품 → 공통 장비. 공통은 구역별 점수 상한, 한정 상품은 ITEMS의 `"shop_zone": 구역`(drop 0, 구역마다 3개, 목록에 ★, `ShopMenu.is_local`)), 값 `ShopMenu.price_of`, 되팔기 1/4. 골드 `gold`/`add_gold`

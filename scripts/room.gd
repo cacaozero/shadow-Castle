@@ -2768,6 +2768,15 @@ const FX_SHEETS := {
 	"bolt_arcane": [70, 29, 8, 8, 24, true, 58, 14],  # 리젤 마탄
 	"hit_magic": [121, 94, 8, 14, 36, false, 60, 47],  # 마법탄이 터지는 자리 (코드에서 색을 입힘)
 	"ricochet": [100, 81, 8, 10, 36, false, 34, 58],  # 화살·단검·도끼가 벽에 튕기는 불꽃
+	"deflect": [150, 120, 4, 20, 30, false, 46, 66],  # 받아치기 성공: 칼날에 부딪힌 힘이 온 쪽으로 튄다 (새 효과, 원본 tools/pixelfx/impacts/deflect.js)
+	"guard_hit": [150, 120, 4, 20, 30, false, 46, 66],  # 방어 마법이 걸린 채 맞음 (deflect 푸른 색)
+	"parry_ready": [40, 60, 5, 16, 30, false, 16, 36],  # 받아치기 자세: 칼날을 훑는 빛 (새 효과 impacts/blade-ready)
+	"sub_dagger_fly": [150, 96, 3, 12, 30, true, 96, 48],  # 서브웨폰이 날아가는 모습 (새 효과, 원본 tools/pixelfx/projectiles/sub-throw.js)
+	"sub_axe_fly": [150, 96, 3, 12, 30, true, 96, 48],
+	"sub_flask_fly": [150, 96, 3, 12, 30, true, 96, 48],
+	"sub_cross_fly": [150, 96, 3, 12, 30, true, 96, 48],
+	"sub_shield_fly": [150, 96, 3, 12, 30, true, 96, 48],
+	"sub_flask_burst": [180, 110, 4, 24, 30, false, 90, 92],  # 성수 병이 깨짐 (새 효과, 원본 tools/pixelfx/holy/flask-burst.js)
 	"muzzle": [63, 40, 8, 9, 30, false, 4, 21],  # 활시위·포구 섬광 (코드에서 색을 입힘)
 	"boss_sigil": [68, 20, 8, 12, 10, false, 33, 8],  # 보스 기둥 예고 문양
 	"boss_pillar": [76, 185, 8, 24, 40, false, 38, 186],  # 보스 기둥 (코드에서 색을 입힘)
@@ -2855,6 +2864,26 @@ static func fx_impact(parent: Node, pos: Vector2, dir_x: float, magic: bool, col
 			spr.self_modulate = col.lightened(0.25)
 	else:
 		fx_spawn_at(parent, "ricochet", pos, dir_x > 0.0, size_mul)   # 온 쪽으로 되튄다
+
+
+# 받아쳐서 튕겨 나간 탄: 그림만 떼어 온 쪽 위로 빙글빙글 날리다가 사라지게 한다 (피해 없음)
+static func fx_deflected(parent: Node, shot: Node2D, spr: Node2D, vel: Vector2) -> void:
+	if parent == null or spr == null or not is_instance_valid(spr):
+		return
+	var from: Vector2 = shot.global_position
+	spr.get_parent().remove_child(spr)
+	parent.add_child(spr)
+	spr.global_position = from
+	spr.z_index = 5
+	var dir: float = -signf(vel.x) if vel.x != 0.0 else 1.0
+	var tw: Tween = spr.create_tween()
+	tw.set_parallel(true)
+	tw.tween_property(spr, "global_position:x", from.x + dir * 230.0, 0.5)
+	tw.tween_property(spr, "global_position:y", from.y - 85.0, 0.24).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tw.tween_property(spr, "global_position:y", from.y + 10.0, 0.26).set_delay(0.24).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	tw.tween_property(spr, "rotation", spr.rotation + dir * TAU * 2.0, 0.5)
+	tw.tween_property(spr, "modulate:a", 0.0, 0.16).set_delay(0.34)
+	tw.chain().tween_callback(spr.queue_free)
 
 
 # 노드(탄 등)에 붙여 계속 재생한다

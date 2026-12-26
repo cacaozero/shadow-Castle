@@ -1365,8 +1365,11 @@ class Bolt extends Node2D:
 			if box.intersects(p.hurt_rect()):
 				if p.has_method("dodges_shots") and p.dodges_shots():
 					continue   # 회피 중: 사라지지 않고 몸을 통과해 계속 날아간다
+				var parried: bool = p.has_method("parries") and p.parries()
 				p.take_damage(damage, Vector2(signf(velocity.x) * 200.0, -150.0), radius > 0.0 and gravity <= 0.0, status, status_time)  # 구슬 모양 마법탄은 마법 피해
-				if radius > 0.0:
+				if parried and not ground:
+					RoomFx.fx_deflected(get_parent(), self, _fx, velocity)   # 받아친 탄은 튕겨 날아간다
+				elif radius > 0.0:
 					_impact()
 				queue_free()
 				return

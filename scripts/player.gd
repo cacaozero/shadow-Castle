@@ -2545,6 +2545,7 @@ func _try_special(which: String) -> void:
 				_body_fx("guard_cross", Vector2(0.0, -4.0), 0.6, -1)   # 아르덴: 등 뒤에 펼쳐지는 심판의 십자
 		"parry":
 			parry_time = float(sp["duration"])
+			_body_fx("parry_ready", Vector2(facing * 20.0, -6.0), 0.6)   # 세운 칼날에 빛이 훑고 지나간다 (= 받아칠 수 있는 시간)
 			_parry_damage = int(sp["damage"])
 		"taunt":
 			RoomFx.sfx("boss_roar", 1.7, -8.0)   # 효과음 (기합)
@@ -2629,6 +2630,26 @@ func _try_subweapon() -> void:
 		_cast_circle(Color(0.75, 0.55, 1.0) if String(sw["kind"]) == "thunder" else Color(1.0, 0.8, 0.35))
 		_shoot_len = float(SHOOT_LEN["cast"])
 		_shoot_pose = _shoot_len
+		_raise_sub(sid)
+
+
+# 번개 책·시계: 든 손 위로 물건이 떠올라 빛나다가 사라진다
+func _raise_sub(sid: String) -> void:
+	var path: String = "res://assets/items/hd/sub_%s.png" % sid
+	if not ResourceLoader.exists(path):
+		return
+	var sp := Sprite2D.new()
+	sp.texture = load(path)
+	sp.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	sp.position = Vector2(facing * 12.0, -34.0)
+	sp.z_index = 6
+	add_child(sp)
+	var tw: Tween = sp.create_tween()
+	tw.tween_property(sp, "position:y", -58.0, 0.22).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.parallel().tween_property(sp, "modulate", Color(1.8, 1.7, 1.5), 0.22)
+	tw.tween_interval(0.2)
+	tw.tween_property(sp, "modulate:a", 0.0, 0.18)
+	tw.tween_callback(sp.queue_free)
 
 
 # 번개 책: 앞쪽(바라보는 쪽) 사거리 안에서 가까운 적부터 targets 마리에 낙뢰를 떨어뜨린다
@@ -3239,6 +3260,21 @@ func dodges_shots() -> bool:
 	return hp > 0 and _dodge_inv > 0.0 and invincible > 0.0
 
 
+# 지금 맞으면 받아치는지 (적·보스 투사체가 튕겨 나가는 모습을 보여 줄 때 묻는다)
+func parries() -> bool:
+	return parry_time > 0.0 and invincible <= 0.0 and hp > 0 and not god_mode
+
+
+# 방어 마법이 걸린 동안의 몸빛: 푸르스름하게 숨 쉬듯 밝아지고, 끝나기 0.8초 전부터 깜빡인다
+func _guard_tint() -> Color:
+	if guard_time <= 0.0:
+		return Color(1, 1, 1)
+	var k: float = 0.55 + 0.45 * sin(_anim_t * 5.0)
+	if guard_time < 0.8:
+		k = 1.0 if int(guard_time * 12.0) % 2 == 0 else 0.0
+	return Color(1, 1, 1).lerp(Color(0.8, 1.12, 1.55), k)
+
+
 func take_damage(amount: int, knock: Vector2, magic: bool = false, status: String = "", status_time: float = 0.0) -> void:
 	if god_mode or invincible > 0.0 or hp <= 0:
 		return
@@ -3247,7 +3283,7 @@ func take_damage(amount: int, knock: Vector2, magic: bool = false, status: Strin
 	if parry_time > 0.0:
 		parry_time = 0.0
 		invincible = 0.5
-		_do_parry()
+		_do_parry(-signf(knock.x))
 		return
 
 	# 난이도(쉬움 0.6 / 어려움 1.4)와 판금 세트 5부위(-12%)
@@ -3260,6 +3296,8 @@ func take_damage(amount: int, knock: Vector2, magic: bool = false, status: Strin
 	# 보호막: 받는 피해가 줄어든다
 	if guard_time > 0.0:
 		amount = int(ceil(float(amount) * guard_mult))
+		var gd: float = -signf(knock.x) if knock.x != 0.0 else float(facing)
+		RoomFx.fx_spawn_at(get_parent(), "guard_hit", global_position + Vector2(gd * 20.0, -4.0), gd < 0.0, 0.5)   # 푸른 빛이 충격을 튕겨 낸다
 	# 물리 피해는 방어력, 마법 피해는 마법 방어로 비율만큼 줄어든다: 피해 x DEF_SCALE / (DEF_SCALE + 방어) (최소 원래 피해의 MIN_DAMAGE_RATE, 1 이상)
 	var floor_rate: float = MIN_DAMAGE_RATE * (guard_mult if guard_time > 0.0 else 1.0)
 	var floor_amount: int = maxi(int(ceil(maxf(diff_amount * floor_rate, float(raw_amount) * MIN_TOTAL_RATE * (guard_mult if guard_time > 0.0 else 1.0)))), 1)
@@ -3345,10 +3383,12 @@ func hazard_dot(amount: int) -> void:
 		_die()
 
 
-func _do_parry() -> void:
+# from: 공격이 날아온 쪽 (-1 왼쪽 / 1 오른쪽, 0 이면 보는 쪽). 튕겨 나가는 이펙트만 그쪽을 보고, 반격 판정은 보는 쪽 그대로
+func _do_parry(from: float = 0.0) -> void:
 	RoomFx.sfx("parry")   # 효과음
-	RoomFx.fx_spawn_at(get_parent(), "parry", global_position + Vector2(facing * 16.0, 28.0))   # 칼날이 부딪히는 불꽃 (pixelfx)
-	_body_fx("riposte", Vector2(facing * 12.0, -6.0), 0.6)   # 되받아 찌르는 반격
+	var d: float = from if from != 0.0 else float(facing)
+	if RoomFx.fx_spawn_at(get_parent(), "deflect", global_position + Vector2(d * 22.0, -8.0), d < 0.0, 0.85) == null:
+		RoomFx.fx_spawn_at(get_parent(), "parry", global_position + Vector2(d * 16.0, 28.0))
 	var box := Rect2(global_position + Vector2(-70.0 if facing < 0 else -10.0, -40.0), Vector2(80.0, 80.0))
 	_hit_list.clear()
 	_hit_in_box(box, _parry_damage + _power({}), Vector2(facing * 300.0, -250.0), false, 0.0)
@@ -3760,7 +3800,7 @@ func _update_sprite(delta: float) -> void:
 		col = int(_anim_t * 5.0) % 4
 	_spr.frame = row * SPRITE_COLS + col
 	_spr.flip_h = facing < 0
-	_spr.self_modulate = RoomFx.status_tint(statuses, _anim_t)   # 독은 초록, 화상은 주황, 빙결은 푸르게
+	_spr.self_modulate = RoomFx.status_tint(statuses, _anim_t) * _guard_tint()   # 독은 초록, 화상은 주황, 빙결은 푸르게
 
 
 # 새 그림체 시트의 프레임 고르기. 동작 판단 순서는 _update_sprite 와 같다
@@ -3863,7 +3903,7 @@ func _update_sprite_hd() -> void:
 		_move_anim = ""   # 멈추거나 뛰어오르거나 공격하면 다음 걸음은 처음부터
 	_spr.frame = f
 	_spr.flip_h = facing < 0
-	_spr.self_modulate = RoomFx.status_tint(statuses, _anim_t)
+	_spr.self_modulate = RoomFx.status_tint(statuses, _anim_t) * _guard_tint()
 
 
 # ---------------------------------------------------------------- 그리기 (효과와, 스프라이트가 없을 때의 임시 도형)
@@ -3911,10 +3951,10 @@ func _draw() -> void:
 	for i in range(player_id):
 		draw_circle(Vector2((float(i) - float(player_id - 1) / 2.0) * 9.0, -50.0), 2.5, body_color)
 
-	if guard_time > 0.0:
-		draw_arc(Vector2(0, 0), 36.0, 0.0, TAU, 28, Color(0.5, 0.8, 1.0, 0.7), 3.0)
-	if parry_time > 0.0:
-		draw_arc(Vector2(facing * 14.0, 0), 26.0, -1.2, 1.2, 12, Color(1.0, 0.9, 0.4, 0.9), 5.0)
+	# 방어 마법·받아치기 자세의 원은 없앴다 (2026-12-27). 방어는 몸빛(_guard_tint), 받아치기는 칼날 빛(parry_ready)으로 보인다
+	# 이펙트 시트가 없을 때만 칼날 한 줄로 알린다
+	if parry_time > 0.0 and RoomFx.fx_frames("parry_ready") == null:
+		draw_line(Vector2(facing * 16.0, 10.0), Vector2(facing * 24.0, -28.0), Color(1.0, 0.95, 0.7), 3.0)
 
 	if not attacking:
 		return
@@ -3990,6 +4030,14 @@ class Wave extends Node2D:
 	var _t: float = 0.0
 	var _rot: float = 0.0
 	var _fx = null   # pixelfx 탄 그림 (시트가 없으면 null 이고 아래 _draw 로 그린다)
+	var _spins: bool = false   # 시트 안에서 스스로 도는 그림: 각도 대신 좌우만 뒤집는다
+	const SUB_FLY_SIZE := 0.5  # 시트 한 점 = 화면 한 점 (캐릭터 도트와 같은 크기)
+
+	func _aim_fx() -> void:
+		if _spins:
+			_fx.scale.x = absf(_fx.scale.x) * (-1.0 if velocity.x < 0.0 else 1.0)
+		else:
+			_fx.rotation = velocity.angle()
 
 	# 약점 태그 (enemy.gd WEAKNESS): 모든 탄은 ranged, 모양과 상태 이상으로 마법·불·얼음·성스러움·무거운 무기
 	func tags() -> Array:
@@ -4017,6 +4065,10 @@ class Wave extends Node2D:
 			RoomFx.fx_impact(get_parent(), at, velocity.x, true, color, clampf(radius / 28.0, 0.35, 0.6))
 		elif on_wall and shape in ["arrow", "dagger", "axe"]:
 			RoomFx.fx_impact(get_parent(), at, velocity.x, false, color, 0.45)
+		elif not on_wall and shape == "cross":
+			RoomFx.fx_impact(get_parent(), at, velocity.x, true, color, 0.5)   # 금빛 파동
+		elif not on_wall and shape in ["dagger", "axe", "shield"] and _fx != null:
+			RoomFx.fx_impact(get_parent(), at, velocity.x, false, color, 0.45)
 
 	func _ready() -> void:
 		if ground:
@@ -4033,13 +4085,15 @@ class Wave extends Node2D:
 				_fx = RoomFx.fx_attach(self, "proj_ice", 0.75)
 			"lightning":
 				_fx = RoomFx.fx_attach(self, "proj_lightning", clampf(radius / 10.0, 0.8, 1.5))
-			"shield":
-				if tex == null:
-					_fx = RoomFx.fx_attach(self, "sub_shield", 0.75)   # pixelfx projectiles/shield-throw (새 효과)
+			"dagger", "axe", "flask", "cross", "shield":
+				# 서브웨폰·투척 무기: 스스로 돌고 꼬리빛이 달린 새 시트 (pixelfx projectiles/sub-throw, 2026-12-27)
+				if tex != null or shape == "shield":
+					_fx = RoomFx.fx_attach(self, "sub_%s_fly" % shape, SUB_FLY_SIZE)
+					_spins = _fx != null and shape != "dagger"
 			"orb":
 				_fx = RoomFx.fx_attach(self, "bolt_arcane", clampf(radius / 20.0, 0.45, 0.65))   # 리젤 마탄 (tools/skill_fx.py)
 		if _fx != null:
-			_fx.rotation = velocity.angle()
+			_aim_fx()
 		_dir0 = signf(velocity.x) if velocity.x != 0.0 else 1.0
 
 	func _physics_process(delta: float) -> void:
@@ -4126,7 +4180,7 @@ class Wave extends Node2D:
 		if blocker:
 			_block_shots()
 		if _fx != null and not ground:
-			_fx.rotation = velocity.angle()
+			_aim_fx()
 		queue_redraw()
 
 	# 서브웨폰 방패: 가까이 온 적의 탄(enemy.gd Bolt, boss.gd Projectile)을 없앤다. 땅을 타는 회오리는 못 막는다
@@ -4159,6 +4213,7 @@ class Wave extends Node2D:
 		var down: Dictionary = get_world_2d().direct_space_state.intersect_ray(q)
 		if not down.is_empty():
 			floor_y = float(down["position"].y)
+		RoomFx.fx_spawn_at(parent, "sub_flask_burst", Vector2(at.x, floor_y), randf() < 0.5, 0.6)   # 유리와 물이 왕관처럼 튄다
 		RoomFx.sfx("magic", 1.4, -3.0)   # 유리가 깨지며 불이 붙는 소리
 		var f := HolyFire.new()
 		f.damage = damage
@@ -4297,7 +4352,7 @@ class HolyFire extends Node2D:
 	func _ready() -> void:
 		z_index = 4
 		for i in range(3):
-			var spr: AnimatedSprite2D = RoomFx.fx_make("holy_flame", i == 1, 0.5)
+			var spr: AnimatedSprite2D = RoomFx.fx_make("holy_flame", i == 1, 0.72 if i == 1 else 0.55)   # 가운데가 가장 높은 불길
 			if spr == null:
 				break
 			spr.position = Vector2(float(i - 1) * 22.0, 0.0)
@@ -4362,7 +4417,7 @@ class SubBolt extends Node2D:
 		if not _fired and _t >= delay:
 			_fired = true
 			global_position = _floor_below(start)
-			var sp: AnimatedSprite2D = RoomFx.fx_spawn_at(get_parent(), "sub_thunder", global_position, randf() < 0.5, 0.6)
+			var sp: AnimatedSprite2D = RoomFx.fx_spawn_at(get_parent(), "sub_thunder", global_position, randf() < 0.5, 0.8)
 			if sp != null:
 				sp.frame = BOLT_FRAME
 			RoomFx.sfx("magic", 1.6, -4.0)
