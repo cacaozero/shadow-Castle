@@ -1,0 +1,187 @@
+{
+ "frames": [
+  {
+   "filename": "boss_bomb 0",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 54,
+    "h": 54
+   },
+   "duration": 50
+  },
+  {
+   "filename": "boss_bomb 1",
+   "frame": {
+    "x": 54,
+    "y": 0,
+    "w": 54,
+    "h": 54
+   },
+   "duration": 50
+  },
+  {
+   "filename": "boss_bomb 2",
+   "frame": {
+    "x": 108,
+    "y": 0,
+    "w": 54,
+    "h": 54
+   },
+   "duration": 50
+  },
+  {
+   "filename": "boss_bomb 3",
+   "frame": {
+    "x": 162,
+    "y": 0,
+    "w": 54,
+    "h": 54
+   },
+   "duration": 50
+  },
+  {
+   "filename": "boss_bomb 4",
+   "frame": {
+    "x": 216,
+    "y": 0,
+    "w": 54,
+    "h": 54
+   },
+   "duration": 50
+  },
+  {
+   "filename": "boss_bomb 5",
+   "frame": {
+    "x": 270,
+    "y": 0,
+    "w": 54,
+    "h": 54
+   },
+   "duration": 50
+  },
+  {
+   "filename": "boss_bomb 6",
+   "frame": {
+    "x": 324,
+    "y": 0,
+    "w": 54,
+    "h": 54
+   },
+   "duration": 50
+  },
+  {
+   "filename": "boss_bomb 7",
+   "frame": {
+    "x": 378,
+    "y": 0,
+    "w": 54,
+    "h": 54
+   },
+   "duration": 50
+  },
+  {
+   "filename": "boss_bomb 8",
+   "frame": {
+    "x": 0,
+    "y": 54,
+    "w": 54,
+    "h": 54
+   },
+   "duration": 50
+  },
+  {
+   "filename": "boss_bomb 9",
+   "frame": {
+    "x": 54,
+    "y": 54,
+    "w": 54,
+    "h": 54
+   },
+   "duration": 50
+  },
+  {
+   "filename": "boss_bomb 10",
+   "frame": {
+    "x": 108,
+    "y": 54,
+    "w": 54,
+    "h": 54
+   },
+   "duration": 50
+  },
+  {
+   "filename": "boss_bomb 11",
+   "frame": {
+    "x": 162,
+    "y": 54,
+    "w": 54,
+    "h": 54
+   },
+   "duration": 50
+  },
+  {
+   "filename": "boss_bomb 12",
+   "frame": {
+    "x": 216,
+    "y": 54,
+    "w": 54,
+    "h": 54
+   },
+   "duration": 50
+  },
+  {
+   "filename": "boss_bomb 13",
+   "frame": {
+    "x": 270,
+    "y": 54,
+    "w": 54,
+    "h": 54
+   },
+   "duration": 50
+  },
+  {
+   "filename": "boss_bomb 14",
+   "frame": {
+    "x": 324,
+    "y": 54,
+    "w": 54,
+    "h": 54
+   },
+   "duration": 50
+  },
+  {
+   "filename": "boss_bomb 15",
+   "frame": {
+    "x": 378,
+    "y": 54,
+    "w": 54,
+    "h": 54
+   },
+   "duration": 50
+  }
+ ],
+ "meta": {
+  "image": "boss_bomb.png",
+  "format": "RGBA8888",
+  "size": {
+   "w": 432,
+   "h": 108
+  },
+  "source": "pixelfx projectiles/boss-throw",
+  "pixelfx": {
+   "fps": 20,
+   "loop": true,
+   "frame": {
+    "w": 54,
+    "h": 54
+   },
+   "columns": 8,
+   "count": 16,
+   "pivot": {
+    "x": 27,
+    "y": 27
+   }
+  }
+ }
+}

@@ -1,0 +1,187 @@
+{
+ "frames": [
+  {
+   "filename": "boss_bone 0",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 85,
+    "h": 48
+   },
+   "duration": 50
+  },
+  {
+   "filename": "boss_bone 1",
+   "frame": {
+    "x": 85,
+    "y": 0,
+    "w": 85,
+    "h": 48
+   },
+   "duration": 50
+  },
+  {
+   "filename": "boss_bone 2",
+   "frame": {
+    "x": 170,
+    "y": 0,
+    "w": 85,
+    "h": 48
+   },
+   "duration": 50
+  },
+  {
+   "filename": "boss_bone 3",
+   "frame": {
+    "x": 255,
+    "y": 0,
+    "w": 85,
+    "h": 48
+   },
+   "duration": 50
+  },
+  {
+   "filename": "boss_bone 4",
+   "frame": {
+    "x": 340,
+    "y": 0,
+    "w": 85,
+    "h": 48
+   },
+   "duration": 50
+  },
+  {
+   "filename": "boss_bone 5",
+   "frame": {
+    "x": 425,
+    "y": 0,
+    "w": 85,
+    "h": 48
+   },
+   "duration": 50
+  },
+  {
+   "filename": "boss_bone 6",
+   "frame": {
+    "x": 510,
+    "y": 0,
+    "w": 85,
+    "h": 48
+   },
+   "duration": 50
+  },
+  {
+   "filename": "boss_bone 7",
+   "frame": {
+    "x": 595,
+    "y": 0,
+    "w": 85,
+    "h": 48
+   },
+   "duration": 50
+  },
+  {
+   "filename": "boss_bone 8",
+   "frame": {
+    "x": 0,
+    "y": 48,
+    "w": 85,
+    "h": 48
+   },
+   "duration": 50
+  },
+  {
+   "filename": "boss_bone 9",
+   "frame": {
+    "x": 85,
+    "y": 48,
+    "w": 85,
+    "h": 48
+   },
+   "duration": 50
+  },
+  {
+   "filename": "boss_bone 10",
+   "frame": {
+    "x": 170,
+    "y": 48,
+    "w": 85,
+    "h": 48
+   },
+   "duration": 50
+  },
+  {
+   "filename": "boss_bone 11",
+   "frame": {
+    "x": 255,
+    "y": 48,
+    "w": 85,
+    "h": 48
+   },
+   "duration": 50
+  },
+  {
+   "filename": "boss_bone 12",
+   "frame": {
+    "x": 340,
+    "y": 48,
+    "w": 85,
+    "h": 48
+   },
+   "duration": 50
+  },
+  {
+   "filename": "boss_bone 13",
+   "frame": {
+    "x": 425,
+    "y": 48,
+    "w": 85,
+    "h": 48
+   },
+   "duration": 50
+  },
+  {
+   "filename": "boss_bone 14",
+   "frame": {
+    "x": 510,
+    "y": 48,
+    "w": 85,
+    "h": 48
+   },
+   "duration": 50
+  },
+  {
+   "filename": "boss_bone 15",
+   "frame": {
+    "x": 595,
+    "y": 48,
+    "w": 85,
+    "h": 48
+   },
+   "duration": 50
+  }
+ ],
+ "meta": {
+  "image": "boss_bone.png",
+  "format": "RGBA8888",
+  "size": {
+   "w": 680,
+   "h": 96
+  },
+  "source": "pixelfx projectiles/boss-throw",
+  "pixelfx": {
+   "fps": 20,
+   "loop": true,
+   "frame": {
+    "w": 85,
+    "h": 48
+   },
+   "columns": 8,
+   "count": 16,
+   "pivot": {
+    "x": 61,
+    "y": 24
+   }
+  }
+ }
+}

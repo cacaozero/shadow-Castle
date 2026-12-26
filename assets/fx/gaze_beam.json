@@ -1,0 +1,207 @@
+{
+ "frames": [
+  {
+   "filename": "gaze_beam 0",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 235,
+    "h": 89
+   },
+   "duration": 67
+  },
+  {
+   "filename": "gaze_beam 1",
+   "frame": {
+    "x": 235,
+    "y": 0,
+    "w": 235,
+    "h": 89
+   },
+   "duration": 67
+  },
+  {
+   "filename": "gaze_beam 2",
+   "frame": {
+    "x": 470,
+    "y": 0,
+    "w": 235,
+    "h": 89
+   },
+   "duration": 67
+  },
+  {
+   "filename": "gaze_beam 3",
+   "frame": {
+    "x": 705,
+    "y": 0,
+    "w": 235,
+    "h": 89
+   },
+   "duration": 67
+  },
+  {
+   "filename": "gaze_beam 4",
+   "frame": {
+    "x": 940,
+    "y": 0,
+    "w": 235,
+    "h": 89
+   },
+   "duration": 67
+  },
+  {
+   "filename": "gaze_beam 5",
+   "frame": {
+    "x": 1175,
+    "y": 0,
+    "w": 235,
+    "h": 89
+   },
+   "duration": 67
+  },
+  {
+   "filename": "gaze_beam 6",
+   "frame": {
+    "x": 1410,
+    "y": 0,
+    "w": 235,
+    "h": 89
+   },
+   "duration": 67
+  },
+  {
+   "filename": "gaze_beam 7",
+   "frame": {
+    "x": 1645,
+    "y": 0,
+    "w": 235,
+    "h": 89
+   },
+   "duration": 67
+  },
+  {
+   "filename": "gaze_beam 8",
+   "frame": {
+    "x": 0,
+    "y": 89,
+    "w": 235,
+    "h": 89
+   },
+   "duration": 67
+  },
+  {
+   "filename": "gaze_beam 9",
+   "frame": {
+    "x": 235,
+    "y": 89,
+    "w": 235,
+    "h": 89
+   },
+   "duration": 67
+  },
+  {
+   "filename": "gaze_beam 10",
+   "frame": {
+    "x": 470,
+    "y": 89,
+    "w": 235,
+    "h": 89
+   },
+   "duration": 67
+  },
+  {
+   "filename": "gaze_beam 11",
+   "frame": {
+    "x": 705,
+    "y": 89,
+    "w": 235,
+    "h": 89
+   },
+   "duration": 67
+  },
+  {
+   "filename": "gaze_beam 12",
+   "frame": {
+    "x": 940,
+    "y": 89,
+    "w": 235,
+    "h": 89
+   },
+   "duration": 67
+  },
+  {
+   "filename": "gaze_beam 13",
+   "frame": {
+    "x": 1175,
+    "y": 89,
+    "w": 235,
+    "h": 89
+   },
+   "duration": 67
+  },
+  {
+   "filename": "gaze_beam 14",
+   "frame": {
+    "x": 1410,
+    "y": 89,
+    "w": 235,
+    "h": 89
+   },
+   "duration": 67
+  },
+  {
+   "filename": "gaze_beam 15",
+   "frame": {
+    "x": 1645,
+    "y": 89,
+    "w": 235,
+    "h": 89
+   },
+   "duration": 67
+  },
+  {
+   "filename": "gaze_beam 16",
+   "frame": {
+    "x": 0,
+    "y": 178,
+    "w": 235,
+    "h": 89
+   },
+   "duration": 67
+  },
+  {
+   "filename": "gaze_beam 17",
+   "frame": {
+    "x": 235,
+    "y": 178,
+    "w": 235,
+    "h": 89
+   },
+   "duration": 67
+  }
+ ],
+ "meta": {
+  "image": "gaze_beam.png",
+  "format": "RGBA8888",
+  "size": {
+   "w": 1880,
+   "h": 267
+  },
+  "source": "pixelfx arcane/arcane-beam",
+  "pixelfx": {
+   "fps": 15,
+   "loop": true,
+   "frame": {
+    "w": 235,
+    "h": 89
+   },
+   "columns": 8,
+   "count": 18,
+   "pivot": {
+    "x": 15,
+    "y": 74
+   }
+  }
+ }
+}

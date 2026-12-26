@@ -1,0 +1,267 @@
+{
+ "frames": [
+  {
+   "filename": "gaze_eye 0",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 86,
+    "h": 100
+   },
+   "duration": 133
+  },
+  {
+   "filename": "gaze_eye 1",
+   "frame": {
+    "x": 86,
+    "y": 0,
+    "w": 86,
+    "h": 100
+   },
+   "duration": 133
+  },
+  {
+   "filename": "gaze_eye 2",
+   "frame": {
+    "x": 172,
+    "y": 0,
+    "w": 86,
+    "h": 100
+   },
+   "duration": 133
+  },
+  {
+   "filename": "gaze_eye 3",
+   "frame": {
+    "x": 258,
+    "y": 0,
+    "w": 86,
+    "h": 100
+   },
+   "duration": 133
+  },
+  {
+   "filename": "gaze_eye 4",
+   "frame": {
+    "x": 344,
+    "y": 0,
+    "w": 86,
+    "h": 100
+   },
+   "duration": 133
+  },
+  {
+   "filename": "gaze_eye 5",
+   "frame": {
+    "x": 430,
+    "y": 0,
+    "w": 86,
+    "h": 100
+   },
+   "duration": 133
+  },
+  {
+   "filename": "gaze_eye 6",
+   "frame": {
+    "x": 516,
+    "y": 0,
+    "w": 86,
+    "h": 100
+   },
+   "duration": 133
+  },
+  {
+   "filename": "gaze_eye 7",
+   "frame": {
+    "x": 602,
+    "y": 0,
+    "w": 86,
+    "h": 100
+   },
+   "duration": 133
+  },
+  {
+   "filename": "gaze_eye 8",
+   "frame": {
+    "x": 0,
+    "y": 100,
+    "w": 86,
+    "h": 100
+   },
+   "duration": 133
+  },
+  {
+   "filename": "gaze_eye 9",
+   "frame": {
+    "x": 86,
+    "y": 100,
+    "w": 86,
+    "h": 100
+   },
+   "duration": 133
+  },
+  {
+   "filename": "gaze_eye 10",
+   "frame": {
+    "x": 172,
+    "y": 100,
+    "w": 86,
+    "h": 100
+   },
+   "duration": 133
+  },
+  {
+   "filename": "gaze_eye 11",
+   "frame": {
+    "x": 258,
+    "y": 100,
+    "w": 86,
+    "h": 100
+   },
+   "duration": 133
+  },
+  {
+   "filename": "gaze_eye 12",
+   "frame": {
+    "x": 344,
+    "y": 100,
+    "w": 86,
+    "h": 100
+   },
+   "duration": 133
+  },
+  {
+   "filename": "gaze_eye 13",
+   "frame": {
+    "x": 430,
+    "y": 100,
+    "w": 86,
+    "h": 100
+   },
+   "duration": 133
+  },
+  {
+   "filename": "gaze_eye 14",
+   "frame": {
+    "x": 516,
+    "y": 100,
+    "w": 86,
+    "h": 100
+   },
+   "duration": 133
+  },
+  {
+   "filename": "gaze_eye 15",
+   "frame": {
+    "x": 602,
+    "y": 100,
+    "w": 86,
+    "h": 100
+   },
+   "duration": 133
+  },
+  {
+   "filename": "gaze_eye 16",
+   "frame": {
+    "x": 0,
+    "y": 200,
+    "w": 86,
+    "h": 100
+   },
+   "duration": 133
+  },
+  {
+   "filename": "gaze_eye 17",
+   "frame": {
+    "x": 86,
+    "y": 200,
+    "w": 86,
+    "h": 100
+   },
+   "duration": 133
+  },
+  {
+   "filename": "gaze_eye 18",
+   "frame": {
+    "x": 172,
+    "y": 200,
+    "w": 86,
+    "h": 100
+   },
+   "duration": 133
+  },
+  {
+   "filename": "gaze_eye 19",
+   "frame": {
+    "x": 258,
+    "y": 200,
+    "w": 86,
+    "h": 100
+   },
+   "duration": 133
+  },
+  {
+   "filename": "gaze_eye 20",
+   "frame": {
+    "x": 344,
+    "y": 200,
+    "w": 86,
+    "h": 100
+   },
+   "duration": 133
+  },
+  {
+   "filename": "gaze_eye 21",
+   "frame": {
+    "x": 430,
+    "y": 200,
+    "w": 86,
+    "h": 100
+   },
+   "duration": 133
+  },
+  {
+   "filename": "gaze_eye 22",
+   "frame": {
+    "x": 516,
+    "y": 200,
+    "w": 86,
+    "h": 100
+   },
+   "duration": 133
+  },
+  {
+   "filename": "gaze_eye 23",
+   "frame": {
+    "x": 602,
+    "y": 200,
+    "w": 86,
+    "h": 100
+   },
+   "duration": 133
+  }
+ ],
+ "meta": {
+  "image": "gaze_eye.png",
+  "format": "RGBA8888",
+  "size": {
+   "w": 688,
+   "h": 300
+  },
+  "source": "pixelfx critters/eyeball",
+  "pixelfx": {
+   "fps": 7.5,
+   "loop": true,
+   "frame": {
+    "w": 86,
+    "h": 100
+   },
+   "columns": 8,
+   "count": 24,
+   "pivot": {
+    "x": 43,
+    "y": 93
+   }
+  }
+ }
+}

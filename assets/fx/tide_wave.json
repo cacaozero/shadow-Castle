@@ -1,0 +1,287 @@
+{
+ "frames": [
+  {
+   "filename": "tide_wave 0",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 132,
+    "h": 63
+   },
+   "duration": 67
+  },
+  {
+   "filename": "tide_wave 1",
+   "frame": {
+    "x": 132,
+    "y": 0,
+    "w": 132,
+    "h": 63
+   },
+   "duration": 67
+  },
+  {
+   "filename": "tide_wave 2",
+   "frame": {
+    "x": 264,
+    "y": 0,
+    "w": 132,
+    "h": 63
+   },
+   "duration": 67
+  },
+  {
+   "filename": "tide_wave 3",
+   "frame": {
+    "x": 396,
+    "y": 0,
+    "w": 132,
+    "h": 63
+   },
+   "duration": 67
+  },
+  {
+   "filename": "tide_wave 4",
+   "frame": {
+    "x": 528,
+    "y": 0,
+    "w": 132,
+    "h": 63
+   },
+   "duration": 67
+  },
+  {
+   "filename": "tide_wave 5",
+   "frame": {
+    "x": 660,
+    "y": 0,
+    "w": 132,
+    "h": 63
+   },
+   "duration": 67
+  },
+  {
+   "filename": "tide_wave 6",
+   "frame": {
+    "x": 792,
+    "y": 0,
+    "w": 132,
+    "h": 63
+   },
+   "duration": 67
+  },
+  {
+   "filename": "tide_wave 7",
+   "frame": {
+    "x": 924,
+    "y": 0,
+    "w": 132,
+    "h": 63
+   },
+   "duration": 67
+  },
+  {
+   "filename": "tide_wave 8",
+   "frame": {
+    "x": 0,
+    "y": 63,
+    "w": 132,
+    "h": 63
+   },
+   "duration": 67
+  },
+  {
+   "filename": "tide_wave 9",
+   "frame": {
+    "x": 132,
+    "y": 63,
+    "w": 132,
+    "h": 63
+   },
+   "duration": 67
+  },
+  {
+   "filename": "tide_wave 10",
+   "frame": {
+    "x": 264,
+    "y": 63,
+    "w": 132,
+    "h": 63
+   },
+   "duration": 67
+  },
+  {
+   "filename": "tide_wave 11",
+   "frame": {
+    "x": 396,
+    "y": 63,
+    "w": 132,
+    "h": 63
+   },
+   "duration": 67
+  },
+  {
+   "filename": "tide_wave 12",
+   "frame": {
+    "x": 528,
+    "y": 63,
+    "w": 132,
+    "h": 63
+   },
+   "duration": 67
+  },
+  {
+   "filename": "tide_wave 13",
+   "frame": {
+    "x": 660,
+    "y": 63,
+    "w": 132,
+    "h": 63
+   },
+   "duration": 67
+  },
+  {
+   "filename": "tide_wave 14",
+   "frame": {
+    "x": 792,
+    "y": 63,
+    "w": 132,
+    "h": 63
+   },
+   "duration": 67
+  },
+  {
+   "filename": "tide_wave 15",
+   "frame": {
+    "x": 924,
+    "y": 63,
+    "w": 132,
+    "h": 63
+   },
+   "duration": 67
+  },
+  {
+   "filename": "tide_wave 16",
+   "frame": {
+    "x": 0,
+    "y": 126,
+    "w": 132,
+    "h": 63
+   },
+   "duration": 67
+  },
+  {
+   "filename": "tide_wave 17",
+   "frame": {
+    "x": 132,
+    "y": 126,
+    "w": 132,
+    "h": 63
+   },
+   "duration": 67
+  },
+  {
+   "filename": "tide_wave 18",
+   "frame": {
+    "x": 264,
+    "y": 126,
+    "w": 132,
+    "h": 63
+   },
+   "duration": 67
+  },
+  {
+   "filename": "tide_wave 19",
+   "frame": {
+    "x": 396,
+    "y": 126,
+    "w": 132,
+    "h": 63
+   },
+   "duration": 67
+  },
+  {
+   "filename": "tide_wave 20",
+   "frame": {
+    "x": 528,
+    "y": 126,
+    "w": 132,
+    "h": 63
+   },
+   "duration": 67
+  },
+  {
+   "filename": "tide_wave 21",
+   "frame": {
+    "x": 660,
+    "y": 126,
+    "w": 132,
+    "h": 63
+   },
+   "duration": 67
+  },
+  {
+   "filename": "tide_wave 22",
+   "frame": {
+    "x": 792,
+    "y": 126,
+    "w": 132,
+    "h": 63
+   },
+   "duration": 67
+  },
+  {
+   "filename": "tide_wave 23",
+   "frame": {
+    "x": 924,
+    "y": 126,
+    "w": 132,
+    "h": 63
+   },
+   "duration": 67
+  },
+  {
+   "filename": "tide_wave 24",
+   "frame": {
+    "x": 0,
+    "y": 189,
+    "w": 132,
+    "h": 63
+   },
+   "duration": 67
+  },
+  {
+   "filename": "tide_wave 25",
+   "frame": {
+    "x": 132,
+    "y": 189,
+    "w": 132,
+    "h": 63
+   },
+   "duration": 67
+  }
+ ],
+ "meta": {
+  "image": "tide_wave.png",
+  "format": "RGBA8888",
+  "size": {
+   "w": 1056,
+   "h": 252
+  },
+  "source": "pixelfx water/wave-crash",
+  "pixelfx": {
+   "fps": 15,
+   "loop": true,
+   "frame": {
+    "w": 132,
+    "h": 63
+   },
+   "columns": 8,
+   "count": 26,
+   "pivot": {
+    "x": 72,
+    "y": 58
+   }
+  }
+ }
+}

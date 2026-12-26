@@ -1,0 +1,437 @@
+{
+ "frames": [
+  {
+   "filename": "reap 0",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 129,
+    "h": 71
+   },
+   "duration": 28
+  },
+  {
+   "filename": "reap 1",
+   "frame": {
+    "x": 129,
+    "y": 0,
+    "w": 129,
+    "h": 71
+   },
+   "duration": 28
+  },
+  {
+   "filename": "reap 2",
+   "frame": {
+    "x": 258,
+    "y": 0,
+    "w": 129,
+    "h": 71
+   },
+   "duration": 28
+  },
+  {
+   "filename": "reap 3",
+   "frame": {
+    "x": 387,
+    "y": 0,
+    "w": 129,
+    "h": 71
+   },
+   "duration": 28
+  },
+  {
+   "filename": "reap 4",
+   "frame": {
+    "x": 516,
+    "y": 0,
+    "w": 129,
+    "h": 71
+   },
+   "duration": 28
+  },
+  {
+   "filename": "reap 5",
+   "frame": {
+    "x": 645,
+    "y": 0,
+    "w": 129,
+    "h": 71
+   },
+   "duration": 28
+  },
+  {
+   "filename": "reap 6",
+   "frame": {
+    "x": 774,
+    "y": 0,
+    "w": 129,
+    "h": 71
+   },
+   "duration": 28
+  },
+  {
+   "filename": "reap 7",
+   "frame": {
+    "x": 903,
+    "y": 0,
+    "w": 129,
+    "h": 71
+   },
+   "duration": 28
+  },
+  {
+   "filename": "reap 8",
+   "frame": {
+    "x": 0,
+    "y": 71,
+    "w": 129,
+    "h": 71
+   },
+   "duration": 28
+  },
+  {
+   "filename": "reap 9",
+   "frame": {
+    "x": 129,
+    "y": 71,
+    "w": 129,
+    "h": 71
+   },
+   "duration": 28
+  },
+  {
+   "filename": "reap 10",
+   "frame": {
+    "x": 258,
+    "y": 71,
+    "w": 129,
+    "h": 71
+   },
+   "duration": 28
+  },
+  {
+   "filename": "reap 11",
+   "frame": {
+    "x": 387,
+    "y": 71,
+    "w": 129,
+    "h": 71
+   },
+   "duration": 28
+  },
+  {
+   "filename": "reap 12",
+   "frame": {
+    "x": 516,
+    "y": 71,
+    "w": 129,
+    "h": 71
+   },
+   "duration": 28
+  },
+  {
+   "filename": "reap 13",
+   "frame": {
+    "x": 645,
+    "y": 71,
+    "w": 129,
+    "h": 71
+   },
+   "duration": 28
+  },
+  {
+   "filename": "reap 14",
+   "frame": {
+    "x": 774,
+    "y": 71,
+    "w": 129,
+    "h": 71
+   },
+   "duration": 28
+  },
+  {
+   "filename": "reap 15",
+   "frame": {
+    "x": 903,
+    "y": 71,
+    "w": 129,
+    "h": 71
+   },
+   "duration": 28
+  },
+  {
+   "filename": "reap 16",
+   "frame": {
+    "x": 0,
+    "y": 142,
+    "w": 129,
+    "h": 71
+   },
+   "duration": 28
+  },
+  {
+   "filename": "reap 17",
+   "frame": {
+    "x": 129,
+    "y": 142,
+    "w": 129,
+    "h": 71
+   },
+   "duration": 28
+  },
+  {
+   "filename": "reap 18",
+   "frame": {
+    "x": 258,
+    "y": 142,
+    "w": 129,
+    "h": 71
+   },
+   "duration": 28
+  },
+  {
+   "filename": "reap 19",
+   "frame": {
+    "x": 387,
+    "y": 142,
+    "w": 129,
+    "h": 71
+   },
+   "duration": 28
+  },
+  {
+   "filename": "reap 20",
+   "frame": {
+    "x": 516,
+    "y": 142,
+    "w": 129,
+    "h": 71
+   },
+   "duration": 28
+  },
+  {
+   "filename": "reap 21",
+   "frame": {
+    "x": 645,
+    "y": 142,
+    "w": 129,
+    "h": 71
+   },
+   "duration": 28
+  },
+  {
+   "filename": "reap 22",
+   "frame": {
+    "x": 774,
+    "y": 142,
+    "w": 129,
+    "h": 71
+   },
+   "duration": 28
+  },
+  {
+   "filename": "reap 23",
+   "frame": {
+    "x": 903,
+    "y": 142,
+    "w": 129,
+    "h": 71
+   },
+   "duration": 28
+  },
+  {
+   "filename": "reap 24",
+   "frame": {
+    "x": 0,
+    "y": 213,
+    "w": 129,
+    "h": 71
+   },
+   "duration": 28
+  },
+  {
+   "filename": "reap 25",
+   "frame": {
+    "x": 129,
+    "y": 213,
+    "w": 129,
+    "h": 71
+   },
+   "duration": 28
+  },
+  {
+   "filename": "reap 26",
+   "frame": {
+    "x": 258,
+    "y": 213,
+    "w": 129,
+    "h": 71
+   },
+   "duration": 28
+  },
+  {
+   "filename": "reap 27",
+   "frame": {
+    "x": 387,
+    "y": 213,
+    "w": 129,
+    "h": 71
+   },
+   "duration": 28
+  },
+  {
+   "filename": "reap 28",
+   "frame": {
+    "x": 516,
+    "y": 213,
+    "w": 129,
+    "h": 71
+   },
+   "duration": 28
+  },
+  {
+   "filename": "reap 29",
+   "frame": {
+    "x": 645,
+    "y": 213,
+    "w": 129,
+    "h": 71
+   },
+   "duration": 28
+  },
+  {
+   "filename": "reap 30",
+   "frame": {
+    "x": 774,
+    "y": 213,
+    "w": 129,
+    "h": 71
+   },
+   "duration": 28
+  },
+  {
+   "filename": "reap 31",
+   "frame": {
+    "x": 903,
+    "y": 213,
+    "w": 129,
+    "h": 71
+   },
+   "duration": 28
+  },
+  {
+   "filename": "reap 32",
+   "frame": {
+    "x": 0,
+    "y": 284,
+    "w": 129,
+    "h": 71
+   },
+   "duration": 28
+  },
+  {
+   "filename": "reap 33",
+   "frame": {
+    "x": 129,
+    "y": 284,
+    "w": 129,
+    "h": 71
+   },
+   "duration": 28
+  },
+  {
+   "filename": "reap 34",
+   "frame": {
+    "x": 258,
+    "y": 284,
+    "w": 129,
+    "h": 71
+   },
+   "duration": 28
+  },
+  {
+   "filename": "reap 35",
+   "frame": {
+    "x": 387,
+    "y": 284,
+    "w": 129,
+    "h": 71
+   },
+   "duration": 28
+  },
+  {
+   "filename": "reap 36",
+   "frame": {
+    "x": 516,
+    "y": 284,
+    "w": 129,
+    "h": 71
+   },
+   "duration": 28
+  },
+  {
+   "filename": "reap 37",
+   "frame": {
+    "x": 645,
+    "y": 284,
+    "w": 129,
+    "h": 71
+   },
+   "duration": 28
+  },
+  {
+   "filename": "reap 38",
+   "frame": {
+    "x": 774,
+    "y": 284,
+    "w": 129,
+    "h": 71
+   },
+   "duration": 28
+  },
+  {
+   "filename": "reap 39",
+   "frame": {
+    "x": 903,
+    "y": 284,
+    "w": 129,
+    "h": 71
+   },
+   "duration": 28
+  },
+  {
+   "filename": "reap 40",
+   "frame": {
+    "x": 0,
+    "y": 355,
+    "w": 129,
+    "h": 71
+   },
+   "duration": 28
+  }
+ ],
+ "meta": {
+  "image": "reap.png",
+  "format": "RGBA8888",
+  "size": {
+   "w": 1032,
+   "h": 426
+  },
+  "source": "pixelfx melee/scythe-reap",
+  "pixelfx": {
+   "fps": 36,
+   "loop": false,
+   "frame": {
+    "w": 129,
+    "h": 71
+   },
+   "columns": 8,
+   "count": 41,
+   "pivot": {
+    "x": 59,
+    "y": 62
+   }
+  }
+ }
+}
