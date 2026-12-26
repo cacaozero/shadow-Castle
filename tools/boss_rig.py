@@ -253,7 +253,7 @@ class Warden:
 		# 내려찍기: 뒤로 크게 젖혀 머리 위로 → 온몸으로 앞 바닥에
 		rows.append([dict(q, front=1.0 if n >= 4 else 0.0) for n, q in enumerate([
 			dict(wide, lean=-3, arm=45, elb=15, mace=10, elbR=-14, x=-1, head=-2),
-			dict(wide, lean=-8, arm=104, elb=40, mace=14, elbR=-28, x=-3, head=-4),
+			dict(wide, lean=-8, arm=80, elb=30, mace=6, elbR=-28, x=-3, head=-4),
 			dict(wide, lean=-13, arm=146, elb=62, mace=22, elbR=-46, x=-5, head=-6, knL=10, hipL=14),
 			dict(wide, lean=-16, arm=156, elb=74, mace=34, elbR=-54, x=-6, head=-8, knL=12, hipL=15),
 			dict(lean=8, arm=214, elb=16, mace=-30, elbR=-30, x=8, hipL=20, knL=6, hipR=-24, knR=16, head=2),
@@ -275,7 +275,7 @@ class Warden:
 			dict(wide, lean=3, arm=28, elb=8, mace=10, elbR=-10),
 			dict(wide, lean=7, arm=55, elb=12, mace=14, elbR=-22, x=-2),
 			dict(wide, lean=10, arm=76, elb=16, mace=18, elbR=-34, x=-4, knL=10, hipL=14),
-			dict(wide, lean=11, arm=82, elb=18, mace=22, elbR=-38, x=-5, knL=11, hipL=15),
+			dict(wide, lean=11, arm=80, elb=14, mace=16, elbR=-38, x=-5, knL=11, hipL=15),
 			dict(lean=8, arm=20, elb=0, mace=30, elbR=-6, x=5, hipL=20, knL=5, hipR=-23, knR=17),
 			dict(lean=2, arm=-48, elb=-8, mace=14, elbR=22, x=10, hipL=25, knL=5, hipR=-28, knR=24),
 			dict(lean=-7, arm=-92, elb=-16, mace=-8, elbR=34, x=11, hipL=25, knL=5, hipR=-28, knR=24, head=-4),
