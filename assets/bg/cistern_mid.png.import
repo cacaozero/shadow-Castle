@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://fxw2fnwhcib1"
-path="res://.godot/imported/water_bubbles.png-475477cac6bd8ed931e67cafe563d248.ctex"
+uid="uid://s6pa6qb5i5vi"
+path="res://.godot/imported/cistern_mid.png-8f6b315d46e2954499a8f4fe7fdb9a1f.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/fx/water_bubbles.png"
-dest_files=["res://.godot/imported/water_bubbles.png-475477cac6bd8ed931e67cafe563d248.ctex"]
+source_file="res://assets/bg/cistern_mid.png"
+dest_files=["res://.godot/imported/cistern_mid.png-8f6b315d46e2954499a8f4fe7fdb9a1f.ctex"]
 
 [params]
 

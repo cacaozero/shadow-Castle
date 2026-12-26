@@ -1268,7 +1268,7 @@ const CHARS := {
 			 "damage": 10, "knockback": 70.0, "launch": -40.0, "reach": 52.0, "lunge": 220.0, "lunge_time": 0.12},
 			{"duration": 0.30, "active_start": 0.06, "active_end": 0.16, "cancel_from": 0.16,
 			 "damage": 10, "knockback": 80.0, "launch": -40.0, "reach": 52.0, "lunge": 220.0, "lunge_time": 0.12},
-			{"duration": 0.50, "active_start": 0.12, "active_end": 0.24, "cancel_from": 0.50,
+			{"duration": 0.58, "active_start": 0.12, "active_end": 0.30, "cancel_from": 0.58,
 			 "damage": 18, "knockback": 340.0, "launch": -260.0, "reach": 64.0, "lunge": 300.0, "lunge_time": 0.15},
 		],
 		"skills": {
@@ -2165,6 +2165,9 @@ func _start_by_kind(kind: String, from_index: int) -> bool:
 
 # 공격을 시작할 때 휘두르는 소리. 탄을 쏘는 기본 공격(리젤의 지팡이 등)은 마법 소리, 양손 무기는 낮고 묵직하게
 func _play_swing_sfx() -> void:
+	if atk_kind == "plunge":
+		RoomFx.sfx("plunge", 1.0, -4.0)   # 내리꽂히는 바람 소리
+		return
 	if atk_data.has("proj"):
 		RoomFx.sfx("magic", 1.15, -3.0)
 		return
@@ -2172,8 +2175,6 @@ func _play_swing_sfx() -> void:
 	var w: String = String(equipment.get("weapon", ""))
 	if w != "" and ITEMS.has(w) and int(ITEMS[w].get("hands", 1)) == 2:
 		pitch = 0.75
-	if atk_kind == "plunge":
-		pitch *= 0.8
 	RoomFx.sfx("swing", pitch)
 
 
@@ -2368,6 +2369,9 @@ func _update_plunge() -> void:
 		if RoomFx.fx_frames(String(pf[0])) == null:
 			pf = ["smash", 130.0]
 		RoomFx.fx_spawn_at(get_parent(), String(pf[0]), gp + Vector2(0.0, 28.0), facing < 0, rad / float(pf[1]))   # 착지 충격 (캐릭터마다 다른 문양)
+		RoomFx.fx_spawn_at(get_parent(), "crusher_dust", gp + Vector2(0.0, 28.0), facing < 0, 0.45)   # 바닥 먼지
+		RoomFx.sfx("slam", 1.0, -5.0)
+		_shake(6.0, 0.25)
 		_hit_in_box(land_box, dmg, Vector2(0.0, float(data["launch"])), bool(data.get("breaker", false)), float(data["knockback"]))
 		attacking = false
 		atk_index = 0
@@ -2518,6 +2522,7 @@ func _weapon_status(e, dmg: int) -> void:
 
 
 func _on_hit_landed() -> void:
+	RoomFx.sfx("strike", 1.25, -10.0)   # 때린 느낌을 한 겹 더 (기본 타격음은 맞은 쪽이 낸다)
 	_set_combo(combo_count + 1)
 	_combo_timer = COMBO_TIMEOUT
 	# 때리면 MP가 조금 찬다. 콤보가 높을수록 더 (1 ~ 3)
@@ -3323,7 +3328,20 @@ func _guard_tint() -> Color:
 	return Color(1, 1, 1).lerp(Color(0.8, 1.12, 1.55), k)
 
 
+var _god_hit_ms: int = 0
+
+
+# 화면 흔들림 (main.gd _shake_camera)
+func _shake(strength: float, duration: float) -> void:
+	var host: Node = get_parent()
+	if host != null and host.has_method("_shake_camera"):
+		host.call("_shake_camera", strength, duration)
+
+
 func take_damage(amount: int, knock: Vector2, magic: bool = false, status: String = "", status_time: float = 0.0) -> void:
+	if god_mode and hp > 0 and invincible <= 0.0 and Time.get_ticks_msec() - _god_hit_ms > 600:
+		_god_hit_ms = Time.get_ticks_msec()   # 무적 모드에서도 맞은 소리는 난다
+		RoomFx.sfx("strike", 1.0, -6.0)
 	if god_mode or invincible > 0.0 or hp <= 0:
 		return
 
@@ -3358,6 +3376,9 @@ func take_damage(amount: int, knock: Vector2, magic: bool = false, status: Strin
 	var final_amount: int = maxi(int(round(float(amount) * DEF_SCALE / (DEF_SCALE + armor_val))), floor_amount)
 	hp = maxi(hp - final_amount, 0)
 	RoomFx.sfx("hurt")   # 효과음
+	RoomFx.sfx("strike", 1.0 if guard_time <= 0.0 else 0.8, -5.0 if guard_time <= 0.0 else -10.0)   # 묵직한 타격음 (방어 마법 중에는 작게)
+	if guard_time <= 0.0:
+		_shake(3.5, 0.16)
 	if status != "" and hp > 0:
 		# 지속 피해 한 번 = 맞은 피해의 1/6 (최소 1)
 		apply_status(status, status_time, maxi(int(round(float(final_amount) / 6.0)), 1))
@@ -3986,6 +4007,15 @@ func _update_sprite_hd() -> void:
 				col = 5 + mini(int((t - a0) / (a1 - a0) * 5.0), 4)
 			else:
 				col = 10 + int((t - a1) / (dur - a1) * 6.0)
+			if atk_kind == "basic" and atk_index == 3:
+				# 회전 베기: 등을 보이며 도는 장(2~8)이 눈에 보이도록 한 장에 약 0.045초씩 고르게
+				var sq: float = t / dur
+				if sq < 0.13:
+					col = int(sq / 0.13 * 2.0)
+				elif sq < 0.67:
+					col = 2 + int((sq - 0.13) / 0.54 * 7.0)
+				else:
+					col = 9 + int((sq - 0.67) / 0.33 * 7.0)
 			f = _act_frame(int(ACT_ROWS["uplift"]) if atk_kind == "uplift" else clampi(atk_index - 1, 0, 2), col)
 		else:
 			f = _hd_frame(_hd_atk_row(), col)

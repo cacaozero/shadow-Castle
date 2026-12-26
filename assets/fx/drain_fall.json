@@ -1,0 +1,1359 @@
+{
+ "frames": [
+  {
+   "filename": "drain-fall 0",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 56,
+    "h": 136
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 56,
+    "h": 136
+   },
+   "sourceSize": {
+    "w": 56,
+    "h": 136
+   },
+   "duration": 33
+  },
+  {
+   "filename": "drain-fall 1",
+   "frame": {
+    "x": 56,
+    "y": 0,
+    "w": 56,
+    "h": 136
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 56,
+    "h": 136
+   },
+   "sourceSize": {
+    "w": 56,
+    "h": 136
+   },
+   "duration": 33
+  },
+  {
+   "filename": "drain-fall 2",
+   "frame": {
+    "x": 112,
+    "y": 0,
+    "w": 56,
+    "h": 136
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 56,
+    "h": 136
+   },
+   "sourceSize": {
+    "w": 56,
+    "h": 136
+   },
+   "duration": 33
+  },
+  {
+   "filename": "drain-fall 3",
+   "frame": {
+    "x": 168,
+    "y": 0,
+    "w": 56,
+    "h": 136
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 56,
+    "h": 136
+   },
+   "sourceSize": {
+    "w": 56,
+    "h": 136
+   },
+   "duration": 33
+  },
+  {
+   "filename": "drain-fall 4",
+   "frame": {
+    "x": 224,
+    "y": 0,
+    "w": 56,
+    "h": 136
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 56,
+    "h": 136
+   },
+   "sourceSize": {
+    "w": 56,
+    "h": 136
+   },
+   "duration": 33
+  },
+  {
+   "filename": "drain-fall 5",
+   "frame": {
+    "x": 280,
+    "y": 0,
+    "w": 56,
+    "h": 136
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 56,
+    "h": 136
+   },
+   "sourceSize": {
+    "w": 56,
+    "h": 136
+   },
+   "duration": 33
+  },
+  {
+   "filename": "drain-fall 6",
+   "frame": {
+    "x": 336,
+    "y": 0,
+    "w": 56,
+    "h": 136
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 56,
+    "h": 136
+   },
+   "sourceSize": {
+    "w": 56,
+    "h": 136
+   },
+   "duration": 33
+  },
+  {
+   "filename": "drain-fall 7",
+   "frame": {
+    "x": 392,
+    "y": 0,
+    "w": 56,
+    "h": 136
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 56,
+    "h": 136
+   },
+   "sourceSize": {
+    "w": 56,
+    "h": 136
+   },
+   "duration": 33
+  },
+  {
+   "filename": "drain-fall 8",
+   "frame": {
+    "x": 448,
+    "y": 0,
+    "w": 56,
+    "h": 136
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 56,
+    "h": 136
+   },
+   "sourceSize": {
+    "w": 56,
+    "h": 136
+   },
+   "duration": 33
+  },
+  {
+   "filename": "drain-fall 9",
+   "frame": {
+    "x": 504,
+    "y": 0,
+    "w": 56,
+    "h": 136
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 56,
+    "h": 136
+   },
+   "sourceSize": {
+    "w": 56,
+    "h": 136
+   },
+   "duration": 33
+  },
+  {
+   "filename": "drain-fall 10",
+   "frame": {
+    "x": 560,
+    "y": 0,
+    "w": 56,
+    "h": 136
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 56,
+    "h": 136
+   },
+   "sourceSize": {
+    "w": 56,
+    "h": 136
+   },
+   "duration": 33
+  },
+  {
+   "filename": "drain-fall 11",
+   "frame": {
+    "x": 616,
+    "y": 0,
+    "w": 56,
+    "h": 136
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 56,
+    "h": 136
+   },
+   "sourceSize": {
+    "w": 56,
+    "h": 136
+   },
+   "duration": 33
+  },
+  {
+   "filename": "drain-fall 12",
+   "frame": {
+    "x": 672,
+    "y": 0,
+    "w": 56,
+    "h": 136
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 56,
+    "h": 136
+   },
+   "sourceSize": {
+    "w": 56,
+    "h": 136
+   },
+   "duration": 33
+  },
+  {
+   "filename": "drain-fall 13",
+   "frame": {
+    "x": 0,
+    "y": 136,
+    "w": 56,
+    "h": 136
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 56,
+    "h": 136
+   },
+   "sourceSize": {
+    "w": 56,
+    "h": 136
+   },
+   "duration": 33
+  },
+  {
+   "filename": "drain-fall 14",
+   "frame": {
+    "x": 56,
+    "y": 136,
+    "w": 56,
+    "h": 136
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 56,
+    "h": 136
+   },
+   "sourceSize": {
+    "w": 56,
+    "h": 136
+   },
+   "duration": 33
+  },
+  {
+   "filename": "drain-fall 15",
+   "frame": {
+    "x": 112,
+    "y": 136,
+    "w": 56,
+    "h": 136
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 56,
+    "h": 136
+   },
+   "sourceSize": {
+    "w": 56,
+    "h": 136
+   },
+   "duration": 33
+  },
+  {
+   "filename": "drain-fall 16",
+   "frame": {
+    "x": 168,
+    "y": 136,
+    "w": 56,
+    "h": 136
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 56,
+    "h": 136
+   },
+   "sourceSize": {
+    "w": 56,
+    "h": 136
+   },
+   "duration": 33
+  },
+  {
+   "filename": "drain-fall 17",
+   "frame": {
+    "x": 224,
+    "y": 136,
+    "w": 56,
+    "h": 136
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 56,
+    "h": 136
+   },
+   "sourceSize": {
+    "w": 56,
+    "h": 136
+   },
+   "duration": 33
+  },
+  {
+   "filename": "drain-fall 18",
+   "frame": {
+    "x": 280,
+    "y": 136,
+    "w": 56,
+    "h": 136
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 56,
+    "h": 136
+   },
+   "sourceSize": {
+    "w": 56,
+    "h": 136
+   },
+   "duration": 33
+  },
+  {
+   "filename": "drain-fall 19",
+   "frame": {
+    "x": 336,
+    "y": 136,
+    "w": 56,
+    "h": 136
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 56,
+    "h": 136
+   },
+   "sourceSize": {
+    "w": 56,
+    "h": 136
+   },
+   "duration": 33
+  },
+  {
+   "filename": "drain-fall 20",
+   "frame": {
+    "x": 392,
+    "y": 136,
+    "w": 56,
+    "h": 136
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 56,
+    "h": 136
+   },
+   "sourceSize": {
+    "w": 56,
+    "h": 136
+   },
+   "duration": 33
+  },
+  {
+   "filename": "drain-fall 21",
+   "frame": {
+    "x": 448,
+    "y": 136,
+    "w": 56,
+    "h": 136
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 56,
+    "h": 136
+   },
+   "sourceSize": {
+    "w": 56,
+    "h": 136
+   },
+   "duration": 33
+  },
+  {
+   "filename": "drain-fall 22",
+   "frame": {
+    "x": 504,
+    "y": 136,
+    "w": 56,
+    "h": 136
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 56,
+    "h": 136
+   },
+   "sourceSize": {
+    "w": 56,
+    "h": 136
+   },
+   "duration": 33
+  },
+  {
+   "filename": "drain-fall 23",
+   "frame": {
+    "x": 560,
+    "y": 136,
+    "w": 56,
+    "h": 136
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 56,
+    "h": 136
+   },
+   "sourceSize": {
+    "w": 56,
+    "h": 136
+   },
+   "duration": 33
+  },
+  {
+   "filename": "drain-fall 24",
+   "frame": {
+    "x": 616,
+    "y": 136,
+    "w": 56,
+    "h": 136
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 56,
+    "h": 136
+   },
+   "sourceSize": {
+    "w": 56,
+    "h": 136
+   },
+   "duration": 33
+  },
+  {
+   "filename": "drain-fall 25",
+   "frame": {
+    "x": 672,
+    "y": 136,
+    "w": 56,
+    "h": 136
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 56,
+    "h": 136
+   },
+   "sourceSize": {
+    "w": 56,
+    "h": 136
+   },
+   "duration": 33
+  },
+  {
+   "filename": "drain-fall 26",
+   "frame": {
+    "x": 0,
+    "y": 272,
+    "w": 56,
+    "h": 136
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 56,
+    "h": 136
+   },
+   "sourceSize": {
+    "w": 56,
+    "h": 136
+   },
+   "duration": 33
+  },
+  {
+   "filename": "drain-fall 27",
+   "frame": {
+    "x": 56,
+    "y": 272,
+    "w": 56,
+    "h": 136
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 56,
+    "h": 136
+   },
+   "sourceSize": {
+    "w": 56,
+    "h": 136
+   },
+   "duration": 33
+  },
+  {
+   "filename": "drain-fall 28",
+   "frame": {
+    "x": 112,
+    "y": 272,
+    "w": 56,
+    "h": 136
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 56,
+    "h": 136
+   },
+   "sourceSize": {
+    "w": 56,
+    "h": 136
+   },
+   "duration": 33
+  },
+  {
+   "filename": "drain-fall 29",
+   "frame": {
+    "x": 168,
+    "y": 272,
+    "w": 56,
+    "h": 136
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 56,
+    "h": 136
+   },
+   "sourceSize": {
+    "w": 56,
+    "h": 136
+   },
+   "duration": 33
+  },
+  {
+   "filename": "drain-fall 30",
+   "frame": {
+    "x": 224,
+    "y": 272,
+    "w": 56,
+    "h": 136
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 56,
+    "h": 136
+   },
+   "sourceSize": {
+    "w": 56,
+    "h": 136
+   },
+   "duration": 33
+  },
+  {
+   "filename": "drain-fall 31",
+   "frame": {
+    "x": 280,
+    "y": 272,
+    "w": 56,
+    "h": 136
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 56,
+    "h": 136
+   },
+   "sourceSize": {
+    "w": 56,
+    "h": 136
+   },
+   "duration": 33
+  },
+  {
+   "filename": "drain-fall 32",
+   "frame": {
+    "x": 336,
+    "y": 272,
+    "w": 56,
+    "h": 136
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 56,
+    "h": 136
+   },
+   "sourceSize": {
+    "w": 56,
+    "h": 136
+   },
+   "duration": 33
+  },
+  {
+   "filename": "drain-fall 33",
+   "frame": {
+    "x": 392,
+    "y": 272,
+    "w": 56,
+    "h": 136
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 56,
+    "h": 136
+   },
+   "sourceSize": {
+    "w": 56,
+    "h": 136
+   },
+   "duration": 33
+  },
+  {
+   "filename": "drain-fall 34",
+   "frame": {
+    "x": 448,
+    "y": 272,
+    "w": 56,
+    "h": 136
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 56,
+    "h": 136
+   },
+   "sourceSize": {
+    "w": 56,
+    "h": 136
+   },
+   "duration": 33
+  },
+  {
+   "filename": "drain-fall 35",
+   "frame": {
+    "x": 504,
+    "y": 272,
+    "w": 56,
+    "h": 136
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 56,
+    "h": 136
+   },
+   "sourceSize": {
+    "w": 56,
+    "h": 136
+   },
+   "duration": 33
+  },
+  {
+   "filename": "drain-fall 36",
+   "frame": {
+    "x": 560,
+    "y": 272,
+    "w": 56,
+    "h": 136
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 56,
+    "h": 136
+   },
+   "sourceSize": {
+    "w": 56,
+    "h": 136
+   },
+   "duration": 33
+  },
+  {
+   "filename": "drain-fall 37",
+   "frame": {
+    "x": 616,
+    "y": 272,
+    "w": 56,
+    "h": 136
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 56,
+    "h": 136
+   },
+   "sourceSize": {
+    "w": 56,
+    "h": 136
+   },
+   "duration": 33
+  },
+  {
+   "filename": "drain-fall 38",
+   "frame": {
+    "x": 672,
+    "y": 272,
+    "w": 56,
+    "h": 136
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 56,
+    "h": 136
+   },
+   "sourceSize": {
+    "w": 56,
+    "h": 136
+   },
+   "duration": 33
+  },
+  {
+   "filename": "drain-fall 39",
+   "frame": {
+    "x": 0,
+    "y": 408,
+    "w": 56,
+    "h": 136
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 56,
+    "h": 136
+   },
+   "sourceSize": {
+    "w": 56,
+    "h": 136
+   },
+   "duration": 33
+  },
+  {
+   "filename": "drain-fall 40",
+   "frame": {
+    "x": 56,
+    "y": 408,
+    "w": 56,
+    "h": 136
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 56,
+    "h": 136
+   },
+   "sourceSize": {
+    "w": 56,
+    "h": 136
+   },
+   "duration": 33
+  },
+  {
+   "filename": "drain-fall 41",
+   "frame": {
+    "x": 112,
+    "y": 408,
+    "w": 56,
+    "h": 136
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 56,
+    "h": 136
+   },
+   "sourceSize": {
+    "w": 56,
+    "h": 136
+   },
+   "duration": 33
+  },
+  {
+   "filename": "drain-fall 42",
+   "frame": {
+    "x": 168,
+    "y": 408,
+    "w": 56,
+    "h": 136
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 56,
+    "h": 136
+   },
+   "sourceSize": {
+    "w": 56,
+    "h": 136
+   },
+   "duration": 33
+  },
+  {
+   "filename": "drain-fall 43",
+   "frame": {
+    "x": 224,
+    "y": 408,
+    "w": 56,
+    "h": 136
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 56,
+    "h": 136
+   },
+   "sourceSize": {
+    "w": 56,
+    "h": 136
+   },
+   "duration": 33
+  },
+  {
+   "filename": "drain-fall 44",
+   "frame": {
+    "x": 280,
+    "y": 408,
+    "w": 56,
+    "h": 136
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 56,
+    "h": 136
+   },
+   "sourceSize": {
+    "w": 56,
+    "h": 136
+   },
+   "duration": 33
+  },
+  {
+   "filename": "drain-fall 45",
+   "frame": {
+    "x": 336,
+    "y": 408,
+    "w": 56,
+    "h": 136
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 56,
+    "h": 136
+   },
+   "sourceSize": {
+    "w": 56,
+    "h": 136
+   },
+   "duration": 33
+  },
+  {
+   "filename": "drain-fall 46",
+   "frame": {
+    "x": 392,
+    "y": 408,
+    "w": 56,
+    "h": 136
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 56,
+    "h": 136
+   },
+   "sourceSize": {
+    "w": 56,
+    "h": 136
+   },
+   "duration": 33
+  },
+  {
+   "filename": "drain-fall 47",
+   "frame": {
+    "x": 448,
+    "y": 408,
+    "w": 56,
+    "h": 136
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 56,
+    "h": 136
+   },
+   "sourceSize": {
+    "w": 56,
+    "h": 136
+   },
+   "duration": 33
+  },
+  {
+   "filename": "drain-fall 48",
+   "frame": {
+    "x": 504,
+    "y": 408,
+    "w": 56,
+    "h": 136
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 56,
+    "h": 136
+   },
+   "sourceSize": {
+    "w": 56,
+    "h": 136
+   },
+   "duration": 33
+  },
+  {
+   "filename": "drain-fall 49",
+   "frame": {
+    "x": 560,
+    "y": 408,
+    "w": 56,
+    "h": 136
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 56,
+    "h": 136
+   },
+   "sourceSize": {
+    "w": 56,
+    "h": 136
+   },
+   "duration": 33
+  },
+  {
+   "filename": "drain-fall 50",
+   "frame": {
+    "x": 616,
+    "y": 408,
+    "w": 56,
+    "h": 136
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 56,
+    "h": 136
+   },
+   "sourceSize": {
+    "w": 56,
+    "h": 136
+   },
+   "duration": 33
+  },
+  {
+   "filename": "drain-fall 51",
+   "frame": {
+    "x": 672,
+    "y": 408,
+    "w": 56,
+    "h": 136
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 56,
+    "h": 136
+   },
+   "sourceSize": {
+    "w": 56,
+    "h": 136
+   },
+   "duration": 33
+  },
+  {
+   "filename": "drain-fall 52",
+   "frame": {
+    "x": 0,
+    "y": 544,
+    "w": 56,
+    "h": 136
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 56,
+    "h": 136
+   },
+   "sourceSize": {
+    "w": 56,
+    "h": 136
+   },
+   "duration": 33
+  },
+  {
+   "filename": "drain-fall 53",
+   "frame": {
+    "x": 56,
+    "y": 544,
+    "w": 56,
+    "h": 136
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 56,
+    "h": 136
+   },
+   "sourceSize": {
+    "w": 56,
+    "h": 136
+   },
+   "duration": 33
+  },
+  {
+   "filename": "drain-fall 54",
+   "frame": {
+    "x": 112,
+    "y": 544,
+    "w": 56,
+    "h": 136
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 56,
+    "h": 136
+   },
+   "sourceSize": {
+    "w": 56,
+    "h": 136
+   },
+   "duration": 33
+  },
+  {
+   "filename": "drain-fall 55",
+   "frame": {
+    "x": 168,
+    "y": 544,
+    "w": 56,
+    "h": 136
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 56,
+    "h": 136
+   },
+   "sourceSize": {
+    "w": 56,
+    "h": 136
+   },
+   "duration": 33
+  },
+  {
+   "filename": "drain-fall 56",
+   "frame": {
+    "x": 224,
+    "y": 544,
+    "w": 56,
+    "h": 136
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 56,
+    "h": 136
+   },
+   "sourceSize": {
+    "w": 56,
+    "h": 136
+   },
+   "duration": 33
+  },
+  {
+   "filename": "drain-fall 57",
+   "frame": {
+    "x": 280,
+    "y": 544,
+    "w": 56,
+    "h": 136
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 56,
+    "h": 136
+   },
+   "sourceSize": {
+    "w": 56,
+    "h": 136
+   },
+   "duration": 33
+  },
+  {
+   "filename": "drain-fall 58",
+   "frame": {
+    "x": 336,
+    "y": 544,
+    "w": 56,
+    "h": 136
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 56,
+    "h": 136
+   },
+   "sourceSize": {
+    "w": 56,
+    "h": 136
+   },
+   "duration": 33
+  },
+  {
+   "filename": "drain-fall 59",
+   "frame": {
+    "x": 392,
+    "y": 544,
+    "w": 56,
+    "h": 136
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 56,
+    "h": 136
+   },
+   "sourceSize": {
+    "w": 56,
+    "h": 136
+   },
+   "duration": 33
+  }
+ ],
+ "meta": {
+  "app": "https://github.com/patch-gg/pixelfx",
+  "version": "1",
+  "image": "drain-fall.png",
+  "format": "RGBA8888",
+  "size": {
+   "w": 728,
+   "h": 680
+  },
+  "scale": "1",
+  "frameTags": [
+   {
+    "name": "drain-fall",
+    "from": 0,
+    "to": 59,
+    "direction": "forward"
+   }
+  ],
+  "pixelfx": {
+   "id": "water/drain-fall",
+   "name": "Drain fall",
+   "fps": 30,
+   "loop": true,
+   "frames": 60,
+   "frameSize": [
+    56,
+    136
+   ],
+   "pivot": [
+    28,
+    118
+   ],
+   "columns": 13
+  }
+ }
+}

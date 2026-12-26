@@ -59,9 +59,9 @@
 - 지하 수로 aq1~aq4 (구역 4, pos (7,3)~(4,3)): rest3 바닥 문 2 → aq1 문 1. 해골·박쥐·원령, 정예 방패병, 곡 ruins2
 - 버려진 병영 bar1~bar4 (구역 6, pos (7,7)~(4,7)): rest5 바닥 문 2 → bar1 문 1. 방패병·간수·박쥐, 석궁병, 정예 흑기사, 곡 fortress. bar4가 흑기사 방
 - 새 구역 보스방(둘 다 막다른 방, 오른쪽으로 들어오므로 문은 오른쪽 끝의 `g`: 전투 중 닫히고 처치하면 열림)
-  - aqboss (3,3), aq4 왼쪽 끝 → 거대어 `leviathan`(style "fish"). 가운데 22x6칸 물(`w`), 양쪽 둑과 물 위 발판 3개. 거대어는 `collision_mask = 0`, `_fish_move`/`_fish_clamp`로 room.gd `water_rect` 안만 헤엄침. 기술 breach(플레이어 아래로 가라앉았다 솟구침, 공중에 있는 동안이 공격 기회), fishdash, spit(수면 위로 머리를 내밀고 물방울 탄), pillar(물기둥 pixelfx `fish_geyser`, 예고 끝에 솟도록 GEYSER_ERUPT로 중간부터 재생), 2페이즈 rain. 몸 크기 `size` 키(가로로 긴 몸)
+  - aqboss (3,3), aq4 왼쪽 끝 → 거대어 `leviathan`(style "fish"). 방 48x25, 가운데 38x10칸 물(`w`), 양쪽 둑과 물 위 발판 두 층(2026-12-27 넓힘), 배경 `"bg": "cistern"`. 거대어는 `collision_mask = 0`, `_fish_move`/`_fish_clamp`로 room.gd `water_rect` 안만 헤엄침. 기술 breach(플레이어 아래로 가라앉았다 솟구침, 공중에 있는 동안이 공격 기회), fishdash, spit(수면 위로 머리를 내밀고 물방울 탄), pillar(물기둥 pixelfx `fish_geyser`, 예고 끝에 솟도록 GEYSER_ERUPT로 중간부터 재생), 2페이즈 rain. 몸 크기 `size` 키(320x116). 그림은 긴 바다뱀 `tools/leviathan_rig.py` → `boss_leviathan.png`(240x200칸 8열 5행: 헤엄/돌진/예고/뱉기·포효/솟구침, 솟구침은 velocity.y로 칸을 고름), boss.gd `_fish_rig`/`_fish_frame`
   - barboss (3,7), bar4 왼쪽 끝 → 흑기사 단장 `commander`(style "knight", 3페이즈). 새 기술 cleave(내려찍기 + 양옆으로 땅을 타는 그림자 불길 `Projectile.flame`, 2페이즈부터 두 겹), 3페이즈 summon은 방 키 `minion`(방패병)
-- 물(room.gd `_build_water`/`_check_water`/`_draw_water`, TrapNode kind "water", 거품 pixelfx `water_bubbles`): 몸 가운데가 물 칸이면 player.gd `touch_water` → 걷기 WATER_SLOW 0.55, 중력 0.3배·가라앉는 속도 최대 140, 점프 대신 헤엄(WATER_STROKE 0.75, 0.28초 간격, 연타로 수면까지 올라가 뛰어나옴). 높은 곳에서 떨어지면 물보라 `fish_splash`
+- 물(room.gd `_build_water`/`_check_water`/`_draw_water`, TrapNode kind "water", 거품 줄기 pixelfx `water_stream`, 물결·깊이 색은 `WATER_SHADER`, 이어진 물 칸 한 덩어리마다 `_water_runs`): 몸 가운데가 물 칸이면 player.gd `touch_water` → 걷기 WATER_SLOW 0.55, 중력 0.3배·가라앉는 속도 최대 140, 점프 대신 헤엄(WATER_STROKE 0.75, 0.28초 간격, 연타로 수면까지 올라가 뛰어나옴). 높은 곳에서 떨어지면 물보라 `fish_splash`
 - 8구역 확장 왕좌 앞 회랑(2026-12-13): rest7 문 1 → throne1 (7,12) → royal1 맹세의 회랑 (8,12) → royal2 근위대의 결투장 (9,12) → royal3 그림자 예배당 (10,12) 문 1 → royal4 왕의 회랑 (10,13) → rest8 마지막 안식처 (9,13, 허브: 세이브·워프·상인) → boss8 왕좌의 방 (8,13, 오른쪽에서 들어옴, 오른쪽 끝 `g`). 정예: royal1·royal2·royal4 흑기사, royal3 마법 기사. 보상: royal1 이안 Y 금고 Eclipse Fang, royal2 상자 Eclipse Aegis, royal3 리젤 R 금고 Starlight Earring + 가짜 벽 hp_up, royal4 보르크 b 금고 Starfall Staff + 상자 mp_up
 - 결투장(방 키 `"arena": true`, room.gd `_update_arena`/`_arena_seal`): 파티가 가장자리에서 `ARENA_MARGIN` 6칸 안쪽으로 들어오면 양쪽 `g`/`G` 문이 닫히고 곡이 boss로, 그 방 적이 모두 쓰러지면 열림(`_arena_won`, 게임을 끌 때까지 기억). 닫힐 때 pixelfx `arena_seal`(arcane/magic-circle-cast 그림자 색, 36번 프레임부터), 열릴 때 `wall_crumble`. 안내는 main `_show_message`를 has_method로 부름. 워프 메뉴는 휴식처 이름이 "Save & Warp Room"이 아니면 이름을 덧붙임
 
@@ -205,6 +205,12 @@
 - player.gd `ACT_*`, `_act_frame`/`_hd_sheet`(그림 바꿔 끼우기). `player_<캐릭터>_act.png`가 있으면 그 캐릭터도 자동으로 씀(지금은 아르덴만). 방어 마법 동작 `_guard_cast`는 움직이거나 공격하면 끊김, 피해·범위·시간은 그대로
 - 무적(F4) 중에는 하트·MP를 쓰지 않고 MP가 늘 가득, 이동 `GOD_SPEED` 1.6배
 - 화살 `proj_arrow` 그림은 pixelfx 시트를 60%로 줄인 것(배율은 플레이어·적 모두 0.5)
+
+## 거대어 수조 · 타격음 · 도트 다듬기 (2026-12-27)
+- 방별 배경: 방 키 `"bg": "이름"` → `assets/bg/<이름>_far.png`·`_mid.png`(없으면 구역 배경), 배경 위 이펙트 `BG_ART_FX`. 수조 배경은 `python3 tools/cistern_bg.py`, 배수관 물줄기 pixelfx `drain_fall`(원본 tools/pixelfx/water)
+- 소리(tools/make_sfx.py): `strike` 때리고 맞는 타격음, `plunge` 내려찍기 휘두름, `slam` 내려찍기 착지(+ `crusher_dust` + 화면 흔들림 `_shake`). 무적(F4)이어도 맞으면 소리·흔들림은 남
+- 아르덴 3타: 회전 칸 6장이 동작 시간의 13~67%에 나뉘어 보이게 함(player.gd `_act_frame`), 3타 길이 0.58·판정 끝 0.30
+- `python3 tools/sprite_cleanup.py [시트]`: 자동 생성 시트에 섞인 흰 줄·불꽃 얼룩·잘린 몸, 주인공 구르기를 고침. 다듬은 PNG에는 "cleaned" 표시가 있어 건너뜀. pixellab_hd.py·hero_guard.py로 시트를 다시 만들면 다시 돌릴 것
 
 ## 미완료 / 다음 후보
 - 하트/서브웨폰/부술 수 있는 장식: 구현됨 (아래 "하트·골드·장식" 참고). 원거리 K는 MP, 서브웨폰은 하트

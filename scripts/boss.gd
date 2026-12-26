@@ -144,7 +144,7 @@ const BOSSES := {
 			["pillar", 2], ["seeker", 2], ["rain", 2], ["teleport", 2], ["frenzy", 2], ["chain", 3], ["summon", 3]],
 		"drop": "", "reward": ""},
 	# 거대어 (지하 수로): 물속을 헤엄치며 공격하고, 물 밖으로 솟구칠 때가 가장 노리기 좋다. 물속에서도 맞지만 플레이어는 물속에서 느리다
-	"leviathan": {"name": "Abyssal Leviathan", "style": "fish", "hp": 820, "tempo": 1.4, "scale": 1.4, "size": Vector2(190.0, 84.0),
+	"leviathan": {"name": "Abyssal Leviathan", "style": "fish", "hp": 820, "tempo": 1.4, "scale": 1.4, "size": Vector2(320.0, 116.0),
 		"dmg": 1.45, "xp": 600, "walk": 110.0, "approach": 50.0,
 		"color": Color(0.18, 0.36, 0.42), "rage": Color(0.25, 0.55, 0.7), "orb": Color(0.55, 0.85, 1.0), "phases": [0.5],
 		"skills": [["breach", 1], ["fishdash", 1], ["spit", 1], ["pillar", 1], ["rain", 2]],
@@ -183,6 +183,8 @@ const CHAOS_BURST := 0.6        # chaos_burst 시트에서 고리가 터지기 �
 const VOID_PULL := 150.0        # 심연의 숨: 초당 끌어당기는 거리 (플레이어 걷기 300 보다 느리다)
 const CHAOS_STATUS := [["poison", 4.0], ["burn", 3.0], ["freeze", 1.5]]   # 아가리에 맞으면 셋 중 하나
 const STORM_BOLT := 0.76        # storm_strike 시트에서 번개가 내리꽂히는 시각 (초). 예고가 끝나는 순간에 맞춰 중간부터 재생한다
+const FISH_LEAP := 185.0        # 거대어: 솟구칠 때 몸 가운데가 수면 위로 오르는 높이
+const FISH_DASH := 760.0        # 거대어: 물속 돌진 속도
 const GEYSER_ERUPT := 1.15      # fish_geyser 시트에서 물기둥이 솟는 시각 (초). 예고가 끝나는 순간에 맞춰 중간부터 재생한다
 
 @export var boss_id: String = "knight"
@@ -405,7 +407,7 @@ func _state_windup() -> void:
 	velocity.x = 0.0
 	if skill == "breach" and _player != null:
 		# 솟구치기 전: 물속 깊이 가라앉으며 플레이어 바로 아래로 헤엄쳐 간다
-		velocity.x = clampf((_player.global_position.x - global_position.x) * 3.0, -320.0, 320.0) * tempo
+		velocity.x = clampf((_player.global_position.x - global_position.x) * 3.0, -480.0, 480.0) * tempo
 	# 기술을 정한 뒤에는 끝날 때까지 방향을 바꾸지 않는다 (플레이어가 뒤로 돌아가면 빈틈이 생긴다)
 	if state_time >= _windup_dur:
 		state = "active"
@@ -473,12 +475,14 @@ func _on_active_start() -> void:
 		"breach":
 			var bx: float = _player.global_position.x if _player != null else global_position.x
 			velocity.x = clampf((bx - global_position.x) * 0.8, -260.0, 260.0) * tempo
-			velocity.y = -880.0 * tempo
+			# 물 깊이가 달라도 몸 가운데가 수면 위 FISH_LEAP 까지 솟는다
+			var rise: float = maxf(global_position.y - _water_top(), 0.0) + FISH_LEAP
+			velocity.y = -sqrt(2.0 * gravity * 0.85 * rise) * tempo
 			_fish_air = true
 			_splash(global_position.x, 1.2)
 			RoomFx.sfx("boss_roar", 1.4, -6.0)
 		"fishdash":
-			velocity.x = facing * 620.0 * tempo
+			velocity.x = facing * FISH_DASH * tempo
 			RoomFx.sfx("dodge", 0.6)
 		"spit":
 			_spit_bubbles()
@@ -694,7 +698,7 @@ func _state_active() -> void:
 				_fish_air = false
 				_to_recover(0.5)
 		"fishdash":
-			velocity.x = facing * 620.0 * tempo
+			velocity.x = facing * FISH_DASH * tempo
 			_body_hit(_d(16), -300.0)
 			if state_time >= 0.75:
 				_to_recover(0.7)
@@ -1032,6 +1036,10 @@ func _start_skill(skill_name: String) -> void:
 		_pillar_ys = []
 		for pxv in _pillar_xs:
 			_pillar_ys.append(_ground_under(float(pxv)))
+		if style == "fish":
+			# 물기둥은 깊은 바닥이 아니라 수면에서 솟는다 (깊이 잠수하면 피할 수 있다)
+			for gy in range(_pillar_ys.size()):
+				_pillar_ys[gy] = minf(float(_pillar_ys[gy]), _water_top() + 10.0)
 	if skill_name == "thunder":
 		_pillar_xs = []
 		for pl in get_tree().get_nodes_in_group("players"):
@@ -1720,7 +1728,7 @@ func _draw() -> void:
 				for bi in range(4):
 					draw_circle(Vector2(sin(state_time * 9.0 + float(bi) * 1.7) * body_size.x * 0.25, sy - 4.0 - float(bi) * 7.0), 4.0 + float(bi), Color(0.8, 0.95, 1.0, 0.7))
 			"fishdash":
-				draw_rect(Rect2(-body_size.x / 2.0 if facing > 0 else -body_size.x / 2.0 - 420.0, -body_size.y / 2.0, body_size.x + 420.0, body_size.y), Color(1.0, 0.2, 0.2, pulse))
+				draw_rect(Rect2(-body_size.x / 2.0 if facing > 0 else -body_size.x / 2.0 - 560.0, -body_size.y / 2.0, body_size.x + 560.0, body_size.y), Color(1.0, 0.2, 0.2, pulse))
 			"spit":
 				if _player != null:
 					draw_line(Vector2(facing * body_size.x * 0.45, -body_size.y * 0.2), _player.global_position - global_position, Color(0.6, 0.9, 1.0, pulse + 0.2), 3.0)
@@ -2281,6 +2289,9 @@ var _spr_pos0 := Vector2.ZERO
 
 # 관절로 움직이는 큰 시트 (사서·간수장, tools/boss_rig.py): 256칸 16열 6행
 # 0 서기 · 1 걷기 · 2 큰 공격 · 3 뻗기/부르기 · 4 휘두르기 (예고 8장 + 공격 8장씩) · 5 막기나 사라지기 8 + 포효 8
+const FISH_COLS := 8     # 거대어 긴 몸 시트 (tools/leviathan_rig.py, 240x200 칸 8열 5행, 2배로 보여 줌)
+const FISH_ROWS := 5
+var _fish_rig: bool = false
 const RIG_COLS := 16
 const RIG_ROWS := 6
 # 기술 → 줄 (없으면 2)
@@ -2357,10 +2368,13 @@ func _setup_sprite() -> void:
 	_spr = Sprite2D.new()
 	_spr.texture = load(path)
 	_rig = hd and _spr.texture.get_width() == RIG_COLS * 256
-	_spr.hframes = RIG_COLS if _rig else SPRITE_COLS
-	_spr.vframes = RIG_ROWS if _rig else SPRITE_ROWS
+	_fish_rig = hd and _spr.texture.get_width() == FISH_COLS * 240
+	_spr.hframes = FISH_COLS if _fish_rig else (RIG_COLS if _rig else SPRITE_COLS)
+	_spr.vframes = FISH_ROWS if _fish_rig else (RIG_ROWS if _rig else SPRITE_ROWS)
 	_spr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	_spr.scale = Vector2(2.0, 2.0) * _s() * (0.5 if hd else 1.0)
+	if _fish_rig:
+		_spr.scale = Vector2(2.0, 2.0)
 	if cfg.has("sprite_scale") and not hd:
 		_spr.scale = Vector2.ONE * float(cfg["sprite_scale"])   # 큰 그림을 원래 크기로 (뼈의 거상)
 	_spr.show_behind_parent = true   # 예고 표시와 기둥 같은 효과는 그림 위에
@@ -2395,14 +2409,17 @@ func _update_sprite() -> void:
 				col = int(_anim * 8.0) % 4
 				if velocity.x * float(facing) < -5.0:
 					col = 3 - int(_anim * 6.0) % 4   # 보며 물러날 때는 뒷걸음질
-	_spr.frame = _rig_frame() if _rig else row * SPRITE_COLS + col
+	if _fish_rig:
+		_spr.frame = _fish_frame()
+	else:
+		_spr.frame = _rig_frame() if _rig else row * SPRITE_COLS + col
 	_spr.flip_h = facing < 0
 	var pk: float = clampf(1.0 - state_time / PUNCH_TIME, 0.0, 1.0) if state == "active" else 0.0
-	if _rig:
+	if _rig or _fish_rig:
 		pk *= 0.35   # 그림 자체가 크게 움직이므로 늘이기는 조금만
 	_spr.scale = _spr_scale0 * Vector2(1.0 + PUNCH_STRETCH * pk, 1.0 - PUNCH_STRETCH * 0.5 * pk)
 	_spr.position = _spr_pos0 + Vector2(float(facing) * PUNCH_LUNGE * pk, 0.0)
-	if state == "windup" and (not _rig or state_time > _windup_dur * 0.6):
+	if state == "windup" and not _fish_rig and (not _rig or state_time > _windup_dur * 0.6):
 		_spr.position.x += sin(_anim * 70.0) * 1.5   # 힘을 모으며 부르르 떤다
 	var m := Color(1, 1, 1)
 	if flash > 0.0:
@@ -2415,6 +2432,33 @@ func _update_sprite() -> void:
 	if not statuses.is_empty() and flash <= 0.0:
 		m = m * RoomFx.status_tint(statuses, _anim)   # 독은 초록, 화상은 주황, 빙결은 푸르게
 	_spr.self_modulate = m
+
+
+# 거대어 시트 칸: 0 헤엄 / 1 돌진 / 2 예고 / 3 머리 들고 뱉기·포효 / 4 솟구치기(오르내리는 빠르기로 고름)
+func _fish_frame() -> int:
+	var prog: float = clampf(state_time / maxf(_windup_dur, 0.01), 0.0, 0.999)
+	if _fish_air:
+		var vk: float = clampf(velocity.y / (900.0 * tempo), -1.0, 1.0)
+		return 4 * FISH_COLS + clampi(int((vk + 1.0) * 0.5 * float(FISH_COLS)), 0, FISH_COLS - 1)
+	match state:
+		"windup":
+			if skill == "spit" or skill == "ng_maelstrom":
+				return 3 * FISH_COLS + int(prog * 3.0)
+			return 2 * FISH_COLS + int(prog * float(FISH_COLS))
+		"active":
+			if skill == "fishdash":
+				return FISH_COLS + int(_anim * 20.0) % FISH_COLS
+			if skill == "breach":
+				return 4 * FISH_COLS + FISH_COLS - 1
+			return 3 * FISH_COLS + mini(3 + int(state_time * 14.0), 5) if skill != "ng_maelstrom" else 3 * FISH_COLS + 3 + int(state_time * 8.0) % 3
+		"recover":
+			if skill in ["spit", "ng_maelstrom", "nova", "rain", "pillar"] and state_time < 0.24:
+				return 3 * FISH_COLS + 6 + int(state_time / 0.12)
+		"rage":
+			return (2 * FISH_COLS + mini(int(state_time * 12.0), 7)) if _stage == 0 else (3 * FISH_COLS + 3 + int(_anim * 12.0) % 3)
+		"sleep":
+			return int(_anim * 5.0) % FISH_COLS
+	return int(_anim * (12.0 if absf(velocity.x) > 5.0 else 7.0)) % FISH_COLS
 
 
 # ---------------------------------------------------------------- 유형별 몸 그리기 (임시 도형, 스프라이트가 없을 때)

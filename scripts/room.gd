@@ -40,6 +40,7 @@ const WALL_DEEP_MOD := Color(0.78, 0.78, 0.84)   # 사방이 벽인 깊은 칸�
 const BG_FAR_SCROLL := 0.1    # 먼 배경이 카메라를 따라 움직이는 정도 (0 = 화면에 붙음, 1 = 벽과 같이 움직임)
 const BG_MID_SCROLL := 0.5
 # mid 배경 그림 위 촛대 자리 (그림 좌표, tools/make_tiles.py 가 출력하는 값과 같아야 한다)
+const BG_ART_FX := {"cistern": [["drain_fall", Vector2(82, 208), Color(0.72, 0.85, 0.88, 0.85)]]}   # 방 전용 배경 -> [시트, mid 그림 좌표, 색]
 const BG_FLAMES := {}   # 새 배경 v2(tools/hd_bg.py v2)는 그림 안에 횃불이 있어 불꽃 시트를 얹지 않는다. 얹으려면 {구역: [mid 그림 좌표(불꽃 밑동)]}
 # 배경 불꽃 pixelfx 시트 (없는 구역은 candle). 부술 수 있는 촛대보다 작고 어둡게 그려서 배경인 걸 알 수 있게
 const BG_FLAME_ID := {3: "bg_wisp", 5: "bg_arcane", 7: "bg_brazier"}
@@ -130,6 +131,7 @@ const ARENA_MARGIN := 6
 static var _arena_won: Dictionary = {}
 var arena: bool = false
 var dark: bool = false        # 어두운 방 (방 키 "dark": true): 불빛 반경 안만 보인다
+var bg_art: String = ""       # 방 키 "bg": 이 방만 쓰는 배경 그림 이름 (assets/bg/<이름>_far.png / _mid.png, 없으면 구역 배경)
 var _arena_state: int = 0     # 0 기다림, 1 싸우는 중, 2 끝남
 var _arena_bgm: String = ""   # 싸움이 끝나면 돌아갈 방 곡
 
@@ -161,6 +163,7 @@ func setup(id: String, data: Dictionary, cleared: bool = false) -> void:
 	_secret_items = data.get("secrets", [])
 	arena = bool(data.get("arena", false))
 	dark = bool(data.get("dark", false))
+	bg_art = String(data.get("bg", ""))
 	_arena_state = 2 if _arena_won.has(id) else 0
 	_arena_bgm = bgm_for_room(data)
 	var zinfo: Dictionary = ZONE_ENEMIES.get(zone, ZONE_ENEMIES[1])
@@ -1014,8 +1017,16 @@ func _setup_art() -> void:
 	var z: int = art_zone()
 	_wall_tex = _art_tex(TILE_ART_DIR + "zone%d.png" % z)
 	_door_tex = _art_tex(TILE_ART_DIR + "door_zone%d.png" % z)
-	var far_tex: Texture2D = _art_tex(BG_ART_DIR + "zone%d_far.png" % z)
-	var mid_tex: Texture2D = _art_tex(BG_ART_DIR + "zone%d_mid.png" % z)
+	var far_tex: Texture2D = null
+	var mid_tex: Texture2D = null
+	if bg_art != "":
+		# 방마다 다른 배경 (방 키 "bg": 이름 -> assets/bg/<이름>_far.png, <이름>_mid.png). 없으면 구역 배경
+		far_tex = _art_tex(BG_ART_DIR + bg_art + "_far.png")
+		mid_tex = _art_tex(BG_ART_DIR + bg_art + "_mid.png")
+	if far_tex == null:
+		far_tex = _art_tex(BG_ART_DIR + "zone%d_far.png" % z)
+	if mid_tex == null:
+		mid_tex = _art_tex(BG_ART_DIR + "zone%d_mid.png" % z)
 	if far_tex == null or mid_tex == null:
 		return
 	_bg_ready = true
@@ -1031,6 +1042,21 @@ func _setup_art() -> void:
 	mid.scroll = BG_MID_SCROLL
 	mid.z_index = -10
 	add_child(mid)
+	# 방 전용 배경에 얹는 움직이는 그림 (배수관 물줄기 등). 그림 1칸 = 시트 1칸이라 2배로 보여 준다
+	if BG_ART_FX.has(bg_art) and mid_tex != null:
+		var many: int = int(ceil(width_px / 2.0 / float(mid_tex.get_width()))) + 2
+		for af in BG_ART_FX[bg_art]:
+			for ak in range(many):
+				var asp: AnimatedSprite2D = fx_make(String(af[0]), false, 1.0)
+				if asp == null:
+					break
+				asp.modulate = af[2]
+				mid.glow = Color(0.0, 0.0, 0.0, 0.0)
+				mid.add_child(asp)
+				asp.play()
+				asp.frame = (ak * 17) % 60
+				mid.flames.append({"spr": asp, "base": af[1], "k": ak})
+		return
 	# 촛대 불꽃 (pixelfx 시트). mid 그림 한 장 너비마다 되풀이된다
 	var fid: String = String(BG_FLAME_ID.get(z, "candle"))
 	var spots: Array = BG_FLAMES.get(z, [])
@@ -1189,6 +1215,8 @@ class BgLayer extends Node2D:
 		for f in flames:
 			var spr: AnimatedSprite2D = f["spr"]
 			if not spr.visible:
+				continue
+			if glow.a <= 0.0:
 				continue
 			var p: Vector2 = spr.position + Vector2(0.0, -14.0)
 			draw_circle(p, 34.0, Color(glow.r, glow.g, glow.b, 0.04))
@@ -1824,9 +1852,71 @@ func _check_ground_traps() -> void:
 # ---------------------------------------------------------------- 물 (w)
 # 지도의 w 칸은 물. 벽이 아니라 지나갈 수 있지만, 플레이어는 물속에서 느리게 걷고 천천히 가라앉으며
 # 점프 대신 짧게 헤엄쳐 오른다 (player.gd touch_water). 보스 자리 B 가 물 옆에 있으면 그 칸도 물로 친다.
-const WATER_BODY := Color(0.12, 0.34, 0.5, 0.5)
-const WATER_DEEP := Color(0.04, 0.12, 0.22, 0.35)
-const WATER_EDGE := Color(0.6, 0.9, 1.0, 0.85)
+# 그림은 셰이더 하나: 출렁이는 수면, 깊을수록 짙어지는 색(2px 도트 + 디더), 비스듬한 빛줄기, 수면 아래와 바닥의 물그림자,
+# 물 뒤 그림의 흔들림. 수면에서 바닥까지 이어진 칸들을 네모 하나로 묶어 그린다 (_water_runs)
+const WATER_SHADER := """
+shader_type canvas_item;
+render_mode unshaded;
+uniform sampler2D screen_tex : hint_screen_texture, repeat_disable, filter_nearest;
+varying vec2 lp;
+varying vec3 info;
+void vertex() {
+	lp = VERTEX;
+	info = vec3(COLOR.r, COLOR.g * 4096.0, UV.y);
+}
+float bayer2(vec2 a) {
+	a = floor(a);
+	return fract(a.x / 2.0 + a.y * a.y * 0.75);
+}
+float bayer4(vec2 a) {
+	return bayer2(0.5 * a) * 0.25 + bayer2(a);
+}
+float stepped(float v, float n, float b) {
+	return floor(v * n + b) / n;
+}
+void fragment() {
+	float t = floor(TIME * 12.0) / 12.0;
+	vec2 cell = floor(lp / 2.0);
+	vec2 c = cell * 2.0;
+	float b = bayer4(cell);
+	float y = floor(info.z / 2.0) * 2.0;
+	float open = step(0.5, info.x);
+	float wave = 1.5 * sin(c.x * 0.031 + t * 1.3) + 1.2 * sin(c.x * 0.074 - t * 1.9) + 0.7 * sin(c.x * 0.17 + t * 2.7);
+	float d = y - floor(wave / 2.0 + 0.5) * 2.0 * open;
+	if (open > 0.5 && d < 0.0) {
+		discard;
+	}
+	float k = clamp(d / 330.0, 0.0, 1.0);
+	float px = max(abs(dFdx(lp.x)), 0.01);
+	float sway = floor(1.6 * sin(c.y * 0.045 + t * 1.7) + 1.0 * sin(c.y * 0.11 - t * 2.3 + c.x * 0.012) + 0.5) * min(d / 30.0, 1.0);
+	vec3 back = textureLod(screen_tex, SCREEN_UV + vec2(sway * SCREEN_PIXEL_SIZE.x / px, 0.0), 0.0).rgb;
+	float ks = stepped(k, 9.0, b);
+	vec3 body = mix(vec3(0.07, 0.35, 0.42), vec3(0.012, 0.075, 0.15), sqrt(ks));
+	vec3 col = mix(back * mix(vec3(0.82, 1.0, 1.02), vec3(0.5, 0.78, 0.92), ks), body, mix(0.34, 0.56, ks));
+	float u = c.x + d * 0.55;
+	float s = 0.55 * sin(u * 0.0205 + t * 0.21) + 0.3 * sin(u * 0.047 - t * 0.16 + 1.0) + 0.15 * sin(u * 0.101 + t * 0.3);
+	s = clamp((s - 0.18) / 0.6, 0.0, 1.0) * pow(1.0 - k, 1.6);
+	col += vec3(0.10, 0.25, 0.25) * stepped(s, 4.0, b);
+	float net = 1.0 - abs(sin(c.x * 0.055 + 1.7 * sin(c.x * 0.021 + t * 0.8) + d * 0.09 + t * 0.5));
+	float net2 = 1.0 - abs(sin(c.x * 0.043 - 1.4 * sin(c.x * 0.027 - t * 0.6) - d * 0.12 - t * 0.7));
+	float ca = step(1.62, net + net2);
+	col += vec3(0.10, 0.24, 0.23) * ca * open * step(b, 1.0 - d / 46.0);
+	float fl = info.y - y;
+	col += vec3(0.08, 0.18, 0.17) * step(0.86, net) * step(fl, 6.0) * (1.0 - k * 0.6);
+	if (open > 0.5) {
+		float gl = sin(c.x * 0.09 - t * 2.2) * sin(c.x * 0.037 + t * 1.1);
+		if (d < 2.0) {
+			col = mix(vec3(0.42, 0.78, 0.82), vec3(0.93, 1.0, 1.0), step(0.45, gl));
+		} else if (d < 4.0) {
+			col = mix(col, vec3(0.24, 0.6, 0.66), gl > 0.1 ? 0.85 : 0.5);
+		} else if (d < 12.0) {
+			col = mix(col, vec3(0.2, 0.55, 0.6), 0.34 * (1.0 - (d - 4.0) / 8.0) + (gl > 0.5 ? 0.12 : 0.0));
+		}
+	}
+	COLOR = vec4(col, 1.0);
+}
+"""
+const WATER_TOP_GAP := 4.0      # 잔잔할 때 수면은 물 칸 윗변보다 이만큼 아래
 
 
 func _build_water() -> void:
@@ -1848,31 +1938,66 @@ func _build_water() -> void:
 		c1 = maxi(c1, tv.x)
 		r1 = maxi(r1, tv.y)
 	water_rect = Rect2(c0 * TILE, r0 * TILE, (c1 - c0 + 1) * TILE, (r1 - r0 + 1) * TILE)
-	# 물은 캐릭터 앞에 반투명하게 그린다 (몸이 물에 잠겨 보이게)
+	# 물은 캐릭터 앞에 그린다 (몸이 물에 잠겨 보이게)
 	var wn := TrapNode.new()
 	wn.room = self
 	wn.kind = "water"
 	wn.z_index = 3
+	var sh := Shader.new()
+	sh.code = WATER_SHADER
+	var mat := ShaderMaterial.new()
+	mat.shader = sh
+	wn.material = mat
 	add_child(wn)
-	# 물 바닥에서 올라오는 거품 (pixelfx water/bubbles). 바닥 칸 세 칸마다 하나
+	# 물 바닥에서 올라오는 거품 (pixelfx water/bubble-stream). 물 칸 밖으로 나가지 않게 잘라 낸다 (수면에 닿으면 사라짐)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash(room_id + ":water")
-	var n := 0
-	for t in water_tiles:
-		var tv: Vector2i = t
-		if water_tiles.has(tv + Vector2i(0, 1)):
-			continue
-		n += 1
-		if n % 3 != 1:
-			continue
-		var spr: AnimatedSprite2D = fx_make("water_bubbles", rng.randf() < 0.5, 0.6)
-		if spr == null:
-			break
-		spr.position = Vector2(tv.x * TILE + TILE / 2.0, (tv.y + 1) * TILE)
-		spr.modulate.a = 0.7
-		wn.add_child(spr)
-		spr.play()
-		spr.frame = rng.randi_range(0, 119)
+	for run in _water_runs():
+		var rr: Rect2 = run["rect"]
+		var clip := Control.new()
+		clip.clip_contents = true
+		clip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		clip.position = rr.position + Vector2(0.0, 8.0 if bool(run["open"]) else 0.0)
+		clip.size = rr.size - Vector2(0.0, 8.0 if bool(run["open"]) else 0.0)
+		wn.add_child(clip)
+		var bx: float = rng.randf_range(40.0, 130.0)
+		while bx < rr.size.x - 24.0:
+			var spr: AnimatedSprite2D = fx_make("water_stream", rng.randf() < 0.5, 1.0)
+			if spr == null:
+				break
+			spr.position = Vector2(floorf(bx / 2.0) * 2.0, clip.size.y)
+			spr.modulate = Color(0.75, 0.95, 1.0, 0.6)
+			clip.add_child(spr)
+			spr.play()
+			spr.frame = rng.randi_range(0, 79)
+			bx += rng.randf_range(150.0, 300.0)
+
+
+# 물 칸을 위아래로 이어진 네모들로 묶는다: {rect, open(위가 트인 수면인지)}. 높이가 같은 옆 칸끼리 합친다
+func _water_runs() -> Array:
+	var runs: Array = []
+	var cols: int = (map[0] as String).length()
+	for c in range(cols):
+		var r := 0
+		while r < map.size():
+			if not water_tiles.has(Vector2i(c, r)):
+				r += 1
+				continue
+			var r0 := r
+			while water_tiles.has(Vector2i(c, r)):
+				r += 1
+			var open: bool = r0 == 0 or (map[r0 - 1] as String)[c] != "#"
+			var merged := false
+			for run in runs:
+				var q: Rect2 = run["rect"]
+				if bool(run["open"]) == open and is_equal_approx(q.end.x, float(c * TILE)) and is_equal_approx(q.position.y, float(r0 * TILE)) and is_equal_approx(q.size.y, float((r - r0) * TILE)):
+					q.size.x += float(TILE)
+					run["rect"] = q
+					merged = true
+					break
+			if not merged:
+				runs.append({"rect": Rect2(c * TILE, r0 * TILE, TILE, (r - r0) * TILE), "open": open})
+	return runs
 
 
 # 몸 가운데가 물 칸에 있으면 물속이다
@@ -1887,25 +2012,17 @@ func _check_water() -> void:
 			p.touch_water(to_global(Vector2(mid.x, water_rect.position.y)))
 
 
+# 셰이더에 넘기는 값: UV.y = 수면에서 잰 깊이(px), COLOR.r = 트인 수면인지, COLOR.g = 물 깊이 / 4096
 func _draw_water(n) -> void:
-	var t: float = float(n.d.get("t", 0.0))
-	for w in water_tiles:
-		var tv: Vector2i = w
-		var x: float = float(tv.x * TILE)
-		var y: float = float(tv.y * TILE)
-		var top: bool = not water_tiles.has(tv + Vector2i(0, -1))
-		var y0: float = y + (4.0 if top else 0.0)
-		n.draw_rect(Rect2(x, y0, TILE, y + TILE - y0), WATER_BODY)
-		if not water_tiles.has(tv + Vector2i(0, 1)):
-			n.draw_rect(Rect2(x, y + TILE - 10.0, TILE, 10.0), WATER_DEEP)
-		if top:
-			# 출렁이는 수면: 4px 조각마다 높이를 조금씩 흔들고, 가끔 반짝인다
-			for i in range(8):
-				var wy: float = round(1.5 * sin(t * 1.8 + float(tv.x * 8 + i) * 0.55))
-				var edge: Color = WATER_EDGE
-				if sin(t * 3.0 + float(tv.x * 8 + i) * 1.3) > 0.92:
-					edge = Color(1, 1, 1, 0.95)
-				n.draw_rect(Rect2(x + float(i * 4), y0 + wy, 4.0, 2.0), edge)
+	for run in _water_runs():
+		var q: Rect2 = run["rect"]
+		var up: float = 8.0 if bool(run["open"]) else 0.0   # 물결이 솟는 만큼 위로 조금 더 그린다
+		var gap: float = WATER_TOP_GAP if bool(run["open"]) else 0.0
+		var y0: float = q.position.y - up + gap
+		var info := Color(1.0 if bool(run["open"]) else 0.0, q.size.y / 4096.0, 0.0, 1.0)
+		var pts := PackedVector2Array([Vector2(q.position.x, y0), Vector2(q.end.x, y0), q.end, Vector2(q.position.x, q.end.y)])
+		var uvs := PackedVector2Array([Vector2(0.0, -up), Vector2(1.0, -up), Vector2(1.0, q.size.y - gap), Vector2(0.0, q.size.y - gap)])
+		n.draw_polygon(pts, PackedColorArray([info, info, info, info]), uvs)
 
 
 # 함정 피해: 방어력을 무시한다 (take_damage 가 빼는 만큼 미리 더해 준다). 무적·회피 중에는 안 맞는다
@@ -2708,7 +2825,8 @@ const FX_SHEETS := {
 	"dread_flame": [104, 112, 9, 72, 30, true, 52, 102],  # shadow/shadow-flames (흑기사 충격파 불길)
 	"fish_splash": [176, 100, 7, 76, 30, false, 88, 78],  # water/splash (물에 들어가거나 거대어가 솟구칠 때 물보라)
 	"fish_geyser": [184, 168, 12, 151, 30, false, 92, 146],  # water/geyser (거대어의 물기둥, 1.15초에 솟는다)
-	"water_bubbles": [104, 112, 12, 120, 30, true, 52, 104],  # water/bubbles (물 바닥에서 올라오는 거품)
+	"water_stream": [48, 176, 18, 80, 20, true, 24, 172],  # water/bubble-stream (새 효과: 수면선 없이 거품 줄기만, 어떤 깊이에도)
+	"drain_fall": [56, 136, 13, 60, 30, true, 28, 118],  # water/drain-fall (새 효과: 배수관에서 떨어지는 물줄기, 수조 배경)
 	"storm_strike": [240, 264, 11, 91, 30, false, 120, 228],  # lightning/lightning-strike (폭풍의 여왕 낙뢰: 바닥 문양이 차오르다 0.76초에 번개가 내리꽂힌다)
 	"sub_shield": [96, 48, 3, 12, 30, true, 64, 24],  # projectiles/shield-throw (새 효과, 원본 tools/pixelfx/projectiles/shield-throw.js) 서브웨폰 날아가는 방패
 	"sub_timestop": [196, 136, 9, 109, 30, false, 98, 118],  # arcane/time-stop 금빛 (서브웨폰 시간 멈추는 시계)
