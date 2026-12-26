@@ -6,8 +6,9 @@
 기준 그림 tools/hd_src/boss/<보스>/base.png 를 몸·머리·팔·다리 조각으로 자르고, 무기·소매·책은 새로 그려
 관절을 돌려 가며 프레임을 찍는다. 그림이 프레임마다 달라지지 않아 떨리지 않고, 발은 늘 바닥 줄에 맞는다.
 
-시트 assets/sprites/hd/boss_<보스>.png: 256칸 8열 6행, 발은 칸 위에서 166 (boss.gd RIG_* 와 같아야 함)
-  0 서기 8 · 1 걷기 8 · 2 큰 공격(예고 4 + 공격 4) · 3 뻗기 공격(4+4) · 4 휘두르기 공격(4+4) · 5 막기·사라지기 4 + 포효 4
+시트 assets/sprites/hd/boss_<보스>.png: 256칸 16열 6행, 발은 칸 위에서 166 (boss.gd RIG_* 와 같아야 함)
+  0 서기 16 · 1 걷기 16 · 2 큰 공격(예고 8 + 공격 8) · 3 뻗기 공격(8+8) · 4 휘두르기 공격(8+8) · 5 막기·사라지기 8 + 포효 8
+각 보스의 sheet()는 줄마다 핵심 자세 8개만 적고, dense()가 사이 자세를 채워 16장으로 만든다
 """
 import math, os, sys
 import numpy as np
@@ -16,7 +17,7 @@ from PIL import Image, ImageDraw
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SRC = os.path.join(ROOT, "tools", "hd_src", "boss")
 OUT = os.path.join(ROOT, "assets", "sprites", "hd")
-CELL, COLS, ROWS, FOOT = 256, 8, 6, 166
+CELL, COLS, ROWS, FOOT = 256, 16, 6, 166
 INK = (4, 2, 5)
 
 
@@ -126,6 +127,40 @@ def lerp(keys, t):
 	return dict(keys[-1][1])
 
 
+# 핵심 자세 0~7 사이를 채우는 때. 예고는 선 자세(-1)에서 풀려나오고, 타격은 앞 자세에서 튀어나와 선 자세(8)로 돌아간다
+WIND = [-0.5, 0, 0.5, 1, 1.6, 2.2, 2.7, 3]
+HIT = [3.5, 4, 4.5, 5, 6, 6.5, 7, 7.6]
+VANISH = [0, 0.45, 0.9, 1.3, 1.75, 2.2, 2.6, 3]
+ROAR = [4, 4.4, 4.7, 5, 6, 6.35, 6.7, 7]
+STEP = ("back", "over", "two", "far", "farback")   # 켜고 끄는 값은 가까운 자세를 따른다
+
+
+def dense(rows, base, loop5=False):
+	"""자세 8개짜리 줄 여섯 개 → 16개. base = 안 적힌 값의 기본값"""
+	names = {n for r in rows for k in r for n in k}; full = lambda k: {n: k.get(n, base.get(n, 0.0)) for n in names}
+	out = []
+	for y, r in enumerate(rows):
+		K = [full(k) for k in r]; idle = full(rows[0][0])
+		for i, k in enumerate(K):   # 손 위치가 안 적힌 자세는 이웃 것을 빌린다
+			for n in ("hx", "hy"):
+				if n in names and n not in r[i]: k[n] = next((q[n] for q in sorted(r, key=lambda q: abs(r.index(q) - i)) if n in q), 90.0)
+		def at(t):
+			a = K[int(t)] if t >= 0 else idle; j = math.floor(t); b = K[j + 1] if j < 7 else idle; u = t - j
+			o = {n: a[n] * (1 - u) + b[n] * u for n in names}
+			for n in STEP:
+				if n in names: o[n] = (a if u < 0.5 else b)[n]
+			if j < 0 or j >= 7:
+				for n in ("hx", "hy"):
+					if n in names: o[n] = K[0 if j < 0 else 7][n]
+			return o
+		if y < 2:
+			out.append([{n: (K[i // 2][n] + K[(i // 2 + i % 2) % 8][n]) / 2 for n in names} for i in range(16)])
+		elif y < 5: out.append([at(t) for t in WIND + HIT])
+		elif loop5: out.append([{n: (K[(i // 2) % 4][n] + K[(i // 2 + i % 2) % 4][n]) / 2 for n in names} for i in range(8)] + [at(t) for t in ROAR])
+		else: out.append([at(t) for t in VANISH + ROAR])
+	return out
+
+
 # ================================================================ 간수장
 STEEL = [hx("11121c"), hx("332b3f"), hx("555b6b"), hx("888d99"), hx("c4c8d4"), hx("f8f6f3")]
 GOLD = [hx("5a3416"), hx("a86a28"), hx("f3cb7a"), hx("fff0c0")]
@@ -138,9 +173,13 @@ def mace_part():
 	def f(x, y):
 		d = math.hypot(x - cx, y - cy)
 		if d <= r:
-			l = ((x - cx) + (y - cy)) / r
-			if math.hypot(x - cx + 4, y - cy + 4) < 2.6: return STEEL[5]
-			return STEEL[4 if l < -0.85 else 3 if l < -0.2 else 2 if l < 0.6 else 1]
+			u, v = x - cx, y - cy; l = 1 - math.hypot(u + 5, v + 5) / 19   # 왼쪽 위에서 빛을 받는 공
+			if math.hypot(u + 4.5, v + 4.5) < 2.2: return STEEL[4]
+			for a in (75, 165, 255, 345):   # 박은 못과 찌그러진 자국
+				pu, pv = u - 6.2 * math.cos(math.radians(a)), v - 6.2 * math.sin(math.radians(a))
+				if math.hypot(pu, pv) < 1.5: return STEEL[3 if pu + pv < 0 else 0]
+			if abs(u * 0.8 + v * 0.6 - 1) < 0.7: return STEEL[0]   # 가운데 이음매
+			return STEEL[3 if l > 0.62 else 2 if l > 0.34 else 1 if l > 0.02 else 0]
 		for s in sp:   # 가시
 			a = math.radians(s); u = (x - cx) * math.cos(a) + (y - cy) * math.sin(a); v = -(x - cx) * math.sin(a) + (y - cy) * math.cos(a)
 			if r - 1 < u < r + 8 and abs(v) < 3.4 * (1 - (u - r + 1) / 9.5): return STEEL[5] if v < 0.3 else STEEL[3]
@@ -150,6 +189,43 @@ def mace_part():
 			if 26 < y < 40 and int(y) % 4 < 2: return hx("4a2030")
 			return STEEL[3] if x < cx - 0.6 else STEEL[2] if x < cx + 1 else STEEL[1]
 		return None
+	return Part(shape(f))
+
+
+FLESH = [hx("4a2c24"), (134, 88, 58), (176, 122, 70), (206, 160, 118), (240, 208, 168)]
+
+
+def dim(a):
+	"""먼 쪽 팔은 한 단계 어둡게"""
+	o = a.copy(); o[..., :3] = (o[..., :3] * 0.8).astype(np.uint8)
+	return o
+
+
+def fist_part():
+	"""자루를 감아쥔 주먹. 철퇴와 같은 좌표(자루는 x = 64, 쥔 점 (64, 32))라 자루와 함께 돈다"""
+	def f(x, y):
+		if not (57 <= x < 71 and 25 <= y < 40): return None
+		if (x < 58 or x >= 70) and (y < 27 or y >= 38): return None
+		if x >= 67:   # 손등
+			return FLESH[3 if y < 30 else 2 if y < 36 else 1]
+		k = int(y - 25)   # 손가락 넷이 자루를 가로질러 감는다
+		if k % 4 == 3: return FLESH[0]
+		return FLESH[4 if x < 60 and k % 4 == 0 else 3 if x < 63 else 2 if x < 66 else 1]
+	return Part(shape(f))
+
+
+def upper_part():
+	"""윗팔: 어깨 (46, 30) → 팔꿈치 (46, 52)"""
+	def f(x, y):
+		if not 24 <= y <= 57: return None
+		w = 7.4 - 0.9 * max(0.0, (y - 40) / 12) + (0.8 if 34 < y < 44 else 0)
+		if y < 30: w *= math.sqrt(max(0.0, 1 - ((30 - y) / 6.5) ** 2))
+		if y > 51: w *= math.sqrt(max(0.0, 1 - ((y - 51) / 6.5) ** 2))
+		u = (x - 46) / max(w, 0.1)
+		if abs(u) > 1: return None
+		if 45 <= y < 48: return STEEL[4 if u < -0.2 else 3 if u < 0.5 else 1]   # 쇠고리
+		if math.hypot(x - 43.5, y - 38) < 2.4: return FLESH[3]
+		return FLESH[2] if u < -0.35 else FLESH[1] if u < 0.35 else STEEL[1]
 	return Part(shape(f))
 
 
@@ -169,12 +245,12 @@ class Warden:
 			return cut(a, m)
 		self.pad = take([(35, 38), (31, 38), (31, 30), (36, 29), (36, 25), (43, 13), (58, 13), (60, 20), (60, 32), (58, 39), (52, 39)])
 		fore = take([(27, 54), (27, 48), (30, 45), (42, 45), (48, 50), (48, 56), (46, 62), (49, 68), (49, 76), (46, 80), (32, 80), (28, 68)])
-		self.fore = Part(biggest(fore))
+		fore[68:] = 0   # 펴진 손은 떼고 감아쥔 주먹(fist_part)을 붙인다
+		im = Image.fromarray(fore); d = ImageDraw.Draw(im); d.rectangle((35, 64, 43, 71), fill=FLESH[2] + (255,)); d.line((36, 64, 36, 71), fill=FLESH[3] + (255,)); q = np.array(im)
+		m = fore[..., 3] > 0; q[m] = fore[m]
+		self.fore = Part(outline(biggest(q)))
 		upper = take([(33, 36), (52, 36), (53, 44), (48, 50), (33, 47)])
-		# 윗팔을 어깨 갑옷 밑까지 이어 붙여, 돌려도 틈이 안 보이게
-		d = ImageDraw.Draw(im := Image.fromarray(upper)); d.ellipse((37, 24, 52, 41), fill=(51, 43, 63, 255)); d.ellipse((39, 27, 47, 38), fill=(85, 91, 107, 255))
-		up2 = np.array(im); m = upper[..., 3] > 0; up2[m] = upper[m]
-		self.upper = Part(outline(up2)); self.pad = Part(self.pad)
+		self.upper = upper_part(); self.fist = fist_part(); self.upperR = Part(dim(self.upper.src)); self.fistR = Part(dim(self.fist.src)); self.pad = Part(self.pad)
 		self.foreR = Part(take([(84, 63), (84, 57), (88, 48), (98, 47), (102, 60), (104, 79), (92, 80), (88, 69)]))
 		head = take([(64, 14), (68, 7), (80, 7), (82, 15), (81, 20), (79, 27), (71, 27), (69, 20), (65, 17)])
 		self.head = Part(head)
@@ -215,8 +291,8 @@ class Warden:
 		def pose(dy):
 			root = T(64 + g("x"), dy)
 			tor = root @ R(g("lean"), (70, 68))
-			sh = tor @ T(g("shx"), g("shy")) @ R(g("arm"), (46, 32)); el = sh @ R(g("elb"), (40, 46))
-			mc = el @ T(40, 73) @ R(g("mace") + 28, (0, 0)) @ T(-64, -32)
+			sh = tor @ T(g("shx"), g("shy")) @ R(g("arm"), (46, 30)); el = sh @ T(6, 5) @ R(g("elb"), (40, 47))
+			mc = el @ T(39, 71) @ R(g("mace"), (0, 0)) @ T(-64, -32)
 			tl = root @ R(g("hipL"), (57, 72)); sl = tl @ R(g("knL"), (53, 95)); tr = root @ R(g("hipR"), (79, 72)); sr = tr @ R(g("knR"), (77, 93))
 			return root, tor, sh, el, mc, tl, sl, tr, sr
 		# 발이 바닥에 닿게 높이 맞춤
@@ -225,66 +301,80 @@ class Warden:
 			ys, xs = np.nonzero(p.src[..., 3]); lo = max(lo, (M @ np.array([xs + 0.5, ys + 1.0, np.ones(len(xs))]))[1].max())
 		root, tor, sh, el, mc, tl, sl, tr, sr = pose(FOOT - lo + g("y"))
 		c = np.zeros((CELL, CELL, 4), np.uint8)
-		front = g("front") > 0.5
+		front = g("back") < 0.5   # 철퇴가 등 뒤로 넘어간 자세만 몸 뒤에 그린다
 		self.foreR.draw(c, tor @ R(g("elbR"), (89, 49)) @ T(g("armRx"), 0)) if g("farback") > 0.5 else None
 		self.thR.draw(c, tr); self.shR.draw(c, sr); self.thL.draw(c, tl); self.shL.draw(c, sl)
 		if not front: self.mace.draw(c, mc)
-		self.skirt.draw(c, root @ R(g("lean") * 0.35 + g("cloth"), (70, 64)))
+		self.skirt.draw(c, root @ R(g("lean") * 0.6 + g("cloth"), (70, 64)))
 		self.body.draw(c, tor)
 		self.head.draw(c, tor @ R(g("head"), (74, 26)))
-		if g("farback") <= 0.5: self.foreR.draw(c, tor @ T(g("armRx"), 0) @ R(g("elbR"), (89, 49)))
+		if g("two") > 0.5: self.far_grip(c, tor, mc)
+		elif g("farback") <= 0.5: self.foreR.draw(c, tor @ T(g("armRx"), 0) @ R(g("elbR"), (89, 49)))
 		if front: self.mace.draw(c, mc)
-		self.upper.draw(c, sh); self.fore.draw(c, el)
-		self.pad.draw(c, tor @ T(g("shx"), g("shy")) @ R(max(-16, min(26, g("arm") * 0.2 if g("arm") < 190 else (g("arm") - 360) * 0.2)), (48, 27)))
+		self.upper.draw(c, sh)
+		self.pad.draw(c, tor @ T(g("shx"), g("shy")) @ T(max(0, min(7, -g("arm") * 0.09)), max(0, min(3, -g("arm") * 0.035))) @ R(max(-52, min(20, g("arm") * 0.4)), (47, 28)))
+		if g("over") > 0.5: self.mace.draw(c, mc)
+		self.fore.draw(c, el); self.fist.draw(c, mc)
 		return c
 
+	def far_grip(self, c, tor, mc):
+		"""먼 팔: 자루의 주먹 아래쪽을 함께 쥔다 (어깨 → 팔꿈치 → 손을 두 마디로 이어 계산)"""
+		s = (tor @ np.array([85, 37, 1.0]))[:2]; h = (mc @ np.array([64, 48, 1.0]))[:2]
+		a, b = 22.0, 25.0; d = math.hypot(*(h - s)); u = (h - s) / max(d, 0.1); d = min(d, a + b - 0.5); h = s + u * d
+		k = (a * a - b * b + d * d) / (2 * d); q = math.sqrt(max(0.0, a * a - k * k)); e = s + u * k + np.array([-u[1], u[0]]) * q
+		ang = lambda v: math.degrees(math.atan2(-v[0], v[1]))
+		self.upperR.draw(c, T(*s) @ R(ang(e - s), (0, 0)) @ T(-46, -30))
+		self.fore.draw(c, T(*e) @ R(ang(h - e), (0, 0)) @ T(-40, -47)); self.fistR.draw(c, mc @ T(0, 16))
+
 	def sheet(self):
-		rows = []
-		tau = math.tau
-		rows.append([dict(shy=1.2 * math.sin(tau * i / 8), lean=0.8 * math.sin(tau * i / 8 - 0.6), arm=12 + 3 * math.sin(tau * i / 8 - 1), elb=8 + 2 * math.sin(tau * i / 8 - 1.6), mace=5 * math.sin(tau * i / 8 - 2.2), elbR=4 * math.sin(tau * i / 8 - 1.2), head=2 * math.sin(tau * i / 8 - 0.9)) for i in range(8)])
+		"""각도: arm 은 윗팔(0 = 아래, 음수 = 앞으로 들어 올림), elb 는 팔꿈치(늘 0 이하 = 앞으로만 굽음),
+		mace 는 팔뚝에서 철퇴 머리까지(-90 = 망치 쥐듯 직각). 사람 관절처럼 이 범위를 넘기지 않는다"""
+		rows = []; tau = math.tau
+		sn = lambda i, d=0.0: math.sin(tau * i / 8 - d)
+		carry = dict(arm=4, elb=-122, mace=-98)   # 철퇴를 어깨에 걸친 자세
+		wide = dict(hipL=10, knL=4, hipR=-12, knR=6)
+		rows.append([dict(carry, shy=1.2 * sn(i), lean=0.8 * sn(i, 0.6), arm=4 + 2 * sn(i, 0.8), elb=-122 - 3 * sn(i, 1.2), mace=-98 + 2 * sn(i, 1.6), elbR=4 * sn(i, 1.2), head=2 * sn(i, 0.9)) for i in range(8)])
 		w = []
 		for i in range(8):
-			p = tau * i / 8; s = math.sin(p); c = math.cos(p)
+			p = tau * i / 8; t = math.sin(p); u = math.cos(p)
 			# 땅을 딛는 다리는 앞에서 뒤로, 드는 다리는 무릎을 굽혀 앞으로 (각도 음수 = 앞)
-			w.append(dict(hipL=-21 * s - 2, knL=max(0, c) * 34 + 3, hipR=21 * s - 2, knR=max(0, -c) * 34 + 3, lean=4 + 1.5 * math.cos(2 * p), arm=14 + 13 * s, elb=2 + 6 * s, mace=9 * math.sin(p - 0.8), elbR=-15 * s - 8, head=-2, shy=1.2 * math.cos(2 * p + 0.6), cloth=3 * math.sin(p - 0.7)))
+			w.append(dict(carry, hipL=-21 * t - 2, knL=max(0, u) * 34 + 3, hipR=21 * t - 2, knR=max(0, -u) * 34 + 3, lean=4 + 1.5 * math.cos(2 * p), arm=2 + 5 * t, elb=-120 - 4 * t, mace=-98 + 3 * math.sin(2 * p - 1.0), elbR=-15 * t - 8, head=-2, shy=1.2 * math.cos(2 * p + 0.6), cloth=3 * math.sin(p - 0.7)))
 		rows.append(w)
-		wide = dict(hipL=10, knL=4, hipR=-12, knR=6)
-		def seq(keys): return [lerp(keys, i) for i in range(8)]
-		# 내려찍기: 뒤로 크게 젖혀 머리 위로 → 온몸으로 앞 바닥에
-		rows.append([dict(q, front=1.0 if n >= 4 else 0.0) for n, q in enumerate([
-			dict(wide, lean=-3, arm=45, elb=15, mace=10, elbR=-14, x=-1, head=-2),
-			dict(wide, lean=-8, arm=80, elb=30, mace=6, elbR=-28, x=-3, head=-4),
-			dict(wide, lean=-13, arm=146, elb=62, mace=22, elbR=-46, x=-5, head=-6, knL=10, hipL=14),
-			dict(wide, lean=-16, arm=156, elb=74, mace=34, elbR=-54, x=-6, head=-8, knL=12, hipL=15),
-			dict(lean=8, arm=214, elb=16, mace=-30, elbR=-30, x=8, hipL=20, knL=6, hipR=-24, knR=16, head=2),
-			dict(lean=27, arm=274, elb=2, mace=-10, elbR=14, x=14, hipL=27, knL=6, hipR=-32, knR=30, head=4),
-			dict(lean=31, arm=279, elb=0, mace=-8, elbR=20, x=15, hipL=28, knL=6, hipR=-33, knR=33, head=2),
-			dict(lean=28, arm=281, elb=0, mace=-7, elbR=16, x=14, hipL=26, knL=6, hipR=-31, knR=30, head=0)])])
-		# 사슬 뻗기: 빈손을 뒤로 당겼다가 앞으로 쭉
+		# 내려찍기: 어깨에서 들어 머리 뒤로 넘겼다가 → 온몸으로 앞 바닥에
 		rows.append([
-			dict(wide, lean=-3, arm=8, elbR=30, armRx=-3, head=0),
-			dict(wide, lean=-7, arm=16, elbR=52, armRx=-8, x=-3, head=-2),
-			dict(wide, lean=-11, arm=24, elbR=64, armRx=-13, x=-5, head=-4, knL=10, hipL=14),
-			dict(wide, lean=-12, arm=26, elbR=68, armRx=-14, x=-6, head=-4, knL=11, hipL=15),
-			dict(lean=8, arm=34, elb=8, elbR=-62, armRx=2, x=6, hipL=20, knL=5, hipR=-23, knR=17, head=-2),
-			dict(lean=13, arm=42, elb=12, elbR=-94, armRx=4, x=10, hipL=25, knL=5, hipR=-29, knR=25, head=-4),
-			dict(lean=12, arm=40, elb=12, elbR=-92, armRx=3, x=9, hipL=25, knL=5, hipR=-29, knR=25, head=-4),
-			dict(lean=3, arm=24, elb=8, elbR=-66, armRx=-3, x=2, hipL=16, knL=5, hipR=-18, knR=12, head=-2)])
-		# 휘두르기: 뒤에서 아래로 훑어 앞으로 올려 친다
-		rows.append([dict(q, front=1.0 if n >= 5 else 0.0) for n, q in enumerate([
-			dict(wide, lean=3, arm=28, elb=8, mace=10, elbR=-10),
-			dict(wide, lean=7, arm=55, elb=12, mace=14, elbR=-22, x=-2),
-			dict(wide, lean=10, arm=76, elb=16, mace=18, elbR=-34, x=-4, knL=10, hipL=14),
-			dict(wide, lean=11, arm=80, elb=14, mace=16, elbR=-38, x=-5, knL=11, hipL=15),
-			dict(lean=8, arm=20, elb=0, mace=30, elbR=-6, x=5, hipL=20, knL=5, hipR=-23, knR=17),
-			dict(lean=2, arm=-48, elb=-8, mace=14, elbR=22, x=10, hipL=25, knL=5, hipR=-28, knR=24),
-			dict(lean=-7, arm=-92, elb=-16, mace=-8, elbR=34, x=11, hipL=25, knL=5, hipR=-28, knR=24, head=-4),
-			dict(lean=-8, arm=-98, elb=-20, mace=-16, elbR=32, x=10, hipL=24, knL=5, hipR=-27, knR=22, head=-4)])])
+			dict(wide, lean=-3, arm=-45, elb=-112, mace=-84, elbR=-14, x=-1, head=-2),
+			dict(wide, lean=-7, arm=-105, elb=-100, mace=-78, elbR=-28, x=-3, head=-4, back=1),
+			dict(wide, lean=-12, arm=-148, elb=-86, mace=-72, elbR=-46, x=-5, head=-6, knL=10, hipL=14, back=1),
+			dict(wide, lean=-15, arm=-156, elb=-92, mace=-78, elbR=-54, x=-6, head=-8, knL=12, hipL=15, back=1),
+			dict(lean=8, arm=-98, elb=-26, mace=-48, x=8, hipL=20, knL=6, hipR=-24, knR=16, head=2, over=1, two=1),
+			dict(lean=20, arm=-60, elb=-8, mace=-6, x=13, hipL=32, knL=10, hipR=-46, knR=52, head=-4, over=1, two=1),
+			dict(lean=23, arm=-60, elb=-6, mace=-2, x=14, hipL=34, knL=10, hipR=-49, knR=56, head=-6, over=1, two=1),
+			dict(lean=20, arm=-55, elb=-12, mace=-4, x=13, hipL=30, knL=9, hipR=-42, knR=46, head=-4, over=1, two=1)])
+		# 사슬 뻗기: 철퇴는 어깨에 걸친 채, 빈손을 뒤로 당겼다가 앞으로 쭉
+		rows.append([
+			dict(carry, **wide, lean=-3, elbR=30, armRx=-3, head=0),
+			dict(carry, **wide, lean=-7, elbR=52, armRx=-8, x=-3, head=-2),
+			dict(carry, **dict(wide, knL=10, hipL=14), lean=-11, elbR=64, armRx=-13, x=-5, head=-4),
+			dict(carry, **dict(wide, knL=11, hipL=15), lean=-12, elbR=68, armRx=-14, x=-6, head=-4),
+			dict(carry, lean=8, arm=16, elbR=-62, armRx=2, x=6, hipL=20, knL=5, hipR=-23, knR=17, head=-2),
+			dict(carry, lean=13, arm=24, elb=-128, elbR=-94, armRx=4, x=10, hipL=25, knL=5, hipR=-29, knR=25, head=-4),
+			dict(carry, lean=12, arm=22, elb=-126, elbR=-92, armRx=3, x=9, hipL=25, knL=5, hipR=-29, knR=25, head=-4),
+			dict(carry, lean=3, arm=10, elbR=-66, armRx=-3, x=2, hipL=16, knL=5, hipR=-18, knR=12, head=-2)])
+		# 휘두르기: 팔꿈치를 뒤로 빼 어깨 뒤에 세웠다가 → 앞으로 가로질러 후려친다
+		rows.append([
+			dict(wide, lean=-2, arm=16, elb=-126, mace=-88, elbR=-14, x=-1),
+			dict(wide, lean=-6, arm=30, elb=-130, mace=-92, elbR=-26, x=-3),
+			dict(wide, lean=-10, arm=42, elb=-132, mace=-96, elbR=-38, x=-5, knL=10, hipL=14),
+			dict(wide, lean=-11, arm=46, elb=-134, mace=-98, elbR=-42, x=-6, knL=11, hipL=15),
+			dict(lean=6, arm=-46, elb=-58, mace=-56, elbR=-6, x=5, hipL=20, knL=5, hipR=-23, knR=17, over=1),
+			dict(lean=15, arm=-78, elb=-14, mace=-20, elbR=26, x=11, hipL=25, knL=5, hipR=-29, knR=25, head=-4, over=1),
+			dict(lean=19, arm=-66, elb=-6, mace=-6, elbR=34, x=12, hipL=26, knL=5, hipR=-30, knR=27, head=-4, over=1),
+			dict(lean=16, arm=-58, elb=-14, mace=-10, elbR=30, x=11, hipL=24, knL=5, hipR=-28, knR=24, head=-4, over=1)])
 		# 막기 자세(철퇴를 앞에 세움) 4 + 포효 4
-		rows.append([dict(wide, lean=2 + v, arm=-34, elb=-62, mace=-78 + v, elbR=-52, front=1.0, shy=v, head=1) for v in (0, 0.6, 1.2, 0.6)] + [
-			dict(wide, lean=9, arm=18, elbR=-8, head=7, knL=9, knR=11), dict(wide, lean=12, arm=26, elb=8, elbR=-14, head=9, knL=11, knR=13),
-			dict(wide, lean=-13, arm=66, elb=22, mace=20, elbR=-72, head=-15, shy=-1), dict(wide, lean=-14, arm=69, elb=24, mace=26, elbR=-76, head=-12, shy=-1)])
-		return [[self.frame(k) for k in r] for r in rows]
+		rows.append([dict(wide, lean=3 + v, arm=-66, elb=-40, mace=-80 + v, elbR=-58, over=1, shy=v, head=1) for v in (0, 0.6, 1.2, 0.6)] + [
+			dict(carry, **dict(wide, knL=9, knR=11), lean=9, elbR=-8, head=7), dict(carry, **dict(wide, knL=11, knR=13), lean=12, elbR=-14, head=9),
+			dict(carry, **wide, lean=-11, arm=22, elbR=-72, head=-15, shy=-1), dict(carry, **wide, lean=-12, arm=24, elbR=-76, head=-12, shy=-1)])
+		return [[self.frame(k) for k in r] for r in dense(rows, {}, True)]
 
 
 # ================================================================ 사서
@@ -441,7 +531,7 @@ class Librarian:
 			[dict(lean=7, slv=12, bkx=-6, fire=24, y=5, head=9, orbit=0.7), dict(lean=9, slv=14, bkx=-8, fire=28, y=6, head=11, orbit=0.6),
 			dict(far=1, hx=104, hy=14, glow=1.2, lean=-10, slv=-30, bky=-4, fire=44, y=-8, head=-14, flare=0.28, amp=5, drape=9, orbit=1.35),
 			dict(far=1, hx=105, hy=12, glow=1.35, lean=-10, slv=-32, bky=-4, fire=48, y=-9, head=-12, flare=0.3, amp=5, drape=9, orbit=1.4)]]
-		return [[self.frame(k, i) for i, k in enumerate(r)] for r in rows]
+		return [[self.frame(k, i / 2) for i, k in enumerate(r)] for r in dense(rows, dict(orbit=1.0, amp=3.0, drift=-1.0, fire=15.0))]
 
 
 def save(name, rows):

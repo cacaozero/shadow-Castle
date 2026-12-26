@@ -12,7 +12,7 @@ export const meta = {
   loop: true,
   fps: 30,
   bg: "dark",
-  options: { kind: "axe", seed: 4 },
+  options: { kind: "axe", seed: 4, scale: 0.6 },
 };
 
 const OUT = hex("#0c0a14");
@@ -71,7 +71,10 @@ const SHAPES = {
 };
 const SPIN = { dagger: 0, axe: 1, flask: 1, cross: 0.5, shield: 0 }; // 십자가는 반 바퀴마다 같은 모양
 
-export function draw(p, t, o) {
+export function draw(p0, t, o) {
+  // scale: 무기 크기. 그림을 줄이는 대신 작은 크기로 다시 찍어 점이 뭉개지지 않는다
+  const z = o.scale, p = { dot: (x, y, c, a) => p0.dot(x * z, y * z, c, a), px: (x, y, c) => p0.px(x * z, y * z, c),
+    glow: (x, y, r, c, k) => p0.glow(x * z, y * z, r * z, c, k), glowLine: (x0, y0, x1, y1, w, c, k) => p0.glowLine(x0 * z, y0 * z, x1 * z, y1 * z, w * z, c, k) };
   const ph = (t / meta.duration) % 1, k = o.kind, f = SHAPES[k], ang = ph * TAU * SPIN[k], ca = Math.cos(ang), sa = Math.sin(ang);
   const rng = new Rng(o.seed), sq = k === "shield" ? Math.max(0.3, Math.abs(Math.cos(ph * Math.PI))) : 1, at = (px, py) => f((px / sq) * ca + py * sa, (-px / sq) * sa + py * ca);
   // ---- 뒤에 남는 빛
@@ -101,10 +104,10 @@ export function draw(p, t, o) {
     const pal = k === "axe" ? [hex("#fff0b0"), hex("#ff9a30"), hex("#b83a10")] : k === "cross" ? [WHITE, hex("#ffe07a"), hex("#d08a18")] : [WHITE, R5.water[3], R5.water[1]];
     const c = pal[u < 0.3 ? 0 : u < 0.65 ? 1 : 2]; p.px(x, y, c); if (u < 0.6) p.px(x + 1, y, c); if (u < 0.35 || k === "flask" && u < 0.7) { p.px(x, y + 1, c); p.px(x + 1, y + 1, pal[1]); } }
   // ---- 몸: 윤곽선 먼저, 그 위에 명암
-  const B = 34;
+  const B = Math.ceil(34 * z), q1 = 1 / z;
   for (let y = -B; y <= B; y++) for (let x = -B; x <= B; x++) {
-    const h = at(x + 0.5, y + 0.5);
-    if (h) p.px(x, y, R5[h[0]][clamp(h[1], 0, 4)]);
-    else if (at(x + 1.5, y + 0.5) || at(x - 0.5, y + 0.5) || at(x + 0.5, y + 1.5) || at(x + 0.5, y - 0.5)) p.px(x, y, OUT);
+    const X = (x + 0.5) * q1, Y = (y + 0.5) * q1, h = at(X, Y);
+    if (h) p0.px(x, y, R5[h[0]][clamp(h[1], 0, 4)]);
+    else if (at(X + q1, Y) || at(X - q1, Y) || at(X, Y + q1) || at(X, Y - q1)) p0.px(x, y, OUT);
   }
 }

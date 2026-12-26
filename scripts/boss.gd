@@ -2275,9 +2275,9 @@ var _spr_scale0 := Vector2.ONE
 var _spr_pos0 := Vector2.ZERO
 
 
-# 관절로 움직이는 큰 시트 (사서·간수장, tools/boss_rig.py): 256칸 8열 6행
-# 0 서기 · 1 걷기 · 2 큰 공격 · 3 뻗기/부르기 · 4 휘두르기 (예고 4장 + 공격 4장씩) · 5 막기나 사라지기 4 + 포효 4
-const RIG_COLS := 8
+# 관절로 움직이는 큰 시트 (사서·간수장, tools/boss_rig.py): 256칸 16열 6행
+# 0 서기 · 1 걷기 · 2 큰 공격 · 3 뻗기/부르기 · 4 휘두르기 (예고 8장 + 공격 8장씩) · 5 막기나 사라지기 8 + 포효 8
+const RIG_COLS := 16
 const RIG_ROWS := 6
 # 기술 → 줄 (없으면 2)
 const RIG_ROW := {
@@ -2287,58 +2287,58 @@ const RIG_ROW := {
 var _rig := false
 
 
-# 예고는 4장을 예고 시간에 맞춰 넘기고, 때리는 순간 빠르게 4→5→6, 쉬는 동안 7을 거쳐 선 자세로 돌아온다
+# 예고는 8장을 예고 시간에 맞춰 넘기고, 때리는 순간 빠르게 8→12, 쉬는 동안 13~15를 거쳐 선 자세로 돌아온다
 func _rig_frame() -> int:
 	var row: int = int((RIG_ROW.get(boss_id, {}) as Dictionary).get(skill, 2))
 	match state:
 		"windup":
 			var u: float = clampf(state_time / maxf(_windup_dur, 0.01), 0.0, 0.999)
 			if row == 5 and skill == "counter":
-				return 5 * RIG_COLS + int(_anim * 6.0) % 4
-			return row * RIG_COLS + mini(int(u * 5.0), 3)
+				return 5 * RIG_COLS + int(_anim * 12.0) % 8
+			return row * RIG_COLS + mini(int(u * 10.0), 7)
 		"active":
 			if skill == "counter":
 				if _stage == 0:
-					return 5 * RIG_COLS + int(_anim * 6.0) % 4   # 철퇴를 앞에 세우고 버틴다
+					return 5 * RIG_COLS + int(_anim * 12.0) % 8   # 철퇴를 앞에 세우고 버틴다
 				return 4 * RIG_COLS + _rig_swing(state_time)
 			if skill == "teleport":
-				return 5 * RIG_COLS + 3
+				return 5 * RIG_COLS + 7
 			if skill == "leap":
-				return 2 * RIG_COLS + 3   # 떠 있는 동안 머리 위로 치켜든 채
+				return 2 * RIG_COLS + 7   # 떠 있는 동안 머리 위로 치켜든 채
 			if skill == "frenzy":
 				return (4 if _stage % 2 == 0 else 2) * RIG_COLS + _rig_swing(fmod(state_time, 0.4))   # 올려 치기와 내려찍기를 번갈아
 			if skill == "chain" and _stage == 1:
 				# 끌려온 상대에게: 들어 올렸다가 내려찍기 (판정은 0.35초부터)
 				if state_time < 0.33:
-					return 2 * RIG_COLS + mini(int(state_time / 0.33 * 4.0), 3)
+					return 2 * RIG_COLS + mini(int(state_time / 0.33 * 8.0), 7)
 				return 2 * RIG_COLS + _rig_swing(state_time - 0.33)
 			return row * RIG_COLS + _rig_swing(state_time)
 		"recover":
 			if skill == "teleport":
-				return 5 * RIG_COLS + maxi(3 - int(state_time / 0.07), 0)
+				return 5 * RIG_COLS + maxi(7 - int(state_time / 0.035), 0)
 			if skill == "leap":
-				return 2 * RIG_COLS + (5 if state_time < 0.08 else 6 if state_time < 0.4 else 7)
+				return 2 * RIG_COLS + (_rig_swing(state_time) if state_time < 0.4 else 13 + mini(int((state_time - 0.4) / 0.07), 2))
 			if skill == "counter" or skill == "frenzy":
 				row = 4
 			if skill == "chain" and _stage == 1:
 				row = 2
-			if state_time < 0.3:
-				return row * RIG_COLS + 6
+			if state_time < 0.24:
+				return row * RIG_COLS + 12
 			if state_time < 0.45:
-				return row * RIG_COLS + 7
+				return row * RIG_COLS + 13 + mini(int((state_time - 0.24) / 0.07), 2)
 		"rage":
-			return 5 * RIG_COLS + (4 + mini(int(state_time * 8.0), 1) if _stage == 0 else 6 + int(_anim * 10.0) % 2)
+			return 5 * RIG_COLS + (8 + mini(int(state_time * 14.0), 3) if _stage == 0 else 12 + absi(int(_anim * 14.0) % 6 - 3))
 		"sleep":
 			return 0
 		_:
 			if absf(velocity.x) > 5.0:
-				var w: int = int(_anim * 10.0) % RIG_COLS
+				var w: int = int(_anim * 20.0) % RIG_COLS
 				return RIG_COLS + (RIG_COLS - 1 - w if velocity.x * float(facing) < -5.0 else w)
-	return int(_anim * 7.0) % RIG_COLS
+	return int(_anim * 14.0) % RIG_COLS
 
 
 func _rig_swing(t: float) -> int:
-	return 4 if t < 0.05 else 5 if t < 0.14 else 6
+	return 8 + mini(int(t / 0.03), 4)
 
 
 func _setup_sprite() -> void:

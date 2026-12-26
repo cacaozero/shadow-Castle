@@ -1,442 +1,420 @@
 {
  "frames": [
   {
-   "filename": "deflect 0",
+   "filename": "guard-ward 0",
    "frame": {
     "x": 0,
     "y": 0,
-    "w": 150,
-    "h": 120
+    "w": 108,
+    "h": 96
    },
    "rotated": false,
    "trimmed": false,
    "spriteSourceSize": {
     "x": 0,
     "y": 0,
-    "w": 150,
-    "h": 120
+    "w": 108,
+    "h": 96
    },
    "sourceSize": {
-    "w": 150,
-    "h": 120
+    "w": 108,
+    "h": 96
    },
    "duration": 33
   },
   {
-   "filename": "deflect 1",
+   "filename": "guard-ward 1",
    "frame": {
-    "x": 150,
+    "x": 108,
     "y": 0,
-    "w": 150,
-    "h": 120
+    "w": 108,
+    "h": 96
    },
    "rotated": false,
    "trimmed": false,
    "spriteSourceSize": {
     "x": 0,
     "y": 0,
-    "w": 150,
-    "h": 120
+    "w": 108,
+    "h": 96
    },
    "sourceSize": {
-    "w": 150,
-    "h": 120
+    "w": 108,
+    "h": 96
    },
    "duration": 33
   },
   {
-   "filename": "deflect 2",
+   "filename": "guard-ward 2",
    "frame": {
-    "x": 300,
+    "x": 216,
     "y": 0,
-    "w": 150,
-    "h": 120
+    "w": 108,
+    "h": 96
    },
    "rotated": false,
    "trimmed": false,
    "spriteSourceSize": {
     "x": 0,
     "y": 0,
-    "w": 150,
-    "h": 120
+    "w": 108,
+    "h": 96
    },
    "sourceSize": {
-    "w": 150,
-    "h": 120
+    "w": 108,
+    "h": 96
    },
    "duration": 33
   },
   {
-   "filename": "deflect 3",
+   "filename": "guard-ward 3",
    "frame": {
-    "x": 450,
+    "x": 324,
     "y": 0,
-    "w": 150,
-    "h": 120
+    "w": 108,
+    "h": 96
    },
    "rotated": false,
    "trimmed": false,
    "spriteSourceSize": {
     "x": 0,
     "y": 0,
-    "w": 150,
-    "h": 120
+    "w": 108,
+    "h": 96
    },
    "sourceSize": {
-    "w": 150,
-    "h": 120
+    "w": 108,
+    "h": 96
    },
    "duration": 33
   },
   {
-   "filename": "deflect 4",
+   "filename": "guard-ward 4",
    "frame": {
-    "x": 0,
-    "y": 120,
-    "w": 150,
-    "h": 120
+    "x": 432,
+    "y": 0,
+    "w": 108,
+    "h": 96
    },
    "rotated": false,
    "trimmed": false,
    "spriteSourceSize": {
     "x": 0,
     "y": 0,
-    "w": 150,
-    "h": 120
+    "w": 108,
+    "h": 96
    },
    "sourceSize": {
-    "w": 150,
-    "h": 120
+    "w": 108,
+    "h": 96
    },
    "duration": 33
   },
   {
-   "filename": "deflect 5",
+   "filename": "guard-ward 5",
    "frame": {
-    "x": 150,
-    "y": 120,
-    "w": 150,
-    "h": 120
+    "x": 0,
+    "y": 96,
+    "w": 108,
+    "h": 96
    },
    "rotated": false,
    "trimmed": false,
    "spriteSourceSize": {
     "x": 0,
     "y": 0,
-    "w": 150,
-    "h": 120
+    "w": 108,
+    "h": 96
    },
    "sourceSize": {
-    "w": 150,
-    "h": 120
+    "w": 108,
+    "h": 96
    },
    "duration": 33
   },
   {
-   "filename": "deflect 6",
+   "filename": "guard-ward 6",
    "frame": {
-    "x": 300,
-    "y": 120,
-    "w": 150,
-    "h": 120
+    "x": 108,
+    "y": 96,
+    "w": 108,
+    "h": 96
    },
    "rotated": false,
    "trimmed": false,
    "spriteSourceSize": {
     "x": 0,
     "y": 0,
-    "w": 150,
-    "h": 120
+    "w": 108,
+    "h": 96
    },
    "sourceSize": {
-    "w": 150,
-    "h": 120
+    "w": 108,
+    "h": 96
    },
    "duration": 33
   },
   {
-   "filename": "deflect 7",
+   "filename": "guard-ward 7",
    "frame": {
-    "x": 450,
-    "y": 120,
-    "w": 150,
-    "h": 120
+    "x": 216,
+    "y": 96,
+    "w": 108,
+    "h": 96
    },
    "rotated": false,
    "trimmed": false,
    "spriteSourceSize": {
     "x": 0,
     "y": 0,
-    "w": 150,
-    "h": 120
+    "w": 108,
+    "h": 96
    },
    "sourceSize": {
-    "w": 150,
-    "h": 120
+    "w": 108,
+    "h": 96
    },
    "duration": 33
   },
   {
-   "filename": "deflect 8",
+   "filename": "guard-ward 8",
    "frame": {
-    "x": 0,
-    "y": 240,
-    "w": 150,
-    "h": 120
+    "x": 324,
+    "y": 96,
+    "w": 108,
+    "h": 96
    },
    "rotated": false,
    "trimmed": false,
    "spriteSourceSize": {
     "x": 0,
     "y": 0,
-    "w": 150,
-    "h": 120
+    "w": 108,
+    "h": 96
    },
    "sourceSize": {
-    "w": 150,
-    "h": 120
+    "w": 108,
+    "h": 96
    },
    "duration": 33
   },
   {
-   "filename": "deflect 9",
+   "filename": "guard-ward 9",
    "frame": {
-    "x": 150,
-    "y": 240,
-    "w": 150,
-    "h": 120
+    "x": 432,
+    "y": 96,
+    "w": 108,
+    "h": 96
    },
    "rotated": false,
    "trimmed": false,
    "spriteSourceSize": {
     "x": 0,
     "y": 0,
-    "w": 150,
-    "h": 120
+    "w": 108,
+    "h": 96
    },
    "sourceSize": {
-    "w": 150,
-    "h": 120
+    "w": 108,
+    "h": 96
    },
    "duration": 33
   },
   {
-   "filename": "deflect 10",
+   "filename": "guard-ward 10",
    "frame": {
-    "x": 300,
-    "y": 240,
-    "w": 150,
-    "h": 120
+    "x": 0,
+    "y": 192,
+    "w": 108,
+    "h": 96
    },
    "rotated": false,
    "trimmed": false,
    "spriteSourceSize": {
     "x": 0,
     "y": 0,
-    "w": 150,
-    "h": 120
+    "w": 108,
+    "h": 96
    },
    "sourceSize": {
-    "w": 150,
-    "h": 120
+    "w": 108,
+    "h": 96
    },
    "duration": 33
   },
   {
-   "filename": "deflect 11",
+   "filename": "guard-ward 11",
    "frame": {
-    "x": 450,
-    "y": 240,
-    "w": 150,
-    "h": 120
+    "x": 108,
+    "y": 192,
+    "w": 108,
+    "h": 96
    },
    "rotated": false,
    "trimmed": false,
    "spriteSourceSize": {
     "x": 0,
     "y": 0,
-    "w": 150,
-    "h": 120
+    "w": 108,
+    "h": 96
    },
    "sourceSize": {
-    "w": 150,
-    "h": 120
+    "w": 108,
+    "h": 96
    },
    "duration": 33
   },
   {
-   "filename": "deflect 12",
+   "filename": "guard-ward 12",
    "frame": {
-    "x": 0,
-    "y": 360,
-    "w": 150,
-    "h": 120
+    "x": 216,
+    "y": 192,
+    "w": 108,
+    "h": 96
    },
    "rotated": false,
    "trimmed": false,
    "spriteSourceSize": {
     "x": 0,
     "y": 0,
-    "w": 150,
-    "h": 120
+    "w": 108,
+    "h": 96
    },
    "sourceSize": {
-    "w": 150,
-    "h": 120
+    "w": 108,
+    "h": 96
    },
    "duration": 33
   },
   {
-   "filename": "deflect 13",
+   "filename": "guard-ward 13",
    "frame": {
-    "x": 150,
-    "y": 360,
-    "w": 150,
-    "h": 120
+    "x": 324,
+    "y": 192,
+    "w": 108,
+    "h": 96
    },
    "rotated": false,
    "trimmed": false,
    "spriteSourceSize": {
     "x": 0,
     "y": 0,
-    "w": 150,
-    "h": 120
+    "w": 108,
+    "h": 96
    },
    "sourceSize": {
-    "w": 150,
-    "h": 120
+    "w": 108,
+    "h": 96
    },
    "duration": 33
   },
   {
-   "filename": "deflect 14",
+   "filename": "guard-ward 14",
    "frame": {
-    "x": 300,
-    "y": 360,
-    "w": 150,
-    "h": 120
+    "x": 432,
+    "y": 192,
+    "w": 108,
+    "h": 96
    },
    "rotated": false,
    "trimmed": false,
    "spriteSourceSize": {
     "x": 0,
     "y": 0,
-    "w": 150,
-    "h": 120
+    "w": 108,
+    "h": 96
    },
    "sourceSize": {
-    "w": 150,
-    "h": 120
+    "w": 108,
+    "h": 96
    },
    "duration": 33
   },
   {
-   "filename": "deflect 15",
+   "filename": "guard-ward 15",
    "frame": {
-    "x": 450,
-    "y": 360,
-    "w": 150,
-    "h": 120
+    "x": 0,
+    "y": 288,
+    "w": 108,
+    "h": 96
    },
    "rotated": false,
    "trimmed": false,
    "spriteSourceSize": {
     "x": 0,
     "y": 0,
-    "w": 150,
-    "h": 120
+    "w": 108,
+    "h": 96
    },
    "sourceSize": {
-    "w": 150,
-    "h": 120
+    "w": 108,
+    "h": 96
    },
    "duration": 33
   },
   {
-   "filename": "deflect 16",
+   "filename": "guard-ward 16",
    "frame": {
-    "x": 0,
-    "y": 480,
-    "w": 150,
-    "h": 120
+    "x": 108,
+    "y": 288,
+    "w": 108,
+    "h": 96
    },
    "rotated": false,
    "trimmed": false,
    "spriteSourceSize": {
     "x": 0,
     "y": 0,
-    "w": 150,
-    "h": 120
+    "w": 108,
+    "h": 96
    },
    "sourceSize": {
-    "w": 150,
-    "h": 120
+    "w": 108,
+    "h": 96
    },
    "duration": 33
   },
   {
-   "filename": "deflect 17",
+   "filename": "guard-ward 17",
    "frame": {
-    "x": 150,
-    "y": 480,
-    "w": 150,
-    "h": 120
+    "x": 216,
+    "y": 288,
+    "w": 108,
+    "h": 96
    },
    "rotated": false,
    "trimmed": false,
    "spriteSourceSize": {
     "x": 0,
     "y": 0,
-    "w": 150,
-    "h": 120
+    "w": 108,
+    "h": 96
    },
    "sourceSize": {
-    "w": 150,
-    "h": 120
+    "w": 108,
+    "h": 96
    },
    "duration": 33
   },
   {
-   "filename": "deflect 18",
+   "filename": "guard-ward 18",
    "frame": {
-    "x": 300,
-    "y": 480,
-    "w": 150,
-    "h": 120
+    "x": 324,
+    "y": 288,
+    "w": 108,
+    "h": 96
    },
    "rotated": false,
    "trimmed": false,
    "spriteSourceSize": {
     "x": 0,
     "y": 0,
-    "w": 150,
-    "h": 120
+    "w": 108,
+    "h": 96
    },
    "sourceSize": {
-    "w": 150,
-    "h": 120
-   },
-   "duration": 33
-  },
-  {
-   "filename": "deflect 19",
-   "frame": {
-    "x": 450,
-    "y": 480,
-    "w": 150,
-    "h": 120
-   },
-   "rotated": false,
-   "trimmed": false,
-   "spriteSourceSize": {
-    "x": 0,
-    "y": 0,
-    "w": 150,
-    "h": 120
-   },
-   "sourceSize": {
-    "w": 150,
-    "h": 120
+    "w": 108,
+    "h": 96
    },
    "duration": 33
   }
@@ -444,36 +422,36 @@
  "meta": {
   "app": "https://github.com/patch-gg/pixelfx",
   "version": "1",
-  "image": "deflect.png",
+  "image": "guard-ward.png",
   "format": "RGBA8888",
   "size": {
-   "w": 600,
-   "h": 600
+   "w": 540,
+   "h": 384
   },
   "scale": "1",
   "frameTags": [
    {
-    "name": "deflect",
+    "name": "guard-ward",
     "from": 0,
-    "to": 19,
+    "to": 18,
     "direction": "forward"
    }
   ],
   "pixelfx": {
-   "id": "impacts/deflect",
-   "name": "Deflect",
+   "id": "impacts/guard-ward",
+   "name": "Guard Ward",
    "fps": 30,
    "loop": false,
-   "frames": 20,
+   "frames": 19,
    "frameSize": [
-    150,
-    120
+    108,
+    96
    ],
    "pivot": [
-    46,
-    66
+    36,
+    50
    ],
-   "columns": 4
+   "columns": 5
   }
  }
 }

@@ -2769,7 +2769,7 @@ const FX_SHEETS := {
 	"hit_magic": [121, 94, 8, 14, 36, false, 60, 47],  # 마법탄이 터지는 자리 (코드에서 색을 입힘)
 	"ricochet": [100, 81, 8, 10, 36, false, 34, 58],  # 화살·단검·도끼가 벽에 튕기는 불꽃
 	"deflect": [150, 120, 4, 20, 30, false, 46, 66],  # 받아치기 성공: 칼날에 부딪힌 힘이 온 쪽으로 튄다 (새 효과, 원본 tools/pixelfx/impacts/deflect.js)
-	"guard_hit": [150, 120, 4, 20, 30, false, 46, 66],  # 방어 마법이 걸린 채 맞음 (deflect 푸른 색)
+	"guard_hit": [108, 96, 5, 19, 30, false, 36, 50],  # 방어 마법이 걸린 채 맞음: 빛 방패가 막고 부서짐 (새 효과, 원본 tools/pixelfx/impacts/guard-ward.js)
 	"parry_ready": [40, 60, 5, 16, 30, false, 16, 36],  # 받아치기 자세: 칼날을 훑는 빛 (새 효과 impacts/blade-ready)
 	"sub_dagger_fly": [150, 96, 3, 12, 30, true, 96, 48],  # 서브웨폰이 날아가는 모습 (새 효과, 원본 tools/pixelfx/projectiles/sub-throw.js)
 	"sub_axe_fly": [150, 96, 3, 12, 30, true, 96, 48],

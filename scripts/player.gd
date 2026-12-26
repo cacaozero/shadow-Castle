@@ -1689,6 +1689,7 @@ func _physics_process(delta: float) -> void:
 	_update_veil_mask()
 	parry_time = maxf(parry_time - delta, 0.0)
 	guard_time = maxf(guard_time - delta, 0.0)
+	_guard_pose = maxf(_guard_pose - delta, 0.0)
 	_wall_lock = maxf(_wall_lock - delta, 0.0)
 	_swamp_time = maxf(_swamp_time - delta, 0.0)
 	_water_time = maxf(_water_time - delta, 0.0)
@@ -2545,6 +2546,7 @@ func _try_special(which: String) -> void:
 				_body_fx("guard_cross", Vector2(0.0, -4.0), 0.6, -1)   # 아르덴: 등 뒤에 펼쳐지는 심판의 십자
 		"parry":
 			parry_time = float(sp["duration"])
+			_parry_len = parry_time
 			_body_fx("parry_ready", Vector2(facing * 20.0, -6.0), 0.6)   # 세운 칼날에 빛이 훑고 지나간다 (= 받아칠 수 있는 시간)
 			_parry_damage = int(sp["damage"])
 		"taunt":
@@ -3282,6 +3284,8 @@ func take_damage(amount: int, knock: Vector2, magic: bool = false, status: Strin
 	# 받아치기: 자세를 취한 동안 맞으면 피해를 받지 않고 바로 반격한다
 	if parry_time > 0.0:
 		parry_time = 0.0
+		_guard_pose = GUARD_POSE_TIME
+		_guard_anim = "parry"
 		invincible = 0.5
 		_do_parry(-signf(knock.x))
 		return
@@ -3297,7 +3301,10 @@ func take_damage(amount: int, knock: Vector2, magic: bool = false, status: Strin
 	if guard_time > 0.0:
 		amount = int(ceil(float(amount) * guard_mult))
 		var gd: float = -signf(knock.x) if knock.x != 0.0 else float(facing)
-		RoomFx.fx_spawn_at(get_parent(), "guard_hit", global_position + Vector2(gd * 20.0, -4.0), gd < 0.0, 0.5)   # 푸른 빛이 충격을 튕겨 낸다
+		RoomFx.fx_spawn_at(get_parent(), "guard_hit", global_position + Vector2(gd * -8.0, 2.0), gd < 0.0, 0.5)   # 몸 앞에 빛 방패가 서서 받아 내고 부서진다
+		_guard_pose = GUARD_POSE_TIME
+		_guard_anim = "guard"
+		facing = 1 if gd > 0.0 else -1   # 맞은 쪽을 보고 막는다
 	# 물리 피해는 방어력, 마법 피해는 마법 방어로 비율만큼 줄어든다: 피해 x DEF_SCALE / (DEF_SCALE + 방어) (최소 원래 피해의 MIN_DAMAGE_RATE, 1 이상)
 	var floor_rate: float = MIN_DAMAGE_RATE * (guard_mult if guard_time > 0.0 else 1.0)
 	var floor_amount: int = maxi(int(ceil(maxf(diff_amount * floor_rate, float(raw_amount) * MIN_TOTAL_RATE * (guard_mult if guard_time > 0.0 else 1.0)))), 1)
@@ -3492,7 +3499,7 @@ const SPRITE_ROWS := 7
 # 행: [행, 프레임 수, 초당 프레임]. pixellab_hd.py 의 ANIMS 와 같아야 함
 # 무기마다 다른 그림과 캐릭터 색 바꾸기는 새 시트에는 아직 없음 (새 시트를 쓰면 꺼짐)
 const HD_COLS := 8
-const HD_ROWS := 15
+const HD_ROWS := 17
 const HD_SCALE := 1.0
 const HD_ANIMS := {
 	"idle": [0, 4, 6], "run": [1, 8, 15], "jump": [2, 8, 12], "attack": [3, 8, 16],
@@ -3500,6 +3507,7 @@ const HD_ANIMS := {
 	"attack2": [7, 8, 16], "attack3": [8, 8, 16],
 	"dash": [9, 8, 16], "throw": [10, 6, 16], "cast": [11, 6, 12], "uplift": [12, 8, 16],
 	"walk": [13, 8, 10],
+	"guard": [15, 8, 12], "parry": [16, 6, 14],   # 막기·튕겨내기 (tools/hero_guard.py)
 	"shootwalk": [14, 8, 10],   # 아르덴만: 활을 끝까지 당긴 채 걷기 (2026-12-20)
 }
 var _move_anim := ""   # 지금 땅에서 재생 중인 이동 동작 (walk/run)
@@ -3509,6 +3517,11 @@ var _shoot_kind := "shoot"
 var _shoot_len := 0.25        # 이번 원거리 자세 길이 (진행도 계산용)
 var _was_air := false
 var _land_pose := 0.0         # 착지 순간 잠깐 웅크리는 시간
+# 막기·튕겨내기 (tools/hero_guard.py): 받아치기 자세 동안 무기를 세우고, 막거나 튕겨내면 _guard_pose 동안 그 동작
+const GUARD_POSE_TIME := 0.42
+var _guard_pose := 0.0
+var _guard_anim := "guard"
+var _parry_len := 0.0         # 받아치기 자세의 전체 길이 (무기를 세우는 진행도 계산용)
 var _trail_t := 0.0           # 대시 잔상 간격
 # 콤보 1·2·3타 행과 베기 방향 (h 가로 / v 세로 / spin 한 바퀴 회전 베기 마무리). 올려베기는 uplift 행 + up. 이펙트도 이 방향으로 맞춘다
 const HD_ATK_ROWS := ["attack", "attack2", "attack3"]
@@ -3823,7 +3836,7 @@ func _update_sprite_hd() -> void:
 	_was_air = air
 	_land_pose = maxf(_land_pose - get_physics_process_delta_time(), 0.0)
 	_spr.scale = Vector2(HD_SCALE, HD_SCALE * (0.65 if _crouched else 1.0))
-	_spr.position.y = 10.0 if _crouched else 0.0
+	_spr.position = Vector2(0.0, 10.0 if _crouched else 0.0)
 	if _crouched:
 		f = _hd_frame("dodge", 6)   # 낮게 웅크린 자세
 	elif dodge_time > 0.0 and bool(abilities.get("dash", false)) and _dodge_dir == facing and _hd_has("dash"):
@@ -3841,6 +3854,17 @@ func _update_sprite_hd() -> void:
 		var total: float = DASH_DURATION if bool(abilities.get("dash", false)) else DODGE_DURATION
 		var prog: float = clampf(1.0 - dodge_time / maxf(total, 0.01), 0.0, 0.999)
 		f = _hd_frame("dodge", int(prog * float(HD_ANIMS["dodge"][1])))
+	elif _guard_pose > 0.0 and not attacking and _hd_has(_guard_anim):
+		var gq: float = clampf(1.0 - _guard_pose / GUARD_POSE_TIME, 0.0, 0.999)
+		if _guard_anim == "parry":
+			f = _hd_frame("parry", [0, 1, 2, 2, 3, 3, 4, 5][int(gq * 8.0)])   # 맞물렸다가 앞으로 쳐낸다
+			_spr.position.x = float(facing) * 5.0 * sin(gq * PI)
+		else:
+			f = _hd_frame("guard", [4, 4, 5, 5, 6, 6, 3, 7][int(gq * 8.0)])   # 충격에 밀리며 버틴다
+			_spr.position.x = -float(facing) * 6.0 * sin(sqrt(gq) * PI)
+	elif parry_time > 0.0 and not attacking and _hd_has("guard"):
+		var pt: float = _parry_len - parry_time
+		f = _hd_frame("guard", int(pt / 0.05) if pt < 0.1 else 2 + int(pt * 7.0) % 2)
 	elif stun > 0.0:
 		f = _hd_frame("hit", 3 - int(stun / 0.06))
 	elif attacking and atk_kind == "plunge":
