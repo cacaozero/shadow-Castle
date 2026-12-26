@@ -2157,11 +2157,14 @@ func _spawn_melee_fx(data: Dictionary) -> void:
 	var id: String = "slash"
 	var mul: float = clampf((reach + 10.0) / 112.0, 0.5, 0.85)
 	var pos: Vector2 = Vector2(0.0, 28.0)   # 발밑 (몸 높이 56)
-	var spin_back := false
+	var tone: String = "_ember" if char_id == "borg" else ("_arcane" if char_id == "lisel" else "_steel")   # 캐릭터마다 베기 색
 	match atk_kind:
 		"uplift":
 			id = "slash_up"
 			pos = Vector2(0.0, 28.0 - 150.0 * mul)   # 뒤집은 시트는 기준점이 위쪽: 궤적이 발밑에서 머리 위로 올라간다
+			if RoomFx.fx_frames("arc_up" + tone) != null:
+				id = "arc_up" + tone   # 캐릭터 색 초승달 (tools/skill_fx.py, 기준점 = 몸 가운데)
+				pos = Vector2(0.0, -14.0)
 		"thrust":
 			id = "thrust"
 			mul = clampf((reach + 30.0) / 300.0, 0.4, 0.6)
@@ -2199,31 +2202,27 @@ func _spawn_melee_fx(data: Dictionary) -> void:
 			if RoomFx.fx_frames(id) == null and id != "slash":
 				id = "slash"   # 새 시트가 아직 없으면 기본 베기
 			if _hd and _spr != null and _hd_rows >= 9:
-				# 새 그림체: 그림의 휘두르는 방향과 같은 궤적 (가로 / 세로 / 올려베기)
-				var tone: String = "_ember" if char_id == "borg" else ("_arcane" if char_id == "lisel" else "")
+				# 새 그림체: 그림의 휘두르는 방향과 같은 궤적 (가로 / 세로 / 올려베기 / 회전). 시트는 tools/skill_fx.py
+				mul = clampf((reach + 10.0) / 112.0, 0.45, 0.85) * (1.15 if last else 1.0)
+				pos = Vector2(0.0, -4.0)   # 기준점 = 몸 가운데
 				match _hd_atk_dir():
 					"h":
-						id = "slash_h" + tone
-						pos = Vector2(0.0, -4.0)   # 가슴 높이에서 앞으로 납작하게
-						mul = clampf((reach + 10.0) / 112.0, 0.45, 0.85) * (1.15 if last else 1.0)
-					"up":
-						id = "slash_up"
-						pos = Vector2(0.0, 28.0 - 150.0 * mul)
+						id = "arc_h" + tone
 					"spin":
-						# 회전 베기 마무리: 앞쪽 큰 가로 궤적 + 등 뒤 궤적 (아래 _spin_back)
-						id = "slash_h" + tone
-						pos = Vector2(0.0, -4.0)
-						mul = clampf((reach + 10.0) / 112.0, 0.45, 0.85) * 1.3
-						spin_back = true
-					_:
-						if char_id == "borg":
-							id = "cleave"
-						elif char_id == "lisel":
-							id = "slash_arcane"
+						if char_id == "ian":
+							id = "flurry_venom"   # 이안: 세 갈래 난무
+							pos.x = facing * (reach * 0.6 + 10.0)
+							mul *= 0.75
 						else:
-							id = "slash_gold" if last else "slash"
+							id = "whirl" + ("_gold" if tone == "_steel" else tone)   # 몸을 한 바퀴 감는 회전 베기
+					_:
+						id = "arc_v" + tone
+						if wt == "greatsword" and char_id == "arden":
+							id = "cleave_gold"   # 대검: 불꽃이 이는 묵직한 한 번
+							pos.y = -16.0
 				if RoomFx.fx_frames(id) == null:
 					id = "slash"
+					pos = Vector2(0.0, 28.0)
 	var spr: AnimatedSprite2D = RoomFx.fx_make(id, facing < 0, mul)
 	if spr == null:
 		return
@@ -2232,14 +2231,6 @@ func _spawn_melee_fx(data: Dictionary) -> void:
 	add_child(spr)
 	spr.play()
 	_melee_fx_on = true
-	if spin_back:
-		var back: AnimatedSprite2D = RoomFx.fx_make(id, facing > 0, mul * 0.8)
-		if back != null:
-			back.z_index = 4
-			back.position = pos + Vector2(0.0, 4.0)
-			back.modulate = Color(1, 1, 1, 0.75)
-			add_child(back)
-			back.play()
 
 
 func _weapon_wtype() -> String:
@@ -2323,6 +2314,10 @@ func _start_attack(kind: String, index: int) -> void:
 	queue_redraw()
 
 
+# 내려찍기 착지 이펙트: 캐릭터 → [시트, 크기 1배일 때 문양의 반 폭]. 문양 크기가 실제 충격 범위(radius)와 맞는다
+const PLUNGE_FX := {"arden": ["plunge_gold", 110.0], "borg": ["plunge_ember", 230.0], "lisel": ["plunge_arcane", 230.0], "ian": ["plunge_venom", 120.0]}
+
+
 # 내려찍기: 아래로 급강하하며 아래에 있는 적을 치고, 착지하면 주변에 충격을 준다
 func _update_plunge() -> void:
 	velocity.x = 0.0
@@ -2338,7 +2333,10 @@ func _update_plunge() -> void:
 		var rad: float = float(data["radius"])
 		_hit_list.clear()
 		var land_box := Rect2(gp + Vector2(-rad, -20.0), Vector2(rad * 2.0, 90.0))
-		RoomFx.fx_spawn_at(get_parent(), "smash", gp + Vector2(0.0, 28.0), facing < 0, clampf(rad / 130.0, 0.6, 1.0))   # 착지 충격 (pixelfx)
+		var pf: Array = PLUNGE_FX.get(char_id, ["smash", 130.0])
+		if RoomFx.fx_frames(String(pf[0])) == null:
+			pf = ["smash", 130.0]
+		RoomFx.fx_spawn_at(get_parent(), String(pf[0]), gp + Vector2(0.0, 28.0), facing < 0, rad / float(pf[1]))   # 착지 충격 (캐릭터마다 다른 문양)
 		_hit_in_box(land_box, dmg, Vector2(0.0, float(data["launch"])), bool(data.get("breaker", false)), float(data["knockback"]))
 		attacking = false
 		atk_index = 0
@@ -2529,6 +2527,10 @@ func _try_special(which: String) -> void:
 		"guard":
 			RoomFx.sfx("parry", 0.7, -4.0)   # 효과음
 			_cast_guard(sp)
+			if sp.has("taunt_radius"):
+				_body_fx("guard_whirl", Vector2(0.0, 28.0), 0.55)   # 보르크: 발밑 문양과 몸을 도는 핏빛 기세
+			else:
+				_body_fx("guard_cross", Vector2(0.0, -4.0), 0.6, -1)   # 아르덴: 등 뒤에 펼쳐지는 심판의 십자
 		"parry":
 			parry_time = float(sp["duration"])
 			_parry_damage = int(sp["damage"])
@@ -2549,6 +2551,7 @@ func _try_special(which: String) -> void:
 					p.heal(amount)
 		"smoke":
 			RoomFx.sfx("dodge", 0.6)   # 효과음
+			RoomFx.fx_spawn_at(get_parent(), "smoke_vortex", global_position + Vector2(0.0, 20.0), facing < 0, float(sp["radius"]) / 220.0)   # 범위만큼 퍼지는 연막 소용돌이
 			for e in get_tree().get_nodes_in_group("enemies"):
 				if e.global_position.distance_to(global_position) <= float(sp["radius"]) and e.has_method("apply_stun"):
 					e.apply_stun(float(sp["duration"]))
@@ -2560,6 +2563,29 @@ func _try_special(which: String) -> void:
 			t.position = global_position + Vector2(facing * 22.0, 22.0)
 			get_parent().add_child(t)
 	queue_redraw()
+
+
+# 몸을 따라다니는 한 번짜리 이펙트 (z 가 음수면 몸 뒤)
+func _body_fx(id: String, at: Vector2, mul: float, z: int = 5) -> void:
+	var spr: AnimatedSprite2D = RoomFx.fx_make(id, facing < 0, mul)
+	if spr == null:
+		return
+	spr.position = at
+	spr.z_index = z
+	add_child(spr)
+	spr.play()
+
+
+# 마법을 쏘는 손앞에 뜨는 마법진 (탄 색)
+func _cast_circle(col: Color) -> void:
+	var spr: AnimatedSprite2D = RoomFx.fx_make("cast_circle", facing < 0, 0.45)
+	if spr == null:
+		return
+	spr.position = Vector2(facing * 30.0, -6.0)
+	spr.z_index = 5
+	spr.self_modulate = col.lightened(0.2)
+	add_child(spr)
+	spr.play()
 
 
 # 서브웨폰 던지기 (하트 소모). 서브웨폰이 없거나 하트가 모자라면 아무 일도 없다
@@ -2588,6 +2614,7 @@ func _try_subweapon() -> void:
 	# 번개 책·시계는 손을 들어 주문을 거는 자세
 	if String(sw.get("kind", "")) in ["thunder", "timestop"]:
 		_shoot_kind = "cast"
+		_cast_circle(Color(0.75, 0.55, 1.0) if String(sw["kind"]) == "thunder" else Color(1.0, 0.8, 0.35))
 		_shoot_len = float(SHOOT_LEN["cast"])
 		_shoot_pose = _shoot_len
 
@@ -2819,6 +2846,14 @@ func _spawn_proj(p: Dictionary, dmg: int, special: bool, kind: String = "") -> v
 		y = 20.0
 	w.position = global_position + Vector2(facing * fx, y)
 	get_parent().add_child(w)
+	if w.ground:
+		RoomFx.fx_spawn_at(get_parent(), "slam_ember", global_position + Vector2(facing * 26.0, 28.0), facing < 0, 0.6)   # 보르크: 땅을 치는 순간
+	elif special and w.is_magic():
+		_cast_circle(w.color)
+	elif special and w.shape == "arrow":
+		var mz: AnimatedSprite2D = RoomFx.fx_spawn_at(get_parent(), "muzzle", w.position, facing < 0, 0.4)   # 시위를 놓는 섬광
+		if mz != null:
+			mz.self_modulate = Color(0.8, 0.9, 1.0)
 
 
 # 범위 안(자신 포함)의 동료가 받는 피해를 줄인다
@@ -3294,6 +3329,7 @@ func hazard_dot(amount: int) -> void:
 func _do_parry() -> void:
 	RoomFx.sfx("parry")   # 효과음
 	RoomFx.fx_spawn_at(get_parent(), "parry", global_position + Vector2(facing * 16.0, 28.0))   # 칼날이 부딪히는 불꽃 (pixelfx)
+	_body_fx("riposte", Vector2(facing * 12.0, -6.0), 0.6)   # 되받아 찌르는 반격
 	var box := Rect2(global_position + Vector2(-70.0 if facing < 0 else -10.0, -40.0), Vector2(80.0, 80.0))
 	_hit_list.clear()
 	_hit_in_box(box, _parry_damage + _power({}), Vector2(facing * 300.0, -250.0), false, 0.0)
@@ -3928,7 +3964,7 @@ class Wave extends Node2D:
 	# 약점 태그 (enemy.gd WEAKNESS): 모든 탄은 ranged, 모양과 상태 이상으로 마법·불·얼음·성스러움·무거운 무기
 	func tags() -> Array:
 		var t: Array = ["ranged"]
-		if shape in ["orb", "lightning", "fire", "ice"]:
+		if is_magic():
 			t.append("magic")
 		if shape == "fire" or status == "burn":
 			t.append("fire")
@@ -3940,8 +3976,23 @@ class Wave extends Node2D:
 			t.append("heavy")
 		return t
 
+	func is_magic() -> bool:
+		return shape in ["orb", "lightning", "fire", "ice"]
+
+	# 부딪힌 자리 이펙트. 성수·십자가·방패는 제 이펙트가 따로 있다
+	func _impact(at: Vector2, on_wall: bool) -> void:
+		if ground:
+			return
+		if is_magic():
+			RoomFx.fx_impact(get_parent(), at, velocity.x, true, color, clampf(radius / 28.0, 0.35, 0.6))
+		elif on_wall and shape in ["arrow", "dagger", "axe"]:
+			RoomFx.fx_impact(get_parent(), at, velocity.x, false, color, 0.45)
+
 	func _ready() -> void:
 		if ground:
+			_fx = RoomFx.fx_attach(self, "wave_ember", 0.45)   # 땅을 타는 불씨 충격파 (pixelfx shadow/shadow-flames)
+			if _fx != null:
+				_fx.position = Vector2(0.0, 8.0)   # 불길 밑동을 바닥에
 			return
 		match shape:
 			"arrow":
@@ -3955,9 +4006,7 @@ class Wave extends Node2D:
 			"shield":
 				_fx = RoomFx.fx_attach(self, "sub_shield", 0.75)   # pixelfx projectiles/shield-throw (새 효과)
 			"orb":
-				_fx = RoomFx.fx_attach(self, "proj_orb", clampf(radius / 10.0, 0.8, 1.5))
-				if _fx != null:
-					_fx.self_modulate = color.lightened(0.3)
+				_fx = RoomFx.fx_attach(self, "bolt_arcane", clampf(radius / 20.0, 0.45, 0.65))   # 리젤 마탄 (tools/skill_fx.py)
 		if _fx != null:
 			_fx.rotation = velocity.angle()
 		_dir0 = signf(velocity.x) if velocity.x != 0.0 else 1.0
@@ -3999,6 +4048,7 @@ class Wave extends Node2D:
 		if not wall_hit.is_empty() and (walls or flask):
 			if flask:
 				_burst(wall_hit["position"])
+			_impact(wall_hit["position"], true)
 			queue_free()
 			return
 		global_position = next_pos
@@ -4018,6 +4068,7 @@ class Wave extends Node2D:
 					e.apply_status(status, status_time, maxi(int(round(float(damage) * float(STATUS_POWER.get(status, 0.1)))), 1))
 				if stun_hit > 0.0 and e.has_method("apply_stun"):
 					e.apply_stun(stun_hit)
+				_impact(global_position, false)
 				if shooter != null and is_instance_valid(shooter):
 					shooter._on_hit_landed()
 				if flask:
@@ -4043,7 +4094,7 @@ class Wave extends Node2D:
 					return
 		if blocker:
 			_block_shots()
-		if _fx != null:
+		if _fx != null and not ground:
 			_fx.rotation = velocity.angle()
 		queue_redraw()
 

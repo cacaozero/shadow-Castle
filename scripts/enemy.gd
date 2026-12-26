@@ -721,7 +721,10 @@ func _fire_one() -> void:
 	if _barrel != null:   # 돔형 포탑: 포구에서 포신이 가리키는 쪽으로
 		b.position = _turret_muzzle()
 		dir = Vector2.from_angle(_aim)
-		RoomFx.fx_spawn_centered(get_parent(), "hit_spark", b.position, cos(_aim) < 0.0, 0.35)   # 포구 불꽃
+		var mz: AnimatedSprite2D = RoomFx.fx_spawn_at(get_parent(), "muzzle", b.position, false, 0.45)   # 포구 불꽃 (포신이 가리키는 쪽)
+		if mz != null:
+			mz.rotation = _aim
+			mz.self_modulate = Color(1.0, 0.72, 0.35)
 	if bool(sh.get("aim", false)) and _barrel == null:
 		var tp = _find_player()   # 하피 깃털: 가장 가까운 플레이어를 노린다
 		if tp != null and tp.global_position.distance_to(b.position) > 1.0:
@@ -1281,6 +1284,7 @@ class Bolt extends Node2D:
 		var next_pos := global_position + velocity * delta
 		var q := PhysicsRayQueryParameters2D.create(global_position, next_pos, 1)
 		if not get_world_2d().direct_space_state.intersect_ray(q).is_empty():
+			_impact()
 			queue_free()
 			return
 		global_position = next_pos
@@ -1297,11 +1301,18 @@ class Bolt extends Node2D:
 				if p.has_method("dodges_shots") and p.dodges_shots():
 					continue   # 회피 중: 사라지지 않고 몸을 통과해 계속 날아간다
 				p.take_damage(damage, Vector2(signf(velocity.x) * 200.0, -150.0), radius > 0.0 and gravity <= 0.0, status, status_time)  # 구슬 모양 마법탄은 마법 피해
+				if radius > 0.0:
+					_impact()
 				queue_free()
 				return
 		if _fx != null and not ground:
 			_fx.rotation = velocity.angle()
 		queue_redraw()
+
+	# 부딪힌 자리: 구슬은 그 색 파동, 화살은 튕기는 불꽃
+	func _impact() -> void:
+		if not ground:
+			RoomFx.fx_impact(get_parent(), global_position, velocity.x, radius > 0.0, color, 0.32)
 
 	func _draw() -> void:
 		if _fx != null:

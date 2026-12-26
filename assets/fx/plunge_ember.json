@@ -1,0 +1,267 @@
+{
+ "frames": [
+  {
+   "filename": "plunge_ember 0",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 232,
+    "h": 200
+   },
+   "duration": 25
+  },
+  {
+   "filename": "plunge_ember 1",
+   "frame": {
+    "x": 232,
+    "y": 0,
+    "w": 232,
+    "h": 200
+   },
+   "duration": 25
+  },
+  {
+   "filename": "plunge_ember 2",
+   "frame": {
+    "x": 464,
+    "y": 0,
+    "w": 232,
+    "h": 200
+   },
+   "duration": 25
+  },
+  {
+   "filename": "plunge_ember 3",
+   "frame": {
+    "x": 696,
+    "y": 0,
+    "w": 232,
+    "h": 200
+   },
+   "duration": 25
+  },
+  {
+   "filename": "plunge_ember 4",
+   "frame": {
+    "x": 928,
+    "y": 0,
+    "w": 232,
+    "h": 200
+   },
+   "duration": 25
+  },
+  {
+   "filename": "plunge_ember 5",
+   "frame": {
+    "x": 1160,
+    "y": 0,
+    "w": 232,
+    "h": 200
+   },
+   "duration": 25
+  },
+  {
+   "filename": "plunge_ember 6",
+   "frame": {
+    "x": 1392,
+    "y": 0,
+    "w": 232,
+    "h": 200
+   },
+   "duration": 25
+  },
+  {
+   "filename": "plunge_ember 7",
+   "frame": {
+    "x": 1624,
+    "y": 0,
+    "w": 232,
+    "h": 200
+   },
+   "duration": 25
+  },
+  {
+   "filename": "plunge_ember 8",
+   "frame": {
+    "x": 0,
+    "y": 200,
+    "w": 232,
+    "h": 200
+   },
+   "duration": 25
+  },
+  {
+   "filename": "plunge_ember 9",
+   "frame": {
+    "x": 232,
+    "y": 200,
+    "w": 232,
+    "h": 200
+   },
+   "duration": 25
+  },
+  {
+   "filename": "plunge_ember 10",
+   "frame": {
+    "x": 464,
+    "y": 200,
+    "w": 232,
+    "h": 200
+   },
+   "duration": 25
+  },
+  {
+   "filename": "plunge_ember 11",
+   "frame": {
+    "x": 696,
+    "y": 200,
+    "w": 232,
+    "h": 200
+   },
+   "duration": 25
+  },
+  {
+   "filename": "plunge_ember 12",
+   "frame": {
+    "x": 928,
+    "y": 200,
+    "w": 232,
+    "h": 200
+   },
+   "duration": 25
+  },
+  {
+   "filename": "plunge_ember 13",
+   "frame": {
+    "x": 1160,
+    "y": 200,
+    "w": 232,
+    "h": 200
+   },
+   "duration": 25
+  },
+  {
+   "filename": "plunge_ember 14",
+   "frame": {
+    "x": 1392,
+    "y": 200,
+    "w": 232,
+    "h": 200
+   },
+   "duration": 25
+  },
+  {
+   "filename": "plunge_ember 15",
+   "frame": {
+    "x": 1624,
+    "y": 200,
+    "w": 232,
+    "h": 200
+   },
+   "duration": 25
+  },
+  {
+   "filename": "plunge_ember 16",
+   "frame": {
+    "x": 0,
+    "y": 400,
+    "w": 232,
+    "h": 200
+   },
+   "duration": 25
+  },
+  {
+   "filename": "plunge_ember 17",
+   "frame": {
+    "x": 232,
+    "y": 400,
+    "w": 232,
+    "h": 200
+   },
+   "duration": 25
+  },
+  {
+   "filename": "plunge_ember 18",
+   "frame": {
+    "x": 464,
+    "y": 400,
+    "w": 232,
+    "h": 200
+   },
+   "duration": 25
+  },
+  {
+   "filename": "plunge_ember 19",
+   "frame": {
+    "x": 696,
+    "y": 400,
+    "w": 232,
+    "h": 200
+   },
+   "duration": 25
+  },
+  {
+   "filename": "plunge_ember 20",
+   "frame": {
+    "x": 928,
+    "y": 400,
+    "w": 232,
+    "h": 200
+   },
+   "duration": 25
+  },
+  {
+   "filename": "plunge_ember 21",
+   "frame": {
+    "x": 1160,
+    "y": 400,
+    "w": 232,
+    "h": 200
+   },
+   "duration": 25
+  },
+  {
+   "filename": "plunge_ember 22",
+   "frame": {
+    "x": 1392,
+    "y": 400,
+    "w": 232,
+    "h": 200
+   },
+   "duration": 25
+  },
+  {
+   "filename": "plunge_ember 23",
+   "frame": {
+    "x": 1624,
+    "y": 400,
+    "w": 232,
+    "h": 200
+   },
+   "duration": 25
+  }
+ ],
+ "meta": {
+  "image": "plunge_ember.png",
+  "format": "RGBA8888",
+  "size": {
+   "w": 1856,
+   "h": 600
+  },
+  "source": "M4_Earthsplitter",
+  "pixelfx": {
+   "fps": 40,
+   "loop": false,
+   "frame": {
+    "w": 232,
+    "h": 200
+   },
+   "columns": 8,
+   "count": 24,
+   "pivot": {
+    "x": 119,
+    "y": 156
+   }
+  }
+ }
+}

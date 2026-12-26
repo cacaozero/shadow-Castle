@@ -1,0 +1,157 @@
+{
+ "frames": [
+  {
+   "filename": "cleave_gold 0",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 109,
+    "h": 110
+   },
+   "duration": 25
+  },
+  {
+   "filename": "cleave_gold 1",
+   "frame": {
+    "x": 109,
+    "y": 0,
+    "w": 109,
+    "h": 110
+   },
+   "duration": 25
+  },
+  {
+   "filename": "cleave_gold 2",
+   "frame": {
+    "x": 218,
+    "y": 0,
+    "w": 109,
+    "h": 110
+   },
+   "duration": 25
+  },
+  {
+   "filename": "cleave_gold 3",
+   "frame": {
+    "x": 327,
+    "y": 0,
+    "w": 109,
+    "h": 110
+   },
+   "duration": 25
+  },
+  {
+   "filename": "cleave_gold 4",
+   "frame": {
+    "x": 436,
+    "y": 0,
+    "w": 109,
+    "h": 110
+   },
+   "duration": 25
+  },
+  {
+   "filename": "cleave_gold 5",
+   "frame": {
+    "x": 545,
+    "y": 0,
+    "w": 109,
+    "h": 110
+   },
+   "duration": 25
+  },
+  {
+   "filename": "cleave_gold 6",
+   "frame": {
+    "x": 654,
+    "y": 0,
+    "w": 109,
+    "h": 110
+   },
+   "duration": 25
+  },
+  {
+   "filename": "cleave_gold 7",
+   "frame": {
+    "x": 763,
+    "y": 0,
+    "w": 109,
+    "h": 110
+   },
+   "duration": 25
+  },
+  {
+   "filename": "cleave_gold 8",
+   "frame": {
+    "x": 0,
+    "y": 110,
+    "w": 109,
+    "h": 110
+   },
+   "duration": 25
+  },
+  {
+   "filename": "cleave_gold 9",
+   "frame": {
+    "x": 109,
+    "y": 110,
+    "w": 109,
+    "h": 110
+   },
+   "duration": 25
+  },
+  {
+   "filename": "cleave_gold 10",
+   "frame": {
+    "x": 218,
+    "y": 110,
+    "w": 109,
+    "h": 110
+   },
+   "duration": 25
+  },
+  {
+   "filename": "cleave_gold 11",
+   "frame": {
+    "x": 327,
+    "y": 110,
+    "w": 109,
+    "h": 110
+   },
+   "duration": 25
+  },
+  {
+   "filename": "cleave_gold 12",
+   "frame": {
+    "x": 436,
+    "y": 110,
+    "w": 109,
+    "h": 110
+   },
+   "duration": 25
+  }
+ ],
+ "meta": {
+  "image": "cleave_gold.png",
+  "format": "RGBA8888",
+  "size": {
+   "w": 872,
+   "h": 220
+  },
+  "source": "FX_Slash",
+  "pixelfx": {
+   "fps": 40,
+   "loop": false,
+   "frame": {
+    "w": 109,
+    "h": 110
+   },
+   "columns": 8,
+   "count": 13,
+   "pivot": {
+    "x": 32,
+    "y": 56
+   }
+  }
+ }
+}

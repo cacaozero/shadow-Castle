@@ -1,0 +1,187 @@
+{
+ "frames": [
+  {
+   "filename": "plunge_gold 0",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 118,
+    "h": 99
+   },
+   "duration": 33
+  },
+  {
+   "filename": "plunge_gold 1",
+   "frame": {
+    "x": 118,
+    "y": 0,
+    "w": 118,
+    "h": 99
+   },
+   "duration": 33
+  },
+  {
+   "filename": "plunge_gold 2",
+   "frame": {
+    "x": 236,
+    "y": 0,
+    "w": 118,
+    "h": 99
+   },
+   "duration": 33
+  },
+  {
+   "filename": "plunge_gold 3",
+   "frame": {
+    "x": 354,
+    "y": 0,
+    "w": 118,
+    "h": 99
+   },
+   "duration": 33
+  },
+  {
+   "filename": "plunge_gold 4",
+   "frame": {
+    "x": 472,
+    "y": 0,
+    "w": 118,
+    "h": 99
+   },
+   "duration": 33
+  },
+  {
+   "filename": "plunge_gold 5",
+   "frame": {
+    "x": 590,
+    "y": 0,
+    "w": 118,
+    "h": 99
+   },
+   "duration": 33
+  },
+  {
+   "filename": "plunge_gold 6",
+   "frame": {
+    "x": 708,
+    "y": 0,
+    "w": 118,
+    "h": 99
+   },
+   "duration": 33
+  },
+  {
+   "filename": "plunge_gold 7",
+   "frame": {
+    "x": 826,
+    "y": 0,
+    "w": 118,
+    "h": 99
+   },
+   "duration": 33
+  },
+  {
+   "filename": "plunge_gold 8",
+   "frame": {
+    "x": 0,
+    "y": 99,
+    "w": 118,
+    "h": 99
+   },
+   "duration": 33
+  },
+  {
+   "filename": "plunge_gold 9",
+   "frame": {
+    "x": 118,
+    "y": 99,
+    "w": 118,
+    "h": 99
+   },
+   "duration": 33
+  },
+  {
+   "filename": "plunge_gold 10",
+   "frame": {
+    "x": 236,
+    "y": 99,
+    "w": 118,
+    "h": 99
+   },
+   "duration": 33
+  },
+  {
+   "filename": "plunge_gold 11",
+   "frame": {
+    "x": 354,
+    "y": 99,
+    "w": 118,
+    "h": 99
+   },
+   "duration": 33
+  },
+  {
+   "filename": "plunge_gold 12",
+   "frame": {
+    "x": 472,
+    "y": 99,
+    "w": 118,
+    "h": 99
+   },
+   "duration": 33
+  },
+  {
+   "filename": "plunge_gold 13",
+   "frame": {
+    "x": 590,
+    "y": 99,
+    "w": 118,
+    "h": 99
+   },
+   "duration": 33
+  },
+  {
+   "filename": "plunge_gold 14",
+   "frame": {
+    "x": 708,
+    "y": 99,
+    "w": 118,
+    "h": 99
+   },
+   "duration": 33
+  },
+  {
+   "filename": "plunge_gold 15",
+   "frame": {
+    "x": 826,
+    "y": 99,
+    "w": 118,
+    "h": 99
+   },
+   "duration": 33
+  }
+ ],
+ "meta": {
+  "image": "plunge_gold.png",
+  "format": "RGBA8888",
+  "size": {
+   "w": 944,
+   "h": 198
+  },
+  "source": "FX_Hammer",
+  "pixelfx": {
+   "fps": 30,
+   "loop": false,
+   "frame": {
+    "w": 118,
+    "h": 99
+   },
+   "columns": 8,
+   "count": 16,
+   "pivot": {
+    "x": 59,
+    "y": 62
+   }
+  }
+ }
+}

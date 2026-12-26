@@ -1,0 +1,317 @@
+{
+ "frames": [
+  {
+   "filename": "guard_whirl 0",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 255,
+    "h": 133
+   },
+   "duration": 28
+  },
+  {
+   "filename": "guard_whirl 1",
+   "frame": {
+    "x": 255,
+    "y": 0,
+    "w": 255,
+    "h": 133
+   },
+   "duration": 28
+  },
+  {
+   "filename": "guard_whirl 2",
+   "frame": {
+    "x": 510,
+    "y": 0,
+    "w": 255,
+    "h": 133
+   },
+   "duration": 28
+  },
+  {
+   "filename": "guard_whirl 3",
+   "frame": {
+    "x": 765,
+    "y": 0,
+    "w": 255,
+    "h": 133
+   },
+   "duration": 28
+  },
+  {
+   "filename": "guard_whirl 4",
+   "frame": {
+    "x": 1020,
+    "y": 0,
+    "w": 255,
+    "h": 133
+   },
+   "duration": 28
+  },
+  {
+   "filename": "guard_whirl 5",
+   "frame": {
+    "x": 1275,
+    "y": 0,
+    "w": 255,
+    "h": 133
+   },
+   "duration": 28
+  },
+  {
+   "filename": "guard_whirl 6",
+   "frame": {
+    "x": 1530,
+    "y": 0,
+    "w": 255,
+    "h": 133
+   },
+   "duration": 28
+  },
+  {
+   "filename": "guard_whirl 7",
+   "frame": {
+    "x": 1785,
+    "y": 0,
+    "w": 255,
+    "h": 133
+   },
+   "duration": 28
+  },
+  {
+   "filename": "guard_whirl 8",
+   "frame": {
+    "x": 0,
+    "y": 133,
+    "w": 255,
+    "h": 133
+   },
+   "duration": 28
+  },
+  {
+   "filename": "guard_whirl 9",
+   "frame": {
+    "x": 255,
+    "y": 133,
+    "w": 255,
+    "h": 133
+   },
+   "duration": 28
+  },
+  {
+   "filename": "guard_whirl 10",
+   "frame": {
+    "x": 510,
+    "y": 133,
+    "w": 255,
+    "h": 133
+   },
+   "duration": 28
+  },
+  {
+   "filename": "guard_whirl 11",
+   "frame": {
+    "x": 765,
+    "y": 133,
+    "w": 255,
+    "h": 133
+   },
+   "duration": 28
+  },
+  {
+   "filename": "guard_whirl 12",
+   "frame": {
+    "x": 1020,
+    "y": 133,
+    "w": 255,
+    "h": 133
+   },
+   "duration": 28
+  },
+  {
+   "filename": "guard_whirl 13",
+   "frame": {
+    "x": 1275,
+    "y": 133,
+    "w": 255,
+    "h": 133
+   },
+   "duration": 28
+  },
+  {
+   "filename": "guard_whirl 14",
+   "frame": {
+    "x": 1530,
+    "y": 133,
+    "w": 255,
+    "h": 133
+   },
+   "duration": 28
+  },
+  {
+   "filename": "guard_whirl 15",
+   "frame": {
+    "x": 1785,
+    "y": 133,
+    "w": 255,
+    "h": 133
+   },
+   "duration": 28
+  },
+  {
+   "filename": "guard_whirl 16",
+   "frame": {
+    "x": 0,
+    "y": 266,
+    "w": 255,
+    "h": 133
+   },
+   "duration": 28
+  },
+  {
+   "filename": "guard_whirl 17",
+   "frame": {
+    "x": 255,
+    "y": 266,
+    "w": 255,
+    "h": 133
+   },
+   "duration": 28
+  },
+  {
+   "filename": "guard_whirl 18",
+   "frame": {
+    "x": 510,
+    "y": 266,
+    "w": 255,
+    "h": 133
+   },
+   "duration": 28
+  },
+  {
+   "filename": "guard_whirl 19",
+   "frame": {
+    "x": 765,
+    "y": 266,
+    "w": 255,
+    "h": 133
+   },
+   "duration": 28
+  },
+  {
+   "filename": "guard_whirl 20",
+   "frame": {
+    "x": 1020,
+    "y": 266,
+    "w": 255,
+    "h": 133
+   },
+   "duration": 28
+  },
+  {
+   "filename": "guard_whirl 21",
+   "frame": {
+    "x": 1275,
+    "y": 266,
+    "w": 255,
+    "h": 133
+   },
+   "duration": 28
+  },
+  {
+   "filename": "guard_whirl 22",
+   "frame": {
+    "x": 1530,
+    "y": 266,
+    "w": 255,
+    "h": 133
+   },
+   "duration": 28
+  },
+  {
+   "filename": "guard_whirl 23",
+   "frame": {
+    "x": 1785,
+    "y": 266,
+    "w": 255,
+    "h": 133
+   },
+   "duration": 28
+  },
+  {
+   "filename": "guard_whirl 24",
+   "frame": {
+    "x": 0,
+    "y": 399,
+    "w": 255,
+    "h": 133
+   },
+   "duration": 28
+  },
+  {
+   "filename": "guard_whirl 25",
+   "frame": {
+    "x": 255,
+    "y": 399,
+    "w": 255,
+    "h": 133
+   },
+   "duration": 28
+  },
+  {
+   "filename": "guard_whirl 26",
+   "frame": {
+    "x": 510,
+    "y": 399,
+    "w": 255,
+    "h": 133
+   },
+   "duration": 28
+  },
+  {
+   "filename": "guard_whirl 27",
+   "frame": {
+    "x": 765,
+    "y": 399,
+    "w": 255,
+    "h": 133
+   },
+   "duration": 28
+  },
+  {
+   "filename": "guard_whirl 28",
+   "frame": {
+    "x": 1020,
+    "y": 399,
+    "w": 255,
+    "h": 133
+   },
+   "duration": 28
+  }
+ ],
+ "meta": {
+  "image": "guard_whirl.png",
+  "format": "RGBA8888",
+  "size": {
+   "w": 2040,
+   "h": 532
+  },
+  "source": "M5_WhirlwindEdge",
+  "pixelfx": {
+   "fps": 36,
+   "loop": false,
+   "frame": {
+    "w": 255,
+    "h": 133
+   },
+   "columns": 8,
+   "count": 29,
+   "pivot": {
+    "x": 128,
+    "y": 114
+   }
+  }
+ }
+}

@@ -184,6 +184,13 @@
 - 보스 러시·기록 랭킹(PR 37 위): 재도전 메뉴의 "보스 러시"(@rush)는 쓰러뜨린 보스 전부와 차례로(사이에 회복 없음). 진행 중 화면 위 가운데 시계 `_rush_label`(`_rush_clock_text`: "보스 러시 3 / 9  합계", 재도전은 이번 싸움 시간). 구간 기록 `_rematch["splits"]`. 랭킹은 세이브와 따로 `user://records.json`(`RECORDS_PATH`, `_records`: "rush" 10위까지 `RANK_RUSH`, "boss:<번호>" 5위까지 `RANK_BOSS`, 항목 t/n/party/lv/date/splits). 새 게임을 해도 남음. `_rank_add`(보스 러시는 보스 수 많은 쪽 → 빠른 쪽), 모든 보스 처치(첫 싸움 포함)가 보스별 랭킹에 들어감(`_record_boss_time`). 화면 `RecordBoard`(main.gd 내부 클래스, ←→ 쪽 넘기기): 재도전 메뉴 "◆ 기록 랭킹 보기"(@records)와 보스 러시 결과 화면(이번 구간 기록, 들어간 순위 줄 깜빡임). 이펙트 pixelfx `rush_clear`(ui/quest-complete "RUSH CLEAR"), `record_best`(ui/crit-number 금빛 "NEW BEST!", 1위 갱신 때, `_screen_fx`)
 - 수집률: `MapPainter.progress`가 방/상자·조각/숨은 상자/보스를 같은 무게로 세어 "percent". 지도(M) 오른쪽 위, 상태창, 엔딩 크레딧에 표시
 
+## 스킬 이펙트 팩 (2026-12-26)
+- 사용자가 준 도트 이펙트 팩 3개를 `python3 tools/skill_fx.py [이름]`으로 고쳐 `assets/fx/`에 넣음. 원본 시트 `tools/fx_src/`(.gdignore), 색 `RAMPS`(밝기 7단계 바꾸기), 어떤 시트를 어떻게 자르고 칠하는지는 `SHEETS`(`add(...)`). 끝에 room.gd FX_SHEETS에 넣을 줄을 찍어 줌. `bone` 색 시트(hit_magic·cast_circle·muzzle·boss_pillar·boss_vortex)는 코드에서 `self_modulate`로 색을 입힘
+- 근접(player.gd `_spawn_melee_fx`, 새 그림체일 때): 가로 `arc_h_*`·세로 `arc_v_*`·올려베기 `arc_up_*`(steel 아르덴·이안 / ember 보르크 / arcane 리젤), 회전 마무리 `whirl_*`, 이안 마무리 `flurry_venom`, 아르덴 대검 세로 `cleave_gold`. 기준점 = 몸 가운데
+- 내려찍기 착지 `PLUNGE_FX`(문양 크기 = 실제 충격 범위), W+K 아르덴 `guard_cross`·보르크 `guard_whirl`·이안 `smoke_vortex`, 보르크 S+K `slam_ember` + 땅을 타는 `wave_ember`(pixelfx shadow-flames 불씨 색), 받아치기 `riposte`, 마법 시전 `cast_circle`, 리젤 마탄 `bolt_arcane`, 활·포탑 `muzzle`
+- 탄이 부딪힌 자리: room.gd `fx_impact`(마법탄 = 탄 색 파동 `hit_magic`, 쇠붙이 = `ricochet`). player Wave·enemy Bolt·boss Projectile의 `_impact`
+- 보스: 기둥 예고 `boss_sigil` → `boss_pillar`(보스 구슬 색), 도약 착지 `boss_crash`, 탄 고리·왕의 일식 `boss_vortex`(`_timed_fx`가 예고 끝에 터지게 빠르기를 맞춤), 간수장 사슬 `boss_lance`, 지진 `slam_ember`+`wave_ember`. 시트가 있으면 옛 네모 도형은 안 그림
+
 ## 미완료 / 다음 후보
 - 하트/서브웨폰/부술 수 있는 장식: 구현됨 (아래 "하트·골드·장식" 참고). 원거리 K는 MP, 서브웨폰은 하트
 - 상점: 휴식처 두 석상 사이 상인(main.gd `_place_merchant`, `ShopMenu`, `Merchant`). 판매 목록 `_shop_stock`(소모품 → 이 구역 한정 상품 → 공통 장비. 공통은 구역별 점수 상한, 한정 상품은 ITEMS의 `"shop_zone": 구역`(drop 0, 구역마다 3개, 목록에 ★, `ShopMenu.is_local`)), 값 `ShopMenu.price_of`, 되팔기 1/4. 골드 `gold`/`add_gold`

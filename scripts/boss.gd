@@ -459,6 +459,11 @@ func _on_active_start() -> void:
 			_spawn_seekers()
 		"pillar":
 			_pillar_time = 0.5
+			if style != "fish":
+				for pj in range(_pillar_xs.size()):
+					var psp: AnimatedSprite2D = RoomFx.fx_spawn_at(get_parent(), "boss_pillar", Vector2(float(_pillar_xs[pj]), _pillar_base(pj)), pj % 2 == 1, 0.9)
+					if psp != null:
+						psp.self_modulate = (cfg["orb"] as Color).lightened(0.35)
 		"gear":
 			_spawn_gear()
 		"nova":
@@ -537,7 +542,7 @@ func _state_active() -> void:
 			if state_time > 0.15 and is_on_floor():
 				velocity.x = 0.0
 				_shockwave()
-				_melee_fx("smash_dark", false, 1.0, 0.0)   # 착지 충격 (pixelfx)
+				_melee_fx("boss_crash", false, 0.65, 0.0)   # 착지 충격 문양 (폭 = _shockwave 범위)
 				_to_recover(0.7)
 			elif state_time > 2.0:
 				_to_recover(0.5)
@@ -640,6 +645,8 @@ func _state_active() -> void:
 			velocity.x = 0.0
 			if _stage == 0:
 				if state_time <= 0.15 and not _hit_done:
+					if _chain_time <= 0.0:
+						RoomFx.fx_spawn_at(get_parent(), "boss_lance", global_position + Vector2(facing * 20.0, 4.0), facing < 0, 0.76)   # 사슬을 따라 꿰뚫는 빛
 					_chain_time = 0.3
 					var box := Rect2(global_position + _local_front(380.0, 44.0).position, Vector2(380.0, 44.0))
 					for pl in get_tree().get_nodes_in_group("players"):
@@ -1047,6 +1054,16 @@ func _start_skill(skill_name: String) -> void:
 			var gsp: AnimatedSprite2D = RoomFx.fx_spawn_at(get_parent(), "fish_geyser", Vector2(float(_pillar_xs[gi]), _pillar_base(gi)), false, 1.4)
 			if gsp != null:
 				gsp.frame = clampi(int((GEYSER_ERUPT - lead) * 30.0), 0, 60)
+	if skill_name == "pillar" and style != "fish":
+		# 기둥이 솟을 자리에 문양이 그려진다 (예고가 끝나고 0.4초 뒤까지)
+		for si in range(_pillar_xs.size()):
+			_timed_fx("boss_sigil", Vector2(float(_pillar_xs[si]), _pillar_base(si) - 2.0), 0.5, _windup_dur / maxf(tempo, 0.1) + 0.4, 12.0 / 10.0)
+	if skill_name == "nova" or skill_name == "ng_eclipse":
+		# 힘을 빨아들였다가 예고가 끝나는 순간 터지는 소용돌이 (VORTEX_BURST = 시트에서 터지는 때)
+		var nat: Vector2 = global_position if skill_name == "nova" else Vector2(_room_width() * 0.5, global_position.y)   # 왕의 일식은 방 가운데로 순간이동해 터진다
+		var nsp: AnimatedSprite2D = _timed_fx("boss_vortex", nat, 0.55 * maxf(_s(), 1.0), _windup_dur / maxf(tempo, 0.1), VORTEX_BURST)
+		if nsp != null:
+			nsp.self_modulate = (cfg["orb"] as Color).lightened(0.25)
 	if skill_name == "thunder":
 		# 낙뢰 (pixelfx lightning/lightning-strike): 문양이 차오르다 예고가 끝나는 순간 번개가 내리꽂히도록 중간부터 재생
 		var tlead: float = _windup_dur / maxf(tempo, 0.1)
@@ -1056,6 +1073,18 @@ func _start_skill(skill_name: String) -> void:
 		_chaos_prepare(skill_name)   # 혼돈의 목소리: 아가리 자리, 메아리 종류, 소용돌이
 	if skill_name.begins_with("ng_"):
 		_ng_prepare(skill_name)   # 2회차 특수 패턴: 저주 문양 예고, 묘지기 손 자리
+
+
+const VORTEX_BURST := 0.53  # boss_vortex 시트가 터지는 때(초, 1배속)
+
+
+# 시트의 sheet_t 초 지점이 want_t 초 뒤에 오도록 빠르기를 맞춰 띄운다
+func _timed_fx(id: String, at: Vector2, mul: float, want_t: float, sheet_t: float) -> AnimatedSprite2D:
+	var sp: AnimatedSprite2D = RoomFx.fx_spawn_at(get_parent(), id, at, false, mul)
+	if sp != null:
+		sp.z_index = 3
+		sp.speed_scale = clampf(sheet_t / maxf(want_t, 0.05), 0.3, 4.0)
+	return sp
 
 
 # ---------------------------------------------------------------- 공격 판정과 탄
@@ -1154,6 +1183,7 @@ func _rage_blast() -> void:
 # 땅을 따라 양옆으로 번지는 낮은 충격파: 점프로 피한다
 func _spawn_quake() -> void:
 	_shock_timer = 0.25
+	RoomFx.fx_spawn_at(get_parent(), "slam_ember", global_position + Vector2(0.0, body_size.y / 2.0), facing < 0, maxf(_s(), 1.0))   # 땅을 치는 순간
 	for dir in [-1.0, 1.0]:
 		var p := Projectile.new()
 		p.position = global_position + Vector2(dir * body_size.x / 2.0, body_size.y / 2.0 - 14.0)
@@ -1700,10 +1730,10 @@ func _draw() -> void:
 	if state == "rage" and _stage == 1:
 		var k := clampf((state_time / tempo - 0.35) / 0.5, 0.0, 1.0)
 		draw_arc(Vector2.ZERO, lerpf(30.0, RAGE_PUSH_RANGE, k) * _s(), 0.0, TAU, 40, Color(1.0, 0.25, 0.2, 0.8 * (1.0 - k)), 6.0)
-	if _shock_timer > 0.0:
+	if _shock_timer > 0.0 and RoomFx.fx_frames("boss_crash") == null:   # 시트가 있으면 땅 문양이 대신한다
 		draw_rect(Rect2(-120.0 * _s(), body_size.y / 2.0 - 20.0, 240.0 * _s(), 20.0), Color(1.0, 0.6, 0.2, 0.5))
 	# 솟아오른 기둥
-	if _pillar_time > 0.0 and state == "active" and skill == "pillar" and style != "fish":   # 거대어는 물기둥 이펙트가 대신한다
+	if _pillar_time > 0.0 and state == "active" and skill == "pillar" and style != "fish" and RoomFx.fx_frames("boss_pillar") == null:   # 시트가 있으면 이펙트가 대신한다
 		var oc: Color = cfg["orb"]
 		for pi2 in range(_pillar_xs.size()):
 			var lx2: float = float(_pillar_xs[pi2]) - global_position.x
@@ -2493,7 +2523,12 @@ class Projectile extends Node2D:
 			if _fx != null:
 				_fx.position = Vector2(0.0, 14.0)   # 불길 밑동을 바닥에
 			return
-		if ground or gear:
+		if ground and not gear:
+			_fx = RoomFx.fx_attach(self, "wave_ember", 0.42)   # 지진: 땅을 타는 불씨 (pixelfx shadow/shadow-flames)
+			if _fx != null:
+				_fx.position = Vector2(0.0, 14.0)
+			return
+		if gear:
 			return
 		_fx = RoomFx.fx_attach(self, "proj_orb", clampf(radius / 12.0, 0.7, 1.5))
 		if _fx != null:
@@ -2526,6 +2561,7 @@ class Projectile extends Node2D:
 		# 벽이나 바닥에 부딪히면 사라진다
 		var q := PhysicsRayQueryParameters2D.create(global_position, next_pos, 1)
 		if not get_world_2d().direct_space_state.intersect_ray(q).is_empty():
+			_impact()
 			queue_free()
 			return
 
@@ -2551,12 +2587,18 @@ class Projectile extends Node2D:
 				if p.has_method("dodges_shots") and p.dodges_shots():
 					continue   # 회피 중: 사라지지 않고 몸을 통과해 계속 날아간다
 				p.take_damage(damage, Vector2(signf(velocity.x) * 300.0, -250.0), not ground and not gear, status, status_time)  # 충격파/톱니바퀴가 아니면 마법 피해
+				_impact()
 				queue_free()
 				return
 
-		if _fx != null and not flame:
+		if _fx != null and not ground:
 			_fx.rotation = velocity.angle()
 		queue_redraw()
+
+	# 구슬 탄이 부딪혀 터지는 자리 (탄 색)
+	func _impact() -> void:
+		if not ground and not gear:
+			RoomFx.fx_impact(get_parent(), global_position, velocity.x, true, color, clampf(radius / 36.0, 0.3, 0.5))
 
 	func _draw() -> void:
 		if _fx != null:

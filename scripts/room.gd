@@ -2737,6 +2737,41 @@ const FX_SHEETS := {
 	"slash_h": [156, 48, 8, 24, 40, false, 40, 17],  # melee/sword-slash 뒤집어 납작하게 = 가로베기 (기준점 = 가슴 높이, 새 그림체 가로 휘두르기)
 	"slash_h_ember": [156, 48, 8, 24, 36, false, 40, 17],  # 가로베기 불씨 색 (보르크)
 	"slash_h_arcane": [156, 48, 5, 24, 40, false, 40, 17],  # 가로베기 보라 마력 (리젤)
+	# 스킬 이펙트 팩 (2026-12-26): 사용자가 준 도트 이펙트를 tools/skill_fx.py 로 색·선·길이를 고친 시트
+	"arc_h_steel": [138, 52, 8, 12, 40, false, 42, 25],  # 가로 베기 (아르덴·이안)
+	"arc_v_steel": [102, 115, 8, 13, 40, false, 17, 75],  # 세로 베기 (아르덴·이안)
+	"arc_up_steel": [92, 108, 8, 12, 40, false, 10, 55],  # 올려베기 (아르덴·이안)
+	"arc_h_ember": [138, 52, 8, 12, 40, false, 42, 25],  # 가로 베기 (보르크)
+	"arc_v_ember": [102, 115, 8, 13, 40, false, 17, 75],  # 세로 베기 (보르크)
+	"arc_up_ember": [92, 108, 8, 12, 40, false, 10, 55],  # 올려베기 (보르크)
+	"arc_h_arcane": [138, 52, 8, 12, 40, false, 42, 25],  # 가로 베기 (리젤)
+	"arc_v_arcane": [102, 115, 8, 13, 40, false, 17, 75],  # 세로 베기 (리젤)
+	"arc_up_arcane": [92, 108, 8, 12, 40, false, 10, 55],  # 올려베기 (리젤)
+	"whirl_gold": [145, 97, 8, 14, 36, false, 69, 48],  # 회전 베기 마무리 (아르덴)
+	"whirl_ember": [145, 97, 8, 14, 36, false, 69, 48],  # 회전 베기 마무리 (보르크)
+	"whirl_arcane": [145, 97, 8, 14, 36, false, 69, 48],  # 회전 베기 마무리 (리젤)
+	"flurry_venom": [201, 148, 8, 26, 60, false, 92, 70],  # 세 갈래 난무 (이안 콤보 마무리)
+	"cleave_gold": [109, 110, 8, 13, 40, false, 32, 56],  # 대검 세로 베기 (아르덴)
+	"plunge_gold": [118, 99, 8, 16, 30, false, 59, 62],  # 내려찍기 착지 (아르덴)
+	"plunge_ember": [232, 200, 8, 24, 40, false, 119, 156],  # 내려찍기 착지: 대지 문양 (보르크)
+	"plunge_arcane": [232, 200, 8, 24, 40, false, 119, 156],  # 내려찍기 착지: 마법진 (리젤)
+	"plunge_venom": [127, 96, 8, 15, 30, false, 64, 75],  # 내려찍기 착지 (이안)
+	"slam_ember": [127, 96, 8, 15, 30, false, 64, 75],  # 땅을 치는 순간 (보르크 S+K, 보스 지진)
+	"guard_cross": [237, 215, 8, 31, 40, false, 112, 102],  # 아르덴 W+K 심판의 십자 문양
+	"guard_whirl": [255, 133, 8, 29, 36, false, 128, 114],  # 보르크 W+K 핏빛 기세
+	"riposte": [121, 100, 8, 12, 36, false, 30, 41],  # 받아치기 반격
+	"smoke_vortex": [245, 193, 8, 30, 36, false, 122, 86],  # 이안 W+K 연막 소용돌이
+	"cast_circle": [64, 90, 8, 17, 36, false, 40, 44],  # 마법을 쏘는 손앞 마법진 (코드에서 색을 입힘)
+	"bolt_arcane": [70, 29, 8, 8, 24, true, 58, 14],  # 리젤 마탄
+	"hit_magic": [121, 94, 8, 14, 36, false, 60, 47],  # 마법탄이 터지는 자리 (코드에서 색을 입힘)
+	"ricochet": [100, 81, 8, 10, 36, false, 34, 58],  # 화살·단검·도끼가 벽에 튕기는 불꽃
+	"muzzle": [63, 40, 8, 9, 30, false, 4, 21],  # 활시위·포구 섬광 (코드에서 색을 입힘)
+	"boss_sigil": [68, 20, 8, 12, 10, false, 33, 8],  # 보스 기둥 예고 문양
+	"boss_pillar": [76, 185, 8, 24, 40, false, 38, 186],  # 보스 기둥 (코드에서 색을 입힘)
+	"boss_crash": [230, 225, 8, 26, 36, false, 124, 167],  # 보스 도약 착지
+	"boss_vortex": [245, 193, 8, 34, 30, false, 122, 86],  # 보스 탄 고리: 빨아들였다 터짐 (코드에서 색을 입힘)
+	"boss_lance": [249, 75, 8, 24, 40, false, 2, 37],  # 간수장 사슬 찌르기
+	"wave_ember": [104, 112, 9, 72, 30, true, 52, 102],  # pixelfx shadow/shadow-flames 불씨 색 (땅을 타는 충격파: 보르크 S+K, 보스 지진)
 }
 # 효과 중심이 기준점보다 얼마나 위에 있는지 (시트 픽셀). 맞은 자리 한가운데에 띄울 때 쓴다
 const FX_CENTER_UP := {"boss_rage": 30.0, "hit_spark": 20.0, "blink": 30.0, "pickup": 30.0, "diary_collect": 30.0, "enemy_death": 17.0, "parry": 30.0, "crit_hit": 8.0}
@@ -2807,6 +2842,16 @@ static func fx_spawn_at(parent: Node, id: String, pos: Vector2, flip: bool = fal
 static func fx_spawn_centered(parent: Node, id: String, center: Vector2, flip: bool = false, size_mul: float = 1.0) -> AnimatedSprite2D:
 	var up: float = float(FX_CENTER_UP.get(id, 0.0)) * FX_PIXEL * size_mul
 	return fx_spawn_at(parent, id, center + Vector2(0.0, up), flip, size_mul)
+
+
+# 탄이 부딪힌 자리: 마법탄은 그 탄 색의 파동, 쇠붙이는 튕기는 불꽃 (tools/skill_fx.py)
+static func fx_impact(parent: Node, pos: Vector2, dir_x: float, magic: bool, col: Color, size_mul: float = 0.35) -> void:
+	if magic:
+		var spr: AnimatedSprite2D = fx_spawn_at(parent, "hit_magic", pos, dir_x < 0.0, size_mul)
+		if spr != null:
+			spr.self_modulate = col.lightened(0.25)
+	else:
+		fx_spawn_at(parent, "ricochet", pos, dir_x > 0.0, size_mul)   # 온 쪽으로 되튄다
 
 
 # 노드(탄 등)에 붙여 계속 재생한다
