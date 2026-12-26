@@ -1,0 +1,177 @@
+{
+ "frames": [
+  {
+   "filename": "slam_ember 0",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 127,
+    "h": 96
+   },
+   "duration": 33
+  },
+  {
+   "filename": "slam_ember 1",
+   "frame": {
+    "x": 127,
+    "y": 0,
+    "w": 127,
+    "h": 96
+   },
+   "duration": 33
+  },
+  {
+   "filename": "slam_ember 2",
+   "frame": {
+    "x": 254,
+    "y": 0,
+    "w": 127,
+    "h": 96
+   },
+   "duration": 33
+  },
+  {
+   "filename": "slam_ember 3",
+   "frame": {
+    "x": 381,
+    "y": 0,
+    "w": 127,
+    "h": 96
+   },
+   "duration": 33
+  },
+  {
+   "filename": "slam_ember 4",
+   "frame": {
+    "x": 508,
+    "y": 0,
+    "w": 127,
+    "h": 96
+   },
+   "duration": 33
+  },
+  {
+   "filename": "slam_ember 5",
+   "frame": {
+    "x": 635,
+    "y": 0,
+    "w": 127,
+    "h": 96
+   },
+   "duration": 33
+  },
+  {
+   "filename": "slam_ember 6",
+   "frame": {
+    "x": 762,
+    "y": 0,
+    "w": 127,
+    "h": 96
+   },
+   "duration": 33
+  },
+  {
+   "filename": "slam_ember 7",
+   "frame": {
+    "x": 889,
+    "y": 0,
+    "w": 127,
+    "h": 96
+   },
+   "duration": 33
+  },
+  {
+   "filename": "slam_ember 8",
+   "frame": {
+    "x": 0,
+    "y": 96,
+    "w": 127,
+    "h": 96
+   },
+   "duration": 33
+  },
+  {
+   "filename": "slam_ember 9",
+   "frame": {
+    "x": 127,
+    "y": 96,
+    "w": 127,
+    "h": 96
+   },
+   "duration": 33
+  },
+  {
+   "filename": "slam_ember 10",
+   "frame": {
+    "x": 254,
+    "y": 96,
+    "w": 127,
+    "h": 96
+   },
+   "duration": 33
+  },
+  {
+   "filename": "slam_ember 11",
+   "frame": {
+    "x": 381,
+    "y": 96,
+    "w": 127,
+    "h": 96
+   },
+   "duration": 33
+  },
+  {
+   "filename": "slam_ember 12",
+   "frame": {
+    "x": 508,
+    "y": 96,
+    "w": 127,
+    "h": 96
+   },
+   "duration": 33
+  },
+  {
+   "filename": "slam_ember 13",
+   "frame": {
+    "x": 635,
+    "y": 96,
+    "w": 127,
+    "h": 96
+   },
+   "duration": 33
+  },
+  {
+   "filename": "slam_ember 14",
+   "frame": {
+    "x": 762,
+    "y": 96,
+    "w": 127,
+    "h": 96
+   },
+   "duration": 33
+  }
+ ],
+ "meta": {
+  "image": "slam_ember.png",
+  "format": "RGBA8888",
+  "size": {
+   "w": 1016,
+   "h": 192
+  },
+  "source": "M06_ground_slam_sheet",
+  "pixelfx": {
+   "fps": 30,
+   "loop": false,
+   "frame": {
+    "w": 127,
+    "h": 96
+   },
+   "columns": 8,
+   "count": 15,
+   "pivot": {
+    "x": 64,
+    "y": 75
+   }
+  }
+ }
+}

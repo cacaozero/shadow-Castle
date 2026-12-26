@@ -1,0 +1,337 @@
+{
+ "frames": [
+  {
+   "filename": "guard_cross 0",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 237,
+    "h": 215
+   },
+   "duration": 25
+  },
+  {
+   "filename": "guard_cross 1",
+   "frame": {
+    "x": 237,
+    "y": 0,
+    "w": 237,
+    "h": 215
+   },
+   "duration": 25
+  },
+  {
+   "filename": "guard_cross 2",
+   "frame": {
+    "x": 474,
+    "y": 0,
+    "w": 237,
+    "h": 215
+   },
+   "duration": 25
+  },
+  {
+   "filename": "guard_cross 3",
+   "frame": {
+    "x": 711,
+    "y": 0,
+    "w": 237,
+    "h": 215
+   },
+   "duration": 25
+  },
+  {
+   "filename": "guard_cross 4",
+   "frame": {
+    "x": 948,
+    "y": 0,
+    "w": 237,
+    "h": 215
+   },
+   "duration": 25
+  },
+  {
+   "filename": "guard_cross 5",
+   "frame": {
+    "x": 1185,
+    "y": 0,
+    "w": 237,
+    "h": 215
+   },
+   "duration": 25
+  },
+  {
+   "filename": "guard_cross 6",
+   "frame": {
+    "x": 1422,
+    "y": 0,
+    "w": 237,
+    "h": 215
+   },
+   "duration": 25
+  },
+  {
+   "filename": "guard_cross 7",
+   "frame": {
+    "x": 1659,
+    "y": 0,
+    "w": 237,
+    "h": 215
+   },
+   "duration": 25
+  },
+  {
+   "filename": "guard_cross 8",
+   "frame": {
+    "x": 0,
+    "y": 215,
+    "w": 237,
+    "h": 215
+   },
+   "duration": 25
+  },
+  {
+   "filename": "guard_cross 9",
+   "frame": {
+    "x": 237,
+    "y": 215,
+    "w": 237,
+    "h": 215
+   },
+   "duration": 25
+  },
+  {
+   "filename": "guard_cross 10",
+   "frame": {
+    "x": 474,
+    "y": 215,
+    "w": 237,
+    "h": 215
+   },
+   "duration": 25
+  },
+  {
+   "filename": "guard_cross 11",
+   "frame": {
+    "x": 711,
+    "y": 215,
+    "w": 237,
+    "h": 215
+   },
+   "duration": 25
+  },
+  {
+   "filename": "guard_cross 12",
+   "frame": {
+    "x": 948,
+    "y": 215,
+    "w": 237,
+    "h": 215
+   },
+   "duration": 25
+  },
+  {
+   "filename": "guard_cross 13",
+   "frame": {
+    "x": 1185,
+    "y": 215,
+    "w": 237,
+    "h": 215
+   },
+   "duration": 25
+  },
+  {
+   "filename": "guard_cross 14",
+   "frame": {
+    "x": 1422,
+    "y": 215,
+    "w": 237,
+    "h": 215
+   },
+   "duration": 25
+  },
+  {
+   "filename": "guard_cross 15",
+   "frame": {
+    "x": 1659,
+    "y": 215,
+    "w": 237,
+    "h": 215
+   },
+   "duration": 25
+  },
+  {
+   "filename": "guard_cross 16",
+   "frame": {
+    "x": 0,
+    "y": 430,
+    "w": 237,
+    "h": 215
+   },
+   "duration": 25
+  },
+  {
+   "filename": "guard_cross 17",
+   "frame": {
+    "x": 237,
+    "y": 430,
+    "w": 237,
+    "h": 215
+   },
+   "duration": 25
+  },
+  {
+   "filename": "guard_cross 18",
+   "frame": {
+    "x": 474,
+    "y": 430,
+    "w": 237,
+    "h": 215
+   },
+   "duration": 25
+  },
+  {
+   "filename": "guard_cross 19",
+   "frame": {
+    "x": 711,
+    "y": 430,
+    "w": 237,
+    "h": 215
+   },
+   "duration": 25
+  },
+  {
+   "filename": "guard_cross 20",
+   "frame": {
+    "x": 948,
+    "y": 430,
+    "w": 237,
+    "h": 215
+   },
+   "duration": 25
+  },
+  {
+   "filename": "guard_cross 21",
+   "frame": {
+    "x": 1185,
+    "y": 430,
+    "w": 237,
+    "h": 215
+   },
+   "duration": 25
+  },
+  {
+   "filename": "guard_cross 22",
+   "frame": {
+    "x": 1422,
+    "y": 430,
+    "w": 237,
+    "h": 215
+   },
+   "duration": 25
+  },
+  {
+   "filename": "guard_cross 23",
+   "frame": {
+    "x": 1659,
+    "y": 430,
+    "w": 237,
+    "h": 215
+   },
+   "duration": 25
+  },
+  {
+   "filename": "guard_cross 24",
+   "frame": {
+    "x": 0,
+    "y": 645,
+    "w": 237,
+    "h": 215
+   },
+   "duration": 25
+  },
+  {
+   "filename": "guard_cross 25",
+   "frame": {
+    "x": 237,
+    "y": 645,
+    "w": 237,
+    "h": 215
+   },
+   "duration": 25
+  },
+  {
+   "filename": "guard_cross 26",
+   "frame": {
+    "x": 474,
+    "y": 645,
+    "w": 237,
+    "h": 215
+   },
+   "duration": 25
+  },
+  {
+   "filename": "guard_cross 27",
+   "frame": {
+    "x": 711,
+    "y": 645,
+    "w": 237,
+    "h": 215
+   },
+   "duration": 25
+  },
+  {
+   "filename": "guard_cross 28",
+   "frame": {
+    "x": 948,
+    "y": 645,
+    "w": 237,
+    "h": 215
+   },
+   "duration": 25
+  },
+  {
+   "filename": "guard_cross 29",
+   "frame": {
+    "x": 1185,
+    "y": 645,
+    "w": 237,
+    "h": 215
+   },
+   "duration": 25
+  },
+  {
+   "filename": "guard_cross 30",
+   "frame": {
+    "x": 1422,
+    "y": 645,
+    "w": 237,
+    "h": 215
+   },
+   "duration": 25
+  }
+ ],
+ "meta": {
+  "image": "guard_cross.png",
+  "format": "RGBA8888",
+  "size": {
+   "w": 1896,
+   "h": 860
+  },
+  "source": "M7_JudgementCross",
+  "pixelfx": {
+   "fps": 40,
+   "loop": false,
+   "frame": {
+    "w": 237,
+    "h": 215
+   },
+   "columns": 8,
+   "count": 31,
+   "pivot": {
+    "x": 112,
+    "y": 102
+   }
+  }
+ }
+}

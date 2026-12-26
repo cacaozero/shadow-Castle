@@ -83,7 +83,9 @@ const RECOVER_MULT := [0.7, 0.5, 0.4]   # 페이즈별 공격 후 빈틈 배율
 const PHASE_TEMPO := 0.14       # 페이즈가 오를 때마다 빨라지는 비율
 const CHAIN_CHANCE := [0.2, 0.45, 0.6] # 페이즈별로 공격 직후 바로 다음 기술을 쓸 확률
 # 강화 난이도: 첫 보스(EASY_BOSSES)를 뺀 모든 보스에 곱해진다 (새 보스도 자동으로 포함)
+# 한꺼번에 다 걸리지 않고 구역마다 HARD_RAMP 비율만큼만 걸린다 (2026-12-27: 2번째 보스에서 갑자기 어려워지던 것)
 const EASY_BOSSES := ["knight"]
+const HARD_RAMP := [0.0, 0.3, 0.45, 0.6, 0.7, 0.8, 0.9, 1.0]   # 구역 1~8: 아래 강화 배율이 걸리는 비율 (0 = 강화 없음, 1 = 전부). 9구역부터(2회차·미궁)는 1
 const HARD_HP := 1.3            # 체력 배율
 const HARD_DMG := 1.25          # 공격력 배율
 const HARD_TEMPO := 1.1         # 움직임·패턴 속도 배율
@@ -197,7 +199,7 @@ var walk_speed: float = 90.0
 var dmg_mult: float = 1.0
 var zone: int = 1                 # 보스방 구역 (main 이 정한다). 깊을수록 기술 피해가 세진다
 const ZONE_DMG := 0.2             # 기술 피해 x (1 + 0.2 x (구역 - 1)) (2026-12-12 밸런스)
-var hard: bool = false   # 강화 난이도 보스인지 (EASY_BOSSES가 아니면 true)
+var hard_rate: float = 0.0   # 강화 난이도가 걸리는 비율 (HARD_RAMP, EASY_BOSSES는 0)
 var body_size: Vector2 = BASE_SIZE
 var phase: int = 1
 var state: String = "sleep"   # sleep, intro, idle, windup, active, recover, rage(페이즈 전환 포효), dead
@@ -239,12 +241,12 @@ var _ng_mark: int = -1           # 특수 패턴 안에서 한 번만 할 일을
 
 func _ready() -> void:
 	cfg = BOSSES[boss_id]
-	hard = not (boss_id in EASY_BOSSES)
-	max_hp = int(round(float(cfg["hp"]) * HP_MULT * hp_scale * (HARD_HP if hard else 1.0)))
+	hard_rate = 0.0 if boss_id in EASY_BOSSES else float(HARD_RAMP[clampi(zone - 1, 0, HARD_RAMP.size() - 1)])
+	max_hp = int(round(float(cfg["hp"]) * HP_MULT * hp_scale * _hard(HARD_HP)))
 	hp = max_hp
-	tempo = float(cfg["tempo"]) * (HARD_TEMPO if hard else 1.0)
+	tempo = float(cfg["tempo"]) * _hard(HARD_TEMPO)
 	walk_speed = cfg["walk"]
-	dmg_mult = float(cfg["dmg"]) * (HARD_DMG if hard else 1.0) * (1.0 + ZONE_DMG * float(maxi(zone, 1) - 1))
+	dmg_mult = float(cfg["dmg"]) * _hard(HARD_DMG) * (1.0 + ZONE_DMG * float(maxi(zone, 1) - 1))
 	skill_list = (cfg["skills"] as Array).duplicate()
 	skill_list.append(["nova", 2])   # 2페이즈 공용 패턴
 	if ng > 0 and NG_SKILLS.has(boss_id):
@@ -394,8 +396,7 @@ func _state_idle() -> void:
 	var delay := 0.32 if phase == 1 else 0.14
 	if style == "rogue":
 		delay *= 0.6
-	if hard:
-		delay *= HARD_IDLE
+	delay *= _hard(HARD_IDLE)
 	if state_time >= delay:
 		_choose_skill()
 
@@ -459,6 +460,11 @@ func _on_active_start() -> void:
 			_spawn_seekers()
 		"pillar":
 			_pillar_time = 0.5
+			if style != "fish":
+				for pj in range(_pillar_xs.size()):
+					var psp: AnimatedSprite2D = RoomFx.fx_spawn_at(get_parent(), "boss_pillar", Vector2(float(_pillar_xs[pj]), _pillar_base(pj)), pj % 2 == 1, 0.9)
+					if psp != null:
+						psp.self_modulate = (cfg["orb"] as Color).lightened(0.35)
 		"gear":
 			_spawn_gear()
 		"nova":
@@ -537,7 +543,7 @@ func _state_active() -> void:
 			if state_time > 0.15 and is_on_floor():
 				velocity.x = 0.0
 				_shockwave()
-				_melee_fx("smash_dark", false, 1.0, 0.0)   # 착지 충격 (pixelfx)
+				_melee_fx("boss_crash", false, 0.65, 0.0)   # 착지 충격 문양 (폭 = _shockwave 범위)
 				_to_recover(0.7)
 			elif state_time > 2.0:
 				_to_recover(0.5)
@@ -640,6 +646,8 @@ func _state_active() -> void:
 			velocity.x = 0.0
 			if _stage == 0:
 				if state_time <= 0.15 and not _hit_done:
+					if _chain_time <= 0.0:
+						RoomFx.fx_spawn_at(get_parent(), "boss_lance", global_position + Vector2(facing * 20.0, 4.0), facing < 0, 0.76)   # 사슬을 따라 꿰뚫는 빛
 					_chain_time = 0.3
 					var box := Rect2(global_position + _local_front(380.0, 44.0).position, Vector2(380.0, 44.0))
 					for pl in get_tree().get_nodes_in_group("players"):
@@ -778,10 +786,14 @@ func _to_idle() -> void:
 		state_time = 1.0
 
 
+# 강화 배율을 이 보스의 강화 비율만큼만 건다 (비율 0이면 1배, 1이면 배율 그대로)
+func _hard(mult: float) -> float:
+	return lerpf(1.0, mult, hard_rate)
+
+
 func state_time_chain_roll() -> bool:
 	var chance: float = float(CHAIN_CHANCE[clampi(phase - 1, 0, CHAIN_CHANCE.size() - 1)])
-	if hard:
-		chance += HARD_CHAIN
+	chance += HARD_CHAIN * hard_rate
 	return randf() < chance
 
 
@@ -789,8 +801,7 @@ func _to_recover(t: float) -> void:
 	state = "recover"
 	state_time = 0.0
 	_recover_time = t * float(RECOVER_MULT[clampi(phase - 1, 0, RECOVER_MULT.size() - 1)])
-	if hard:
-		_recover_time *= HARD_RECOVER
+	_recover_time *= _hard(HARD_RECOVER)
 	stance = false
 
 
@@ -1010,7 +1021,7 @@ func _start_skill(skill_name: String) -> void:
 	state_time = 0.0
 	_hit_done = false
 	stance = false
-	cooldowns[skill_name] = float(SKILL_DEFS[skill_name]["cooldown"]) * COOLDOWN_MULT * (HARD_COOLDOWN if hard else 1.0)
+	cooldowns[skill_name] = float(SKILL_DEFS[skill_name]["cooldown"]) * COOLDOWN_MULT * _hard(HARD_COOLDOWN)
 	if skill_name == "pillar":
 		_pillar_xs = []
 		for pl in get_tree().get_nodes_in_group("players"):
@@ -1047,6 +1058,16 @@ func _start_skill(skill_name: String) -> void:
 			var gsp: AnimatedSprite2D = RoomFx.fx_spawn_at(get_parent(), "fish_geyser", Vector2(float(_pillar_xs[gi]), _pillar_base(gi)), false, 1.4)
 			if gsp != null:
 				gsp.frame = clampi(int((GEYSER_ERUPT - lead) * 30.0), 0, 60)
+	if skill_name == "pillar" and style != "fish":
+		# 기둥이 솟을 자리에 문양이 그려진다 (예고가 끝나고 0.4초 뒤까지)
+		for si in range(_pillar_xs.size()):
+			_timed_fx("boss_sigil", Vector2(float(_pillar_xs[si]), _pillar_base(si) - 2.0), 0.5, _windup_dur / maxf(tempo, 0.1) + 0.4, 12.0 / 10.0)
+	if skill_name == "nova" or skill_name == "ng_eclipse":
+		# 힘을 빨아들였다가 예고가 끝나는 순간 터지는 소용돌이 (VORTEX_BURST = 시트에서 터지는 때)
+		var nat: Vector2 = global_position if skill_name == "nova" else Vector2(_room_width() * 0.5, global_position.y)   # 왕의 일식은 방 가운데로 순간이동해 터진다
+		var nsp: AnimatedSprite2D = _timed_fx("boss_vortex", nat, 0.55 * maxf(_s(), 1.0), _windup_dur / maxf(tempo, 0.1), VORTEX_BURST)
+		if nsp != null:
+			nsp.self_modulate = (cfg["orb"] as Color).lightened(0.25)
 	if skill_name == "thunder":
 		# 낙뢰 (pixelfx lightning/lightning-strike): 문양이 차오르다 예고가 끝나는 순간 번개가 내리꽂히도록 중간부터 재생
 		var tlead: float = _windup_dur / maxf(tempo, 0.1)
@@ -1056,6 +1077,18 @@ func _start_skill(skill_name: String) -> void:
 		_chaos_prepare(skill_name)   # 혼돈의 목소리: 아가리 자리, 메아리 종류, 소용돌이
 	if skill_name.begins_with("ng_"):
 		_ng_prepare(skill_name)   # 2회차 특수 패턴: 저주 문양 예고, 묘지기 손 자리
+
+
+const VORTEX_BURST := 0.53  # boss_vortex 시트가 터지는 때(초, 1배속)
+
+
+# 시트의 sheet_t 초 지점이 want_t 초 뒤에 오도록 빠르기를 맞춰 띄운다
+func _timed_fx(id: String, at: Vector2, mul: float, want_t: float, sheet_t: float) -> AnimatedSprite2D:
+	var sp: AnimatedSprite2D = RoomFx.fx_spawn_at(get_parent(), id, at, false, mul)
+	if sp != null:
+		sp.z_index = 3
+		sp.speed_scale = clampf(sheet_t / maxf(want_t, 0.05), 0.3, 4.0)
+	return sp
 
 
 # ---------------------------------------------------------------- 공격 판정과 탄
@@ -1154,6 +1187,7 @@ func _rage_blast() -> void:
 # 땅을 따라 양옆으로 번지는 낮은 충격파: 점프로 피한다
 func _spawn_quake() -> void:
 	_shock_timer = 0.25
+	RoomFx.fx_spawn_at(get_parent(), "slam_ember", global_position + Vector2(0.0, body_size.y / 2.0), facing < 0, maxf(_s(), 1.0))   # 땅을 치는 순간
 	for dir in [-1.0, 1.0]:
 		var p := Projectile.new()
 		p.position = global_position + Vector2(dir * body_size.x / 2.0, body_size.y / 2.0 - 14.0)
@@ -1497,6 +1531,7 @@ func take_damage(amount: int, _knock: Vector2) -> void:
 		stance = false
 		flash = 0.1
 		RoomFx.sfx("parry", 0.8)   # 효과음 (방패에 막힘)
+		RoomFx.fx_spawn_centered(get_parent(), "guard_hit", global_position + Vector2(float(facing) * body_size.x * 0.5, -10.0), facing < 0)   # 막아 낸 불꽃
 		_melee_fx("slash_shadow", false)   # 막은 직후 반격 베기
 		return
 
@@ -1516,7 +1551,7 @@ func take_damage(amount: int, _knock: Vector2) -> void:
 	if new_phase > phase:
 		phase = new_phase
 		flash = 0.4
-		tempo = float(cfg["tempo"]) * (HARD_TEMPO if hard else 1.0) * (1.0 + PHASE_TEMPO * float(phase - 1))   # 분노: 더 빨라진다
+		tempo = float(cfg["tempo"]) * _hard(HARD_TEMPO) * (1.0 + PHASE_TEMPO * float(phase - 1))   # 분노: 더 빨라진다
 		if hp > 0:
 			_enter_rage()
 
@@ -1592,6 +1627,8 @@ func _draw() -> void:
 	if state == "windup":
 		var pulse := 0.25 + 0.2 * sin(state_time * 24.0)
 		var top := -body_size.y / 2.0 - 30.0
+		if _rig:
+			top = body_size.y / 2.0 - 122.0 * _s() - 28.0   # 큰 관절 그림은 머리 위로
 		draw_rect(Rect2(-3, top, 6, 14), Color(1.0, 0.2, 0.2))
 		draw_rect(Rect2(-3, top + 18.0, 6, 6), Color(1.0, 0.2, 0.2))
 		var s := _s()
@@ -1694,16 +1731,16 @@ func _draw() -> void:
 				var oc0: Color = cfg["orb"]
 				draw_arc(Vector2.ZERO, (36.0 + 70.0 * (1.0 - clampf(state_time / maxf(_windup_dur, 0.01), 0.0, 1.0))) * s, 0.0, TAU, 32, Color(oc0.r, oc0.g, oc0.b, pulse + 0.35), 4.0)
 
-	if stance:
+	if stance and _spr == null:   # 그림이 있으면 막기 자세는 몸빛으로 보인다 (_update_sprite)
 		draw_arc(Vector2.ZERO, 54.0 * _s(), 0.0, TAU, 32, Color(0.4, 0.7, 1.0, 0.8), 4.0)
 	# 페이즈 전환 포효: 붉은 고리가 퍼져 나간다
 	if state == "rage" and _stage == 1:
 		var k := clampf((state_time / tempo - 0.35) / 0.5, 0.0, 1.0)
 		draw_arc(Vector2.ZERO, lerpf(30.0, RAGE_PUSH_RANGE, k) * _s(), 0.0, TAU, 40, Color(1.0, 0.25, 0.2, 0.8 * (1.0 - k)), 6.0)
-	if _shock_timer > 0.0:
+	if _shock_timer > 0.0 and RoomFx.fx_frames("boss_crash") == null:   # 시트가 있으면 땅 문양이 대신한다
 		draw_rect(Rect2(-120.0 * _s(), body_size.y / 2.0 - 20.0, 240.0 * _s(), 20.0), Color(1.0, 0.6, 0.2, 0.5))
 	# 솟아오른 기둥
-	if _pillar_time > 0.0 and state == "active" and skill == "pillar" and style != "fish":   # 거대어는 물기둥 이펙트가 대신한다
+	if _pillar_time > 0.0 and state == "active" and skill == "pillar" and style != "fish" and RoomFx.fx_frames("boss_pillar") == null:   # 시트가 있으면 이펙트가 대신한다
 		var oc: Color = cfg["orb"]
 		for pi2 in range(_pillar_xs.size()):
 			var lx2: float = float(_pillar_xs[pi2]) - global_position.x
@@ -2242,6 +2279,72 @@ var _spr_scale0 := Vector2.ONE
 var _spr_pos0 := Vector2.ZERO
 
 
+# 관절로 움직이는 큰 시트 (사서·간수장, tools/boss_rig.py): 256칸 16열 6행
+# 0 서기 · 1 걷기 · 2 큰 공격 · 3 뻗기/부르기 · 4 휘두르기 (예고 8장 + 공격 8장씩) · 5 막기나 사라지기 8 + 포효 8
+const RIG_COLS := 16
+const RIG_ROWS := 6
+# 기술 → 줄 (없으면 2)
+const RIG_ROW := {
+	"warden": {"chain": 3, "ng_chainprison": 3, "frenzy": 4, "charge": 4, "counter": 5},
+	"librarian": {"pillar": 3, "rain": 3, "summon": 3, "ng_tomestorm": 3, "nova": 3, "fan": 4, "wave": 4, "teleport": 5},
+}
+var _rig := false
+
+
+# 예고는 8장을 예고 시간에 맞춰 넘기고, 때리는 순간 빠르게 8→12, 쉬는 동안 13~15를 거쳐 선 자세로 돌아온다
+func _rig_frame() -> int:
+	var row: int = int((RIG_ROW.get(boss_id, {}) as Dictionary).get(skill, 2))
+	match state:
+		"windup":
+			var u: float = clampf(state_time / maxf(_windup_dur, 0.01), 0.0, 0.999)
+			if row == 5 and skill == "counter":
+				return 5 * RIG_COLS + int(_anim * 12.0) % 8
+			return row * RIG_COLS + mini(int(u * 10.0), 7)
+		"active":
+			if skill == "counter":
+				if _stage == 0:
+					return 5 * RIG_COLS + int(_anim * 12.0) % 8   # 철퇴를 앞에 세우고 버틴다
+				return 4 * RIG_COLS + _rig_swing(state_time)
+			if skill == "teleport":
+				return 5 * RIG_COLS + 7
+			if skill == "leap":
+				return 2 * RIG_COLS + 7   # 떠 있는 동안 머리 위로 치켜든 채
+			if skill == "frenzy":
+				return (4 if _stage % 2 == 0 else 2) * RIG_COLS + _rig_swing(fmod(state_time, 0.4))   # 올려 치기와 내려찍기를 번갈아
+			if skill == "chain" and _stage == 1:
+				# 끌려온 상대에게: 들어 올렸다가 내려찍기 (판정은 0.35초부터)
+				if state_time < 0.33:
+					return 2 * RIG_COLS + mini(int(state_time / 0.33 * 8.0), 7)
+				return 2 * RIG_COLS + _rig_swing(state_time - 0.33)
+			return row * RIG_COLS + _rig_swing(state_time)
+		"recover":
+			if skill == "teleport":
+				return 5 * RIG_COLS + maxi(7 - int(state_time / 0.035), 0)
+			if skill == "leap":
+				return 2 * RIG_COLS + (_rig_swing(state_time) if state_time < 0.4 else 13 + mini(int((state_time - 0.4) / 0.07), 2))
+			if skill == "counter" or skill == "frenzy":
+				row = 4
+			if skill == "chain" and _stage == 1:
+				row = 2
+			if state_time < 0.24:
+				return row * RIG_COLS + 12
+			if state_time < 0.45:
+				return row * RIG_COLS + 13 + mini(int((state_time - 0.24) / 0.07), 2)
+		"rage":
+			return 5 * RIG_COLS + (8 + mini(int(state_time * 14.0), 3) if _stage == 0 else 12 + absi(int(_anim * 14.0) % 6 - 3))
+		"sleep":
+			return 0
+		_:
+			if absf(velocity.x) > 5.0:
+				var w: int = int(_anim * 20.0) % RIG_COLS
+				return RIG_COLS + (RIG_COLS - 1 - w if velocity.x * float(facing) < -5.0 else w)
+	return int(_anim * 14.0) % RIG_COLS
+
+
+func _rig_swing(t: float) -> int:
+	return 8 + mini(int(t / 0.03), 4)
+
+
 func _setup_sprite() -> void:
 	var path := "res://assets/sprites/boss_%s.png" % boss_id
 	# 새 그림체(PixelLab, tools/pixellab_hd.py boss): 192 칸 4열 x 4행, 같은 자리라 1배로 보여 줌
@@ -2253,8 +2356,9 @@ func _setup_sprite() -> void:
 		return
 	_spr = Sprite2D.new()
 	_spr.texture = load(path)
-	_spr.hframes = SPRITE_COLS
-	_spr.vframes = SPRITE_ROWS
+	_rig = hd and _spr.texture.get_width() == RIG_COLS * 256
+	_spr.hframes = RIG_COLS if _rig else SPRITE_COLS
+	_spr.vframes = RIG_ROWS if _rig else SPRITE_ROWS
 	_spr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	_spr.scale = Vector2(2.0, 2.0) * _s() * (0.5 if hd else 1.0)
 	if cfg.has("sprite_scale") and not hd:
@@ -2291,12 +2395,14 @@ func _update_sprite() -> void:
 				col = int(_anim * 8.0) % 4
 				if velocity.x * float(facing) < -5.0:
 					col = 3 - int(_anim * 6.0) % 4   # 보며 물러날 때는 뒷걸음질
-	_spr.frame = row * SPRITE_COLS + col
+	_spr.frame = _rig_frame() if _rig else row * SPRITE_COLS + col
 	_spr.flip_h = facing < 0
 	var pk: float = clampf(1.0 - state_time / PUNCH_TIME, 0.0, 1.0) if state == "active" else 0.0
+	if _rig:
+		pk *= 0.35   # 그림 자체가 크게 움직이므로 늘이기는 조금만
 	_spr.scale = _spr_scale0 * Vector2(1.0 + PUNCH_STRETCH * pk, 1.0 - PUNCH_STRETCH * 0.5 * pk)
 	_spr.position = _spr_pos0 + Vector2(float(facing) * PUNCH_LUNGE * pk, 0.0)
-	if state == "windup":
+	if state == "windup" and (not _rig or state_time > _windup_dur * 0.6):
 		_spr.position.x += sin(_anim * 70.0) * 1.5   # 힘을 모으며 부르르 떤다
 	var m := Color(1, 1, 1)
 	if flash > 0.0:
@@ -2304,6 +2410,8 @@ func _update_sprite() -> void:
 	elif phase >= 2:
 		var rage: Color = cfg["rage"]
 		m = Color(1, 1, 1).lerp(Color(rage.r * 1.6, rage.g * 1.6, rage.b * 1.6), 0.35)
+	if stance and flash <= 0.0:
+		m = m * Color(1, 1, 1).lerp(Color(0.8, 1.15, 1.7), 0.6 + 0.4 * sin(_anim * 9.0))   # 막기 자세는 푸른 몸빛 (원 대신)
 	if not statuses.is_empty() and flash <= 0.0:
 		m = m * RoomFx.status_tint(statuses, _anim)   # 독은 초록, 화상은 주황, 빙결은 푸르게
 	_spr.self_modulate = m
@@ -2493,7 +2601,12 @@ class Projectile extends Node2D:
 			if _fx != null:
 				_fx.position = Vector2(0.0, 14.0)   # 불길 밑동을 바닥에
 			return
-		if ground or gear:
+		if ground and not gear:
+			_fx = RoomFx.fx_attach(self, "wave_ember", 0.42)   # 지진: 땅을 타는 불씨 (pixelfx shadow/shadow-flames)
+			if _fx != null:
+				_fx.position = Vector2(0.0, 14.0)
+			return
+		if gear:
 			return
 		_fx = RoomFx.fx_attach(self, "proj_orb", clampf(radius / 12.0, 0.7, 1.5))
 		if _fx != null:
@@ -2526,6 +2639,7 @@ class Projectile extends Node2D:
 		# 벽이나 바닥에 부딪히면 사라진다
 		var q := PhysicsRayQueryParameters2D.create(global_position, next_pos, 1)
 		if not get_world_2d().direct_space_state.intersect_ray(q).is_empty():
+			_impact()
 			queue_free()
 			return
 
@@ -2550,13 +2664,24 @@ class Projectile extends Node2D:
 			if box.intersects(p.hurt_rect()):
 				if p.has_method("dodges_shots") and p.dodges_shots():
 					continue   # 회피 중: 사라지지 않고 몸을 통과해 계속 날아간다
+				var parried: bool = p.has_method("parries") and p.parries()
 				p.take_damage(damage, Vector2(signf(velocity.x) * 300.0, -250.0), not ground and not gear, status, status_time)  # 충격파/톱니바퀴가 아니면 마법 피해
+				if parried and not ground:
+					RoomFx.fx_deflected(get_parent(), self, _fx, velocity)   # 받아친 탄은 튕겨 날아간다
+					queue_free()
+					return
+				_impact()
 				queue_free()
 				return
 
-		if _fx != null and not flame:
+		if _fx != null and not ground:
 			_fx.rotation = velocity.angle()
 		queue_redraw()
+
+	# 구슬 탄이 부딪혀 터지는 자리 (탄 색)
+	func _impact() -> void:
+		if not ground and not gear:
+			RoomFx.fx_impact(get_parent(), global_position, velocity.x, true, color, clampf(radius / 36.0, 0.3, 0.5))
 
 	func _draw() -> void:
 		if _fx != null:

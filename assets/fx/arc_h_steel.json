@@ -1,0 +1,147 @@
+{
+ "frames": [
+  {
+   "filename": "arc_h_steel 0",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 138,
+    "h": 52
+   },
+   "duration": 25
+  },
+  {
+   "filename": "arc_h_steel 1",
+   "frame": {
+    "x": 138,
+    "y": 0,
+    "w": 138,
+    "h": 52
+   },
+   "duration": 25
+  },
+  {
+   "filename": "arc_h_steel 2",
+   "frame": {
+    "x": 276,
+    "y": 0,
+    "w": 138,
+    "h": 52
+   },
+   "duration": 25
+  },
+  {
+   "filename": "arc_h_steel 3",
+   "frame": {
+    "x": 414,
+    "y": 0,
+    "w": 138,
+    "h": 52
+   },
+   "duration": 25
+  },
+  {
+   "filename": "arc_h_steel 4",
+   "frame": {
+    "x": 552,
+    "y": 0,
+    "w": 138,
+    "h": 52
+   },
+   "duration": 25
+  },
+  {
+   "filename": "arc_h_steel 5",
+   "frame": {
+    "x": 690,
+    "y": 0,
+    "w": 138,
+    "h": 52
+   },
+   "duration": 25
+  },
+  {
+   "filename": "arc_h_steel 6",
+   "frame": {
+    "x": 828,
+    "y": 0,
+    "w": 138,
+    "h": 52
+   },
+   "duration": 25
+  },
+  {
+   "filename": "arc_h_steel 7",
+   "frame": {
+    "x": 966,
+    "y": 0,
+    "w": 138,
+    "h": 52
+   },
+   "duration": 25
+  },
+  {
+   "filename": "arc_h_steel 8",
+   "frame": {
+    "x": 0,
+    "y": 52,
+    "w": 138,
+    "h": 52
+   },
+   "duration": 25
+  },
+  {
+   "filename": "arc_h_steel 9",
+   "frame": {
+    "x": 138,
+    "y": 52,
+    "w": 138,
+    "h": 52
+   },
+   "duration": 25
+  },
+  {
+   "filename": "arc_h_steel 10",
+   "frame": {
+    "x": 276,
+    "y": 52,
+    "w": 138,
+    "h": 52
+   },
+   "duration": 25
+  },
+  {
+   "filename": "arc_h_steel 11",
+   "frame": {
+    "x": 414,
+    "y": 52,
+    "w": 138,
+    "h": 52
+   },
+   "duration": 25
+  }
+ ],
+ "meta": {
+  "image": "arc_h_steel.png",
+  "format": "RGBA8888",
+  "size": {
+   "w": 1104,
+   "h": 104
+  },
+  "source": "M01_crescent_sheet",
+  "pixelfx": {
+   "fps": 40,
+   "loop": false,
+   "frame": {
+    "w": 138,
+    "h": 52
+   },
+   "columns": 8,
+   "count": 12,
+   "pivot": {
+    "x": 42,
+    "y": 25
+   }
+  }
+ }
+}

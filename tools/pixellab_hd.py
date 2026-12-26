@@ -13,7 +13,7 @@
   .json 에 {"frame": FRAME, "cols": COLS, "foot": FOOT_Y, "anims": {이름: [행, 프레임 수, 초당 프레임]}} 를 적는다.
 """
 import base64, io, json, os, sys, time, urllib.request, urllib.error
-from PIL import Image, ImageDraw
+from PIL import Image, ImageOps, ImageDraw
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SRC = os.path.join(ROOT, "tools", "hd_src")
@@ -41,6 +41,7 @@ ANIMS = [
 	["cast", 6, 12, False],     # 서브웨폰 주문 (번개 책·시간 시계), 빈손을 높이 들어 올림
 	["uplift", 8, 16, False],   # 올려베기 (W+공격): 예전 3타로 뽑은 아래→위 베기 프레임
 	["walk", 8, 10, True],      # 보통 걷기 (방향키를 두 번 누르면 run 으로 달림)
+	["shootwalk", 8, 10, True], # 2026-12-20 아르덴만: 활을 끝까지 당긴 채 걷기 (shoot_04 에서 뽑음, 시드 11). 다른 캐릭터는 빈 행
 ]
 
 # 캐릭터별 동작 설명 (모양이 아니라 움직임만 적는다)
@@ -431,6 +432,15 @@ def _lock(f, base):
 	return Image.fromarray(a.astype(np.uint8), "RGBA")
 
 
+BOW_ENEMIES = {"archer", "crossbow"}   # 2026-12-20: 쏠 때 몸을 뒤로 꺾지 않게
+# 2026-12-20: 칼 든 적은 다리를 땅에 붙인 채 상체만 움직이는 새 공격 동작(swing_00~07, "feet planted" 프롬프트)으로.
+# 그림 전체를 돌리던 _pose 를 쓰지 않는다. 1행 예고 4장(들어 올림), 2행 공격 4장(내려침·끝·멈춤·돌아옴). enemy.gd SWING4
+SWING = {"grunt": ([2, 3, 4, 5], [6, 7, 7, 1]), "soldier": ([1, 1, 2, 2], [3, 4, 4, 1]), "skeleton": ([0, 1, 2, 2], [4, 5, 6, 7]),
+	"automaton": ([1, 2, 3, 4], [5, 6, 6, 7]), "guard": ([2, 3, 4, 5], [6, 7, 7, 1]), "sentinel": ([2, 3, 3, 4], [5, 6, 6, 7]),
+	"dread_knight": ([1, 2, 3, 4], [5, 6, 6, 7])}
+FACE_LEFT = {"automaton", "bonethrower", "skeleton", "soldier"}   # 2026-12-20: 뒤로 걷던 몬스터
+
+
 def sheet_enemy(kind):
 	d = os.path.join(SRC, "enemy", kind)
 	base = _cell(Image.open(os.path.join(d, "base.png")).convert("RGBA"), E_FOOT_Y)
@@ -447,12 +457,28 @@ def sheet_enemy(kind):
 	if na == 8:
 		pre = _pick(d, base, E_FOOT_Y, 3, 1, 3) or pre
 		hit_ = _pick(d, base, E_FOOT_Y, 3, 4, 7, True) or hit_
-	for k in range(2): sh.alpha_composite(_pose(fr("attack", pre[k]), 6 + 4 * k, -2 - 2 * k, E_FOOT_Y), (k * FRAME, FRAME))      # 1행 예고: 뒤로 젖혀 힘을 모음
-	sh.alpha_composite(_pose(fr("attack", hit_[0]), -9, 6, E_FOOT_Y, trail=5), (0, FRAME * 2))   # 2행 공격: 앞으로 내딛으며 내려침
-	sh.alpha_composite(_pose(fr("attack", hit_[1]), -5, 5, E_FOOT_Y), (FRAME, FRAME * 2))        # 끝까지 휘두른 자세에서 멈춤
+	if kind in BOW_ENEMIES:   # 활·석궁: 몸을 젖히지 않고 시위를 당긴 그림 그대로 (2026-12-20)
+		for k, i in enumerate((2, 4)): sh.alpha_composite(fr("attack", i), (k * FRAME, FRAME))
+		for k, i in enumerate((5, 7)): sh.alpha_composite(fr("attack", i), (k * FRAME, FRAME * 2))
+		na = 0
+	if kind in SWING and os.path.exists(os.path.join(d, "swing_07.png")):
+		wi, at = SWING[kind]
+		for k, i in enumerate(wi): sh.alpha_composite(fr("swing", i), (k * FRAME, FRAME))
+		for k, i in enumerate(at): sh.alpha_composite(fr("swing", i), (k * FRAME, FRAME * 2))
+		na = 0
+	for k in range(2 if na else 0): sh.alpha_composite(_pose(fr("attack", pre[k]), 6 + 4 * k, -2 - 2 * k, E_FOOT_Y), (k * FRAME, FRAME))      # 1행 예고: 뒤로 젖혀 힘을 모음
+	if na:
+		sh.alpha_composite(_pose(fr("attack", hit_[0]), -9, 6, E_FOOT_Y, trail=5), (0, FRAME * 2))   # 2행 공격: 앞으로 내딛으며 내려침
+		sh.alpha_composite(_pose(fr("attack", hit_[1]), -5, 5, E_FOOT_Y), (FRAME, FRAME * 2))        # 끝까지 휘두른 자세에서 멈춤
 	bb = base.getbbox()
 	hit = base.rotate(10, resample=Image.NEAREST, center=((bb[0] + bb[2]) // 2, E_FOOT_Y))   # 3행 맞음: 뒤로 젖힘
 	sh.alpha_composite(hit, (0, FRAME * 3))
+	if kind in FACE_LEFT:   # 기준 그림이 왼쪽을 보고 나온 몬스터: 칸마다 좌우로 뒤집어 오른쪽 보기로 맞춘다 (enemy.gd는 오른쪽 보기 기준)
+		fl = Image.new("RGBA", sh.size)
+		for r in range(4):
+			for q in range(4):
+				fl.paste(ImageOps.mirror(sh.crop((q * FRAME, r * FRAME, (q + 1) * FRAME, (r + 1) * FRAME))), (q * FRAME, r * FRAME))
+		sh = fl
 	os.makedirs(OUT, exist_ok=True)
 	sh.save(os.path.join(OUT, "enemy_%s.png" % kind))
 	unshadow(os.path.join(OUT, "enemy_%s.png" % kind), FRAME, E_FOOT_Y)

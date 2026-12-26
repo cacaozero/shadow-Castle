@@ -1,0 +1,197 @@
+{
+ "frames": [
+  {
+   "filename": "cast_circle 0",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 64,
+    "h": 90
+   },
+   "duration": 28
+  },
+  {
+   "filename": "cast_circle 1",
+   "frame": {
+    "x": 64,
+    "y": 0,
+    "w": 64,
+    "h": 90
+   },
+   "duration": 28
+  },
+  {
+   "filename": "cast_circle 2",
+   "frame": {
+    "x": 128,
+    "y": 0,
+    "w": 64,
+    "h": 90
+   },
+   "duration": 28
+  },
+  {
+   "filename": "cast_circle 3",
+   "frame": {
+    "x": 192,
+    "y": 0,
+    "w": 64,
+    "h": 90
+   },
+   "duration": 28
+  },
+  {
+   "filename": "cast_circle 4",
+   "frame": {
+    "x": 256,
+    "y": 0,
+    "w": 64,
+    "h": 90
+   },
+   "duration": 28
+  },
+  {
+   "filename": "cast_circle 5",
+   "frame": {
+    "x": 320,
+    "y": 0,
+    "w": 64,
+    "h": 90
+   },
+   "duration": 28
+  },
+  {
+   "filename": "cast_circle 6",
+   "frame": {
+    "x": 384,
+    "y": 0,
+    "w": 64,
+    "h": 90
+   },
+   "duration": 28
+  },
+  {
+   "filename": "cast_circle 7",
+   "frame": {
+    "x": 448,
+    "y": 0,
+    "w": 64,
+    "h": 90
+   },
+   "duration": 28
+  },
+  {
+   "filename": "cast_circle 8",
+   "frame": {
+    "x": 0,
+    "y": 90,
+    "w": 64,
+    "h": 90
+   },
+   "duration": 28
+  },
+  {
+   "filename": "cast_circle 9",
+   "frame": {
+    "x": 64,
+    "y": 90,
+    "w": 64,
+    "h": 90
+   },
+   "duration": 28
+  },
+  {
+   "filename": "cast_circle 10",
+   "frame": {
+    "x": 128,
+    "y": 90,
+    "w": 64,
+    "h": 90
+   },
+   "duration": 28
+  },
+  {
+   "filename": "cast_circle 11",
+   "frame": {
+    "x": 192,
+    "y": 90,
+    "w": 64,
+    "h": 90
+   },
+   "duration": 28
+  },
+  {
+   "filename": "cast_circle 12",
+   "frame": {
+    "x": 256,
+    "y": 90,
+    "w": 64,
+    "h": 90
+   },
+   "duration": 28
+  },
+  {
+   "filename": "cast_circle 13",
+   "frame": {
+    "x": 320,
+    "y": 90,
+    "w": 64,
+    "h": 90
+   },
+   "duration": 28
+  },
+  {
+   "filename": "cast_circle 14",
+   "frame": {
+    "x": 384,
+    "y": 90,
+    "w": 64,
+    "h": 90
+   },
+   "duration": 28
+  },
+  {
+   "filename": "cast_circle 15",
+   "frame": {
+    "x": 448,
+    "y": 90,
+    "w": 64,
+    "h": 90
+   },
+   "duration": 28
+  },
+  {
+   "filename": "cast_circle 16",
+   "frame": {
+    "x": 0,
+    "y": 180,
+    "w": 64,
+    "h": 90
+   },
+   "duration": 28
+  }
+ ],
+ "meta": {
+  "image": "cast_circle.png",
+  "format": "RGBA8888",
+  "size": {
+   "w": 512,
+   "h": 270
+  },
+  "source": "R1_ArcaneBolt",
+  "pixelfx": {
+   "fps": 36,
+   "loop": false,
+   "frame": {
+    "w": 64,
+    "h": 90
+   },
+   "columns": 8,
+   "count": 17,
+   "pivot": {
+    "x": 40,
+    "y": 44
+   }
+  }
+ }
+}
