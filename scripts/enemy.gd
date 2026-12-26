@@ -257,6 +257,7 @@ func _physics_process(delta: float) -> void:
 		_wind = 0.0
 		_dash_t = 0.0
 		_burst_left = 0
+		_strike_t = -1.0
 	else:
 		if ai == "flyer":
 			_fly(player, delta)
@@ -289,6 +290,11 @@ func _physics_process(delta: float) -> void:
 					_turn_t = 0.0
 					facing = int(dir)
 			_special(player, delta)
+			if _ranged and _strike_t >= 0.0 and _strike_t < 0.3 and hover <= 0.0:
+				velocity.x = 0.0   # 쏘는 자세가 끝날 때까지는 발을 떼지 않는다 (미끄러져 보이지 않게)
+				_intended_vx = 0.0
+		if ai in ["flyer", "specter"]:
+			_touch_strike(player, delta)
 		_update_burst(delta)
 		if slow < 1.0:
 			velocity.x *= slow
@@ -306,6 +312,10 @@ func _physics_process(delta: float) -> void:
 					var hp_before: int = int(pl.hp)
 					pl.take_damage(cdmg, Vector2(kdir * 300.0, -250.0), false, String(cfg.get("status", "")), float(cfg.get("status_time", 0.0)))
 					if int(pl.hp) < hp_before:
+						if not _ranged and _strike_t < 0.0 and _wind <= 0.0:
+							_strike(1)   # 부딪쳐 때릴 때도 공격 동작을 보여 준다
+						elif ai in ["bat", "harpy"] and _strike_t >= 0.0:
+							_mob_fx(1)   # 내리꽂아 닿는 순간의 할퀴기
 						_melee_hit_fx(pl, kdir)   # 실제로 맞았을 때만 할퀴기/베기 이펙트
 
 	move_and_slide()
@@ -435,7 +445,7 @@ func _special(player, delta: float) -> void:
 				if _wind <= 0.0:
 					_dash_t = 0.28
 					_dash_dir = float(facing)
-					RoomFx.fx_spawn_at(get_parent(), _melee_fx_id(), global_position + Vector2(-facing * 14.0, SIZE.y / 2.0), facing < 0, 0.6)   # 덤벼드는 순간의 궤적 (pixelfx)
+					_strike(1)   # 덤벼드는 순간의 동작과 궤적
 					if cfg.get("hop", false) and is_on_floor():
 						velocity.y = -300.0
 				return
@@ -450,11 +460,17 @@ func _special(player, delta: float) -> void:
 				velocity.x = 0.0
 				if _wind <= 0.0:
 					_start_shot()
+					_recover = 0.35   # 칼을 휘두른 자세로 잠깐 멈춘다
+				return
+			if _recover > 0.0:
+				_recover -= delta
+				velocity.x = 0.0
 				return
 			if _chasing and player != null and _cd <= 0.0 and is_on_floor():
 				if absf(dx) > 90.0 and absf(dx) < 340.0 and absf(dy) < 80.0:
 					facing = 1 if dx > 0.0 else -1
 					_wind = 0.45   # 칼날에 마력을 모은다
+					_charge_fx()
 					_cd = float(cfg["shot"]["cd"])
 		"caster":
 			if _chasing and player != null and _tp_cd <= 0.0 and absf(dx) < 110.0:
@@ -476,6 +492,7 @@ func _special(player, delta: float) -> void:
 					_dash_t = 0.2
 					_dash_dir = float(facing)
 					_pose_atk = 0.3
+					_strike(1)
 					RoomFx.sfx("swing", 0.7, -4.0)
 				return
 			if _chasing and player != null and _cd <= 0.0 and is_on_floor():
@@ -499,6 +516,7 @@ func _special(player, delta: float) -> void:
 						_dash_t = 0.32
 						_dash_dir = float(facing)
 						_pose_atk = 0.32
+						_strike(5)
 						RoomFx.sfx("swing", 0.6)
 				return
 			if _recover > 0.0:
@@ -528,6 +546,7 @@ const SWING_WIND_HEAVY := 0.55
 
 
 func _swing() -> void:
+	_strike(1)
 	_pose_atk = 0.3
 	_recover = 0.35
 	RoomFx.sfx("swing", 0.8 if ai == "heavy" else 1.0, -5.0)
@@ -545,6 +564,7 @@ func _swing() -> void:
 
 # 흑기사: 대검을 내려찍는다. 앞을 크게 베고, 양옆으로 그림자 불길 충격파가 땅을 타고 달려간다
 func _dread_slam() -> void:
+	_strike(1)
 	_pose_atk = 0.45
 	_recover = 0.6
 	var feet := global_position + Vector2(0.0, SIZE.y / 2.0)
@@ -584,6 +604,7 @@ func _bat(player, delta: float) -> void:
 					_dive_to = player.global_position + Vector2(signf(d.x) * 30.0, 0.0)
 					_dive_t = 0.0
 					facing = 1 if d.x > 0.0 else -1
+					_strike(1, false, false)
 					RoomFx.sfx("dodge", 1.6, -8.0)
 		1:
 			_chasing = true
@@ -653,6 +674,7 @@ func _harpy(player, delta: float) -> void:
 		velocity = Vector2(0.0, -40.0)
 		if _wind <= 0.0:
 			_dash_t = HARPY_DIVE
+			_strike(1, false, false)
 			RoomFx.sfx("dodge", 1.4, -6.0)
 		return
 	var target := Vector2(_patrol_origin_x + sin(_t * 0.7) * patrol_range, _home_y - 70.0 + sin(_t * 1.9) * 12.0)
@@ -679,22 +701,11 @@ func _harpy(player, delta: float) -> void:
 		facing = 1 if velocity.x > 0.0 else -1
 
 
-# 근접 공격 이펙트 (pixelfx). 짐승 모양은 할퀴기, 나머지는 핏빛 베기
-func _melee_fx_id() -> String:
-	if shape_kind in ["ghoul", "gargoyle", "imp", "shade"]:
-		return "claw"
-	return "slash_blood"
-
-
-# 플레이어가 몸통 공격에 맞았을 때: 맞은 플레이어 쪽으로 휘두른 궤적을 띄운다
+# 플레이어가 실제로 맞았을 때: 휘두른 궤적은 _strike 가 이미 그렸으므로 맞은 자리에 불꽃만 짧게
 func _melee_hit_fx(pl, kdir: float) -> void:
-	if ai == "shooter" or ai == "lobber" or ai == "caster":
+	if _ranged:
 		return   # 원거리 적은 부딪혀도 베지 않는다
-	var mul: float = 0.75 if ai == "heavy" else 0.55
-	var id: String = _melee_fx_id()
-	var back: float = 30.0 if id == "claw" else 55.0
-	var at: Vector2 = pl.global_position + Vector2(-kdir * back * mul, 28.0)
-	RoomFx.fx_spawn_at(get_parent(), id, at, kdir < 0.0, mul)
+	RoomFx.fx_spawn_centered(get_parent(), "hit_spark", pl.global_position + Vector2(-kdir * 6.0, -4.0), kdir < 0.0, 0.6 if ai == "heavy" or ai == "dread" else 0.45)
 
 
 # 마법사: 플레이어가 코앞에 오면 반대쪽으로 순간이동한다
@@ -704,7 +715,9 @@ func _teleport_away(dx: float) -> void:
 	for side in [away, -away]:
 		var target := global_position + Vector2(side * 240.0, 0.0)
 		if _spot_free(target):
+			_blink_fx()   # 사라진 자리
 			global_position = target
+			_blink_fx()   # 나타난 자리
 			facing = int(-side)
 			flash = 0.15
 			return
@@ -762,6 +775,13 @@ func _fire_one() -> void:
 	var sh: Dictionary = cfg["shot"]
 	var b := Bolt.new()
 	b.position = global_position + Vector2(facing * 18.0, -4.0)
+	if _barrel == null:
+		_strike(5 if ai == "harpy" else 1, _burst_idx > 0)
+		var look: Array = SHOT_LOOK.get(variant, ["", 0.5, Vector2(26.0, -8.0)])
+		b.fx_id = String(look[0])
+		b.fx_size = float(look[1])
+		var hand: Vector2 = look[2]   # 그림 속 손·활·지팡이 끝에서 나와 제 길로 들어선다 (맞는 판정은 그대로)
+		b.from = Vector2(hand.x * float(facing), hand.y) - Vector2(facing * 18.0, -4.0)
 	var spd: float = float(sh.get("speed", 360.0))
 	var dir := Vector2(float(facing), 0.0)
 	if _barrel != null:   # 돔형 포탑: 포구에서 포신이 가리키는 쪽으로
@@ -1061,6 +1081,191 @@ func _setup_sprite() -> void:
 	_spr_scale0 = _spr.scale
 	_spr_pos0 = _spr.position
 	_swing4 = hd and variant in SWING4
+	_sheet = _spr.texture
+	var act_path := "res://assets/sprites/hd/enemy_%s_act.png" % variant
+	if hd and ResourceLoader.exists(act_path):
+		_act = load(act_path)
+
+
+# ---------------------------------------------------------------- 공격 동작 시트 (2026-12-26, tools/enemy_rig.py)
+# assets/sprites/hd/enemy_<종류>_act.png: 160x128칸 8열. 가운데가 걷기 시트 칸의 가운데와 같다
+# 0행 예고 8장(예고 시간에 맞춰 차례로, 마지막에서 버팀), 1행 타격 8장(0~1 타격 순간, 2~3 뻗은 채 버팀, 4~7 거두기),
+# 2행 서서 숨쉬기(mage 는 떠 있기, bat 은 거꾸로 매달리기), 3행 걷기(spellblade), 4·5행 두 번째 공격(harpy 깃털, dread_knight 돌진)
+const ACT_COLS := 8
+const ACT_CELL_H := 128
+const STRIKE_ENDS := [0.04, 0.10, 0.18, 0.27, 0.33, 0.39, 0.45, 0.51]   # 타격 8장이 끝나는 시각 (초)
+var _sheet: Texture2D = null     # 걷기·맞음 시트
+var _act: Texture2D = null       # 공격 동작 시트 (없으면 예전 그림 그대로)
+var _strike_t := -1.0            # 타격 동작을 시작한 뒤 지난 시간 (음수 = 타격 중 아님)
+var _strike_row := 1
+var _touch_cd := 0.0
+var _tell_fx := false            # 쏘기 전 마법진을 이미 띄웠는지
+
+# 휘두르는 순간의 이펙트: [이펙트, 크기, 자리(앞쪽, 아래), 색]. 색 없는 시트(arc_*_bone·hit_magic·muzzle)만 색을 입힌다.
+# "행" 5 = 두 번째 공격은 "<종류>:5". 새 몬스터를 넣으면 여기에도 추가 (없으면 _mob_fx 가 기본 베기)
+const MOB_FX := {
+	"grunt": [["arc_v_bone", 0.39, Vector2(4.0, 5.0), Color(1.0, 0.55, 0.45)]],
+	"soldier": [["arc_v_bone", 0.46, Vector2(4.0, 7.0), Color(1.0, 0.70, 0.32)]],
+	"skeleton": [["arc_v_bone", 0.39, Vector2(4.0, 5.0), Color(0.86, 0.90, 0.80)]],
+	"automaton": [["arc_h_bone", 0.42, Vector2(14.0, 2.0), Color(1.0, 0.84, 0.40)]],
+	"shade": [["claw_shadow", 0.6, Vector2(-2.0, 24.0), Color.WHITE]],
+	"guard": [["arc_v_bone", 0.46, Vector2(4.0, 5.0), Color(0.60, 0.76, 1.0)], ["crusher_dust", 0.3, Vector2(42.0, 20.0), Color.WHITE]],
+	"sentinel": [["slam_ember", 0.42, Vector2(30.0, 20.0), Color.WHITE], ["crusher_dust", 0.45, Vector2(14.0, 20.0), Color.WHITE]],
+	"thief": [["arc_h_bone", 0.45, Vector2(12.0, -4.0), Color(1.0, 0.34, 0.40)]],
+	"ghoul": [["claw_venom", 0.6, Vector2(-2.0, 24.0), Color.WHITE]],
+	"prisoner": [["claw", 0.55, Vector2(0.0, 24.0), Color.WHITE]],
+	"gargoyle": [["claw", 0.65, Vector2(-2.0, 26.0), Color.WHITE]],
+	"spellblade": [["arc_v_bone", 0.48, Vector2(4.0, 5.0), Color(0.50, 0.82, 1.0)]],
+	"shieldbearer": [["hit_magic", 0.32, Vector2(34.0, -2.0), Color(1.0, 0.86, 0.55)]],
+	"dread_knight": [["arc_v_bone", 0.64, Vector2(6.0, -3.0), Color(0.76, 0.52, 1.0)]],
+	"dread_knight:5": [["arc_h_bone", 0.62, Vector2(20.0, -8.0), Color(0.76, 0.52, 1.0)]],
+	"harpy": [["claw_frost", 0.5, Vector2(0.0, 26.0), Color.WHITE]],
+	"harpy:5": [["arc_h_bone", 0.32, Vector2(12.0, -2.0), Color(0.72, 0.80, 1.0)]],
+	"bat": [["claw", 0.36, Vector2(0.0, 18.0), Color.WHITE]],
+	"imp": [["claw", 0.42, Vector2(0.0, 18.0), Color.WHITE]],
+	"specter": [["claw_frost", 0.55, Vector2(2.0, 24.0), Color.WHITE]],
+	"archer": [["muzzle", 0.35, Vector2(24.0, -11.0), Color(1.0, 0.92, 0.70)]],
+	"crossbow": [["muzzle", 0.45, Vector2(24.0, -12.0), Color(0.80, 0.90, 1.0)]],
+	"knifer": [["arc_h_bone", 0.3, Vector2(12.0, -10.0), Color(0.62, 1.0, 0.45)]],
+	"bonethrower": [["arc_v_bone", 0.29, Vector2(4.0, -1.0), Color(0.92, 0.88, 0.74)]],
+	"acolyte": [["hit_magic", 0.24, Vector2(42.0, -11.0), Color(0.80, 0.50, 1.0)]],
+	"mage": [["hit_magic", 0.26, Vector2(42.0, -22.0), Color(0.85, 0.55, 1.0)]],
+	"firedrake": [["muzzle", 0.6, Vector2(28.0, -10.0), Color(1.0, 0.62, 0.20)]],
+}
+# 쏘는 탄의 모습: [이펙트(빈 글자 = 예전 구슬·화살), 크기, 그림 속에서 나오는 자리]
+const SHOT_LOOK := {
+	"archer": ["", 0.5, Vector2(24.0, -11.0)],
+	"crossbow": ["", 0.5, Vector2(24.0, -12.0)],
+	"knifer": ["mob_knife", 0.5, Vector2(26.0, -10.0)],
+	"bonethrower": ["mob_bone", 0.5, Vector2(20.0, -10.0)],
+	"acolyte": ["", 0.5, Vector2(42.0, -11.0)],
+	"mage": ["mob_skull", 0.5, Vector2(42.0, -22.0)],
+	"spellblade": ["mob_crescent", 0.5, Vector2(34.0, -4.0)],
+	"firedrake": ["proj_fire", 0.4, Vector2(28.0, -10.0)],
+	"harpy": ["mob_feather", 0.5, Vector2(20.0, -2.0)],
+}
+# 주문을 모으는 자리 (마법진)
+const CHARGE_AT := {"mage": Vector2(4.0, -40.0), "acolyte": Vector2(2.0, -36.0), "spellblade": Vector2(-6.0, -38.0)}
+const MOB_BLINK_FROM := 14
+
+
+# 타격 동작 시작: 뻗은 그림과 궤적이 피해가 들어가는 순간과 같이 나온다. keep = 연달아 쏘는 중이면 뻗은 자세를 이어 간다
+func _strike(row: int, keep: bool = false, fx: bool = true) -> void:
+	_strike_row = row
+	if keep and _strike_t >= 0.0:
+		_strike_t = minf(_strike_t, 0.1)
+		return
+	if _act != null:
+		_strike_t = 0.0
+	if fx:
+		_mob_fx(row)
+
+
+# 몸에 붙여서 돌진할 때도 궤적이 따라간다. 땅을 치는 먼지는 그 자리에 남긴다
+func _mob_fx(row: int) -> void:
+	var key: String = variant if row == 1 else "%s:%d" % [variant, row]
+	var list: Array = MOB_FX.get(key, [["arc_v_bone", 0.39, Vector2(4.0, 5.0), Color(1.0, 0.7, 0.6)]])
+	for e in list:
+		var id: String = String(e[0])
+		var at: Vector2 = Vector2((e[2] as Vector2).x * float(facing), (e[2] as Vector2).y)
+		var spr: AnimatedSprite2D = null
+		if id in ["crusher_dust", "slam_ember"]:
+			spr = RoomFx.fx_spawn_at(get_parent(), id, global_position + at, facing < 0, float(e[1]))
+		else:
+			spr = RoomFx.fx_make(id, facing < 0, float(e[1]))
+			if spr != null:
+				add_child(spr)
+				spr.position = at
+				spr.z_index = 5
+				spr.play()
+		if spr != null:
+			spr.self_modulate = e[3]
+
+
+# 마법사·수도승·마검사: 주문을 모으는 동안 지팡이·칼 끝에 도는 마법진
+func _charge_fx() -> void:
+	if not CHARGE_AT.has(variant):
+		return
+	var spr: AnimatedSprite2D = RoomFx.fx_make("cast_circle", facing < 0, 0.36)
+	if spr == null:
+		return
+	var at: Vector2 = CHARGE_AT[variant]
+	add_child(spr)
+	spr.position = Vector2(at.x * float(facing), at.y)
+	spr.z_index = 5
+	spr.self_modulate = MOB_FX[variant][0][3]
+	spr.play()
+
+
+func _blink_fx() -> void:
+	var spr: AnimatedSprite2D = RoomFx.fx_spawn_at(get_parent(), "mob_blink", global_position + Vector2(0.0, SIZE.y / 2.0), false, 0.6)
+	if spr != null:
+		spr.frame = MOB_BLINK_FROM   # 빛으로 터지는 순간부터
+
+
+# 임프·원령: 코앞까지 오면 발톱을 휘두르는 모습을 보여 준다 (피해는 예전처럼 몸이 닿을 때만)
+func _touch_strike(player, delta: float) -> void:
+	_touch_cd = maxf(_touch_cd - delta, 0.0)
+	if player == null or _touch_cd > 0.0 or _strike_t >= 0.0 or (ai == "specter" and _fade < 0.5):
+		return
+	var d: Vector2 = player.global_position - global_position
+	if d.length() < 52.0:
+		if absf(d.x) > 4.0:
+			facing = 1 if d.x > 0.0 else -1
+		_touch_cd = 1.1
+		_strike(1)
+
+
+# 공격 동작 시트에서 지금 보여 줄 칸 (행 x 8 + 열). 걷기·맞음처럼 예전 시트를 쓸 때는 -1
+func _act_frame(delta: float) -> int:
+	if _strike_t >= 0.0:
+		_strike_t += delta
+		if _dash_t > 0.0 or _burst_left > 0 or (ai == "bat" and _bat_state == 1):
+			_strike_t = minf(_strike_t, 0.2)   # 돌진·연사 중에는 뻗은 채로
+		var sliding: bool = absf(velocity.x) > 5.0 and _dash_t <= 0.0 and hover <= 0.0 and not (ai in FLOATERS)
+		if _strike_t >= float(STRIKE_ENDS[ACT_COLS - 1]) or (_strike_t > 0.35 and sliding):
+			_strike_t = -1.0
+	if stun > 0.0:
+		return -1
+	if _wind > 0.0:
+		_wind0 = maxf(_wind0, _wind)
+		var wr: int = 4 if ai == "dread" and _dread_move == 1 else 0
+		return wr * ACT_COLS + clampi(int((1.0 - _wind / maxf(_wind0, 0.01)) * float(ACT_COLS)), 0, ACT_COLS - 1)
+	_wind0 = 0.0
+	if _strike_t >= 0.0:
+		var c := 0
+		while c < ACT_COLS - 1 and _strike_t >= float(STRIKE_ENDS[c]):
+			c += 1
+		return _strike_row * ACT_COLS + c
+	var still: bool = absf(velocity.x) <= 5.0
+	if (_ranged or ai == "harpy") and _chasing and _shoot_cd > 0.0 and _shoot_cd < SHOOT_TELL and (still or hover > 0.0 or ai == "harpy"):
+		if not _tell_fx:
+			_tell_fx = true
+			_charge_fx()
+		return (4 if ai == "harpy" else 0) * ACT_COLS + clampi(int((1.0 - _shoot_cd / SHOOT_TELL) * float(ACT_COLS)), 0, ACT_COLS - 1)
+	_tell_fx = false
+	if ai == "bat":
+		return 2 * ACT_COLS + int(_t * 5.0) % ACT_COLS if _bat_state <= 0 else -1
+	if ai == "caster":
+		return 2 * ACT_COLS + int(_t * 8.0) % ACT_COLS
+	if ai in FLOATERS:
+		return -1
+	if still:
+		return 2 * ACT_COLS + int(_t * 7.0) % ACT_COLS
+	if ai == "spellblade":
+		var w: int = int(_t * 11.0) % ACT_COLS
+		return 3 * ACT_COLS + (w if velocity.x * float(facing) > 0.0 else ACT_COLS - 1 - w)
+	return -1
+
+
+func _use_sheet(act: bool) -> void:
+	var tex: Texture2D = _act if act else _sheet
+	if _spr.texture == tex:
+		return
+	_spr.frame = 0
+	_spr.texture = tex
+	_spr.hframes = ACT_COLS if act else SPRITE_COLS
+	_spr.vframes = int(float(tex.get_height()) / float(ACT_CELL_H)) if act else SPRITE_ROWS
 
 
 func _update_sprite() -> void:
@@ -1071,6 +1276,17 @@ func _update_sprite() -> void:
 		return
 	var row := 0
 	var col := 0
+	var af: int = _act_frame(get_physics_process_delta_time()) if _act != null else -1
+	if _act != null:
+		_use_sheet(af >= 0)
+	if af >= 0:
+		_spr.frame = af
+		_spr.flip_h = facing < 0
+		_spr.scale = _spr_scale0
+		_spr.position = _spr_pos0
+		_punch_row = -1
+		_tint_sprite()
+		return
 	if ai == "bat" and stun <= 0.0:
 		if _bat_state <= 0:
 			row = 1   # 거꾸로 매달린 모습
@@ -1120,6 +1336,10 @@ func _update_sprite() -> void:
 		_spr.position = _spr_pos0
 	elif row == 1 and ai != "bat":
 		_spr.position.x += sin(_t * 70.0) * 1.0   # 힘을 모으며 부르르 떤다
+	_tint_sprite()
+
+
+func _tint_sprite() -> void:
 	var m := Color(1, 1, 1)
 	if elite:
 		m = Color(1.25, 1.15, 0.9)
@@ -1312,20 +1532,35 @@ class Bolt extends Node2D:
 	var status: String = ""       # 맞은 플레이어에게 거는 상태 이상 (poison/burn/freeze)
 	var status_time: float = 0.0
 	var ground: bool = false      # 땅을 타고 달리는 충격파 (흑기사). 바닥이 끊기면 사라진다
+	var fx_id: String = ""        # 탄 그림 (enemy.gd SHOT_LOOK). 비어 있으면 구슬·화살
+	var fx_size: float = 0.5
+	var from: Vector2 = Vector2.ZERO   # 그림이 손끝에서 나와 제 길로 들어서는 동안의 어긋남 (판정과 상관없음)
+	var _from_t: float = 0.0
 	var _fx = null   # pixelfx 탄 그림 (시트가 없으면 null 이고 아래 _draw 로 그린다)
 
 	func _ready() -> void:
 		if ground:
 			_fx = RoomFx.fx_attach(self, "dread_flame", 0.36)   # pixelfx shadow/shadow-flames
 			return
-		if radius > 0.0:
+		if fx_id != "":
+			_fx = RoomFx.fx_attach(self, fx_id, fx_size)
+		if _fx != null:
+			pass
+		elif radius > 0.0:
 			_fx = RoomFx.fx_attach(self, "proj_orb", clampf(radius / 12.0, 0.6, 1.2))
 			if _fx != null:
 				_fx.self_modulate = color.lightened(0.25)
 		else:
 			_fx = RoomFx.fx_attach(self, "proj_arrow", 0.5)
 		if _fx != null:
-			_fx.rotation = velocity.angle()
+			_aim_fx(0.0)
+
+	# 날아가는 쪽을 보게 돌린다. 왼쪽으로 날 때는 뒤집어서 해골·단검이 거꾸로 서지 않게
+	func _aim_fx(delta: float) -> void:
+		_from_t += delta
+		_fx.rotation = velocity.angle()
+		_fx.scale.y = absf(_fx.scale.y) * (-1.0 if velocity.x < 0.0 else 1.0)
+		_fx.position = from * clampf(1.0 - _from_t / 0.16, 0.0, 1.0)
 
 	func _physics_process(delta: float) -> void:
 		life -= delta
@@ -1374,13 +1609,13 @@ class Bolt extends Node2D:
 				queue_free()
 				return
 		if _fx != null and not ground:
-			_fx.rotation = velocity.angle()
+			_aim_fx(delta)
 		queue_redraw()
 
 	# 부딪힌 자리: 구슬은 그 색 파동, 화살은 튕기는 불꽃
 	func _impact() -> void:
 		if not ground:
-			RoomFx.fx_impact(get_parent(), global_position, velocity.x, radius > 0.0, color, 0.32)
+			RoomFx.fx_impact(get_parent(), global_position, velocity.x, radius > 0.0 and not (fx_id in ["mob_knife", "mob_bone", "mob_feather"]), color, 0.32)
 
 	func _draw() -> void:
 		if _fx != null:

@@ -2902,6 +2902,19 @@ const FX_SHEETS := {
 	"boss_vortex": [245, 193, 8, 34, 30, false, 122, 86],  # 보스 탄 고리: 빨아들였다 터짐 (코드에서 색을 입힘)
 	"boss_lance": [249, 75, 8, 24, 40, false, 2, 37],  # 간수장 사슬 찌르기
 	"wave_ember": [104, 112, 9, 72, 30, true, 52, 102],  # pixelfx shadow/shadow-flames 불씨 색 (땅을 타는 충격파: 보르크 S+K, 보스 지진)
+	# 몬스터 공격 (2026-12-26). arc_*_bone 은 색 없는 베기로, enemy.gd MOB_FX 가 종류마다 색을 입힌다
+	"arc_h_bone": [138, 52, 8, 12, 40, false, 42, 25],
+	"arc_v_bone": [102, 115, 8, 13, 40, false, 17, 75],
+	"arc_up_bone": [92, 108, 8, 12, 40, false, 10, 55],
+	"claw_venom": [128, 96, 5, 28, 36, false, 36, 84],  # melee/claw-swipe 독 초록 (구울)
+	"claw_shadow": [128, 96, 5, 28, 36, false, 36, 84],  # melee/claw-swipe 그림자 보라 (그림자)
+	"claw_frost": [128, 96, 5, 28, 36, false, 36, 84],  # melee/claw-swipe 서늘한 푸른색 (원령·하피)
+	"mob_blink": [136, 96, 6, 49, 30, false, 68, 80],  # arcane/blink-out 보라 (마법사 순간이동, MOB_BLINK_FROM 번 프레임부터)
+	"mob_bone": [120, 80, 3, 12, 30, true, 80, 40],  # projectiles/mob-shot (새 효과, 원본 tools/pixelfx/projectiles/mob-shot.js) 빙글빙글 도는 뼈
+	"mob_knife": [120, 80, 3, 12, 30, true, 80, 40],  # 독 묻은 단검
+	"mob_feather": [120, 80, 3, 12, 30, true, 80, 40],  # 하피 깃털
+	"mob_crescent": [120, 80, 3, 12, 30, true, 80, 40],  # 얼음 검기 (마검사)
+	"mob_skull": [120, 80, 3, 12, 30, true, 80, 40],  # 불타는 해골 혼 (마법사)
 }
 # 효과 중심이 기준점보다 얼마나 위에 있는지 (시트 픽셀). 맞은 자리 한가운데에 띄울 때 쓴다
 const FX_CENTER_UP := {"boss_rage": 30.0, "hit_spark": 20.0, "blink": 30.0, "pickup": 30.0, "diary_collect": 30.0, "enemy_death": 17.0, "parry": 30.0, "crit_hit": 8.0}

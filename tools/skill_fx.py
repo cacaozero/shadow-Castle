@@ -45,7 +45,7 @@ def add(name, src, cell, ramp, frames, fps, pivot, **opt):
 
 
 # --- 플레이어 기본 공격 · 올려베기 · 회전 베기 (기준점 = 몸 가운데)
-for tone in ["steel", "ember", "arcane"]:
+for tone in ["steel", "ember", "arcane", "bone"]:   # bone = 몬스터용 (enemy.gd MOB_FX 가 종류마다 색을 입힘)
     add("arc_h_" + tone, "M01_crescent_sheet", P, tone, R(0, 12), 40, (56, 72), squash=0.62)
     add("arc_v_" + tone, "M03_overhead_sheet", P, tone, R(0, 13), 40, (50, 78))
     add("arc_up_" + tone, "M02_rising_sheet", P, tone, R(0, 12), 40, (50, 66))
