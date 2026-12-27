@@ -7425,6 +7425,7 @@ class OptionsMenu extends CanvasLayer:
 		"I 인벤토리 (2P [, 패드 R3)   Tab 상태창   M 지도 (패드 Start)",
 		"N 몬스터 도감   B 왕의 일기   H 업적   Esc 일시정지 (패드 Back)",
 		"2P 참가: Enter 또는 패드 아무 버튼    F9 두 번: 새 게임",
+		"리젤: K / 위+K / 아래+K 속성 마법 (길게: 영창) · 위+회피 순간이동 · 위+서브웨폰 회복",
 	]
 
 	func _build_controls() -> void:
@@ -7451,7 +7452,7 @@ class OptionsMenu extends CanvasLayer:
 			e.text = String(line)
 			e.modulate = Color(0.75, 0.72, 0.85)
 			_names.append(e)
-			y += 21.0
+			y += 18.0
 
 	func _value(i: int) -> String:
 		var key: String = String(_rows[i][0])
