@@ -457,6 +457,39 @@ static func element_of(char_id: String, gear: Dictionary) -> String:
 	return "arcane"
 
 
+# 이 캐릭터가 지금 장비로 곧 쓸 이펙트 시트들. 방에 들어갈 때·장비를 바꿀 때 미리 읽어 첫 시전에 멈칫하지 않게 한다 (room.gd fx_warm)
+static func fx_ids_for(cid: String, gear: Dictionary) -> Array:
+	var out: Array = ["cast_circle", "muzzle", "arc_h_steel", "arc_v_steel", "arc_up_steel", "thrust"]
+	match cid:
+		"arden":
+			out.append_array(["whirl_gold", "cleave_gold", "guard_cross", "parry_ready", "proj_arrow"])
+		"borg":
+			out.append_array(["arc_h_ember", "arc_v_ember", "arc_up_ember", "guard_whirl", "slam_ember", "wave_ember"])
+		"lisel":
+			out.append_array(["arc_h_arcane", "arc_v_arcane", "arc_up_arcane", "whirl_arcane", "bolt_arcane", "staff_sweep", "heal_aoe"])
+		"ian":
+			out.append_array(["flurry_venom", "smoke_vortex", "parry_ready"])
+	out.append(String((PLUNGE_FX.get(cid, ["smash"]) as Array)[0]))
+	var el: String = element_of(cid, gear)
+	if el != "":
+		for part in ["fall", "drop", "charge", "big", "burst", "wall", "barrier"]:
+			out.append("spell_%s_%s" % [part, el])
+		out.append(String({"fire": "proj_fire", "ice": "proj_ice", "volt": "proj_lightning"}.get(el, "bolt_arcane")))
+	var sid: String = sub_of(cid)
+	if sid != "" and SUBWEAPONS.has(sid):
+		var sw: Dictionary = SUBWEAPONS[sid]
+		match String(sw.get("kind", "")):
+			"thunder":
+				out.append("sub_thunder")
+			"timestop":
+				out.append("sub_timestop")
+			_:
+				out.append("sub_%s_fly" % String(sw["shape"]))
+				if bool(sw.get("flask", false)):
+					out.append_array(["sub_flask_burst", "holy_flame"])
+	return out
+
+
 # 무기·원거리가 적에게 거는 상태 이상. 무기는 ITEMS 의 "status" (맞힐 때 STATUS_WEAPON_CHANCE 확률),
 # 원거리는 RANGED 의 "status"/"status_time" (항상), 번개는 "stun_hit" (짧은 경직).
 # 지속 피해 한 번 = 맞힌 피해 x 배율 (최소 1). 시간과 피해 간격은 room.gd STATUS_INFO
@@ -3466,6 +3499,7 @@ func char_name() -> String:
 
 func recalc_stats() -> void:
 	stats = stats_for(char_id, level, equipment)
+	RoomFx.fx_warm(fx_ids_for(char_id, equipment))   # 새로 든 지팡이의 마법 그림을 미리 읽는다 (읽은 것은 건너뜀)
 	max_hp = int(stats["max_hp"])
 	max_mp = int(stats["max_mp"])
 	atk = int(stats["atk"])
@@ -5368,6 +5402,21 @@ class SpellFall extends Node2D:
 	var _on: bool = false
 	var _n: int = 0
 	var _boom: float = 0.0   # 시트가 없을 때 그리는 폭발
+	# 메테오의 불덩이 (2026-12-27): 시트 안에서 움직이면 초당 30장이라 뚝뚝 끊겨 보여서, 불덩이만 따로 떼어 화면 프레임마다 옮긴다
+	var _drop: AnimatedSprite2D = null
+	var _drop_t: float = 0.0
+	const DROP_TIME := 0.62                      # tools/element_fx.py HIT·FROM 과 같은 값
+	const DROP_FROM := Vector2(-112.0, -142.0)   # 시트 도트 단위
+
+	func _process(delta: float) -> void:
+		if _drop != null and is_instance_valid(_drop):
+			_drop_t += delta
+			_place_drop()
+
+	# 떨어질수록 조금씩 빨라진다
+	func _place_drop() -> void:
+		var q: float = clampf(_drop_t / DROP_TIME, 0.0, 1.0)
+		_drop.position = DROP_FROM * _drop.scale * (1.0 - q * (0.65 + 0.35 * q))
 
 	func _physics_process(delta: float) -> void:
 		_t += delta
@@ -5380,6 +5429,12 @@ class SpellFall extends Node2D:
 			var hit: Dictionary = get_world_2d().direct_space_state.intersect_ray(q)
 			global_position = start + Vector2(0.0, 28.0) if hit.is_empty() else hit["position"]
 			RoomFx.fx_spawn_at(get_parent(), "spell_fall_" + el, global_position, flip, float(data.get("size_mul", 0.75)))
+			_drop = RoomFx.fx_make("spell_drop_" + el, flip, float(data.get("size_mul", 0.75)))
+			if _drop != null:
+				_drop.z_index = 5
+				_place_drop()
+				add_child(_drop)
+				_drop.play()
 		var hits: Array = data["hits"]
 		while _n < hits.size() and _t >= delay + float(hits[_n]):
 			_strike(_n == 0 and hits.size() == 1)

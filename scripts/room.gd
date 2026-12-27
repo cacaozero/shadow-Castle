@@ -3369,10 +3369,12 @@ const FX_SHEETS := {
 	"spell_wall_ice": [148, 112, 5, 24, 30, true, 104, 100],  # projectiles/element-wall
 	"spell_wall_volt": [148, 112, 5, 24, 30, true, 104, 100],  # projectiles/element-wall
 	"spell_wall_arcane": [148, 112, 5, 24, 30, true, 104, 100],  # projectiles/element-wall
-	"spell_fall_fire": [272, 232, 8, 72, 30, false, 150, 208],  # fire/meteor
-	"spell_fall_ice": [272, 232, 8, 72, 30, false, 150, 208],  # fire/meteor
+	"spell_drop_fire": [170, 192, 7, 38, 60, false, 124, 146],  # fire/meteor 의 떨어지는 불덩이
+	"spell_fall_fire": [272, 232, 8, 72, 30, false, 150, 208],  # fire/meteor 의 폭발
+	"spell_drop_ice": [170, 192, 7, 38, 60, false, 124, 146],  # fire/meteor 의 떨어지는 불덩이
+	"spell_fall_ice": [272, 232, 8, 72, 30, false, 150, 208],  # fire/meteor 의 폭발
 	"spell_fall_volt": [240, 264, 8, 48, 30, false, 120, 228],  # lightning/lightning-strike
-	"spell_fall_arcane": [232, 172, 7, 66, 30, false, 124, 150],  # arcane/star-fall
+	"spell_fall_arcane": [232, 172, 10, 114, 30, false, 124, 150, 96],  # arcane/star-fall, 앞 96칸은 초당 60장
 	# 리젤 영창 (K 오래 누르기): 모으는 빛 · 커진 탄 · 터짐 · 월이 남기는 방어벽
 	"spell_charge_fire": [120, 86, 6, 48, 30, true, 58, 57],  # arcane/spell-charge
 	"spell_charge_ice": [120, 86, 6, 48, 30, true, 58, 57],  # arcane/spell-charge
@@ -3413,15 +3415,84 @@ static func fx_frames(id: String) -> SpriteFrames:
 	var sf: SpriteFrames = SpriteFrames.new()
 	sf.set_animation_speed(&"default", float(m[4]))
 	sf.set_animation_loop(&"default", bool(m[5]))
+	var fast: int = int(m[8]) if m.size() > 8 else 0   # 앞의 이만큼은 두 배 촘촘한 칸 (반 칸 길이)
 	for i in range(int(m[3])):
 		var at: AtlasTexture = AtlasTexture.new()
 		at.atlas = tex
 		var col: int = i % cols
 		var row: int = int(float(i) / float(cols))
 		at.region = Rect2(float(col * w), float(row * h), float(w), float(h))
-		sf.add_frame(&"default", at)
+		sf.add_frame(&"default", at, 0.5 if i < fast else 1.0)
 	_fx_cache[id] = sf
 	return sf
+
+
+# ---------- 이펙트 시트 미리 읽기 (2026-12-27: 메테오 같은 큰 마법을 처음 쓸 때 화면이 멈칫하던 것) ----------
+# 큰 시트는 파일을 풀어 그래픽 메모리에 올리는 데 30~110ms 가 걸린다. 쓰는 순간에 읽으면 그만큼 화면이 멈추므로
+# 방에 들어갈 때·장비를 바꿀 때 곧 쓸 시트를 미리 읽어 둔다 (main.gd _warm_fx, player.gd fx_ids_for).
+# PC 는 뒤쪽 스레드에서 두 장씩, 스레드가 없는 웹은 그 자리에서 (화면이 까만 방 이동 중이라 안 보인다)
+const FX_WARM_COMMON := ["hit_spark", "hit_magic", "crit_hit", "weak_hit", "enemy_death", "status_burn", "status_poison", "status_frost",
+	"level_up", "dex_toast", "ach_unlock", "coin", "heart", "obj_break", "pickup", "parry", "deflect", "guard_hit", "ricochet", "crusher_dust", "blink", "item_potion", "item_ether"]
+const FX_WARM_BOSS := ["boss_intro", "boss_rage", "boss_death", "boss_sigil", "boss_crash", "warn_floor", "warn_lane", "warn_mark", "proj_orb"]
+# 적 종류 → MOB_FX·SHOT_LOOK 밖에서 쓰는 큰 시트
+const FX_WARM_ENEMY := {"dread_knight": ["dread_slam", "dread_flame"], "harpy": ["harpy_feathers"], "shade": ["mob_blink"], "shieldbearer": ["shield_block"]}
+# 보스 기술 → 큰 시트. 새 기술에 큰 이펙트를 쓰면 여기에도 추가 (빠져도 처음 한 번 멈칫할 뿐 그림은 나온다)
+const FX_WARM_SKILL := {
+	"smash": ["smash_dark"], "charge": ["slash_shadow", "thrust_blood"], "gatefall": ["gate_slam", "boss_gate"], "frenzy": ["slash_shadow"],
+	"slash_dash": ["thrust_blood"], "backstab": ["slash_shadow"], "smokebomb": ["boss_flask", "miasma"], "clonedance": ["thrust_blood"],
+	"boneslam": ["smash_dark", "boss_bone"], "gravehands": ["bone_hand"], "bonerain": ["boss_bone"], "miasma": ["miasma", "claw_venom"], "ribs": ["bone_spike"],
+	"piston": ["thrust"], "pendulum": ["boss_pendulum"], "timebomb": ["boss_bomb", "time_burst"], "rewind": ["ng_timestop"], "clockhands": ["boss_clockhand"], "gear": ["boss_gear"],
+	"bookorbit": ["boss_book"], "pagestorm": ["boss_page"], "runeseal": ["rune_burst"], "frostverse": ["frost_spikes"],
+	"chain": ["boss_lance"], "macecombo": ["slash_shadow", "smash_dark"], "ironball": ["boss_ironball"], "ballspin": ["boss_ironball"], "cagefall": ["boss_cage"], "quake": ["slam_ember", "wave_ember"],
+	"breath": ["proj_fire", "fire_cone"], "tailsweep": ["arc_h_ember"], "clawrush": ["claw"], "firebombs": ["proj_fire"], "flyby": ["proj_fire", "slam_ember", "wave_ember"], "sunbeam": ["solar_beam"],
+	"kingrend": ["king_rend"], "kingdash": ["slash_shadow", "dread_flame"], "shadowswords": ["boss_sword"], "darkbeam": ["shadow_beam"], "starfall": ["boss_star"], "nova": ["boss_vortex"],
+	"breach": ["fish_splash"], "spit": ["fish_splash"], "pillar": ["fish_geyser"], "tidalwave": ["tide_wave", "undertow"],
+	"cleave": ["cleave", "dread_slam", "dread_flame"], "greatsweep": ["arc_h_arcane"], "execute": ["boss_crash"], "volley": ["proj_arrow"],
+	"swoop": ["claw"], "thunder": ["storm_strike"], "gust": ["harpy_feathers", "boss_feather"], "cyclone": ["storm_cyclone"], "featherfall": ["boss_feather"], "chainbolt": ["chain_bolt"],
+	"reap": ["reap"], "scythe": ["boss_scythe"], "belltoll": ["boss_bell"], "coffins": ["boss_coffin"], "wisps": ["boss_skull"],
+	"maw": ["chaos_maw"], "gaze": ["gaze_eye", "gaze_beam"], "tendrils": ["chaos_maw"], "voidpull": ["chaos_vortex", "chaos_burst"],
+	"echo": ["dread_flame", "storm_cyclone", "bone_hand", "boss_sword", "boss_gear"],
+	"ng_blades": ["ng_omen"], "ng_shadowstep": ["ng_omen"], "ng_tomestorm": ["ng_omen"], "ng_chainprison": ["ng_omen"], "ng_meteor": ["ng_omen"], "ng_maelstrom": ["ng_omen"],
+	"ng_gravefield": ["ng_omen", "ng_hands"], "ng_timestop": ["ng_omen", "ng_timestop"], "ng_legion": ["ng_omen", "dread_slam", "dread_flame"],
+	"ng_eclipse": ["ng_omen", "boss_vortex"], "ng_tempest": ["ng_omen", "storm_strike", "storm_cyclone"], "ng_chaos": ["ng_omen", "chaos_maw", "dread_flame"],
+}
+const FX_WARM_AT_ONCE := 2                 # 뒤에서 한꺼번에 읽는 장수
+static var _warm_queue: Array = []         # 읽을 차례를 기다리는 시트 번호
+static var _warm_busy: Array = []          # 스레드가 읽는 중인 시트 번호
+
+
+static func fx_warm(ids: Array) -> void:
+	var tree: SceneTree = Engine.get_main_loop() as SceneTree
+	var now: bool = OS.has_feature("web") or tree == null
+	for x in ids:
+		var id: String = String(x)
+		if _fx_cache.has(id) or not FX_SHEETS.has(id):
+			continue
+		if now:
+			fx_frames(id)
+		elif not (id in _warm_queue) and not (id in _warm_busy):
+			_warm_queue.append(id)
+	if not _warm_queue.is_empty() and not tree.process_frame.is_connected(_fx_warm_step):
+		tree.process_frame.connect(_fx_warm_step)
+
+
+# 매 프레임: 다 읽은 시트를 한 장만 넘겨받고, 빈자리만큼 다음 시트를 맡긴다
+static func _fx_warm_step() -> void:
+	for id in _warm_busy:
+		if ResourceLoader.load_threaded_get_status(FX_DIR + String(id) + ".png") != ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+			_warm_busy.erase(id)
+			var _tex: Resource = ResourceLoader.load_threaded_get(FX_DIR + String(id) + ".png")   # 이 변수가 잡고 있는 동안 fx_frames 의 load 는 바로 끝난다
+			fx_frames(String(id))
+			break
+	while _warm_busy.size() < FX_WARM_AT_ONCE and not _warm_queue.is_empty():
+		var next: String = String(_warm_queue.pop_front())
+		var path: String = FX_DIR + next + ".png"
+		if _fx_cache.has(next) or not ResourceLoader.exists(path):
+			continue
+		if ResourceLoader.load_threaded_request(path) == OK:
+			_warm_busy.append(next)
+	if _warm_busy.is_empty() and _warm_queue.is_empty():
+		(Engine.get_main_loop() as SceneTree).process_frame.disconnect(_fx_warm_step)
 
 
 # 시트 하나로 만든 이펙트 노드 (아직 어디에도 붙이지 않은 상태)
@@ -3514,6 +3585,14 @@ const SFX_MAX_VOICES := 16         # 동시에 울리는 효과음 최대 개수
 static var _sfx_cache: Dictionary = {}
 static var sfx_user_db: float = 0.0   # 설정 화면의 효과음 크기 (0 = 기본, 음수 = 작게). main.gd 가 정한다
 static var _sfx_last: Dictionary = {}
+
+
+# 자주 쓰는 소리를 미리 읽어 둔다 (처음 울리는 순간 파일을 읽지 않게)
+static func sfx_warm(ids: Array) -> void:
+	for id in ids:
+		var path: String = SFX_DIR + String(id) + ".wav"
+		if not _sfx_cache.has(id) and ResourceLoader.exists(path):
+			_sfx_cache[id] = load(path) as AudioStream
 
 
 static func sfx(id: String, pitch: float = 1.0, volume_db: float = 0.0) -> void:

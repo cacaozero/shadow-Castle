@@ -281,6 +281,13 @@
 - 행: 0 서기 · 1 걷기 · 2 내려찍기 · 3 돌진(9~12 달리는 고리) · 4 가로 베기 · 5 방패 들기 8 + 포효 8 · 6 검 꽂기(쇠창살, 12~15 버티는 고리) · 7 올려 베기(검기) · 8~10 거두기(8장씩)
 - boss.gd `_knight_frame`(기술 → 줄 `KNIGHT_ROW`, 연속 베기 `KNIGHT_FRENZY`), 칼 궤적 `_knight_fx`. 피해·범위·예고 시간은 그대로. `pixellab_hd.py boss knight`로 다시 만들면 덮어쓰니 주의
 
+## 이펙트 시트 미리 읽기 (2026-12-27)
+- 큰 이펙트 시트를 처음 쓰는 순간 읽으면 30~110ms 멈춤(메테오 끊김의 원인). room.gd `fx_warm(번호들)`이 미리 읽음: PC는 스레드로 두 장씩, 웹은 스레드가 없어 그 자리에서(까만 방 이동 화면). 부르는 곳: main.gd `_warm_fx`(`_load_room` 끝), player.gd `recalc_stats`(장비 바꿈), `_take_sub`
+- **새 이펙트를 넣으면** 캐릭터 기술은 player.gd `fx_ids_for`, 보스 기술은 room.gd `FX_WARM_SKILL`(모든 보스 공통은 `FX_WARM_BOSS`), 적은 `MOB_FX`/`FX_WARM_ENEMY`, 누구나 쓰는 것은 `FX_WARM_COMMON`에 추가. 빠져도 그림은 나오고 처음 한 번만 멈칫함
+- 메테오(불·얼음)는 불덩이 `spell_drop_*`(초당 60장, 머리가 늘 기준점)와 바닥 폭발 `spell_fall_*`로 나뉨. 불덩이는 player.gd `SpellFall._place_drop`이 화면 프레임마다 옮김(값 `DROP_TIME`·`DROP_FROM`은 tools/element_fx.py `HIT`·`FROM`과 같아야 함). 빠르게 움직이는 큰 이펙트는 시트 안에서 움직이지 말고 이렇게 노드를 옮길 것(30장/초 시트는 144Hz 화면에서 끊겨 보임)
+- FX_SHEETS 9번째 값(선택) = 앞에서 이만큼의 칸은 반 칸 길이(30장/초 시트의 앞부분만 60장/초, `spell_fall_arcane`)
+- 한글 글: 기본 글꼴에는 한글이 없어 낱말마다 시스템 글꼴을 찾느라 글 하나에 5~12ms가 걸렸음. main.gd `_ready`가 `_font`를 기본 글꼴의 fallbacks에 이어 둠(지우지 말 것). `_refresh_status`는 상태창이 열려 있을 때만 글을 만듦. 첫 처치·약점·레벨업 글자는 `_warm_text`가 방에 들어올 때 미리 그림
+
 ## 나머지 보스 8명 동작 시트 (2026-12-27)
 - 도적 대장·흑기사 단장·그림자 왕·금서의 묘지기 `python3 tools/act_humans.py [이름]`, 시계탑·폭풍의 여왕·비룡·혼돈 `python3 tools/act_beasts.py [이름]` → `hd/boss_<번호>.png`(문지기 기사와 같은 256x288칸 16열, 발 y198). 공용 부품(자르기·두 마디 관절·망토·시트 묶기)은 `tools/act_rig.py`
 - 행: 0 서기 · 1 걷기 · 2 포효 8 + 덤 8(막기 또는 사라지기) · 3부터 공격(예고 8 + 타격 8) · 그 아래 거두기(공격마다 8장, 한 줄에 둘). 공격 줄 수는 boss.gd `ACT_ATTACKS`
