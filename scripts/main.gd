@@ -156,6 +156,14 @@ func _ready() -> void:
 	# 한글이 깨지지 않도록 시스템 글꼴을 쓴다
 	_font = SystemFont.new()
 	_font.font_names = PackedStringArray(["Malgun Gothic", "Apple SD Gothic Neo", "Noto Sans CJK KR", "NanumGothic", "sans-serif"])
+	if OS.has_feature("web"):
+		# 브라우저에서는 시스템 글꼴을 못 쓰므로 넣어 둔 한글 글꼴로
+		var web_font: Font = load("res://assets/fonts/NanumGothic.ttf") as Font
+		if web_font != null:
+			web_font.fallbacks = [load("res://assets/fonts/Galmuri11-Bold.ttf") as Font]   # 나눔고딕에 없는 화살표 등
+			_font.fallbacks = [web_font]
+			ThemeDB.fallback_font = web_font
+			ThemeDB.get_default_theme().default_font = web_font
 
 	# 카메라는 살아 있는 플레이어들의 가운데를 따라간다
 	cam = Camera2D.new()
@@ -6898,7 +6906,8 @@ class TitleScreen extends CanvasLayer:
 				_rows.append(["new", "새 게임"])
 				_rows.append(["achievements", "업적"])
 				_rows.append(["settings", "설정"])
-				_rows.append(["quit", "종료"])
+				if not OS.has_feature("web"):   # 브라우저에서는 창을 못 닫는다
+					_rows.append(["quit", "종료"])
 				_prompt.text = ""
 			"settings":
 				_rows.append(["bgm", ""])
@@ -7359,7 +7368,8 @@ class OptionsMenu extends CanvasLayer:
 				_rows.append(["controls", "조작법"])
 				_rows.append(["settings", "설정"])
 				_rows.append(["title", "타이틀로"])
-				_rows.append(["quit", "게임 종료"])
+				if not OS.has_feature("web"):   # 브라우저에서는 창을 못 닫는다
+					_rows.append(["quit", "게임 종료"])
 			"controls":
 				_title.text = "조작법"
 				_rows.append(["back", "돌아가기"])

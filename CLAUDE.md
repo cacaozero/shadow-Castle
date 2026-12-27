@@ -193,6 +193,7 @@
 ## 윈도우 데모 빌드 (2026-12-27)
 - `export_presets.cfg` "Windows Demo"(custom feature `demo`, project.godot `config/name.demo` = "그림자 성" → 창 제목·저장 폴더 이름). 고도 4.8 리눅스 + 윈도우 템플릿으로 `--headless --import` 뒤 `--headless --export-release "Windows Demo" build/ShadowCastle.exe`, exe와 pck를 같이 zip으로 묶어 itch.io에 올림
 - 테스트 키 F4(무적)·F6·F7은 `OS.is_debug_build()`일 때만 움직임 = 에디터에서는 그대로, 릴리스 내보내기에서는 꺼짐. 새 테스트 키도 이렇게 막을 것
+- 브라우저판: "Web Demo" 프리셋(스레드 없음, 호환 렌더러). 웹에서는 시스템 글꼴이 없어 main.gd가 `assets/fonts/NanumGothic.ttf`를 쓰고 "종료" 메뉴를 숨김. 새 방·보스를 넣은 뒤 웹판에서도 한글이 네모로 안 나오는지 볼 것
 
 ## 조작
 - H 업적 목록 (게임 중), N 몬스터 도감
