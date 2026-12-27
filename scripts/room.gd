@@ -86,6 +86,7 @@ var door_stands: Dictionary = {} # 문 번호 -> 서는 위치
 var door_dest: Dictionary = {}   # 문 번호 -> {to, at, dir}
 var well_open: bool = false      # 숨겨진 진보스: 옛 우물 봉인이 풀렸는지 (main.gd 가 정한다. 문 정보에 "well": true 인 문을 우물로 그린다)
 var hints: Array = []            # 튜토리얼 안내문 [칸x, 칸y, "글"] 또는 [칸x, 칸y, "능력이 없을 때 글", 능력id, "능력이 있을 때 글"]
+var hook_points: Array = []      # 갈고리 고리(o) 칸 가운데 (방 좌표). 갈고리 사슬 능력으로 매달린다 (player.gd "갈고리 사슬")
 var veil_tiles: Array = []       # 그림자 장막(Z) 칸: 대시(회피 중 대시 능력)로만 지나갈 수 있다
 var kind: String = ""            # "hub" (세이브 석상 + 워프 석상 방) / "" (일반)
 var _t: float = 0.0
@@ -108,8 +109,12 @@ var _chest_items: Array = []
 var _chest_count: int = 0
 var _secret_items: Array = []     # 숨겨진 상자(T)에서 나오는 아이템 ("secrets" 목록 순서대로)
 var _secret_count: int = 0
+var _kneel_items: Array = []      # 기도 자리 상자(h) 아이템 (방 키 "kneel")
+var _kneel_count: int = 0
+var _purge_items: Array = []      # 전멸 상자(t) 아이템 (방 키 "purge")
+var _purge_count: int = 0
 var platform_runs: Array = []     # 얇은 발판 줄 {r, c0, c1, rail}
-var stair_chains: Array = []      # 계단 {dir(1=오른쪽으로 올라감, -1=왼쪽), poly(쐐기 다각형), steps:[Vector2i]}
+var stair_chains: Array = []      # 계단 {dir(1=오른쪽으로 올라감, -1=왼쪽), lo(아래 끝), hi(위 끝), steps:[Vector2i]}
 var fake_tiles: Dictionary = {}   # 가짜 벽 칸 Vector2i -> 드러났는지(bool)
 var _cover_tiles: Dictionary = {}  # 숨은 상자(T)가 든 막힌 구멍 칸: 드러나기 전에는 벽으로 덮어 그린다 (fake_tiles 에도 들어 있다)
 var _broken_tiles: Dictionary = {} # 이미 부서진 숨은 벽 칸
@@ -120,7 +125,21 @@ const SECRET_POCKET_MAX := 24      # 이보다 큰 빈 공간은 숨은 구멍�
 #   b 보르크: 무거운 근접 공격(breaker)으로 두 번 쳐서 부순다      x 누구나: 아무 공격(근접·원거리)으로 두 번 쳐서 부순다
 #   O 아르덴: 아르덴이 쏜 화살(원거리)로 숨은 과녁을 맞히면 열린다   R 리젤: 리젤의 마법탄이 닿으면 봉인 룬이 풀린다
 #   Y 이안: 이안이 붙어 서서 E(상호작용)를 누르면 숨은 손잡이를 당겨 열린다
-const SECRET_WALLS := {"b": "borg", "x": "any", "O": "arden", "R": "lisel", "Y": "ian"}
+const SECRET_WALLS := {"b": "borg", "x": "any", "O": "arden", "R": "lisel", "Y": "ian", "n": "hook", "j": "plunge"}   # n = 사슬 셔터 (옆 고리에 갈고리를 걸면 열림)
+#   j 금 간 바닥 (2026-12-18): 누구나, 공중에서 S+공격(내려찍기)으로 위에서 내리찍으면 한 번에 무너진다. 아래 숨은 구멍으로 떨어진다
+# ---- 조건으로 나타나는 숨은 상자 (2026-12-18, 지도 문자 + 방 키 목록. 세이브 키 "방:h0", "방:t0" 은 T 번호와 따로 센다)
+#   h 기도 자리: 상자가 보이지 않는다. 바닥의 희미한 기도 문양 위에서 S(아래)를 누른 채 KNEEL_TIME 초 웅크리면 나타난다. 아이템은 방 키 "kneel" 목록
+#   t 전멸 상자: 이 방의 적을 모두 쓰러뜨리면 그 자리에 나타난다. 아이템은 방 키 "purge" 목록
+const KNEEL_TIME := 1.6
+const KNEEL_REACH := 30.0      # 문양 가운데에서 이만큼(px) 안에 서 있어야 한다
+const KNEEL_GLOW := 150.0      # 이만큼 가까우면 문양이 희미하게 빛난다
+signal secret_appear(kind: String, id: String, pos: Vector2, key: String)   # 조건 상자가 나타남 (main 이 상자를 놓는다)
+var collected_keys: Dictionary = {}   # 이미 연 상자 키 (main 이 add_child 전에 넣어 준다. main 의 사전이라 읽기만 한다)
+var _kneel_spots: Array = []    # {tile, pos(상자 자리), id, key, t(웅크린 시간), mark(SecretMark)}
+var _purge_spots: Array = []    # {pos, id, key}
+var _purge_seen: bool = false   # 이 방에 적이 한 번이라도 있었는지 (적은 방이 만들어진 뒤에 놓인다)
+var _purge_wait: float = 0.0
+const HOOK_PULL_REACH := 132.0   # 갈고리를 건 고리에서 이만큼(px) 안의 사슬 셔터(n)가 열린다
 const SECRET_SENSE := 136.0    # 여는 캐릭터가 이만큼(px) 가까이 오면 표시가 보인다
 var _shard_count: int = 0
 
@@ -142,6 +161,8 @@ var _arena_bgm: String = ""   # 싸움이 끝나면 돌아갈 방 곡
 const SUB_ROOMS := {"tut2": "dagger", "hall1": "axe", "cata1": "holy_water", "clock1": "cross", "aq2": "shield", "lib2": "tome", "bar2": "stopwatch"}
 const PROP_KINDS := ["torch", "torch", "candle", "candle", "barrel", "crate"]
 var prop_spots: Array = []   # {pos(바닥 가운데), kind, sub}
+var decor_avoid: Array = []   # main 이 넣는 꾸밈을 두지 않을 칸 [x, y] (일기장·시련 제단·룬·NPC)
+var decor_spots: Array = []   # 놓인 꾸밈 {name, cell, solid} (시험·디버그용)
 var sub_taken: bool = false  # 이 방의 서브웨폰을 이미 주웠는지 (main 이 add_child 전에 넣어 준다)
 
 
@@ -161,6 +182,8 @@ func setup(id: String, data: Dictionary, cleared: bool = false) -> void:
 	enemy_variant = data.get("enemy", "grunt")
 	_chest_items = data.get("chests", [])
 	_secret_items = data.get("secrets", [])
+	_kneel_items = data.get("kneel", [])
+	_purge_items = data.get("purge", [])
 	arena = bool(data.get("arena", false))
 	dark = bool(data.get("dark", false))
 	bg_art = String(data.get("bg", ""))
@@ -192,6 +215,9 @@ func _ready() -> void:
 	_cover_secret_pockets()
 	_place_props()
 	_build_traps()   # 함정: 가시 ^, 떨어지는 천장 K, 움직이는 발판 m/k, 독 늪 ~
+	_build_cond_secrets()   # 조건 상자: 기도 자리 h, 전멸 상자 t
+	_build_hooks()   # 갈고리 고리 o
+	_build_decor()   # 방 꾸밈: 부서진 기둥·석상·잔해, 올라설 수 있는 장애물, 샹들리에·깃발·철창 ("방 꾸밈" 구역)
 	_place_hub_fx()   # 휴식처 석상의 빛 (세이브 구슬, 워프 포털, pixelfx)
 	if dark:
 		_build_darkness()   # 어두운 방: 불빛 반경 밖을 덮는 어둠 + 등불
@@ -244,7 +270,7 @@ func _parse() -> void:
 					ability_tiles["key"].append(Vector2i(c, r))
 				"Z":
 					veil_tiles.append(Vector2i(c, r))
-				"b", "x", "O", "R", "Y":
+				"b", "x", "O", "R", "Y", "n", "j":
 					# 숨은 벽: 세이브 기록 키는 종류와 상관없이 b 를 쓴다 (main.gd 지도 정보와 같은 형식)
 					var key := "%s:b%d_%d" % [room_id, c, r]
 					if not broken_keys.has(key):
@@ -259,6 +285,12 @@ func _parse() -> void:
 					pickup_spawns.append({"kind": "ability", "id": "wall_climb", "pos": center, "key": "%s:U" % room_id})
 				"V":
 					pickup_spawns.append({"kind": "ability", "id": "slide", "pos": center, "key": "%s:V" % room_id})
+				"N":
+					pickup_spawns.append({"kind": "ability", "id": "dive", "pos": center, "key": "%s:N" % room_id})
+				"Q":
+					pickup_spawns.append({"kind": "ability", "id": "grapple", "pos": center, "key": "%s:Q" % room_id})
+				"o":
+					hook_points.append(center)
 				"H":
 					pickup_spawns.append({"kind": "shard", "id": "shard", "pos": Vector2(center.x, center.y + 4.0),
 						"key": "%s:H%d" % [room_id, _shard_count]})
@@ -272,6 +304,18 @@ func _parse() -> void:
 							"pos": Vector2(c * TILE + TILE / 2.0, (r + 1) * TILE - 14.0),
 							"key": "%s:T%d" % [room_id, _secret_count]})
 					_secret_count += 1
+				"h":
+					var kitems: Array = _kneel_items
+					if _kneel_count < kitems.size():
+						_kneel_spots.append({"tile": Vector2i(c, r), "id": String(kitems[_kneel_count]),
+							"pos": Vector2(c * TILE + TILE / 2.0, (r + 1) * TILE - 14.0), "key": "%s:h%d" % [room_id, _kneel_count], "t": 0.0})
+					_kneel_count += 1
+				"t":
+					var pitems: Array = _purge_items
+					if _purge_count < pitems.size():
+						_purge_spots.append({"id": String(pitems[_purge_count]),
+							"pos": Vector2(c * TILE + TILE / 2.0, (r + 1) * TILE - 14.0), "key": "%s:t%d" % [room_id, _purge_count]})
+					_purge_count += 1
 				"C":
 					if _chest_count < _chest_items.size():
 						pickup_spawns.append({"kind": _chest_kind(String(_chest_items[_chest_count])), "id": _chest_items[_chest_count],
@@ -357,8 +401,17 @@ func _map_ch(r: int, c: int) -> String:
 	return line[c]
 
 
-# 계단(/ 와 \): 비스듬히 이어진 칸을 한 줄로 묶어 경사면(쐐기 모양 단단한 벽)을 만든다.
-# 맨 아래 칸의 바닥 높이에서 시작해 맨 위 칸의 윗변까지 45도로 올라간다. 계단 아래는 막혀 있다.
+# 계단(/ 와 \): 비스듬히 이어진 칸을 한 줄로 묶어 45도 경사면 하나를 만든다.
+# 맨 아래 칸의 바닥 높이에서 시작해 맨 위 칸의 윗변까지 올라간다 (위쪽 끝 오른쪽/왼쪽 칸에 벽이나 발판을 두면 층계참).
+# 2026-12-18: 예전의 쐐기(단단한 벽)는 길을 막아서, 한쪽 방향 경사면(계단 층 STAIR_LAYER)으로 바꿨다.
+#   플레이어만 밟는다 (player.gd _update_stair_mask 가 이 층을 켜고 끈다. 적은 계단 밑으로 지나다닌다):
+#   - 계단 아래 끝에서 W(위)를 누르면 올라탄다. 누르지 않으면 계단 밑으로 그냥 걸어 지나간다
+#   - 위 끝 층계참에서 걸어 나가면 저절로 타고 내려온다. 위에서 떨어지면 계단에 내려선다. 아래에서 점프하면 뚫고 올라온다
+#   - S+점프로 발판처럼 아래로 내려간다
+#   충돌 방향은 경사면에 수직(모양을 경사만큼 돌려서)이라 45도에서도 정확히 걸린다.
+const STAIR_LAYER := 32       # 계단 충돌 층 (player.gd 와 같은 값)
+const STAIR_THICK := 10.0     # 계단 경사면 충돌 두께(px)
+const STAIR_FOOT := 6.0       # 아래쪽 끝을 바닥 속으로 조금 더 늘려 턱이 생기지 않게
 func _build_stairs() -> void:
 	for r in range(map.size()):
 		var line: String = map[r]
@@ -381,14 +434,29 @@ func _build_stairs() -> void:
 			var top_y: float = float((r - n + 1) * TILE)
 			var x0: float = float(c * TILE) if d == 1 else float((c + 1) * TILE)
 			var x1: float = x0 + float(d * n * TILE)
-			var poly := PackedVector2Array([Vector2(x0, base_y), Vector2(x1, top_y), Vector2(x1, base_y)])
-			if d == -1:
-				poly = PackedVector2Array([Vector2(x0, base_y), Vector2(x1, base_y), Vector2(x1, top_y)])
-			stair_chains.append({"dir": d, "poly": poly, "steps": steps})
+			var lo := Vector2(x0, base_y)
+			var hi := Vector2(x1, top_y)
+			stair_chains.append({"dir": d, "lo": lo, "hi": hi, "steps": steps})
+			# 경사면을 따라 놓은 얇은 직사각형 (윗면 = 경사선)
+			var along: Vector2 = (hi - lo).normalized()
+			var up_n := Vector2(along.y, -along.x) if d == 1 else Vector2(-along.y, along.x)   # 경사면 위쪽 법선
+			if up_n.y > 0.0:
+				up_n = -up_n
+			var lo_ext: Vector2 = lo - along * STAIR_FOOT
+			var length: float = lo_ext.distance_to(hi)
+			var mid: Vector2 = (lo_ext + hi) * 0.5 - up_n * (STAIR_THICK * 0.5)
 			var body := StaticBody2D.new()
-			var cp := CollisionPolygon2D.new()
-			cp.polygon = poly
-			body.add_child(cp)
+			body.collision_layer = STAIR_LAYER
+			body.collision_mask = 0
+			body.position = mid
+			body.rotation = along.angle() if d == 1 else (-along).angle()   # 직사각형 아래(+y)가 경사면 안쪽을 보게
+			var shape := CollisionShape2D.new()
+			var box := RectangleShape2D.new()
+			box.size = Vector2(length, STAIR_THICK)
+			shape.shape = box
+			shape.one_way_collision = true
+			shape.one_way_collision_margin = 10.0
+			body.add_child(shape)
 			add_child(body)
 
 
@@ -733,7 +801,7 @@ func _build_breakables() -> void:
 		wall.room = self
 		wall.tile = t
 		wall.need = String(b.get("need", "borg"))
-		wall.hp = 1 if wall.need == "arden" or wall.need == "lisel" else 2
+		wall.hp = 1 if wall.need == "arden" or wall.need == "lisel" or wall.need == "plunge" else 2
 		wall.broken.connect(_on_wall_broken.bind(t))
 		add_child(wall)
 		_secret_walls[t] = wall
@@ -766,6 +834,89 @@ func open_wall_group(start: Vector2i) -> void:
 			w.shatter()
 
 
+# 갈고리를 고리에 걸었다 (player.gd _start_grapple). 가까운 사슬 셔터(n)를 끌어당겨 연다
+func grapple_pull(hook_global: Vector2) -> void:
+	for t in _secret_walls.keys():
+		var w = _secret_walls.get(t)
+		if w == null or not is_instance_valid(w) or w.need != "hook":
+			continue
+		if (w.global_position - hook_global).length() <= HOOK_PULL_REACH:
+			open_wall_group(t)
+
+
+# ---------------------------------------------------------------- 조건 상자 (h 기도 자리, t 전멸 상자)
+func _build_cond_secrets() -> void:
+	var keep: Array = []
+	for sp in _kneel_spots:
+		if collected_keys.has(String(sp["key"])):
+			continue
+		var mark := SecretMark.new()
+		mark.position = Vector2(sp["pos"].x, float((sp["tile"] as Vector2i).y + 1) * TILE)   # 바닥 윗면 가운데
+		mark.z_index = -1
+		add_child(mark)
+		sp["mark"] = mark
+		keep.append(sp)
+	_kneel_spots = keep
+	var keep2: Array = []
+	for sp in _purge_spots:
+		if not collected_keys.has(String(sp["key"])):
+			keep2.append(sp)
+	_purge_spots = keep2
+
+
+# 조건이 채워지면 main 에 알려 상자를 놓게 하고, 빛기둥 (pixelfx curse_purify) 을 띄운다
+func _cond_reveal(sp: Dictionary) -> void:
+	var pos: Vector2 = sp["pos"]
+	fx_spawn_at(self, "curse_purify", to_global(pos + Vector2(0, 14)), false, 0.6)
+	sfx("magic", 1.4, -4.0)
+	var id: String = String(sp["id"])
+	secret_appear.emit(_chest_kind(id), id, pos, String(sp["key"]))
+
+
+func _update_cond_secrets(delta: float) -> void:
+	var players: Array = get_tree().get_nodes_in_group("players")
+	var i := 0
+	while i < _kneel_spots.size():
+		var sp: Dictionary = _kneel_spots[i]
+		var mark = sp.get("mark")
+		var base: Vector2 = to_global(mark.position) if mark != null and is_instance_valid(mark) else to_global(sp["pos"])
+		var near: float = 0.0
+		var kneeling: bool = false
+		for p in players:
+			var d: Vector2 = p.global_position - base
+			var dist: float = d.length()
+			if dist < KNEEL_GLOW:
+				near = maxf(near, 1.0 - dist / KNEEL_GLOW)
+			if absf(d.x) <= KNEEL_REACH and d.y < 0.0 and d.y > -64.0 and p.has_method("is_kneeling") and p.is_kneeling():
+				kneeling = true
+		if kneeling:
+			sp["t"] = float(sp["t"]) + delta
+		else:
+			sp["t"] = maxf(float(sp["t"]) - delta * 2.0, 0.0)
+		if mark != null and is_instance_valid(mark):
+			mark.near = near
+			mark.progress = clampf(float(sp["t"]) / KNEEL_TIME, 0.0, 1.0)
+			mark.queue_redraw()
+		if float(sp["t"]) >= KNEEL_TIME:
+			if mark != null and is_instance_valid(mark):
+				mark.queue_free()
+			_kneel_spots.remove_at(i)
+			_cond_reveal(sp)
+			continue
+		i += 1
+	if not _purge_spots.is_empty():
+		var alive: int = get_tree().get_nodes_in_group("enemies").size()
+		if alive > 0:
+			_purge_seen = true
+			_purge_wait = 0.0
+		elif _purge_seen:
+			_purge_wait += delta
+			if _purge_wait >= 0.6:   # 마지막 적이 쓰러지는 연출 뒤에
+				for sp in _purge_spots:
+					_cond_reveal(sp)
+				_purge_spots.clear()
+
+
 # 여는 캐릭터가 가까이 있으면 숨은 벽에 표시를 띄우고, 이안의 손잡이는 E 로 연다
 func _update_secret_walls() -> void:
 	var players: Array = get_tree().get_nodes_in_group("players")
@@ -778,10 +929,10 @@ func _update_secret_walls() -> void:
 		var close: bool = false
 		for p in players:
 			var cid: String = String(p.get("char_id"))
-			if w.need != "any" and cid != w.need:
+			if w.need != "any" and w.need != "plunge" and cid != w.need:
 				continue
 			var d: float = (p.global_position - w.global_position).length()
-			var reach: float = SECRET_SENSE * (0.5 if w.need == "any" else 1.0)
+			var reach: float = SECRET_SENSE * (0.5 if w.need == "any" or w.need == "plunge" else 1.0)
 			if d < reach:
 				sense = maxf(sense, 1.0 - d / reach)
 			if w.need == "ian" and d < 52.0:
@@ -987,10 +1138,22 @@ func _looks_solid(c: int, r: int) -> bool:
 
 # 덮개 노드가 부른다: 아직 안 드러난 가짜 벽/숨은 구멍을 진짜 벽과 똑같이 그린다
 func draw_fake_cover(canvas: CanvasItem) -> void:
+	var edge: Dictionary = {}
 	for t in fake_tiles:
 		if bool(fake_tiles[t]):
 			continue
 		draw_wall_tile(canvas, t.x, t.y, Vector2(t.x * TILE, t.y * TILE))
+		if _cover_tiles.has(t):
+			for o in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1), Vector2i(1, 1), Vector2i(-1, 1), Vector2i(1, -1), Vector2i(-1, -1)]:
+				edge[t + o] = true
+	# 상자 그림(41px)은 칸(32px)보다 넓어서 옆 진짜 벽 위로 삐져나와 보인다.
+	# 숨은 구멍 둘레의 진짜 벽도 덮개에서 한 번 더 그려 상자 끝이 비치지 않게 한다
+	var rows: int = map.size()
+	for t in edge:
+		if t.y < 0 or t.y >= rows or t.x < 0 or t.x >= (map[t.y] as String).length():
+			continue
+		if (map[t.y] as String)[t.x] == "#":
+			draw_wall_tile(canvas, t.x, t.y, Vector2(t.x * TILE, t.y * TILE))
 
 
 # ---------------------------------------------------------------- 구역별 도트 그림
@@ -1324,10 +1487,15 @@ func _draw_platforms(pal: Dictionary) -> void:
 			var bx: float = float(k * TILE) + 13.0
 			draw_colored_polygon(PackedVector2Array([Vector2(bx, y + 10.0), Vector2(bx + 6.0, y + 10.0), Vector2(bx + 3.0, y + 22.0)]), dark.lightened(0.1))
 			k += 2
-		draw_rect(Rect2(x0, y, x1 - x0, 9.0), plank)
-		draw_rect(Rect2(x0, y + 9.0, x1 - x0, 3.0), dark)
+		# 배경과 헷갈리지 않게: 아래 그림자 + 두꺼운 판자 + 밝은 윗면 + 양 끝 쇠 마개
+		draw_rect(Rect2(x0 + 2.0, y + 12.0, x1 - x0 - 4.0, 4.0), Color(0, 0, 0, 0.35))
+		draw_rect(Rect2(x0, y, x1 - x0, 10.0), plank)
+		draw_rect(Rect2(x0, y + 10.0, x1 - x0, 3.0), dark)
+		draw_rect(Rect2(x0, y, x1 - x0, 2.0), edge.lightened(0.35))
 		for i in range(c1 - c0 + 2):
-			draw_line(Vector2(x0 + float(i * TILE), y + 1.0), Vector2(x0 + float(i * TILE), y + 8.0), dark, 1.0)
+			draw_line(Vector2(x0 + float(i * TILE), y + 2.0), Vector2(x0 + float(i * TILE), y + 9.0), dark, 1.0)
+		draw_rect(Rect2(x0, y, 4.0, 13.0), dark.lightened(0.05))
+		draw_rect(Rect2(x1 - 4.0, y, 4.0, 13.0), dark.lightened(0.05))
 		if bool(run["rail"]):
 			# 난간: 위 손잡이 + 짧은 기둥들
 			draw_line(Vector2(x0, y - 20.0), Vector2(x1, y - 20.0), rail_col, 3.0)
@@ -1339,35 +1507,54 @@ func _draw_platforms(pal: Dictionary) -> void:
 			draw_rect(Rect2(x1 - 5.0, y - 24.0, 5.0, 24.0), rail_col)
 
 
-# 계단: 돌로 채운 쐐기 위에 계단 모양 디딤돌과 비스듬한 난간
+# 계단: 뾰족 아치가 새겨진 비스듬한 돌 받침 위에 디딤돌(16px)과 난간. 계단 밑은 비어 있어 걸어서 지나간다
+const STAIR_BAND := 40.0     # 받침 띠 두께 (경사선 아래)
 func _draw_stairs(pal: Dictionary) -> void:
-	var stone: Color = (pal["tile"] as Color).darkened(0.12)
+	var stone: Color = (pal["tile"] as Color).lightened(0.04)
+	var band_col: Color = (pal["tile"] as Color).darkened(0.18)
+	var hollow: Color = (pal["tile"] as Color).darkened(0.55)
 	var tread: Color = pal["edge"]
 	var line_col: Color = pal["line"]
-	var rail_col: Color = Color(tread.r, tread.g, tread.b, 0.8)
+	var rail_col: Color = Color(tread.r, tread.g, tread.b, 0.85)
 	for ch_data in stair_chains:
-		var poly: PackedVector2Array = ch_data["poly"]
+		var lo: Vector2 = ch_data["lo"]
+		var hi: Vector2 = ch_data["hi"]
 		var d: int = int(ch_data["dir"])
-		draw_colored_polygon(poly, stone)
-		var base_y: float = poly[0].y
-		var steps: Array = ch_data["steps"]
-		for t in steps:
-			var tile: Vector2i = t
-			for k in range(2):
-				# 한 칸에 디딤돌 두 개 (경사면 높이의 가운데에 맞춘다)
-				var sx: float = float(tile.x * TILE) + (float(k) * 16.0 if d == 1 else float(1 - k) * 16.0)
-				var top: float = float((tile.y + 1) * TILE) - (float(k) * 16.0 + 8.0)
-				draw_rect(Rect2(sx, top, 16.0, base_y - top), stone)
-				draw_rect(Rect2(sx, top, 16.0, 3.0), tread)
-				draw_line(Vector2(sx, top), Vector2(sx, top + 16.0), line_col, 1.0)
-		# 난간: 경사면 위 22px 높이의 손잡이와 기둥
-		var lo: Vector2 = poly[0]
-		var hi: Vector2 = poly[1] if d == 1 else poly[2]
-		draw_line(lo + Vector2(0, -22.0), hi + Vector2(0, -22.0), rail_col, 3.0)
-		var n: int = steps.size()
+		var n: int = (ch_data["steps"] as Array).size()
+		# 받침 띠 (경사선을 따라 내려온 돌 들보)
+		# 바닥 속으로 파고들지 않게 띠 아랫선은 바닥 높이(lo.y)에서 끊는다
+		var foot := Vector2(lo.x + float(d) * STAIR_BAND, lo.y)
+		draw_colored_polygon(PackedVector2Array([lo, hi + Vector2(0, 8), hi + Vector2(0, STAIR_BAND), foot]), band_col)
+		draw_line(foot, hi + Vector2(0, STAIR_BAND), line_col, 2.0)
+		# 받침에 새긴 뾰족 아치 (칸마다 하나)
+		for j in range(n):
+			var cx: float = lo.x + float(d) * (float(j) + 0.5) * float(TILE)
+			var sy: float = lo.y - (float(j) + 0.5) * float(TILE)   # 이 자리의 경사선 높이
+			var yb: float = minf(sy + STAIR_BAND - 3.0, lo.y - 2.0)
+			var ya: float = sy + 22.0
+			if yb - ya < 6.0:
+				continue
+			var arch := PackedVector2Array([Vector2(cx - 8, yb), Vector2(cx - 8, ya), Vector2(cx - 5, ya - 6), Vector2(cx, ya - 10),
+				Vector2(cx + 5, ya - 6), Vector2(cx + 8, ya), Vector2(cx + 8, yb)])
+			draw_colored_polygon(arch, hollow)
+			draw_polyline(arch, tread.darkened(0.25), 1.0)
+		# 디딤돌: 한 칸에 두 개, 경사선이 디딤돌 가운데를 지나간다
+		for i in range(n * 2):
+			var xa: float = lo.x + float(d * i) * 16.0
+			var xl: float = xa if d == 1 else xa - 16.0
+			var top: float = lo.y - (float(i) + 0.5) * 16.0
+			draw_rect(Rect2(xl, top, 16.0, minf(24.0, lo.y - top)), stone)
+			draw_rect(Rect2(xl, top, 16.0, 3.0), tread)
+			var riser_x: float = xl if d == 1 else xl + 16.0
+			draw_line(Vector2(riser_x, top), Vector2(riser_x, top + 16.0), line_col, 1.0)
+		# 난간: 경사선 위 22px 높이의 손잡이와 기둥, 위아래 끝에 굵은 기둥
+		var rh := Vector2(0, -22.0)
+		draw_line(lo + rh, hi + rh, rail_col, 3.0)
 		for i in range(n + 1):
 			var p: Vector2 = lo.lerp(hi, float(i) / float(maxi(n, 1)))
-			draw_line(p, p + Vector2(0, -22.0), rail_col, 2.0)
+			draw_line(p, p + rh, rail_col, 2.0)
+		draw_rect(Rect2(lo.x - 3.0, lo.y - 30.0, 6.0, 30.0), rail_col)
+		draw_rect(Rect2(hi.x - 3.0, hi.y - 30.0, 6.0, 30.0), rail_col)
 
 
 # 가짜 벽: 플레이어가 닿으면 이어진 가짜 벽 칸이 모두 드러난다
@@ -1415,6 +1602,30 @@ func _reveal_fake(start: Vector2i) -> void:
 
 
 # 아직 안 드러난 가짜 벽을 사람·상자보다 위에 덮어 그리는 노드
+# 기도 자리(h) 문양: 바닥에 새긴 작은 십자와 두 촛불 자국. 늘 아주 희미하고, 가까우면 빛나며 웅크린 만큼 고리가 찬다
+class SecretMark extends Node2D:
+	var near: float = 0.0       # 0~1 (가장 가까운 캐릭터)
+	var progress: float = 0.0   # 0~1 (웅크린 시간)
+
+	func _draw() -> void:
+		var a: float = 0.22 + 0.6 * near
+		var gold := Color(0.95, 0.82, 0.5, a)
+		var carve := Color(0.1, 0.07, 0.05, 0.35 + 0.3 * near)
+		# 바닥 윗면 위로 비스듬히 비치는 십자 (2px 도트)
+		draw_rect(Rect2(-1, -14, 2, 12), carve)
+		draw_rect(Rect2(-4, -10, 8, 2), carve)
+		draw_rect(Rect2(-1, -15, 2, 12), gold)
+		draw_rect(Rect2(-4, -11, 8, 2), gold)
+		# 양옆 촛불 자국
+		draw_rect(Rect2(-12, -4, 2, 4), carve)
+		draw_rect(Rect2(10, -4, 2, 4), carve)
+		if near > 0.2:
+			draw_rect(Rect2(-12, -7, 2, 2), Color(1.0, 0.7, 0.3, a))
+			draw_rect(Rect2(10, -7, 2, 2), Color(1.0, 0.7, 0.3, a))
+		if progress > 0.0:
+			draw_arc(Vector2(0, -8), 13.0, -PI / 2.0, -PI / 2.0 + TAU * progress, 24, Color(1.0, 0.9, 0.6, 0.85), 2.0)
+
+
 class FakeCover extends Node2D:
 	var room = null   # 방 (room.gd). 타입을 안 붙여야 draw_fake_cover 를 부를 수 있다
 
@@ -1476,6 +1687,8 @@ class Breakable extends StaticBody2D:
 				ok = ranged and cid == "arden"
 			"lisel":
 				ok = ranged and cid == "lisel"
+			"plunge":
+				ok = not ranged and attacker != null and is_instance_valid(attacker) and String(attacker.get("atk_kind")) == "plunge"
 		if not ok:
 			return false
 		hit()
@@ -1501,10 +1714,17 @@ class Breakable extends StaticBody2D:
 			rs.sfx("magic", 0.7 if need == "lisel" else 1.3, -4.0)   # 룬이 풀리는 / 장치가 풀리는 소리
 		elif need == "ian":
 			rs.sfx("door", 1.2, -3.0)   # 손잡이를 당기는 소리
+		elif need == "hook":
+			rs.sfx("door", 0.7, -2.0)   # 사슬에 끌려 셔터가 뜯겨 나가는 소리
+		elif need == "plunge":
+			rs.sfx("wall_break", 0.7, 0.0)   # 바닥이 무너지는 둔탁한 소리
 		broken.emit(key)
 		queue_free()
 
 	func _draw() -> void:
+		if need == "hook":
+			_draw_shutter()
+			return
 		# 맞기 전에는 보통 벽과 똑같다. 한 번 맞으면 금이 가서 부서지는 벽인 걸 알 수 있다
 		if room != null and room.has_wall_art():
 			room.draw_wall_tile(self, tile.x, tile.y, Vector2(-16, -16))
@@ -1524,6 +1744,30 @@ class Breakable extends StaticBody2D:
 		if sense > 0.0:
 			_draw_sense()
 
+	# 사슬 셔터(n): 숨지 않는다. 리벳 박힌 녹슨 쇠판에 굵은 사슬 고리 (고리에 갈고리를 걸면 뜯겨 나간다)
+	func _draw_shutter() -> void:
+		var dark := Color(0.13, 0.12, 0.14)
+		var iron := Color(0.30, 0.29, 0.33)
+		var light := Color(0.47, 0.46, 0.52)
+		var rust := Color(0.45, 0.25, 0.14)
+		draw_rect(Rect2(-16, -16, 32, 32), dark)
+		draw_rect(Rect2(-14, -16, 28, 32), iron)
+		# 세로 홈 3줄
+		for x in [-8, 0, 8]:
+			draw_rect(Rect2(x - 1, -16, 2, 32), dark)
+			draw_rect(Rect2(x + 1, -16, 2, 32), light.darkened(0.25))
+		# 가로 띠와 리벳 (2px 도트)
+		draw_rect(Rect2(-14, -4, 28, 4), dark)
+		draw_rect(Rect2(-14, -2, 28, 2), rust)
+		for x in [-12, -4, 4, 12]:
+			draw_rect(Rect2(x - 1, -11, 2, 2), light)
+			draw_rect(Rect2(x - 1, 9, 2, 2), light)
+		# 녹 얼룩
+		draw_rect(Rect2(-12, 4, 4, 2), rust)
+		draw_rect(Rect2(6, -14, 2, 4), rust)
+		if _flash > 0.0:
+			draw_rect(Rect2(-16, -16, 32, 32), Color(1, 1, 1, 0.6))
+
 	# 여는 캐릭터에게만 보이는 작은 표시 (멀리서는 안 보이고 가까울수록 진해진다)
 	func _draw_sense() -> void:
 		var pulse: float = 0.75 + 0.25 * sin(_t * 4.0)
@@ -1535,6 +1779,14 @@ class Breakable extends StaticBody2D:
 				draw_line(Vector2(-8, -12), Vector2(-2, -3), c0, 1.0)
 				draw_line(Vector2(-2, -3), Vector2(-5, 6), c0, 1.0)
 				draw_line(Vector2(-2, -3), Vector2(6, 2), c0, 1.0)
+			"plunge":
+				# 금 간 바닥: 윗면에서 아래로 갈라진 금 (위에서 내리찍으라는 표시)
+				var c5 := Color(0.05, 0.03, 0.02, a * 0.9)
+				draw_line(Vector2(-10, -16), Vector2(-5, -9), c5, 1.5)
+				draw_line(Vector2(-5, -9), Vector2(-8, -2), c5, 1.0)
+				draw_line(Vector2(3, -16), Vector2(1, -10), c5, 1.5)
+				draw_line(Vector2(1, -10), Vector2(7, -5), c5, 1.0)
+				draw_line(Vector2(-5, -9), Vector2(1, -10), c5, 1.0)
 			"borg":
 				# 보르크: 속이 빈 듯한 굵은 금
 				var c1 := Color(0.08, 0.05, 0.03, a * 0.9)
@@ -1675,10 +1927,11 @@ const CRUSH_MAX_FALL := 1100.0
 const CRUSH_HOLD := 0.9         # 바닥에 닿은 뒤 머무는 시간
 const CRUSH_RISE := 110.0       # 다시 올라가는 속도 (px/초)
 const CRUSH_REST := 0.8         # 다 올라간 뒤 다시 떨어질 수 있을 때까지
-const TRAP_SOLID := ["#", "=", "-", "b", "x", "O", "R", "Y", "f", "/", "\\", "M", "L", "g", "G"]
+const TRAP_SOLID := ["#", "=", "-", "b", "x", "O", "R", "Y", "j", "f", "/", "\\", "M", "L", "g", "G"]
 
 var spike_tiles: Array = []      # 가시 칸 Vector2i
 var swamp_tiles: Dictionary = {} # 독 늪 칸 Vector2i -> true
+var deep_tiles: Dictionary = {}  # 깊은 물 칸(v) Vector2i -> true. water_tiles 에도 들어간다. 심연 잠수 능력이 없으면 떠밀려 올라온다 (player.gd touch_deep)
 var water_tiles: Dictionary = {} # 물 칸(w) Vector2i -> true. 플레이어는 물속에서 느리게 움직인다 (player.gd touch_water)
 var water_rect: Rect2 = Rect2()  # 물 전체를 감싸는 사각형 (방 좌표). 거대어(boss.gd)가 이 안을 헤엄친다
 
@@ -1701,6 +1954,9 @@ func _build_traps() -> void:
 				swamp_tiles[Vector2i(c, r)] = true
 			elif ch == "w":
 				water_tiles[Vector2i(c, r)] = true
+			elif ch == "v":
+				water_tiles[Vector2i(c, r)] = true
+				deep_tiles[Vector2i(c, r)] = true
 			c += 1
 	_build_water()
 	if spike_tiles.is_empty() and swamp_tiles.is_empty():
@@ -1918,6 +2174,8 @@ void fragment() {
 }
 """
 const WATER_TOP_GAP := 4.0      # 잔잔할 때 수면은 물 칸 윗변보다 이만큼 아래
+const DEEP_BODY := Color(0.02, 0.06, 0.16, 0.45)   # 깊은 물(v): 물 위에 한 겹 더
+const DEEP_GLINT := Color(0.3, 0.55, 0.85, 0.35)
 
 
 func _build_water() -> void:
@@ -1950,11 +2208,19 @@ func _build_water() -> void:
 	mat.shader = sh
 	wn.material = mat
 	add_child(wn)
+	if not deep_tiles.is_empty():
+		var dn := TrapNode.new()
+		dn.room = self
+		dn.kind = "deep"
+		dn.z_index = 3
+		add_child(dn)
 	# 물 바닥에서 올라오는 거품 (pixelfx water/bubble-stream). 물 칸 밖으로 나가지 않게 잘라 낸다 (수면에 닿으면 사라짐)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash(room_id + ":water")
 	for run in _water_runs():
 		var rr: Rect2 = run["rect"]
+		if rr.size.y < 4.0 * TILE:
+			continue   # 벽 밑 좁은 물길에는 거품을 두지 않는다
 		var clip := Control.new()
 		clip.clip_contents = true
 		clip.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -2011,6 +2277,8 @@ func _check_water() -> void:
 		var mt := Vector2i(int(floor(mid.x / TILE)), int(floor(mid.y / TILE)))
 		if water_tiles.has(mt):
 			p.touch_water(to_global(Vector2(mid.x, water_rect.position.y)))
+			if deep_tiles.has(mt) and p.has_method("touch_deep"):
+				p.touch_deep()
 
 
 # 셰이더에 넘기는 값: UV.y = 수면에서 잰 깊이(px), COLOR.r = 트인 수면인지, COLOR.g = 물 깊이 / 4096
@@ -2024,6 +2292,19 @@ func _draw_water(n) -> void:
 		var pts := PackedVector2Array([Vector2(q.position.x, y0), Vector2(q.end.x, y0), q.end, Vector2(q.position.x, q.end.y)])
 		var uvs := PackedVector2Array([Vector2(0.0, -up), Vector2(1.0, -up), Vector2(1.0, q.size.y - gap), Vector2(0.0, q.size.y - gap)])
 		n.draw_polygon(pts, PackedColorArray([info, info, info, info]), uvs)
+
+
+# 깊은 물(v, PC 지도): 새 물 위에 한 겹 더 짙은 남색과 천천히 흐르는 2px 사선 물결. 물 셰이더가 색을 덮으므로 따로 그린다
+func _draw_deep(n) -> void:
+	var k: int = int(float(n.d.get("t", 0.0)) * 6.0) % 8
+	for w in deep_tiles:
+		var tv: Vector2i = w
+		var x: float = float(tv.x * TILE)
+		var y: float = float(tv.y * TILE)
+		var y0: float = y + (12.0 if not water_tiles.has(tv + Vector2i(0, -1)) else 0.0)
+		n.draw_rect(Rect2(x, y0, TILE, y + TILE - y0), DEEP_BODY)
+		for i in range(4):
+			n.draw_rect(Rect2(x + float((i * 8 + k) % 32), y + float(i * 8), 6.0, 2.0), DEEP_GLINT)
 
 
 # 함정 피해: 방어력을 무시한다 (take_damage 가 빼는 만큼 미리 더해 준다). 무적·회피 중에는 안 맞는다
@@ -2226,6 +2507,40 @@ func _draw_track(n) -> void:
 
 
 # 함정 노드 하나 (가시·늪 바닥, 늪 겉면, 떨어지는 천장, 길). 움직임과 그리기는 방(room.gd)이 맡는다
+# ---------------------------------------------------------------- 갈고리 고리 (o)
+# 천장이나 허공에 박힌 쇠고리. 갈고리 사슬 능력이 있으면 공중에서 E(Enter / RB)로 걸어 매달린다.
+# 플레이어는 그룹 "grapple_hooks" 로 고리를 찾는다 (player.gd _update_hook_target)
+func _build_hooks() -> void:
+	for pt in hook_points:
+		var h := HookNode.new()
+		h.position = pt
+		h.z_index = 2
+		h.scale = Vector2(2.0, 2.0)   # 다른 도트처럼 2배
+		h.add_to_group("grapple_hooks")
+		add_child(h)
+
+
+class HookNode extends Node2D:
+	const IRON_DARK := Color(0.1, 0.1, 0.13)
+	const IRON := Color(0.42, 0.44, 0.5)
+	const IRON_LIGHT := Color(0.72, 0.75, 0.82)
+	const RUST := Color(0.45, 0.25, 0.14)
+
+	func _draw() -> void:
+		# 벽에서 뻗은 쇠 받침 (위쪽 칸이 벽이면 천장에 박힌 것처럼 보인다)
+		draw_rect(Rect2(-3, -16, 6, 8), IRON_DARK)
+		draw_rect(Rect2(-2, -16, 4, 7), IRON)
+		draw_rect(Rect2(-2, -16, 1, 7), IRON_LIGHT)
+		draw_rect(Rect2(-6, -16, 12, 3), IRON_DARK)
+		draw_rect(Rect2(-5, -16, 10, 2), RUST)
+		# 고리: 둥근 쇠고리 (어두운 테두리 위에 쇠, 왼쪽 위는 밝게, 아래 오른쪽은 녹)
+		var c := Vector2(0, -1)
+		draw_arc(c, 6.0, 0.0, TAU, 12, IRON_DARK, 4.0)
+		draw_arc(c, 6.0, 0.0, TAU, 12, IRON, 2.0)
+		draw_arc(c, 6.0, PI * 1.05, PI * 1.55, 4, IRON_LIGHT, 2.0)
+		draw_arc(c, 6.0, PI * 0.1, PI * 0.4, 3, RUST, 2.0)
+
+
 class TrapNode extends Node2D:
 	var room = null      # 방 (room.gd). 타입을 안 붙여야 _trap_step/_trap_draw 를 부를 수 있다
 	var kind: String = ""
@@ -2300,6 +2615,8 @@ func _process(delta: float) -> void:
 		_check_fake_walls()
 	if not _secret_walls.is_empty():
 		_update_secret_walls()
+	if not _kneel_spots.is_empty() or not _purge_spots.is_empty():
+		_update_cond_secrets(delta)
 	if arena and _arena_state < 2:
 		_update_arena()
 	if dark:
@@ -2842,6 +3159,8 @@ const FX_SHEETS := {
 	"boss_intro": [208, 150, 10, 115, 30, false, 104, 122],  # spawn/spawn-portal (보스 등장 균열)
 	"boss_rage": [208, 150, 7, 55, 30, false, 104, 124],  # arcane/mana-burst 핏빛 (2페이즈 돌입)
 	"dust_kick": [96, 48, 4, 24, 30, false, 24, 40],  # impacts/dust-kick (벽 차기, 슬라이드 먼지)
+	"dive_bubbles": [40, 120, 12, 43, 30, false, 20, 112],  # water/breath-bubbles (새 효과, 원본 tools/pixelfx/water/breath-bubbles.js): 잠수 중 숨 거품
+	"hook_latch": [136, 80, 4, 16, 30, false, 44, 24],  # impacts/hit-spark 강철 색 (갈고리가 고리에 걸릴 때 쇳조각 불꽃, 기준점 = 고리)
 	"enemy_death": [112, 92, 7, 49, 30, false, 56, 80],  # spawn/poof
 	"heal_aoe": [256, 136, 6, 59, 20, false, 128, 104],  # holy/heal-aoe
 	"hit_spark": [136, 80, 4, 16, 30, false, 44, 64],  # impacts/hit-spark
@@ -3468,3 +3787,441 @@ static func draw_item_icon(ci: CanvasItem, id: String, ctr: Vector2, mul: int, t
 	var pos := Vector2(round(ctr.x - sz * 0.5), round(ctr.y - sz * 0.5))
 	ci.draw_texture_rect(tex, Rect2(pos, Vector2(sz, sz)), false, tint)
 	return true
+
+
+# ---------------------------------------------------------------- 방 꾸밈 (2026-12-19)
+# 휑한 방을 채우는 구조물. 지도 문자 없이 방 이름 시드로 자동 배치 (같은 방은 늘 같은 모양)
+#   바닥 배경: 부서진 기둥·기사 석상·잔해·해골·무기 걸이·항아리·책 더미 (밟지 않음, 캐릭터 뒤)
+#   바닥 장애물: 무너진 석재·석관·쓰러진 기둥 (충돌 층 1, 1칸 높이라 걸어서 못 지나가고 뛰어 올라섬). 휴식처·보스방·결투장에는 없음
+#   천장: 샹들리에(불꽃 pixelfx candle)·매달린 철창·깃발·거미줄, 앞쪽(캐릭터 앞)에 흔들리는 어두운 쇠사슬
+# 문·입구·세이브·워프·상자·적·안내문·함정·계단·숨은 벽 둘레와 main 이 넘긴 decor_avoid 칸은 비운다
+# 그림: tools/make_decor.py -> assets/decor/<이름>.png (2배로 그림, 돌 색은 구역 벽 색으로 물들임)
+const DECOR_DIR := "res://assets/decor/"
+const DECOR_PX := 2.0
+const DECOR_FLOOR_H := {"column_broken": 4, "statue_knight": 3, "rubble": 1, "skulls": 1, "weapon_rack": 2, "urn": 1, "bookpile": 1}
+const DECOR_SOLID_W := {"masonry": 2, "tomb": 2, "fallen_column": 3}   # 장애물 칸 너비 (높이는 1칸)
+const DECOR_SOLID_H := {"masonry": 30.0, "tomb": 28.0, "fallen_column": 28.0}
+# 구역별로 고르는 목록 (같은 이름을 여러 번 적으면 더 자주 나온다)
+const DECOR_ZONE_FLOOR := {
+	1: ["column_broken", "statue_knight", "rubble", "urn", "weapon_rack", "rubble"],
+	2: ["column_broken", "statue_knight", "urn", "rubble", "weapon_rack"],
+	3: ["skulls", "rubble", "urn", "column_broken", "skulls"],
+	4: ["rubble", "column_broken", "urn", "rubble"],
+	5: ["bookpile", "statue_knight", "bookpile", "urn", "column_broken"],
+	6: ["weapon_rack", "skulls", "rubble", "weapon_rack", "urn"],
+	7: ["rubble", "column_broken", "statue_knight", "rubble"],
+	8: ["statue_knight", "column_broken", "urn", "statue_knight", "rubble"],
+}
+const DECOR_ZONE_SOLID := {
+	1: ["masonry", "fallen_column"], 2: ["masonry", "fallen_column"], 3: ["tomb", "masonry", "tomb"], 4: ["masonry"],
+	5: ["masonry", "fallen_column"], 6: ["masonry", "fallen_column"], 7: ["fallen_column", "masonry"], 8: ["fallen_column", "tomb"],
+}
+const DECOR_TINT_KEEP := {"banner": 0.85, "chandelier": 0.85, "weapon_rack": 0.8, "bookpile": 0.85, "skulls": 0.7, "cage": 0.7, "cobweb": 1.0}
+const DECOR_BG_DARK := 0.78   # 바닥 배경 꾸밈은 조금 어둡게 (밟을 수 있는 것과 헷갈리지 않게)
+static var _decor_tint_cache: Dictionary = {}
+
+
+func _decor_tex(name: String) -> Texture2D:
+	return _art_tex(DECOR_DIR + name + ".png")
+
+
+# 구역 벽 그림의 평균 색 -> 꾸밈 돌 색을 그쪽으로 물들인다
+func _decor_zone_tint() -> Color:
+	var z: int = art_zone()
+	if _decor_tint_cache.has(z):
+		return _decor_tint_cache[z]
+	var tint := Color(1, 1, 1)
+	if _wall_tex != null:
+		var img: Image = _wall_tex.get_image()
+		if img != null:
+			if img.is_compressed():
+				img.decompress()
+			var acc := Color(0, 0, 0, 0)
+			var n: int = 0
+			for y in range(0, mini(img.get_height(), 32), 2):
+				for x in range(0, img.get_width(), 4):
+					var c: Color = img.get_pixel(x, y)
+					if c.a > 0.5:
+						acc += c
+						n += 1
+			if n > 0:
+				acc /= float(n)
+				var m: float = maxf(acc.r, maxf(acc.g, acc.b))
+				if m > 0.01:
+					tint = Color(1, 1, 1).lerp(Color(acc.r / m, acc.g / m, acc.b / m), 0.55)
+	_decor_tint_cache[z] = tint
+	return tint
+
+
+func _decor_block_px(block: Dictionary, p: Vector2, rad: int) -> void:
+	_decor_block_cell(block, int(floor(p.x / TILE)), int(floor((p.y - 1.0) / TILE)), rad)
+
+
+func _decor_block_cell(block: Dictionary, c: int, r: int, rad: int) -> void:
+	for dy in range(-rad, rad + 1):
+		for dx in range(-rad, rad + 1):
+			block[Vector2i(c + dx, r + dy)] = true
+
+
+func _decor_ch(c: int, r: int) -> String:
+	if r < 0 or r >= map.size():
+		return "#"
+	var line: String = map[r]
+	if c < 0 or c >= line.length():
+		return "#"
+	return line[c]
+
+
+func _build_decor() -> void:
+	if boss_id != "":
+		return   # 보스방은 싸움 자리라 비워 둔다
+	var rows: int = map.size()
+	var cols: int = (map[0] as String).length()
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash(room_id + ":decor")
+	var tint: Color = _decor_zone_tint()
+	var z: int = clampi(art_zone(), 1, 8)
+	# 비울 칸
+	var block := {}
+	var solid_block := {}
+	for v in _entries.values():
+		_decor_block_px(block, v, 3)
+	for v in door_stands.values():
+		_decor_block_px(block, v, 3)
+	for v in save_stands:
+		_decor_block_px(block, v, 4)
+	for v in warp_stands:
+		_decor_block_px(block, v, 4)
+	for sp in pickup_spawns:
+		_decor_block_px(block, sp["pos"], 2)
+	for sp in prop_spots:
+		_decor_block_px(block, sp["pos"], 1)
+	for sp in _kneel_spots:
+		var kt: Vector2i = sp["tile"]
+		_decor_block_cell(block, kt.x, kt.y, 2)
+	for sp in _purge_spots:
+		_decor_block_px(block, sp["pos"], 2)
+	for h in hints:
+		if h is Array and h.size() >= 2:
+			_decor_block_cell(block, int(h[0]), int(h[1]), 2)
+			_decor_block_cell(block, int(h[0]), int(h[1]) + 2, 2)
+	for a in decor_avoid:
+		if a is Array and a.size() >= 2:
+			_decor_block_cell(block, int(a[0]), int(a[1]), 2)
+	for es in enemy_spawns:
+		_decor_block_px(solid_block, es["pos"], 2)
+	for r in range(rows):
+		var line: String = map[r]
+		for c in range(line.length()):
+			var ch: String = line[c]
+			if ch == "." or ch == "#" or ch == "=" or ch == "-":
+				continue
+			_decor_block_cell(block, c, r, 1)
+			if ch == "/" or ch == "\\":
+				# 계단 밑은 지나가는 길이라 바닥까지 비운다
+				for rr in range(r, rows):
+					_decor_block_cell(block, c, rr, 1)
+	var root := Node2D.new()
+	root.name = "Decor"
+	add_child(root)
+	var used: Array = []   # 놓은 칸 (서로 띄우기)
+	# ---- 바닥 장애물 (휴식처·결투장·은신처 X)
+	if kind != "hub" and not arena:
+		var spool: Array = DECOR_ZONE_SOLID.get(z, ["masonry"])
+		var want_s: int = rng.randi_range(2, 3)
+		var scands: Array = []
+		for r0 in range(3, rows - 1):
+			for c0 in range(4, cols - 4):
+				scands.append(Vector2i(c0, r0))
+		_decor_shuffle(scands, rng)
+		for sc in scands:
+			if want_s <= 0:
+				break
+			var nm: String = String(spool[rng.randi_range(0, spool.size() - 1)])
+			var w: int = int(DECOR_SOLID_W[nm])
+			var c0: int = sc.x
+			var r0: int = sc.y
+			if c0 + w > cols - 4:
+				continue
+			var ok := true
+			for c in range(c0 - 1, c0 + w + 1):
+				# 장애물 칸과 양옆 한 칸: 빈칸, 아래는 벽, 위 2줄 비어 있음 (올라설 자리)
+				if _decor_ch(c, r0) != "." or _decor_ch(c, r0 + 1) != "#":
+					ok = false
+					break
+				if block.has(Vector2i(c, r0)) or solid_block.has(Vector2i(c, r0)):
+					ok = false
+					break
+				for k in range(1, 3):
+					if _decor_ch(c, r0 - k) != "." or block.has(Vector2i(c, r0 - k)):
+						ok = false
+						break
+				if not ok:
+					break
+			if not ok:
+				continue
+			# 근처에 높은 벽(돌 #)이 있으면 두지 않는다: 장애물을 디딤돌 삼아 능력 게이트(5칸 기둥 등)를 넘지 못하게
+			for c in range(c0 - 3, c0 + w + 3):
+				for k in range(1, 7):
+					if _decor_ch(c, r0 - k) == "#":
+						ok = false
+						break
+				if not ok:
+					break
+			if not ok:
+				continue
+			for u in used:
+				if absi(u.x - c0) < 7 and absi(u.y - r0) < 3:
+					ok = false
+					break
+			if not ok:
+				continue
+			_decor_add_solid(root, nm, c0, r0, w, tint)
+			used.append(Vector2i(c0, r0))
+			for c in range(c0, c0 + w):
+				_decor_block_cell(block, c, r0, 1)
+			want_s -= 1
+	# ---- 바닥 배경 꾸밈
+	var fpool: Array = DECOR_ZONE_FLOOR.get(z, DECOR_ZONE_FLOOR[1])
+	var fcands: Array = []
+	for r in range(2, rows - 1):
+		for c in range(3, cols - 3):
+			if _decor_ch(c, r) != "." or not (_decor_ch(c, r + 1) in ["#", "-"]):
+				continue
+			if block.has(Vector2i(c, r)):
+				continue
+			fcands.append(Vector2i(c, r))
+	_decor_shuffle(fcands, rng)
+	var want_f: int = clampi(int(float(fcands.size()) / 8.0), 3, 8)
+	if kind == "hub":
+		want_f = mini(want_f, 2)
+	for cell in fcands:
+		if want_f <= 0:
+			break
+		var near := false
+		for u in used:
+			if absi(u.x - cell.x) < 4 and absi(u.y - cell.y) < 3:
+				near = true
+				break
+		if near:
+			continue
+		var nm2: String = String(fpool[rng.randi_range(0, fpool.size() - 1)])
+		var hgt: int = int(DECOR_FLOOR_H.get(nm2, 1))
+		var room_ok := true
+		for k in range(1, hgt):
+			if _decor_ch(cell.x, cell.y - k) != ".":
+				room_ok = false
+				break
+		if not room_ok or (hgt > 1 and _decor_ch(cell.x, cell.y + 1) != "#"):
+			nm2 = "rubble" if z != 5 else "bookpile"   # 천장이 낮거나 난간 발판 위면 낮은 것만
+		var spr := _decor_sprite(nm2, tint, DECOR_BG_DARK)
+		if spr == null:
+			continue
+		spr.position = Vector2(cell.x * TILE + TILE / 2.0, (cell.y + 1) * TILE + 1.0)
+		spr.z_index = -3
+		if rng.randf() < 0.5:
+			spr.flip_h = true
+		root.add_child(spr)
+		decor_spots.append({"name": nm2, "cell": cell, "solid": false})
+		used.append(cell)
+		want_f -= 1
+	# ---- 천장: 샹들리에 · 철창 · 깃발
+	var ccands: Array = []
+	for r in range(1, rows - 6):
+		for c in range(3, cols - 3):
+			if _decor_ch(c, r) != "." or _decor_ch(c, r - 1) != "#":
+				continue
+			var clear: int = 0
+			while clear < 9 and _decor_ch(c, r + clear) == "." and not block.has(Vector2i(c, r + clear)):
+				clear += 1
+			if clear >= 4:
+				ccands.append({"cell": Vector2i(c, r), "clear": clear})
+	var cdone: Array = []
+	_decor_shuffle(ccands, rng)
+	var want_ch: int = 1 if ccands.size() > 12 else 0
+	if ccands.size() > 50 and rng.randf() < 0.7:
+		want_ch = 2
+	var want_bn: int = rng.randi_range(2, 4)
+	var want_cg: int = 1 if z in [3, 4, 6, 8] else (1 if rng.randf() < 0.35 else 0)
+	if kind == "hub":
+		want_cg = 0
+	for cd in ccands:
+		var cell2: Vector2i = cd["cell"]
+		var clear2: int = int(cd["clear"])
+		var near2 := false
+		for u in cdone:
+			if absi(u.x - cell2.x) < 7:
+				near2 = true
+				break
+		if near2:
+			continue
+		if want_ch > 0 and clear2 >= 8 and cell2.x > 6 and cell2.x < cols - 7:
+			_decor_add_hanging(root, "chandelier", cell2, rng.randi_range(2, 3) * TILE, tint)
+			want_ch -= 1
+		elif want_cg > 0 and clear2 >= 6:
+			_decor_add_hanging(root, "cage", cell2, rng.randi_range(1, 2) * TILE + 8, tint)
+			want_cg -= 1
+		elif want_bn > 0 and clear2 >= 4:
+			_decor_add_hanging(root, "banner", cell2, 0, tint)
+			want_bn -= 1
+		else:
+			continue
+		cdone.append(cell2)
+	# ---- 거미줄 (안쪽 위 구석)
+	var webs: int = 0
+	for r in range(1, rows - 2):
+		if webs >= 4:
+			break
+		for c in range(1, cols - 1):
+			if webs >= 4:
+				break
+			if _decor_ch(c, r) != "." or _decor_ch(c, r - 1) != "#" or block.has(Vector2i(c, r)):
+				continue
+			var left_wall: bool = _decor_ch(c - 1, r) == "#"
+			var right_wall: bool = _decor_ch(c + 1, r) == "#"
+			if not left_wall and not right_wall:
+				continue
+			if rng.randf() > 0.45:
+				continue
+			var web := _decor_sprite("cobweb", tint, 1.0)
+			if web == null:
+				break
+			web.centered = false
+			web.offset = Vector2.ZERO
+			web.flip_h = right_wall and not left_wall
+			web.position = Vector2(c * TILE + (TILE - 36.0 if web.flip_h else 0.0), r * TILE)
+			web.z_index = -2
+			root.add_child(web)
+			webs += 1
+	# ---- 앞쪽 쇠사슬 (캐릭터 앞, 어둡게, 가늘게)
+	var fg: int = 0
+	var want_fg: int = rng.randi_range(1, 2)
+	for cd in ccands:
+		if fg >= want_fg:
+			break
+		var cell3: Vector2i = cd["cell"]
+		var far3 := true
+		for u in cdone:
+			if absi(u.x - cell3.x) < 4:
+				far3 = false
+				break
+		if not far3 or int(cd["clear"]) < 5:
+			continue
+		var ch3 := DecorChain.new()
+		ch3.length = float(rng.randi_range(2, mini(5, int(cd["clear"]) - 2)) * TILE)
+		ch3.fore = true
+		ch3.position = Vector2(cell3.x * TILE + TILE / 2.0, cell3.y * TILE)
+		ch3.z_index = 20
+		ch3.phase = rng.randf() * TAU
+		root.add_child(ch3)
+		cdone.append(cell3)
+		fg += 1
+
+
+func _decor_shuffle(arr: Array, rng: RandomNumberGenerator) -> void:
+	for i in range(arr.size() - 1, 0, -1):
+		var j: int = rng.randi_range(0, i)
+		var tmp = arr[i]
+		arr[i] = arr[j]
+		arr[j] = tmp
+
+
+func _decor_sprite(name: String, tint: Color, dark: float) -> Sprite2D:
+	var tex: Texture2D = _decor_tex(name)
+	if tex == null:
+		return null
+	var spr := Sprite2D.new()
+	spr.texture = tex
+	spr.scale = Vector2(DECOR_PX, DECOR_PX)
+	spr.centered = false
+	spr.offset = Vector2(-tex.get_width() / 2.0, -tex.get_height())   # 발밑 가운데가 기준점
+	var keep: float = float(DECOR_TINT_KEEP.get(name, 0.0))
+	var t: Color = tint.lerp(Color(1, 1, 1), keep)
+	spr.modulate = Color(t.r * dark, t.g * dark, t.b * dark, 1.0)
+	return spr
+
+
+# 올라설 수 있는 장애물: 칸 c0..c0+w-1, 줄 r0 (바닥 바로 위)
+func _decor_add_solid(root: Node2D, name: String, c0: int, r0: int, w: int, tint: Color) -> void:
+	var hpx: float = float(DECOR_SOLID_H.get(name, 28.0))
+	var floor_y: float = (r0 + 1) * TILE
+	var body := StaticBody2D.new()
+	body.collision_layer = 1
+	body.collision_mask = 0
+	var shape := CollisionShape2D.new()
+	var rs := RectangleShape2D.new()
+	rs.size = Vector2(w * TILE - 4.0, hpx)
+	shape.shape = rs
+	body.position = Vector2(c0 * TILE + w * TILE / 2.0, floor_y - hpx / 2.0)
+	body.add_child(shape)
+	root.add_child(body)
+	var spr := _decor_sprite(name, tint, 1.0)
+	if spr != null:
+		spr.position = Vector2(c0 * TILE + w * TILE / 2.0, floor_y + 1.0)
+		spr.z_index = 0
+		root.add_child(spr)
+	decor_spots.append({"name": name, "cell": Vector2i(c0, r0), "solid": true, "w": w})
+
+
+# 천장에 매단 것: 사슬 길이 drop px 아래에 그림 (깃발은 천장에 바로 붙음)
+func _decor_add_hanging(root: Node2D, name: String, cell: Vector2i, drop: float, tint: Color) -> void:
+	var tex: Texture2D = _decor_tex(name)
+	if tex == null:
+		return
+	var top := Vector2(cell.x * TILE + TILE / 2.0, cell.y * TILE)
+	var holder := DecorChain.new()
+	holder.length = drop
+	holder.position = top
+	holder.z_index = -2
+	holder.sway = 0.025 if name != "banner" else 0.012
+	holder.phase = float(cell.x) * 0.7
+	root.add_child(holder)
+	var spr := _decor_sprite(name, tint, 0.9)
+	spr.offset = Vector2(-tex.get_width() / 2.0, 0.0)   # 위 가운데가 기준점
+	spr.position = Vector2(0.0, drop)
+	holder.add_child(spr)
+	if name == "chandelier":
+		# 촛불 (pixelfx candle). 컵 자리: 그림 x 3,10,17,24,31 / y 3 (2배)
+		for cx in [3, 10, 17, 24, 31]:
+			var fl: AnimatedSprite2D = fx_make("candle", false, 0.3)
+			if fl == null:
+				break
+			fl.position = Vector2((float(cx) - 16.5) * DECOR_PX, drop + 7.0)
+			fl.play()
+			fl.frame = (cx * 7) % 30
+			holder.add_child(fl)
+	decor_spots.append({"name": name, "cell": cell, "solid": false})
+
+
+# 천장에서 늘어진 사슬 (매단 것의 부모). fore 면 캐릭터 앞에 그리는 어두운 사슬만
+class DecorChain extends Node2D:
+	var length: float = 64.0
+	var fore: bool = false
+	var sway: float = 0.03
+	var phase: float = 0.0
+	var _t: float = 0.0
+
+	func _process(delta: float) -> void:
+		_t += delta
+		rotation = sin(_t * 0.9 + phase) * sway
+		if fore:
+			queue_redraw()
+
+	func _draw() -> void:
+		var col := Color(0.09, 0.08, 0.12, 0.92) if fore else Color(0.22, 0.22, 0.27)
+		var hi := Color(0.2, 0.19, 0.26, 0.92) if fore else Color(0.4, 0.4, 0.47)
+		var y: float = 0.0
+		var i: int = 0
+		while y < length:
+			if i % 2 == 0:
+				draw_rect(Rect2(-3.0, y, 6.0, 8.0), col)
+				draw_rect(Rect2(-1.0, y + 2.0, 2.0, 4.0), Color(0, 0, 0, 0.0) if fore else Color(0.05, 0.05, 0.07))
+				draw_rect(Rect2(-3.0, y, 2.0, 2.0), hi)
+			else:
+				draw_rect(Rect2(-1.0, y, 2.0, 8.0), hi)
+			y += 7.0
+			i += 1
+		if fore:
+			# 끝에 달린 갈고리
+			draw_rect(Rect2(-4.0, length, 8.0, 3.0), col)
+			draw_rect(Rect2(2.0, length - 6.0, 3.0, 9.0), col)
