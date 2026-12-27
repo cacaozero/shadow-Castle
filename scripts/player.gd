@@ -4255,7 +4255,6 @@ var _trail_t := 0.0           # 대시 잔상 간격
 const ACT_CELL := Vector2i(144, 112)
 const ACT_COLS := 16
 const ACT_ROWS := {"uplift": 3, "guard_cast": 4, "guard_stance": 5, "guard": 6, "parry_ready": 7, "parry": 8, "plunge": 9, "jump": 10, "land": 11, "flip": 12}   # 0~2 = 콤보 1·2·3타
-const ACT_RUN := {"ian": [14, 30.0]}   # 달리기도 동작 시트를 쓰는 캐릭터: [행, 초당 장 수] (16장 = 두 걸음)
 const ACT_SPIN := {"arden": 3, "lisel": 3, "ian": 4}   # 한 바퀴 도는 타 (칸을 고르게 나눠 보여 준다)
 const GUARD_CAST_TIME := 0.62   # 방어 마법을 쓰는 동작 길이 (움직이거나 공격하면 끊긴다)
 const GUARD_CAST_PLANT := 0.24  # 남은 시간이 이만큼일 때 검이 땅에 꽂힌다
@@ -4749,12 +4748,8 @@ func _update_sprite_hd() -> void:
 			_move_anim = mv
 			_move_t = 0.0
 		_move_t += get_physics_process_delta_time()
-		if act and mv == "run" and ACT_RUN.has(char_id):
-			var ra: Array = ACT_RUN[char_id]
-			f = _act_frame(int(ra[0]), int(_move_t * float(ra[1])) % ACT_COLS)
-		else:
-			var ma: Array = HD_ANIMS[mv]
-			f = _hd_frame(mv, int(_move_t * float(ma[2])) % int(ma[1]))
+		var ma: Array = HD_ANIMS[mv]
+		f = _hd_frame(mv, int(_move_t * float(ma[2])) % int(ma[1]))
 	elif act and guard_time > 0.0:
 		f = _act_frame(int(ACT_ROWS["guard_stance"]), int(_anim_t * 12.0) % ACT_COLS)   # 방어 마법이 걸린 동안: 검을 비껴 세우고 버틴다
 	else:

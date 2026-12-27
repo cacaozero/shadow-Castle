@@ -274,7 +274,7 @@
 
 ## 이안 서기·달리기 (2026-12-27)
 - 서기: `python3 tools/sprite_cleanup.py ian_idle`이 player_ian.png 0행을 0번 칸 자세에서 8장 숨쉬기로 다시 만듦(몇 번 돌려도 같음). 장 수·빠르기는 player.gd `HD_IDLE`(인벤토리 미리보기도 씀). 시트를 다시 만들면 다시 돌릴 것
-- 달리기: `player_ian_act.png` 14행 16장(= 두 걸음), `tools/hero_rig.py` `run_ian`, player.gd `ACT_RUN`(캐릭터 → 행·빠르기). HD 시트의 옛 run 행은 걷기와 거의 같아 보여서 안 씀
+- 달리기: HD 시트 1행 run 8장(= 두 걸음). `python3 tools/sprite_cleanup.py ian_run`이 대시(9행) 4~7번 칸의 자연스러운 그림을 첫 걸음으로 쓰고, 둘째 걸음은 반대 팔 윗몸을 얹고 두 다리 명암을 맞바꿔 만듦. 관절 인형(hero_rig.py)으로 만든 달리기는 사용자가 "로봇임?"이라고 해서 뺐음: 걷기·달리기는 관절 인형으로 만들지 말 것
 
 ## 문지기 기사 관절 시트 (2026-12-27)
 - `python3 tools/knight_rig.py [미리보기 폴더]` → `hd/boss_knight.png`(256x**288**칸 16열 11행, 발 y198. 다른 관절 보스(256칸 6행)와 다름). 기준 그림을 잘라 쓰고 팔·허벅지·검만 새로 그림. 손·발 자리를 적으면 팔꿈치·무릎은 두 마디 계산으로 굽음, 자세는 `sheet_poses()`
