@@ -6653,7 +6653,7 @@ class TitleScreen extends CanvasLayer:
 	const ART_SCALE := 3.0                 # 384x216 그림을 화면 1152x648 로
 	const PIX_FONT := "res://assets/fonts/Galmuri11-Bold.ttf"   # 갈무리11 Bold (OFL), 12의 배수 크기로만 쓴다
 	const PIX_MENU_Y := 296.0
-	const PIX_MENU_CX := 276.0             # 메뉴 줄 가운데 x (로고 아래 왼쪽 칸, 오른쪽은 성과 주인공 그림)
+	const PIX_MENU_CX := 252.0             # 메뉴 줄 가운데 x (로고 아래 왼쪽 칸, 오른쪽은 성과 주인공 그림)
 	var _menu_cx: float = 576.0
 	var _pix: bool = false                 # 도트 타이틀을 쓰는 중
 	var _menu_y: float = MENU_Y
@@ -6794,7 +6794,7 @@ class TitleScreen extends CanvasLayer:
 			return
 		var tex: Texture2D = load(path)
 		# 그림(384x216) 칸 기준 발밑 x, y. 화면에서는 3배
-		var spots: Array = [Vector2(170, 184), Vector2(200, 185), Vector2(232, 184), Vector2(262, 184)]
+		var spots: Array = [Vector2(153, 148), Vector2(170, 149), Vector2(187, 148), Vector2(203, 149)]
 		for r in range(4):
 			var sf := SpriteFrames.new()
 			sf.add_animation("wind")
