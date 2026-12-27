@@ -1756,6 +1756,8 @@ func _input(event: InputEvent) -> void:
 	if not (event is InputEventKey):
 		return
 	var k := event as InputEventKey
+	if not OS.is_debug_build():
+		return   # 배포판(릴리스 내보내기)에서는 테스트 키를 막는다
 	if not k.pressed or k.echo or k.keycode != GOD_KEY:
 		return
 	var frame: int = Engine.get_process_frames()

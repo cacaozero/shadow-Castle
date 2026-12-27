@@ -2270,6 +2270,14 @@ func _water_runs() -> Array:
 	return runs
 
 
+# 이 물 칸 바로 위 수면의 높이 (방 좌표 y). 한 방에 높이가 다른 물이 둘 있을 수 있어 water_rect 윗변을 쓰면 안 된다
+func _water_surface(t: Vector2i) -> float:
+	var r: int = t.y
+	while water_tiles.has(Vector2i(t.x, r - 1)):
+		r -= 1
+	return float(r * TILE)
+
+
 # 몸 가운데가 물 칸에 있으면 물속이다
 func _check_water() -> void:
 	for p in get_tree().get_nodes_in_group("players"):
@@ -2279,7 +2287,7 @@ func _check_water() -> void:
 		var mid: Vector2 = to_local(hr.get_center())
 		var mt := Vector2i(int(floor(mid.x / TILE)), int(floor(mid.y / TILE)))
 		if water_tiles.has(mt):
-			p.touch_water(to_global(Vector2(mid.x, water_rect.position.y)))
+			p.touch_water(to_global(Vector2(mid.x, _water_surface(mt))))
 			if deep_tiles.has(mt) and p.has_method("touch_deep"):
 				p.touch_deep()
 
