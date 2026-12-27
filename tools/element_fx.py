@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # 리젤 지팡이 속성 기술 이펙트 (2026-12-27): pixelfx 로 뽑은 시트를 잘라 assets/fx/spell_*.png 로 만든다.
-#   1) pixelfx 저장소에 tools/pixelfx/projectiles/element-wall.js 를 src/fx/projectiles/ 로 복사
-#   2) python3 tools/element_fx.py <pixelfx 저장소 경로>
+#   1) pixelfx 저장소에 tools/pixelfx/projectiles/element-wall.js·element-barrier.js 를 src/fx/projectiles/ 로 복사
+#   2) python3 tools/element_fx.py <pixelfx 저장소 경로> [이름 ...]
 # 끝에 room.gd FX_SHEETS 에 넣을 줄을 찍어 준다
 import json, math, os, subprocess, sys, tempfile
 from concurrent.futures import ThreadPoolExecutor
@@ -25,6 +25,16 @@ SHEETS = {
 	"spell_fall_volt": ("lightning/lightning-strike", {"palette": VOLT, "sparks": VOLT}, 14, 62, False),
 	"spell_fall_arcane": ("arcane/star-fall", {}, 0, 66, False),
 }
+# 리젤 영창 (K 를 오래 누르기): 모으는 빛 · 커진 탄 · 터짐 · 월이 남기는 방어벽
+BIG = {"fire": ("fire/fireball", {"radius": 12}), "ice": ("ice/ice-lance", {"length": 70, "palette": ICE}),
+	"volt": ("projectiles/plasma-shot", {"size": 14, "palette": VOLT}), "arcane": ("arcane/arcane-orb", {"palette": ARCANE})}
+for _el, _pal in (("fire", FIRE), ("ice", ICE), ("volt", VOLT), ("arcane", ARCANE)):
+	SHEETS["spell_charge_" + _el] = ("arcane/spell-charge", {"palette": _pal}, 0, None, False)
+	SHEETS["spell_big_" + _el] = (*BIG[_el], 0, None, False)
+	SHEETS["spell_burst_" + _el] = ("explosions/plasma-explosion", {"palette": _pal, "accent": _pal[1:]}, 0, 34, False)
+	SHEETS["spell_barrier_" + _el] = ("projectiles/element-barrier", {"kind": _el, "palette": _pal}, 0, None, False)
+# 기준점을 구슬 한가운데로 옮길 시트 (원본은 발밑이 기준)
+PIVOT = {"arcane/spell-charge": None, "arcane/arcane-orb": None}
 
 
 def freeze(a):
@@ -46,15 +56,21 @@ def build(px, name):
 		im = np.array(Image.open(base + ".png").convert("RGBA"))
 	(w, h), cols = m["frameSize"], m["columns"]
 	fr = [im[(i // cols) * h:(i // cols + 1) * h, (i % cols) * w:(i % cols + 1) * w].copy() for i in range(m["frames"])][f0:f1]
+	if fx == "arcane/arcane-orb": fr, h = [a[:98] for a in fr], 98   # 날아가는 탄이라 바닥에 비친 빛은 뺀다
 	if cold: fr = [freeze(c) for c in fr]
 	if not m["loop"]:   # 잘라 낸 끝은 12칸에 걸쳐 사라진다
 		for k in range(12): fr[-1 - k][..., 3] = (fr[-1 - k][..., 3] * (k / 12.0)).astype(np.uint8)
 	n = len(fr); c = max(1, min(int(math.ceil(math.sqrt(n * h / w))), 4096 // w))
 	sheet = np.zeros((math.ceil(n / c) * h, c * w, 4), np.uint8)
 	for i, a in enumerate(fr): sheet[(i // c) * h:(i // c + 1) * h, (i % c) * w:(i % c + 1) * w] = a
+	pivot = m["pivot"]
+	if fx in PIVOT:   # 가장 밝은 점들의 가운데 = 구슬
+		lum = sum(a[..., :3].sum(2) * (a[..., 3] / 255.0) for a in fr)
+		ys, xs = np.nonzero(lum > lum.max() * 0.8)
+		pivot = [int(round(xs.mean())), int(round(ys.mean()))]
 	Image.fromarray(sheet).save(os.path.join(OUT, name + ".png"))
-	return '\t"%s": [%d, %d, %d, %d, %d, %s, %d, %d],  # %s' % (name, w, h, c, n, m["fps"], str(m["loop"]).lower(), *m["pivot"], fx)
+	return '\t"%s": [%d, %d, %d, %d, %d, %s, %d, %d],  # %s' % (name, w, h, c, n, m["fps"], str(m["loop"]).lower(), *pivot, fx)
 
 
 if __name__ == "__main__":
-	with ThreadPoolExecutor(4) as ex: print("\n".join(ex.map(lambda n: build(sys.argv[1], n), SHEETS)))
+	with ThreadPoolExecutor(4) as ex: print("\n".join(ex.map(lambda n: build(sys.argv[1], n), sys.argv[2:] or SHEETS)))

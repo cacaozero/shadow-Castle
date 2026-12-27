@@ -197,7 +197,7 @@ const ROOMS := {
 		"hints": [[3, 12, "K  (Pad Y) : Ranged attack  (arrow / axe / bolt / dagger, uses MP)"], [3, 14, "W + K : Guard aura      S + K : Parry"], [16, 10, "In the air:  S + J = Plunge  (uses ENERGY)"], [28, 12, "The Gatekeeper Knight waits ahead"], [29, 15, "A hidden nook high above...", "double_jump", "Double jump up into the wall above!"]],
 		"intro": [
 			["내레이션", "훈련장 3 - K는 캐릭터별 원거리 공격(아르덴 화살, 보르크 투척 도끼, 리젤 지팡이 마법, 이안 단검 / MP 소모), W+K는 방어 결계, S+K는 반격. 공중에서 S+J는 내려찍기(MP 소모)."],
-			["내레이션", "리젤의 K · W+K · S+K 마법은 지팡이 속성(불·얼음·번개·비전)에 따라 달라진다. W+회피는 순간이동, W+서브웨폰은 회복."],
+			["내레이션", "리젤의 K · W+K · S+K 마법은 지팡이 속성(불·얼음·번개·비전)에 따라 달라진다. K를 오래 누르고 있다 떼면 그만큼 크고 화려해진다. W+회피는 순간이동, W+서브웨폰은 회복."],
 			["아르덴", "…이제 문지기와 맞설 준비가 됐다."],
 		],
 		"outro": [],

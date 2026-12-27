@@ -1769,6 +1769,8 @@ func _physics_process(delta: float) -> void:
 	if not statuses.is_empty() or not _status_fx.is_empty():
 		_update_status(delta)
 	stun = maxf(stun - delta, 0.0)
+	if _charge != "" and (stun > 0.0 or dodge_time > 0.0 or attacking or _crouched or is_down or hp <= 0):
+		_end_charge()   # 맞거나 구르거나 휘두르면 영창이 끊긴다 (MP 는 아직 쓰지 않았다)
 	invincible = maxf(invincible - delta, 0.0)
 	# 발판에서 내려가는 중: 잠깐 지나면 다시 발판을 밟을 수 있다
 	if _drop_time > 0.0:
@@ -1935,15 +1937,19 @@ func _physics_process(delta: float) -> void:
 		return
 
 	_update_attack(delta)
+	_update_charge(delta, has_input)
 
 	# 특수기: K / W+K / S+K
-	if has_input and Input.is_action_just_pressed(_act_skill):
+	if has_input and _charge == "" and Input.is_action_just_pressed(_act_skill):
 		var which := "k"
 		if Input.is_action_pressed(_act_up):
 			which = "upk"
 		elif Input.is_action_pressed(_act_down):
 			which = "downk"
-		_try_special(which)
+		if element_of(char_id, equipment) != "":
+			_begin_charge(which)   # 리젤: 누르고 있는 동안 영창, 떼면 나간다
+		else:
+			_try_special(which)
 
 	# 서브웨폰: L (P2 ;, 패드 RT). 마나 대신 하트를 쓴다
 	if has_input and InputMap.has_action(_act_sub) and Input.is_action_just_pressed(_act_sub):
@@ -2017,6 +2023,8 @@ func _physics_process(delta: float) -> void:
 		speed *= 1.0 + float(BUFFS["haste"]["value"])   # 신속의 물약
 	if god_mode:
 		speed *= GOD_SPEED
+	if _charge != "" and _charge_t > CHARGE_TAP:
+		speed *= CHARGE_WALK   # 영창 중에는 천천히 걷는다
 	if _wall_lock > 0.0:
 		pass  # 벽 점프 직후에는 잠깐 입력을 무시하고 튕겨 나간다
 	elif attacking and atk_kind != "plunge":
@@ -2642,23 +2650,14 @@ func _add_mp(n: int) -> void:
 
 
 # ---------------------------------------------------------------- 특수기 (K / W+K / S+K)
-func _try_special(which: String) -> void:
+func _try_special(which: String, charge: float = 0.0) -> void:
 	var sps: Dictionary = _kit["sp"]
-	if not sps.has(which):
+	if not sps.has(which) or not _special_ready(which):
 		return
-	var sp: Dictionary = sps[which]
-	if which == "k":
-		sp = RANGED[ranged_id_for(char_id, equipment)]   # 캐릭터 기본 원거리 또는 장비가 바꾼 원거리
-	var el: String = element_of(char_id, equipment)
-	if el != "" and which in ["k", "upk", "downk"]:
-		sp = ELEMENT_SKILLS[el][which]   # 리젤: 지팡이 속성 기술
-	if stun > 0.0 or dodge_time > 0.0 or float(_sp_cd.get(which, 0.0)) > 0.0:
-		return
-	var mp_cost: int = int(ceil(float(sp.get("mp", 0)) * set_mp_rate))   # 천 세트 5부위면 덜 든다
-	if god_mode:
-		mp_cost = 0
-	if mp < mp_cost:
-		return
+	var sp: Dictionary = _special_data(which)
+	var mp_cost: int = _special_cost(sp)
+	if charge > 0.0:
+		sp = _charged(sp, charge)
 	mp -= mp_cost
 	mp_changed.emit(mp, max_mp)
 	_sp_cd[which] = float(sp.get("cd", 0.5))
@@ -2666,7 +2665,7 @@ func _try_special(which: String) -> void:
 	match String(sp["type"]):
 		"proj":
 			RoomFx.sfx("magic" if bool(sp.get("magic", false)) else "shoot")   # 효과음 (마법탄 / 활·도끼·단검)
-			_launch_proj(sp, int(sp["damage"]) + _power(sp), true, "shoot")
+			_launch_proj(sp, int(round(float(int(sp["damage"]) + _power(sp)) * float(sp.get("mult", 1.0)))), true, "shoot")
 		"fall":
 			_cast_fall(sp)
 		"wall":
@@ -2715,6 +2714,122 @@ func _try_special(which: String) -> void:
 	queue_redraw()
 
 
+# 지금 나갈 기술의 수치 (장비가 바꾼 원거리, 리젤의 지팡이 속성 기술)
+func _special_data(which: String) -> Dictionary:
+	var el: String = element_of(char_id, equipment)
+	if el != "" and which in ["k", "upk", "downk"]:
+		return ELEMENT_SKILLS[el][which]   # 리젤: 지팡이 속성 기술
+	if which == "k":
+		return RANGED[ranged_id_for(char_id, equipment)]   # 캐릭터 기본 원거리 또는 장비가 바꾼 원거리
+	return (_kit["sp"] as Dictionary)[which]
+
+
+func _special_cost(sp: Dictionary) -> int:
+	return 0 if god_mode else int(ceil(float(sp.get("mp", 0)) * set_mp_rate))   # 천 세트 5부위면 덜 든다
+
+
+func _special_ready(which: String) -> bool:
+	if stun > 0.0 or dodge_time > 0.0 or float(_sp_cd.get(which, 0.0)) > 0.0:
+		return false
+	return mp >= _special_cost(_special_data(which))
+
+
+# ---------------------------------------------------------------- 리젤 영창 (2026-12-27)
+# K 를 누르고 있으면 지팡이 끝에 빛이 모이고, 모은 만큼(0~1) 기술이 커진다. 짧게 누르면 예전과 같다. MP 는 뗄 때 한 번만 든다
+const CHARGE_TAP := 0.16      # 이보다 짧으면 그냥 누른 것
+const CHARGE_FULL := 1.5      # 끝까지 모으는 시간
+const CHARGE_WALK := 0.45     # 영창 중 걷는 빠르기
+const BARRIER_TIME := 1.5     # 월이 지나간 자리에 방어벽이 서 있는 시간
+var _charge: String = ""      # 영창 중인 기술 ("k" / "upk" / "downk", "" = 안 함). 위·아래는 누른 순간에 정해진다
+var _charge_t: float = 0.0
+var _charge_step: int = 0
+var _charge_fx: AnimatedSprite2D = null
+
+
+func _begin_charge(which: String) -> void:
+	if not _special_ready(which):
+		return
+	_charge = which
+	_charge_t = 0.0
+	_charge_step = 0
+
+
+func _end_charge() -> void:
+	_charge = ""
+	if _charge_fx != null and is_instance_valid(_charge_fx):
+		_charge_fx.queue_free()
+	_charge_fx = null
+
+
+# 모은 정도 0~1
+func _charge_rate() -> float:
+	return clampf((_charge_t - CHARGE_TAP) / (CHARGE_FULL - CHARGE_TAP), 0.0, 1.0)
+
+
+func _update_charge(delta: float, has_input: bool) -> void:
+	if _charge == "":
+		return
+	if not has_input:
+		_end_charge()
+		return
+	if not Input.is_action_pressed(_act_skill):
+		var which: String = _charge
+		var got: float = _charge_rate()
+		_end_charge()
+		_try_special(which, got)
+		return
+	_charge_t += delta
+	if _charge_t < CHARGE_TAP:
+		return
+	var c: float = _charge_rate()
+	var el: String = element_of(char_id, equipment)
+	if _charge_fx == null:
+		_charge_fx = RoomFx.fx_attach(self, "spell_charge_" + el)
+		if _charge_fx != null:
+			_charge_fx.z_index = 6
+	if _charge_fx != null:
+		var k: float = RoomFx.FX_PIXEL * (0.35 + 0.65 * c)
+		_charge_fx.scale = Vector2(k * float(facing), k)
+		_charge_fx.position = Vector2(16.0 * float(facing), -17.0)   # 치켜든 지팡이 끝
+		_charge_fx.speed_scale = 0.8 + c
+	var step: int = int(c * 3.0)
+	if step > _charge_step:
+		_charge_step = step
+		RoomFx.sfx("magic", 0.9 + 0.3 * float(step), -7.0 + 2.0 * float(step))   # 한 단계 찰 때마다 높아지는 소리
+		var ring: AnimatedSprite2D = RoomFx.fx_make("hit_magic", false, 0.4 + 0.2 * float(step))
+		if ring != null:
+			ring.self_modulate = (ELEMENT_COLORS[el] as Color).lightened(0.25)
+			ring.position = Vector2(16.0 * float(facing), -17.0)
+			ring.z_index = 6
+			add_child(ring)
+			ring.play()
+		if step == 3:
+			_shake(2.5, 0.12)   # 다 모였다
+
+
+# 영창으로 키운 기술 (c = 0~1). 값은 모두 c 에 비례한다
+func _charged(sp: Dictionary, c: float) -> Dictionary:
+	var d: Dictionary = sp.duplicate()
+	d["charge"] = c
+	match String(sp["type"]):
+		"proj":
+			d["mult"] = 1.0 + 1.6 * c
+			d["size"] = float(sp["size"]) + 30.0 * c
+			d["life"] = float(sp["life"]) + 0.5 * c
+			d["blast"] = 60.0 + 90.0 * c   # 부딪힌 자리에서 터지는 반경
+			d["element"] = element_of(char_id, equipment)
+		"fall":
+			d["count"] = int(sp.get("strikes", 1)) + int(floor(c * (6.0 if sp.has("strikes") else 4.0) + 0.05))
+			d["size_mul"] = float(sp["size_mul"]) * (1.0 + 0.3 * c)
+			d["radius"] = float(sp["radius"]) * (1.0 + 0.3 * c)
+		"wall":
+			d["mult"] = 1.0 + 0.8 * c
+			d["size_mul"] = 1.0 + 0.5 * c
+			d["life"] = float(sp["life"]) * (1.0 + 0.3 * c)
+			d["barrier"] = BARRIER_TIME
+	return d
+
+
 # 주문을 외우는 자세 + 손앞 마법진
 func _cast_pose(col: Color) -> void:
 	_shoot_kind = "cast"
@@ -2735,13 +2850,15 @@ func _cast_fall(sp: Dictionary) -> void:
 		if dx > -24.0 and dx < FALL_RANGE and absf(e.global_position.y - global_position.y) < 280.0:
 			cands.append(e)
 	cands.sort_custom(func(a, b): return a.global_position.distance_to(global_position) < b.global_position.distance_to(global_position))
-	var n: int = int(sp.get("strikes", 1))
+	var n: int = int(sp.get("count", sp.get("strikes", 1)))
+	var big: bool = not sp.has("strikes")   # 메테오처럼 하나하나가 큰 마법
 	for i in range(n):
-		var at: Vector2 = global_position + Vector2(float(facing) * (200.0 if n == 1 else 120.0 + 80.0 * float(i)), 0.0)
+		var at: Vector2 = global_position + Vector2(float(facing) * (200.0 if n == 1 else 120.0 + (95.0 if big else 80.0) * float(i)), 0.0)
 		if not cands.is_empty():
 			at = cands[i % cands.size()].global_position
 			if i >= cands.size():
-				at.x += float(facing) * 56.0 * (1.0 if i % 2 == 1 else -1.0)   # 적보다 번개가 많으면 둘레에
+				# 적보다 많으면 둘레에 번갈아, 갈수록 멀리
+				at.x += float(facing) * (85.0 if big else 56.0) * (1.0 if i % 2 == 1 else -1.0) * (1.0 + float(i / 2) * 0.5)
 		else:
 			# 앞이 벽이면 벽 바로 앞에 떨어진다
 			var q := PhysicsRayQueryParameters2D.create(global_position, at, 1)
@@ -2751,9 +2868,11 @@ func _cast_fall(sp: Dictionary) -> void:
 		var f := SpellFall.new()
 		f.data = sp
 		f.damage = int(sp["damage"]) + int(round(float(_power(sp)) * float(sp["power"])))
+		if i >= int(sp.get("strikes", 1)):
+			f.damage = maxi(int(round(float(f.damage) * 0.6)), 1)   # 영창으로 늘어난 몫은 조금 약하다
 		f.shooter = self
 		f.flip = facing < 0
-		f.delay = float(i) * 0.12
+		f.delay = float(i) * (0.2 if big else 0.12)
 		f.start = at
 		get_parent().add_child(f)
 
@@ -2764,7 +2883,7 @@ func _cast_wall(sp: Dictionary) -> void:
 	_cast_pose(sp["color"])
 	var w := SpellWall.new()
 	w.data = sp
-	w.damage = int(sp["damage"]) + int(round(float(_power(sp)) * float(sp["power"])))
+	w.damage = int(round((float(sp["damage"]) + float(_power(sp)) * float(sp["power"])) * float(sp.get("mult", 1.0))))
 	w.shooter = self
 	w.dir = float(facing)
 	w.position = global_position + Vector2(float(facing) * 18.0, 28.0)
@@ -3029,6 +3148,9 @@ func _launch_proj(p: Dictionary, dmg: int, special: bool, kind: String) -> void:
 		_shoot_len = BOW_LEN
 		wait = BOW_RELEASE
 	_shoot_pose = _shoot_len
+	if float(p.get("charge", 0.0)) > 0.0:
+		wait = 0.08   # 이미 다 외운 주문은 떼자마자 나간다
+		_shoot_pose = _shoot_len * 0.5
 	if not _hd or wait <= 0.0:
 		_spawn_proj(p, dmg, special, kind)
 		return
@@ -3063,6 +3185,8 @@ func _spawn_proj(p: Dictionary, dmg: int, special: bool, kind: String = "") -> v
 	w.status_time = float(p.get("status_time", 0.0))
 	w.stun_hit = float(p.get("stun_hit", 0.0))
 	w.blocker = bool(p.get("blocker", false))
+	if float(p.get("charge", 0.0)) > 0.0:
+		w.charged = p
 	if kind == "throw" and SUB_TEX.has(w.shape):
 		var tp: String = "res://assets/items/hd/%s.png" % SUB_TEX[w.shape]
 		if ResourceLoader.exists(tp):
@@ -3077,6 +3201,7 @@ func _spawn_proj(p: Dictionary, dmg: int, special: bool, kind: String = "") -> v
 		fx = 40.0
 	if w.ground:
 		y = 20.0
+	y -= 16.0 * float(p.get("charge", 0.0))   # 큰 탄은 바닥에 덜 묻히게
 	w.position = global_position + Vector2(facing * fx, y)
 	get_parent().add_child(w)
 	if w.ground:
@@ -3175,6 +3300,7 @@ func set_character(id: String) -> void:
 		return
 	var ratio := float(hp) / float(maxi(max_hp, 1))
 	char_id = id
+	_end_charge()
 	_kit = CHARS[id]
 	equipment = gear_of(id)
 	body_color = _kit["color"]
@@ -4195,6 +4321,8 @@ func _update_sprite_hd() -> void:
 			f = _hd_frame(_hd_atk_row(), col)
 	elif act and _guard_cast > 0.0:
 		f = _act_frame(int(ACT_ROWS["guard_cast"]), int((1.0 - _guard_cast / GUARD_CAST_TIME) * 16.0))
+	elif _charge != "" and _charge_t > CHARGE_TAP * 0.5 and _hd_has("cast"):
+		f = _hd_frame("cast", 1)   # 지팡이를 치켜들고 빛을 모은다
 	elif _shoot_pose > 0.0:
 		var sk: String = _shoot_kind if _hd_has(_shoot_kind) else "shoot"
 		var sp: float = clampf(1.0 - _shoot_pose / maxf(_shoot_len, 0.01), 0.0, 0.999)
@@ -4381,6 +4509,8 @@ class Wave extends Node2D:
 	var status_time: float = 0.0
 	var stun_hit: float = 0.0    # 맞은 적을 잠깐 굳힌다 (라이트닝 볼)
 	var blocker: bool = false    # 서브웨폰 방패: 닿은 적의 탄을 막아 없앤다
+	var charged: Dictionary = {}   # 리젤 영창 탄: 큰 그림으로 날고, 부딪히면 터진다 (_charged)
+	var _blasted: Array = []
 	var _dir0: float = 1.0
 	var _returning: bool = false
 	var _hit: Array = []
@@ -4414,9 +4544,22 @@ class Wave extends Node2D:
 	func is_magic() -> bool:
 		return shape in ["orb", "lightning", "fire", "ice"]
 
+	# 영창 탄이 터진다: 둘레의 적도 휩쓴다 (꿰뚫는 탄은 맞힐 때마다 터지지만 한 적은 한 번만 휩쓸린다)
+	func _blast(at: Vector2) -> void:
+		var r: float = float(charged["blast"])
+		var c: float = float(charged["charge"])
+		RoomFx.fx_spawn_at(get_parent(), "spell_burst_" + String(charged["element"]), at, velocity.x < 0.0, r / 170.0)
+		RoomFx.sfx("slam", 1.25 - 0.4 * c, -6.0 + 4.0 * c)
+		if shooter != null and is_instance_valid(shooter):
+			shooter._shake(2.0 + 4.0 * c, 0.2)
+		SpellWall.hurt(self, Rect2(at - Vector2(r, r), Vector2(r, r) * 2.0), charged, int(round(float(damage) * 0.6)), shooter, _blasted, 0.0)
+
 	# 부딪힌 자리 이펙트. 성수·십자가·방패는 제 이펙트가 따로 있다
 	func _impact(at: Vector2, on_wall: bool) -> void:
 		if ground:
+			return
+		if not charged.is_empty():
+			_blast(at)
 			return
 		if is_magic():
 			RoomFx.fx_impact(get_parent(), at, velocity.x, true, color, clampf(radius / 28.0, 0.35, 0.6))
@@ -4428,6 +4571,12 @@ class Wave extends Node2D:
 			RoomFx.fx_impact(get_parent(), at, velocity.x, false, color, 0.45)
 
 	func _ready() -> void:
+		if not charged.is_empty():
+			_fx = RoomFx.fx_attach(self, "spell_big_" + String(charged["element"]), 0.6 + 1.4 * float(charged["charge"]))
+			if _fx != null:
+				z_index = 5
+				_aim_fx()
+				return
 		if ground:
 			_fx = RoomFx.fx_attach(self, "wave_ember", 0.45)   # 땅을 타는 불씨 충격파 (pixelfx shadow/shadow-flames)
 			if _fx != null:
@@ -4458,6 +4607,8 @@ class Wave extends Node2D:
 		_t += delta
 		_rot += delta * 18.0 * signf(velocity.x if velocity.x != 0.0 else 1.0)
 		if life <= 0.0:
+			if not charged.is_empty():
+				_blast(global_position)
 			queue_free()
 			return
 		if homing:
@@ -4502,6 +4653,7 @@ class Wave extends Node2D:
 				continue
 			if box.intersects(e.hurt_rect()):
 				_hit.append(e)
+				_blasted.append(e)
 				var edmg: int = damage
 				if e.has_method("weak_mult"):
 					edmg = int(round(float(damage) * float(e.weak_mult(tags()))))   # 약점 (enemy.gd WEAKNESS)
@@ -4540,14 +4692,22 @@ class Wave extends Node2D:
 			_aim_fx()
 		queue_redraw()
 
-	# 서브웨폰 방패: 가까이 온 적의 탄(enemy.gd Bolt, boss.gd Projectile)을 없앤다. 땅을 타는 회오리는 못 막는다
+	# 서브웨폰 방패: 가까이 온 적의 탄을 없앤다
 	func _block_shots() -> void:
-		var main_node: Node = get_parent()
+		for c in shots_of(get_parent()):
+			if (c as Node2D).global_position.distance_to(global_position) <= radius * 2.0 + 10.0:
+				RoomFx.fx_spawn_at(c.get_parent(), "shield_block", (c as Node2D).global_position + Vector2(0.0, 20.0), velocity.x < 0.0, 0.5)
+				RoomFx.sfx("hit", 1.5, -6.0)
+				c.queue_free()
+
+	# 지금 방에 날아다니는 적의 탄 (enemy.gd Bolt, boss.gd Projectile). 땅을 타는 회오리는 막을 수 없어서 뺀다
+	static func shots_of(main_node: Node) -> Array:
+		var out: Array = []
 		if main_node == null:
-			return
+			return out
 		var rm = main_node.get("room")
 		if rm == null or not (rm is Node) or not is_instance_valid(rm):
-			return
+			return out
 		for c in rm.get_children():
 			if not (c is Node2D) or c is CharacterBody2D or c.is_queued_for_deletion():
 				continue
@@ -4555,10 +4715,8 @@ class Wave extends Node2D:
 				continue
 			if c.get("cyclone") == true:
 				continue
-			if (c as Node2D).global_position.distance_to(global_position) <= radius * 2.0 + 10.0:
-				RoomFx.fx_spawn_at(rm, "shield_block", (c as Node2D).global_position + Vector2(0.0, 20.0), velocity.x < 0.0, 0.5)
-				RoomFx.sfx("hit", 1.5, -6.0)
-				c.queue_free()
+			out.append(c)
+		return out
 
 	# 성수가 깨진 자리 아래 바닥에 푸른 불길을 남긴다
 	func _burst(at: Vector2) -> void:
@@ -4888,13 +5046,17 @@ class SpellWall extends Node2D:
 	var _hit: Array = []
 	var _fall: float = 0.0
 	var _fx: AnimatedSprite2D = null
+	var _size: float = 1.0        # 영창으로 커진 배율
+	var _planted: float = INF     # 마지막 방어벽을 세운 x
+	var _barrier_hits: Dictionary = {}   # 방어벽들이 함께 쓰는 '적 → 마지막으로 맞은 시각'
 	const TALL := 104.0     # 맞는 높이
 	const BACK := 54.0      # 앞머리 뒤로 맞는 길이
 	const FADE := 0.16
 
 	func _ready() -> void:
 		z_index = 4
-		_fx = RoomFx.fx_attach(self, "spell_wall_" + String(data["element"]), 0.75)
+		_size = float(data.get("size_mul", 1.0))
+		_fx = RoomFx.fx_attach(self, "spell_wall_" + String(data["element"]), 0.75 * _size)
 		if _fx != null:
 			_fx.scale.x *= dir
 			_grow(0.25)
@@ -4937,8 +5099,20 @@ class SpellWall extends Node2D:
 			_fall = 0.0
 			global_position.y = float(ground["position"].y)
 		if _t < life - FADE:
-			var x0: float = global_position.x - (BACK if dir > 0.0 else 16.0)
-			hurt(self, Rect2(x0, global_position.y - TALL, BACK + 16.0, TALL + 4.0), data, damage, shooter, _hit, dir)
+			var tall: float = TALL * _size
+			var x0: float = global_position.x - (BACK * _size if dir > 0.0 else 16.0)
+			hurt(self, Rect2(x0, global_position.y - tall, BACK * _size + 16.0, tall + 4.0), data, damage, shooter, _hit, dir)
+			if data.has("barrier") and not ground.is_empty() and (_planted == INF or absf(global_position.x - _planted) >= SpellBarrier.STEP):
+				_planted = global_position.x
+				var b := SpellBarrier.new()
+				b.data = data
+				b.damage = maxi(int(round(float(damage) * 0.3)), 1)
+				b.shooter = shooter
+				b.dir = dir
+				b.life = float(data["barrier"])
+				b.hits = _barrier_hits
+				get_parent().add_child(b)
+				b.global_position = global_position - Vector2(dir * SpellBarrier.STEP * 0.5, 0.0)
 		if _fx == null:
 			queue_redraw()
 
@@ -4982,6 +5156,65 @@ class SpellWall extends Node2D:
 			var x: float = -dir * float(i) * 14.0
 			var h: float = TALL * (1.0 - float(i) * 0.2) * (0.9 + 0.1 * sin(_t * 30.0 + float(i)))
 			draw_colored_polygon(PackedVector2Array([Vector2(x - 10.0, 0.0), Vector2(x + 10.0, 0.0), Vector2(x, -h)]), Color(c.r, c.g, c.b, 0.8))
+
+
+# ---------------------------------------------------------------- 리젤 영창 월이 지나간 자리에 서는 방어벽 한 칸 (2026-12-27)
+# 적의 탄을 태워 없애고, 안에 든 적을 0.5초마다 때려 앞으로 밀어낸다. 몸이 큰 보스는 밀리지 않는다
+class SpellBarrier extends Node2D:
+	var data: Dictionary = {}
+	var damage: int = 5
+	var shooter = null
+	var dir: float = 1.0
+	var life: float = 1.5
+	var hits: Dictionary = {}   # 같은 월의 방어벽끼리 함께 씀: 여러 칸에 걸친 적도 0.5초에 한 번만
+	var _t: float = 0.0
+	var _fx: AnimatedSprite2D = null
+	const STEP := 56.0      # 칸 사이
+	const TALL := 84.0
+	const FADE := 0.25
+
+	func _ready() -> void:
+		z_index = 3
+		_fx = RoomFx.fx_attach(self, "spell_barrier_" + String(data["element"]), 0.5 + 0.25 * float(data.get("charge", 1.0)))
+		if _fx != null:
+			_fx.frame = randi() % 24   # 칸마다 다른 순간에서 시작해 똑같이 일렁이지 않게
+			_fx.scale.x *= 1.0 if randf() < 0.5 else -1.0
+		_grow()
+
+	func _grow() -> void:
+		if _fx != null:
+			_fx.scale.y = absf(_fx.scale.x) * clampf(_t / 0.12, 0.15, 1.0) * clampf((life - _t) / FADE, 0.0, 1.0)
+
+	func _physics_process(delta: float) -> void:
+		_t += delta
+		if _t >= life:
+			queue_free()
+			return
+		_grow()
+		if _fx == null:
+			queue_redraw()
+		if _t < 0.1 or _t > life - FADE:
+			return
+		var box := Rect2(global_position - Vector2(STEP * 0.5 + 6.0, TALL), Vector2(STEP + 12.0, TALL + 4.0))
+		var now: float = float(Engine.get_physics_frames()) / float(Engine.physics_ticks_per_second)
+		var skip: Array = []
+		for e in get_tree().get_nodes_in_group("enemies"):
+			if now - float(hits.get(e.get_instance_id(), -1.0)) < 0.5:
+				skip.append(e)
+			elif box.intersects(e.hurt_rect()):
+				hits[e.get_instance_id()] = now
+		SpellWall.hurt(self, box, data, damage, shooter, skip, dir)
+		for c in Wave.shots_of(get_parent()):
+			if box.has_point((c as Node2D).global_position):
+				RoomFx.fx_impact(get_parent(), (c as Node2D).global_position, -dir, true, data["color"], 0.45)
+				RoomFx.sfx("hit", 1.5, -6.0)
+				c.queue_free()
+
+	func _draw() -> void:
+		if _fx != null:
+			return
+		var c: Color = data["color"]
+		draw_rect(Rect2(-STEP * 0.5, -TALL, STEP, TALL), Color(c.r, c.g, c.b, 0.35 * clampf((life - _t) / FADE, 0.0, 1.0)))
 
 
 # ---------------------------------------------------------------- 독 함정 (이안)
