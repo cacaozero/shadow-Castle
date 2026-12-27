@@ -287,6 +287,10 @@
 - 아래+K 함정(player.gd `Trap`): 시트 `venom_trap`(칸 0~11 펼치기 / 12~35 끓는 고리 / 36~47 접기, 칸은 `_frame()`이 고름)과 적을 찌를 때 `venom_bite`. 둘 다 1배(size_mul 0.5). pixelfx 새 효과 `tools/pixelfx/traps/venom-trap.js`(`kind` trap / bite, bite는 앞 14장만 잘라 씀)
 - 공중에서 쓰면 바닥까지 떨어진 뒤 펼쳐지고, 계단에서는 비탈에 맞춰 기운다. 피해·범위·시간은 그대로
 
+## 맵 함정 도트 (2026-12-27)
+- 바닥 가시 `^`·떨어지는 천장 `K`·움직이는 발판 `m`/`k`와 길: `python3 tools/make_traps.py` → `assets/traps/*.png`(1배). 독 늪 겉면 `swamp_top.png`/`swamp_deep.png`는 pixelfx 새 효과 `tools/pixelfx/nature/bog-surface.js`(64x32 칸 4열 24장, 초당 10장, kind top/deep)
+- room.gd `trap_tex`(그림이 없으면 옛 도형)·`draw_trap_row`(왼쪽/가운데/오른쪽/한 칸짜리를 너비만큼 이어 그림). 피해·판정·움직임은 그대로
+
 ## 미완료 / 다음 후보
 - 하트/서브웨폰/부술 수 있는 장식: 구현됨 (아래 "하트·골드·장식" 참고). 원거리 K는 MP, 서브웨폰은 하트
 - 상점: 휴식처 두 석상 사이 상인(main.gd `_place_merchant`, `ShopMenu`, `Merchant`). 판매 목록 `_shop_stock`(소모품 → 이 구역 한정 상품 → 공통 장비. 공통은 구역별 점수 상한, 한정 상품은 ITEMS의 `"shop_zone": 구역`(drop 0, 구역마다 3개, 목록에 ★, `ShopMenu.is_local`)), 값 `ShopMenu.price_of`, 되팔기 1/4. 골드 `gold`/`add_gold`

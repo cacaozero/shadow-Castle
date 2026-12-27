@@ -2413,13 +2413,33 @@ func _crusher_land(n) -> void:
 
 
 # ---------------------------------------------------------------- 함정 그리기
+# 도트 그림: tools/make_traps.py(가시·천장·발판), 독 늪 겉면은 pixelfx nature/bog-surface. 그림이 없으면 옛 도형으로 그린다
+const TRAP_ART_DIR := "res://assets/traps/"
+const SWAMP_COLS := 4         # swamp_*.png: 64x32 칸(늪 두 칸 너비) 4열, 24장
+const SWAMP_FRAMES := 24
+const SWAMP_FPS := 10.0
+
+
+static func trap_tex(id: String) -> Texture2D:
+	return _art_tex(TRAP_ART_DIR + id + ".png")
+
+
+# 왼쪽 / 가운데 / 오른쪽 / 한 칸짜리 네 칸 그림을 너비 w 만큼 이어 그린다
+static func draw_trap_row(ci: CanvasItem, tex: Texture2D, at: Vector2, w: float) -> void:
+	var n: int = maxi(int(round(w / TILE)), 1)
+	var h: float = float(tex.get_height())
+	for i in range(n):
+		var k: int = 3 if n == 1 else (0 if i == 0 else (2 if i == n - 1 else 1))
+		ci.draw_texture_rect_region(tex, Rect2(at.x + float(i * TILE), at.y, TILE, h), Rect2(float(k * TILE), 0.0, TILE, h))
+
+
 func _trap_draw(n) -> void:
 	match String(n.kind):
 		"ground":
 			_draw_spikes(n)
 			for t in swamp_tiles:
 				var tv: Vector2i = t
-				n.draw_rect(Rect2(tv.x * TILE, tv.y * TILE, TILE, TILE), Color(0.05, 0.08, 0.04))
+				n.draw_rect(Rect2(tv.x * TILE, tv.y * TILE, TILE, TILE), Color(0.05, 0.08, 0.04))   # 늪 바닥 어둠 (겉면 그림이 위를 덮는다)
 		"swamp_front":
 			_draw_swamp_front(n)
 		"water":
@@ -2433,6 +2453,13 @@ func _trap_draw(n) -> void:
 
 
 func _draw_spikes(n: CanvasItem) -> void:
+	var tex: Texture2D = trap_tex("spikes")
+	if tex != null:
+		for t in spike_tiles:
+			var sv: Vector2i = t
+			var k: int = posmod(sv.x * 7 + sv.y * 3 + int(float(sv.x) / 4.0), 4)
+			n.draw_texture_rect_region(tex, Rect2(sv.x * TILE, sv.y * TILE, TILE, TILE), Rect2(float(k * TILE), 0.0, TILE, TILE))
+		return
 	var dark := Color(0.16, 0.15, 0.19)
 	var steel := Color(0.52, 0.52, 0.6)
 	var lit := Color(0.78, 0.78, 0.86)
@@ -2451,6 +2478,16 @@ func _draw_spikes(n: CanvasItem) -> void:
 
 func _draw_swamp_front(n) -> void:
 	var t: float = float(n.d.get("t", 0.0))
+	var top_tex: Texture2D = trap_tex("swamp_top")
+	var deep_tex: Texture2D = trap_tex("swamp_deep")
+	if top_tex != null and deep_tex != null:
+		var f: int = int(t * SWAMP_FPS) % SWAMP_FRAMES
+		var src := Vector2(float((f % SWAMP_COLS) * TILE * 2), float(int(float(f) / float(SWAMP_COLS)) * TILE))
+		for c in swamp_tiles:
+			var cv: Vector2i = c
+			var tex: Texture2D = deep_tex if swamp_tiles.has(cv + Vector2i(0, -1)) else top_tex
+			n.draw_texture_rect_region(tex, Rect2(cv.x * TILE, cv.y * TILE, TILE, TILE), Rect2(src + Vector2(float(posmod(cv.x, 2) * TILE), 0.0), Vector2(TILE, TILE)))
+		return
 	var body := Color(0.22, 0.36, 0.08, 0.6)
 	var glow := Color(0.66, 0.86, 0.18, 0.9)
 	for s in swamp_tiles:
@@ -2473,6 +2510,22 @@ func _draw_crusher(n) -> void:
 	var sx: float = 0.0
 	if String(n.d["state"]) == "shake":
 		sx = 2.0 if int(float(n.d["t"]) * 30.0) % 2 == 0 else -2.0
+	var body_tex: Texture2D = trap_tex("crusher")
+	var chain_tex: Texture2D = trap_tex("chain")
+	if body_tex != null and chain_tex != null:
+		# 사슬: 덩어리 윗면에서 천장까지. 12px 마디가 덩어리와 함께 내려온다
+		for lx in [6.0, w - 14.0]:
+			var cy: float = y
+			while cy > 0.0:
+				var ch: float = minf(12.0, cy)
+				n.draw_texture_rect_region(chain_tex, Rect2(round(float(lx) + sx), round(cy - ch), 8.0, ch), Rect2(0.0, 12.0 - ch, 8.0, ch))
+				cy -= 12.0
+		draw_trap_row(n, body_tex, Vector2(sx, round(y)), w)
+		var face: Texture2D = trap_tex("crusher_face")
+		if face != null and w >= TILE * 2.0:
+			n.draw_texture(face, Vector2(round(w * 0.5 - 11.0) + sx, round(y) + 4.0))
+		_draw_crusher_dust(n, w)
+		return
 	var iron := Color(0.24, 0.23, 0.28)
 	var iron_lit := Color(0.4, 0.39, 0.46)
 	var iron_dark := Color(0.12, 0.11, 0.14)
@@ -2500,7 +2553,11 @@ func _draw_crusher(n) -> void:
 		n.draw_colored_polygon(PackedVector2Array([Vector2(sx + i, y + 22.0), Vector2(sx + i + 8.0, y + 22.0), Vector2(sx + i + 4.0, y + 32.0)]), teeth)
 		n.draw_line(Vector2(sx + i + 4.0, y + 22.0), Vector2(sx + i + 4.0, y + 31.0), iron_dark, 1.0)
 		i += 8.0
-	# 흔들릴 때 위에서 떨어지는 돌가루
+	_draw_crusher_dust(n, w)
+
+
+# 흔들릴 때 위에서 떨어지는 돌가루
+func _draw_crusher_dust(n, w: float) -> void:
 	if String(n.d["state"]) == "shake":
 		var ft: float = float(n.d["t"])
 		for j in range(3):
@@ -2511,6 +2568,20 @@ func _draw_crusher(n) -> void:
 func _draw_track(n) -> void:
 	var a: Vector2 = n.d["a"]
 	var b: Vector2 = n.d["b"]
+	var rail: Texture2D = trap_tex("rail")
+	var end_tex: Texture2D = trap_tex("rail_end")
+	if rail != null and end_tex != null:
+		var total: float = a.distance_to(b)
+		n.draw_set_transform(a.round(), (b - a).angle(), Vector2.ONE)   # 길은 가로 아니면 세로라 도트가 뭉개지지 않는다
+		var s: float = 0.0
+		while s < total:
+			var seg: float = minf(16.0, total - s)
+			n.draw_texture_rect_region(rail, Rect2(s, -3.0, seg, 6.0), Rect2(0.0, 0.0, seg, 6.0))
+			s += 16.0
+		n.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+		n.draw_texture(end_tex, a.round() - Vector2(8.0, 8.0))
+		n.draw_texture(end_tex, b.round() - Vector2(8.0, 8.0))
+		return
 	var col := Color(0.3, 0.28, 0.32, 0.8)
 	n.draw_line(a, b, col, 2.0)
 	for e in [a, b]:
@@ -2606,6 +2677,13 @@ class TrapPlatform extends AnimatableBody2D:
 		position = p0 + (p1 - p0) * (_s / _len)
 
 	func _draw() -> void:
+		var tex: Texture2D = room.trap_tex("platform") if room != null else null
+		if tex != null:
+			room.draw_trap_row(self, tex, Vector2.ZERO, w)
+			var hub: Texture2D = room.trap_tex("platform_hub")
+			if hub != null:
+				draw_texture(hub, Vector2(round(w * 0.5) - 8.0, -1.0))
+			return
 		var wood := Color(0.42, 0.29, 0.17)
 		var iron := Color(0.26, 0.25, 0.3)
 		draw_rect(Rect2(0.0, 0.0, w, 10.0), wood)
