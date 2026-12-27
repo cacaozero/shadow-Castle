@@ -284,7 +284,7 @@
 - `pixellab_hd.py boss <번호>`로 다시 만들면 덮어쓰니 주의. sprite_cleanup.py·boss_rig.py unshadow는 폭 4096 시트를 건너뜀
 
 ## 이안 독 함정 도트 (2026-12-27)
-- 아래+K 함정(player.gd `Trap`): 시트 `venom_trap`(0~11 펼치기 / 12~35 끓는 고리 / 36~47 접기, 칸은 `_frame()`이 고름)과 적을 찌를 때 `venom_bite`. 둘 다 1배(size_mul 0.5). pixelfx 새 효과 `tools/pixelfx/traps/venom-trap.js`(`kind` trap / bite, bite는 앞 14장만 잘라 씀)
+- 아래+K 함정(player.gd `Trap`): 시트 `venom_trap`(칸 0~11 펼치기 / 12~35 끓는 고리 / 36~47 접기, 칸은 `_frame()`이 고름)과 적을 찌를 때 `venom_bite`. 둘 다 1배(size_mul 0.5). pixelfx 새 효과 `tools/pixelfx/traps/venom-trap.js`(`kind` trap / bite, bite는 앞 14장만 잘라 씀)
 - 공중에서 쓰면 바닥까지 떨어진 뒤 펼쳐지고, 계단에서는 비탈에 맞춰 기운다. 피해·범위·시간은 그대로
 
 ## 미완료 / 다음 후보

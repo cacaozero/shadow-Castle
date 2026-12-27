@@ -5615,7 +5615,7 @@ class SpellBarrier extends Node2D:
 class Trap extends Node2D:
 	var damage: int = 5
 	var life: float = 6.0
-	var _tick: float = 0.0
+	var _tick: float = 0.15      # 가시가 다 튀어나온 순간부터 찌른다
 	var _t: float = 0.0          # 바닥에 놓인 뒤 지난 시간
 	var _fall: float = 0.0
 	var _landed: bool = false

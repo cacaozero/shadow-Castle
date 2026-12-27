@@ -35,8 +35,8 @@ function state(t) {
 function spike(p, i, up, lt, C, S) {
   const [x0, h, w, lean] = SPIKES[i], n = Math.round(h * up), sunk = h - n;
   if (n < 2) return;
-  const cx = (j) => x0 + lean * ((j + sunk) / h) ** 1.6;                 // j: rows above the plate
-  const half = (j) => { const k = (j + sunk) / h; let v = w * (1 - k) ** 0.8; if (k > 0.5 && k < 0.66) v += (0.66 - k) * 13; return v; };
+  const cx = (j) => x0 + lean * Math.max(0, (j + sunk) / h) ** 1.6;                 // j: rows above the plate
+  const half = (j) => { const k = Math.max(0, (j + sunk) / h); let v = w * (1 - k) ** 0.8; if (k > 0.5 && k < 0.66) v += (0.66 - k) * 13; return v; };
   const row = (j) => [Math.round(cx(j) - half(j)), Math.round(cx(j) + half(j))];
   for (let j = 0; j <= n; j++) { const [a, b] = row(Math.min(j, n - 1)); for (let x = a - 1; x <= b + 1; x++) p.px(x, -4 - j, S[0]); }
   for (let j = 0; j < n; j++) {
