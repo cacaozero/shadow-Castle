@@ -818,6 +818,7 @@ func _on_wall_broken(key: String, tile: Vector2i) -> void:
 # 바닥(벽/발판 위 빈칸)을 골라 장식을 놓는다. 입구·문·세이브·워프·상자 근처는 비워 둔다
 func _place_props() -> void:
 	if boss_id != "":
+		_place_boss_fx()
 		return   # 보스방은 비워 둔다
 	var rows: int = map.size()
 	var cols: int = (map[0] as String).length()
@@ -1244,7 +1245,7 @@ func _draw() -> void:
 		for x in range(2, cols, 10):
 			draw_rect(Rect2(x * TILE, 0, 24, height_px), pal["pillar"])
 	if boss_id != "":
-		_draw_boss_decor(pal)
+		_draw_boss_decor()
 
 	# 벽 타일
 	for r in range(map.size()):
@@ -2569,123 +2570,199 @@ func _draw_well(s: Vector2, fy: float) -> void:
 
 
 # ---------------------------------------------------------------- 보스방 장식: 보스의 성격에 맞는 배경
-func _draw_boss_decor(pal: Dictionary) -> void:
-	var floor_y := height_px - 3.0 * TILE
-	var w := width_px
+# 도트 그림 assets/decor/boss/<이름>.png (python3 tools/boss_decor.py, 1픽셀 = 화면 2픽셀). 새 그림을 넣으면 아래 표에도 추가
+# [칸 너비, 기준점 x, 기준점 y]  기준점은 그림 픽셀. 매다는 것은 위 가운데, 세우는 것은 발밑 가운데
+const BOSS_DECOR_DIR := "res://assets/decor/boss/"
+const BOSS_DECOR := {
+	"banner": [62, 32, 0], "lantern": [22, 11, 0], "grave": [44, 22, 56], "mist": [256, 0, 40],
+	"gear_big": [110, 55, 55], "gear_small": [78, 39, 39], "pendulum": [40, 20, 0],
+	"shelf": [66, 33, 150], "tome": [34, 17, 12], "cage": [50, 25, 0], "chain": [7, 3, 0], "shackle": [20, 10, 0],
+	"ribs": [150, 75, 84], "dragon_skull": [92, 46, 56], "throne": [78, 39, 142], "nest": [128, 64, 54], "eye": [34, 17, 13],
+}
+
+
+# 장식 한 칸을 그린다. at = 기준점 자리. 화면 2픽셀 칸에 맞춰서 움직여도 도트가 고르게 보인다
+func _decor(id: String, at: Vector2, frame: int = 0, flip: bool = false, tint: Color = Color(1, 1, 1, 1)) -> void:
+	var tex: Texture2D = _decor_tex(id)
+	if tex == null:
+		return
+	var d: Array = BOSS_DECOR[id]
+	var fw: float = float(d[0])
+	var fh: float = float(tex.get_height())
+	var ax: float = float(d[1])
+	if flip:
+		ax = fw - ax
+	var pos := Vector2(roundf(at.x / 2.0) * 2.0 - ax * 2.0, roundf(at.y / 2.0) * 2.0 - float(d[2]) * 2.0)
+	var dst := Rect2(pos, Vector2(fw, fh) * 2.0)
+	if flip:   # 너비가 음수면 좌우로 뒤집어 그린다
+		dst = Rect2(pos, Vector2(-fw, fh) * 2.0)
+	draw_texture_rect_region(tex, dst, Rect2(float(frame) * fw, 0.0, fw, fh), tint)
+
+
+var _decor_cache: Dictionary = {}
+
+
+func _decor_tex(id: String) -> Texture2D:
+	if not _decor_cache.has(id):
+		var path: String = BOSS_DECOR_DIR + id + ".png"
+		_decor_cache[id] = load(path) if ResourceLoader.exists(path) else null
+	return _decor_cache[id]
+
+
+# 천장에 매달린 줄이나 막대: 아래로 갈수록 크게 흔들리게 2픽셀 칸으로 그리고, 끝점을 돌려준다
+func _decor_rope(top: Vector2, length: float, sway: float, wide: float, col: Color) -> Vector2:
+	var y: float = 0.0
+	while y < length:
+		var k: float = y / length
+		draw_rect(Rect2(roundf((top.x + sway * k) / 2.0) * 2.0 - wide * 0.5, top.y + y, wide, 2.0), col)
+		y += 2.0
+	return top + Vector2(sway, length)
+
+
+# 천장에 매달린 쇠사슬: 고리 그림을 이어 붙인다
+func _decor_chain(top: Vector2, links: int, sway: float) -> Vector2:
+	for k in range(links):
+		var f: float = float(k) / float(maxi(links, 1))
+		_decor("chain", top + Vector2(sway * f, float(k) * 28.0))
+	return top + Vector2(sway, float(links) * 28.0)
+
+
+# 떠오르는 불씨·알갱이: 네모 도트
+func _decor_motes(count: int, rise: float, speed: float, col: Color, floor_y: float) -> void:
+	for i in range(count):
+		var ph: float = fposmod(_t * speed + float(i) * 0.137, 1.0)
+		var x: float = width_px * fposmod(float(i) * 0.381 + 0.05, 1.0) + sin(_t * 0.9 + float(i) * 1.7) * 14.0
+		var sz: float = 4.0 if i % 3 == 0 else 2.0
+		draw_rect(Rect2(roundf(x / 2.0) * 2.0, roundf((floor_y - ph * rise) / 2.0) * 2.0, sz, sz), Color(col.r, col.g, col.b, sin(ph * PI) * col.a))
+
+
+# 보스방의 움직이는 빛 (pixelfx): 묘지의 도깨비불, 우물 밑바닥의 소용돌이
+func _place_boss_fx() -> void:
+	var floor_y: float = height_px - 3.0 * TILE
 	match boss_id:
-		"knight":   # 기사: 늘어진 군기
-			for i in range(4):
-				var x := w * (0.15 + 0.23 * float(i))
-				draw_colored_polygon(PackedVector2Array([Vector2(x, 40), Vector2(x + 40, 40), Vector2(x + 40, 260), Vector2(x + 20, 236), Vector2(x, 260)]), Color(0.45, 0.12, 0.16))
-				draw_rect(Rect2(x + 16, 60, 8, 140), Color(0.9, 0.75, 0.3, 0.7))
-		"captain":   # 도적: 흔들리는 등불과 밧줄
+		"gravekeeper", "undertaker":
 			for i in range(5):
-				var x2 := w * (0.1 + 0.2 * float(i))
-				var sw := sin(_t * 1.6 + float(i)) * 10.0
-				draw_line(Vector2(x2, 0), Vector2(x2 + sw, 150), Color(0.3, 0.22, 0.16), 2.0)
-				draw_circle(Vector2(x2 + sw, 160), 34.0, Color(1.0, 0.7, 0.3, 0.10))
-				draw_rect(Rect2(x2 + sw - 8, 150, 16, 22), Color(1.0, 0.75, 0.35))
+				var wisp: AnimatedSprite2D = fx_attach(self, "bg_wisp", 0.5)
+				if wisp == null:
+					return
+				wisp.position = Vector2(width_px * (0.13 + 0.185 * float(i)), floor_y - 92.0 - float((i * 37) % 70))
+				wisp.frame = (i * 9) % 45
+				wisp.modulate = Color(0.85, 1.0, 0.9, 0.75)
+		"chaos":
+			var vor: AnimatedSprite2D = fx_attach(self, "chaos_vortex", 1.5)
+			if vor != null:
+				vor.position = Vector2(width_px * 0.5, floor_y - 60.0)
+				vor.speed_scale = 0.4
+				vor.modulate = Color(0.75, 0.55, 0.7, 0.35)
+
+
+func _draw_boss_decor() -> void:
+	var floor_y: float = height_px - 3.0 * TILE
+	var w: float = width_px
+	match boss_id:
+		"knight":   # 기사: 천장에 늘어진 칼 문장 군기
+			for i in range(4):
+				_decor("banner", Vector2(w * (0.17 + 0.22 * float(i)), 32.0))
+		"captain":   # 도적: 흔들리는 등불, 쌓아 둔 약탈품
+			for i in range(5):
+				var lx: float = w * (0.1 + 0.2 * float(i))
+				var ly: float = 110.0 + float(i % 2) * 50.0
+				var end: Vector2 = _decor_rope(Vector2(lx, 0.0), ly, sin(_t * 1.6 + float(i)) * 10.0, 2.0, Color(0.17, 0.12, 0.10))
+				draw_circle(end + Vector2(0.0, 40.0), 58.0, Color(1.0, 0.6, 0.25, 0.05))
+				draw_circle(end + Vector2(0.0, 40.0), 34.0, Color(1.0, 0.65, 0.3, 0.08))
+				_decor("lantern", end)
 			for i in range(3):
-				draw_rect(Rect2(w * (0.2 + 0.3 * float(i)), floor_y - 36, 44, 36), Color(0.22, 0.15, 0.12))
-		"gravekeeper", "undertaker":   # 사령술사: 비석과 떠다니는 안개, 도깨비불 (금서의 묘지기도 같은 묘지)
+				var cx: float = w * (0.2 + 0.3 * float(i))
+				_decor_loot("prop_crate", Vector2(cx - 20.0, floor_y))
+				_decor_loot("prop_barrel" if i % 2 == 0 else "prop_crate", Vector2(cx + 22.0, floor_y))
+				_decor_loot("prop_crate", Vector2(cx - 2.0, floor_y - 36.0))
+		"gravekeeper", "undertaker":   # 사령술사: 비석과 낮게 흐르는 안개 (도깨비불은 _place_boss_fx)
 			for i in range(7):
-				var x3 := w * (0.06 + 0.14 * float(i))
-				var hh := 56.0 + float(i % 3) * 16.0
-				draw_rect(Rect2(x3, floor_y - hh, 34, hh), Color(0.20, 0.24, 0.20))
-				draw_circle(Vector2(x3 + 17, floor_y - hh), 17.0, Color(0.20, 0.24, 0.20))
-				draw_line(Vector2(x3 + 17, floor_y - hh + 8), Vector2(x3 + 17, floor_y - hh + 30), Color(0.35, 0.4, 0.35), 3.0)
+				_decor("grave", Vector2(w * (0.075 + 0.142 * float(i)), floor_y), (i * 2) % 3, i % 2 == 1)
 			for i in range(3):
-				var fx := fposmod(_t * 14.0 + float(i) * 300.0, w + 200.0) - 100.0
-				draw_rect(Rect2(fx, floor_y - 60 - float(i) * 40, 220, 22), Color(0.6, 0.8, 0.6, 0.07))
-			for i in range(5):
-				var wp := Vector2(w * (0.12 + 0.19 * float(i)) + sin(_t + float(i)) * 14.0, floor_y - 120 - sin(_t * 1.3 + float(i)) * 20.0)
-				draw_circle(wp, 7.0, Color(0.5, 1.0, 0.6, 0.55))
-		"clockwarden":   # 기계: 거대한 톱니바퀴
+				var mx: float = fposmod(_t * (9.0 + 5.0 * float(i)) + float(i) * 190.0, 512.0) - 512.0
+				while mx < w:
+					_decor("mist", Vector2(mx, floor_y + 4.0 - 26.0 * float(i)), 0, false, Color(1, 1, 1, 0.85 - 0.2 * float(i)))
+					mx += 512.0
+		"clockwarden":   # 기계: 맞물려 도는 톱니바퀴와 시계추
+			var tick: int = int(_t * 7.0)
+			_decor("gear_big", Vector2(w * 0.17, 150.0), tick % 8)
+			_decor("gear_small", Vector2(w * 0.17 + 166.0, 208.0), 7 - tick % 8)
+			_decor("gear_big", Vector2(w * 0.83, 150.0), 7 - tick % 8)
+			_decor("gear_small", Vector2(w * 0.83 - 166.0, 208.0), tick % 8)
+			var pend: float = sin(_t * 1.5) * 0.42
+			var bob: Vector2 = _decor_rope(Vector2(w * 0.5, 0.0), cos(pend) * 210.0, sin(pend) * 210.0, 6.0, Color(0.36, 0.27, 0.12))
+			_decor("pendulum", bob)
+		"librarian":   # 마법사: 책장과 떠다니며 책장이 넘어가는 마법서
+			for i in range(4):
+				_decor("shelf", Vector2(w * (0.11 + 0.26 * float(i)), floor_y), i % 2)
+			for i in range(6):
+				var bp := Vector2(w * (0.12 + 0.152 * float(i)), 190.0 + float(i % 3) * 34.0 + sin(_t * 1.2 + float(i) * 1.7) * 18.0)
+				draw_circle(bp, 30.0, Color(0.7, 0.45, 1.0, 0.07))
+				var page: int = int(_t * 9.0 + float(i) * 11.0) % 30   # 가끔 한 장씩 넘긴다
+				_decor("tome", bp, page if page < 6 else 0, i % 2 == 1)
+			_decor_motes(16, 420.0, 0.07, Color(0.8, 0.6, 1.0, 0.6), floor_y)
+		"warden":   # 간수: 사슬에 매달린 철창과 족쇄
+			for i in range(4):
+				var gx: float = w * (0.13 + 0.25 * float(i))
+				_decor("cage", _decor_chain(Vector2(gx, 0.0), 3 + i % 2, sin(_t * 0.9 + float(i) * 1.3) * 7.0), i % 2, i >= 2)
 			for i in range(3):
-				var c := Vector2(w * (0.2 + 0.3 * float(i)), 190.0 + float(i % 2) * 120.0)
-				var rr := 110.0 - float(i) * 12.0
-				var dirn := 1.0 if i % 2 == 0 else -1.0
-				draw_circle(c, rr, Color(pal["pillar"].r + 0.05, pal["pillar"].g + 0.04, pal["pillar"].b, 1.0))
-				for k in range(12):
-					var a := _t * 0.25 * dirn + float(k) * TAU / 12.0
-					draw_line(c + Vector2.from_angle(a) * rr, c + Vector2.from_angle(a) * (rr + 16.0), Color(0.3, 0.26, 0.12), 14.0)
-				draw_circle(c, rr * 0.35, Color(0.05, 0.04, 0.03))
-			var pend := sin(_t * 1.5) * 0.5
-			draw_line(Vector2(w * 0.5, 0), Vector2(w * 0.5, 0) + Vector2(sin(pend), cos(pend)) * 300.0, Color(0.6, 0.5, 0.2), 4.0)
-			draw_circle(Vector2(w * 0.5, 0) + Vector2(sin(pend), cos(pend)) * 300.0, 22.0, Color(0.75, 0.6, 0.25))
-		"librarian":   # 마법사: 책장과 떠다니는 마법서
-			for i in range(5):
-				var bx := w * (0.04 + 0.2 * float(i))
-				draw_rect(Rect2(bx, 120, 70, floor_y - 120), Color(0.16, 0.10, 0.20))
-				for r in range(6):
-					for k in range(5):
-						var bc := Color(0.35 + 0.1 * float((r + k) % 3), 0.2, 0.5 - 0.08 * float(k % 2))
-						draw_rect(Rect2(bx + 6 + float(k) * 12, 134 + float(r) * 70, 9, 56), bc)
-			for i in range(6):
-				var bp := Vector2(w * (0.12 + 0.15 * float(i)), 200.0 + sin(_t * 1.2 + float(i) * 1.7) * 36.0)
-				draw_rect(Rect2(bp.x - 12, bp.y - 9, 24, 18), Color(0.55, 0.35, 0.8, 0.8))
-				draw_rect(Rect2(bp.x - 1, bp.y - 9, 2, 18), Color(0.2, 0.1, 0.3))
-				draw_circle(bp + Vector2(0, 22), 4.0, Color(0.8, 0.6, 1.0, 0.35))
-		"warden":   # 간수: 쇠창살과 늘어진 사슬
-			for i in range(6):
-				var gx := w * (0.05 + 0.17 * float(i))
-				for k in range(5):
-					draw_line(Vector2(gx + float(k) * 12.0, 90), Vector2(gx + float(k) * 12.0, floor_y), Color(0.25, 0.27, 0.32), 4.0)
-				draw_line(Vector2(gx - 4, 90), Vector2(gx + 52, 90), Color(0.3, 0.32, 0.38), 6.0)
-			for i in range(4):
-				var cx := w * (0.15 + 0.23 * float(i))
-				for k in range(9):
-					draw_circle(Vector2(cx + sin(_t * 1.1 + float(k) * 0.3 + float(i)) * 3.0, float(k) * 16.0), 5.0, Color(0.4, 0.42, 0.48))
-		"wyrm":   # 용: 뼈 갈비뼈와 불씨
-			for i in range(4):
-				var rx := w * (0.12 + 0.24 * float(i))
-				draw_arc(Vector2(rx, floor_y), 120.0, PI, TAU, 20, Color(0.55, 0.5, 0.42, 0.6), 10.0)
-			for i in range(14):
-				var ph := fposmod(_t * 0.18 + float(i) * 0.073, 1.0)
-				draw_circle(Vector2(w * fposmod(float(i) * 0.137 + sin(_t + float(i)) * 0.01, 1.0), floor_y - ph * (floor_y - 40.0)), 2.5, Color(1.0, 0.55, 0.2, sin(ph * PI) * 0.8))
-			draw_circle(Vector2(w * 0.5, floor_y), 240.0, Color(1.0, 0.4, 0.1, 0.05))
+				var sx: float = w * (0.255 + 0.25 * float(i))
+				_decor("shackle", _decor_chain(Vector2(sx, 0.0), 6 + (i * 2) % 3, sin(_t * 1.1 + float(i)) * 5.0))
+		"wyrm":   # 용: 먼저 죽은 용의 뼈와 불씨
+			_decor("ribs", Vector2(w * 0.24, floor_y))
+			_decor("ribs", Vector2(w * 0.66, floor_y), 0, true)
+			_decor("dragon_skull", Vector2(w * 0.46, floor_y))
+			_decor_motes(22, floor_y - 40.0, 0.16, Color(1.0, 0.55, 0.2, 0.85), floor_y)
 		"king":   # 왕: 옥좌와 높은 기둥
-			for i in range(5):
-				var px := w * (0.08 + 0.21 * float(i))
-				draw_rect(Rect2(px, 60, 36, floor_y - 60), Color(pal["pillar"].r + 0.04, pal["pillar"].g + 0.02, pal["pillar"].b + 0.06))
-				draw_rect(Rect2(px - 8, 60, 52, 14), Color(0.35, 0.25, 0.5))
-			var tx := w * 0.5
-			draw_rect(Rect2(tx - 50, floor_y - 150, 100, 150), Color(0.14, 0.08, 0.2))
-			draw_rect(Rect2(tx - 36, floor_y - 210, 72, 70), Color(0.2, 0.12, 0.3))
-			draw_colored_polygon(PackedVector2Array([Vector2(tx - 36, floor_y - 210), Vector2(tx - 24, floor_y - 240), Vector2(tx - 8, floor_y - 214), Vector2(tx, floor_y - 246), Vector2(tx + 8, floor_y - 214), Vector2(tx + 24, floor_y - 240), Vector2(tx + 36, floor_y - 210)]), Color(0.85, 0.7, 0.3, 0.7))
-			for i in range(10):
-				var ph2 := fposmod(_t * 0.15 + float(i) * 0.1, 1.0)
-				draw_circle(Vector2(w * (0.05 + 0.09 * float(i)), floor_y - ph2 * 500.0), 3.0, Color(0.7, 0.4, 1.0, sin(ph2 * PI) * 0.7))
-		"tempest":   # 폭풍의 여왕: 부서진 둥지, 비스듬한 비, 가끔 번쩍이는 하늘
+			for i in range(4):
+				_draw_king_column(w * [0.09, 0.3, 0.7, 0.91][i], floor_y)
+			_decor("throne", Vector2(w * 0.5, floor_y))
+			_decor_motes(14, 500.0, 0.13, Color(0.7, 0.4, 1.0, 0.75), floor_y)
+		"tempest":   # 폭풍의 여왕: 알이 든 둥지, 비스듬한 비, 가끔 번쩍이는 하늘
 			var flash_k: float = maxf(sin(_t * 0.9) - 0.96, 0.0) * 25.0
 			if flash_k > 0.0:
 				draw_rect(Rect2(0, 0, w, floor_y), Color(0.7, 0.85, 1.0, flash_k * 0.12))
 			for i in range(3):
-				var nx := w * (0.15 + 0.35 * float(i))
-				for k in range(9):
-					var a := PI + float(k) * PI / 8.0
-					draw_line(Vector2(nx, floor_y - 8.0), Vector2(nx, floor_y - 8.0) + Vector2.from_angle(a) * (90.0 + float(k % 3) * 14.0), Color(0.32, 0.26, 0.2, 0.8), 6.0)
-			for i in range(40):
-				var rx := fposmod(float(i) * 61.3 + _t * 260.0, w + 200.0) - 100.0
-				var ry := fposmod(float(i) * 97.1 + _t * 520.0, floor_y)
-				draw_line(Vector2(rx, ry), Vector2(rx - 10.0, ry + 26.0), Color(0.6, 0.75, 1.0, 0.25), 1.5)
-		"chaos":   # 혼돈의 목소리: 우물 밑바닥. 벽에 박힌 눈들, 천천히 도는 검붉은 소용돌이, 떠오르는 알갱이
-			var cx := w * 0.5
-			var cy := floor_y - 300.0
-			for ring in range(5):
-				var rr := 60.0 + float(ring) * 46.0
-				var a0 := _t * (0.25 + 0.08 * float(ring)) * (1.0 if ring % 2 == 0 else -1.0)
-				draw_arc(Vector2(cx, cy), rr, a0, a0 + PI * 1.3, 24, Color(0.55, 0.1, 0.35, 0.22 - 0.03 * float(ring)), 6.0)
+				_decor("nest", Vector2(w * (0.17 + 0.33 * float(i)), floor_y + 2.0), 0, i == 1)
+			for i in range(44):
+				var rx: float = fposmod(float(i) * 61.3 + _t * 260.0, w + 200.0) - 100.0
+				var ry: float = fposmod(float(i) * 97.1 + _t * 620.0, floor_y)
+				for k in range(4):   # 두 픽셀 너비 도트 빗줄기
+					draw_rect(Rect2(roundf(rx / 2.0) * 2.0 - 2.0 * float(k), roundf(ry / 2.0) * 2.0 + 6.0 * float(k), 2.0, 6.0), Color(0.6, 0.75, 1.0, 0.12 + 0.05 * float(k)))
+		"chaos":   # 혼돈의 목소리: 우물 밑바닥. 벽에 박혀 깜박이는 눈들 (소용돌이는 _place_boss_fx)
 			for i in range(9):
-				var ex := w * (0.08 + 0.105 * float(i))
-				var ey := floor_y - 140.0 - float((i * 53) % 220)
-				var blink := clampf(sin(_t * 0.7 + float(i) * 1.9) * 4.0, 0.0, 1.0)
-				draw_circle(Vector2(ex, ey), 9.0, Color(0.15, 0.02, 0.1, 0.8))
-				draw_rect(Rect2(ex - 8.0, ey - 3.0 * blink, 16.0, 6.0 * blink), Color(1.0, 0.45, 0.7, 0.7))
-				draw_circle(Vector2(ex, ey), 2.5 * blink, Color(0.05, 0.0, 0.02))
-			for i in range(14):
-				var ph3 := fposmod(_t * 0.12 + float(i) * 0.071, 1.0)
-				draw_circle(Vector2(w * (0.04 + 0.068 * float(i)), floor_y - ph3 * 520.0), 2.5, Color(1.0, 0.35, 0.65, sin(ph3 * PI) * 0.6))
+				var ep := Vector2(w * (0.08 + 0.105 * float(i)), floor_y - 150.0 - float((i * 53) % 220))
+				var open: float = clampf(sin(_t * 0.7 + float(i) * 1.9) * 6.0 + 2.0, 0.0, 3.0)
+				_decor("eye", ep, int(open), i % 2 == 1, Color(0.75, 0.7, 0.75, 1.0))
+			_decor_motes(18, 520.0, 0.11, Color(1.0, 0.35, 0.65, 0.7), floor_y)
+
+
+# 약탈품 더미: 부술 수 있는 상자·통과 헷갈리지 않게 어둡게
+func _decor_loot(id: String, foot: Vector2) -> void:
+	var key: String = "hd/" + id
+	if not _decor_cache.has(key):
+		var path: String = "res://assets/sprites/hd/" + id + ".png"
+		_decor_cache[key] = load(path) if ResourceLoader.exists(path) else null
+	var tex: Texture2D = _decor_cache[key]
+	if tex != null:
+		draw_texture(tex, Vector2(roundf(foot.x - float(tex.get_width()) * 0.5), foot.y - float(tex.get_height())), Color(0.6, 0.5, 0.52))
+
+
+# 왕좌의 방 기둥: 머리 24줄 / 몸통 32줄 되풀이 / 받침 20줄
+func _draw_king_column(x: float, floor_y: float) -> void:
+	var tex: Texture2D = _decor_tex("king_column")
+	if tex == null:
+		return
+	var x0: float = roundf(x / 2.0) * 2.0 - 34.0
+	var y: float = 32.0
+	draw_texture_rect_region(tex, Rect2(x0, y, 68.0, 48.0), Rect2(0, 0, 34, 24))
+	y += 48.0
+	while y < floor_y - 40.0:
+		var h: float = minf(64.0, floor_y - 40.0 - y)
+		draw_texture_rect_region(tex, Rect2(x0, y, 68.0, h), Rect2(0, 24, 34, h * 0.5))
+		y += h
+	draw_texture_rect_region(tex, Rect2(x0, floor_y - 40.0, 68.0, 40.0), Rect2(0, 56, 34, 20))
 
 
 # 그림자 장막: 검보라색 막 위로 흔들리는 빛줄기와 떠오르는 알갱이

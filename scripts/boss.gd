@@ -113,7 +113,7 @@ const BOSSES := {
 		"drop": "knight_armor", "reward": "dash", "status": "poison", "status_time": 4.0},
 	# 사령술사: 거대한 묘지기. 땅에서 손이 솟고 해골을 부른다
 	"gravekeeper": {"name": "Gravekeeper", "style": "necro", "hp": 700, "tempo": 1.2, "scale": 1.4, "dmg": 1.3, "xp": 420, "walk": 70.0,
-		"size": Vector2(90.0, 190.0), "sprite_scale": 1.0,   # 뼈의 거상 그림 (tools/make_colossus.py, 프레임 288x320 원래 크기)
+		"size": Vector2(90.0, 190.0), "sprite_scale": 1.0,   # 관절 시트가 있으면 hd/ 그림을 쓴다 (tools/gravekeeper_rig.py). 배율은 옛 거상 그림용
 		"color": Color(0.55, 0.62, 0.48), "rage": Color(0.75, 0.55, 0.45), "orb": Color(0.6, 1.0, 0.55), "phases": [0.5],
 		"skills": [["smash", 1], ["leap", 1], ["quake", 1], ["pillar", 1], ["summon", 2], ["charge", 2]],
 		"drop": "grave_charm", "reward": "double_jump", "status": "poison", "status_time": 6.0},
@@ -1636,7 +1636,7 @@ func _draw() -> void:
 		var pulse := 0.25 + 0.2 * sin(state_time * 24.0)
 		var top := -body_size.y / 2.0 - 30.0
 		if _rig:
-			top = body_size.y / 2.0 - 122.0 * _s() - 28.0   # 큰 관절 그림은 머리 위로
+			top = body_size.y / 2.0 - (156.0 if cfg.has("size") else 122.0) * _s() - 28.0   # 큰 관절 그림은 머리 위로
 		draw_rect(Rect2(-3, top, 6, 14), Color(1.0, 0.2, 0.2))
 		draw_rect(Rect2(-3, top + 18.0, 6, 6), Color(1.0, 0.2, 0.2))
 		var s := _s()
@@ -2297,6 +2297,8 @@ const RIG_ROWS := 6
 # 기술 → 줄 (없으면 2)
 const RIG_ROW := {
 	"warden": {"chain": 3, "ng_chainprison": 3, "frenzy": 4, "charge": 4, "counter": 5},
+	# 망자의 묘지기 (tools/gravekeeper_rig.py): 2 내려치기 · 3 영혼 등불 들기 · 4 퍼 올려 던지기
+	"gravekeeper": {"gravehands": 3, "ribs": 3, "summon": 3, "pillar": 3, "ng_gravefield": 3, "bonerain": 4, "miasma": 4, "charge": 4},
 	"librarian": {"pillar": 3, "rain": 3, "summon": 3, "ng_tomestorm": 3, "nova": 3, "fan": 4, "wave": 4, "teleport": 5},
 }
 var _rig := false
@@ -2377,6 +2379,8 @@ func _setup_sprite() -> void:
 		_spr.scale = Vector2(2.0, 2.0)
 	if cfg.has("sprite_scale") and not hd:
 		_spr.scale = Vector2.ONE * float(cfg["sprite_scale"])   # 큰 그림을 원래 크기로 (뼈의 거상)
+	if _rig and cfg.has("size"):
+		_spr.position.y = (body_size.y - BASE_SIZE.y * _s()) / 2.0   # 키 큰 몸도 발이 바닥에 닿게
 	_spr.show_behind_parent = true   # 예고 표시와 기둥 같은 효과는 그림 위에
 	add_child(_spr)
 	_spr_scale0 = _spr.scale
