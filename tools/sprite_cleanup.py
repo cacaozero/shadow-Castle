@@ -9,7 +9,6 @@ import numpy as np
 from PIL import Image
 from PIL.PngImagePlugin import PngInfo
 from scipy import ndimage
-from boss_rig import poly_mask
 
 HD = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "assets/sprites/hd")
 
@@ -304,48 +303,14 @@ def ian_idle(a):
 	return a
 
 
-def ian_run(a):
-	"""이안 달리기 8장(1행) = 두 걸음. 대시(9행) 4~7번 칸의 딛기·버티기·차기·뛰기 그림을 그대로 첫 걸음으로 쓰고,
-	둘째 걸음은 같은 다리에 반대 팔 자세의 윗몸을 얹고 두 다리의 명암(가까운 다리 밝게, 먼 다리 어둡게)을 맞바꾼다"""
-	s = 96; D = {k: cell(a, k, 9, s) for k in (4, 5, 6, 7)}; yy, xx = np.mgrid[:s, :s]; ink = np.array((8, 8, 18, 255), np.uint8)
-	white = {k: (d[..., 3] > 0) & (d[..., :3].min(-1) > 95) for k, d in D.items()}      # 단검 날
-	for k, d in D.items():      # 망토에 박힌 흰 점(단검 조각)은 지운다
-		lab, n = ndimage.label(white[k], np.ones((3, 3)))
-		for i in range(1, n + 1):
-			if (lab == i).sum() < 9: d[ndimage.binary_dilation(lab == i) & (d[..., 3] > 0) & (np.ptp(d[..., :3].astype(int), -1) < 25) & (d[..., 0] > 60)] = ink; white[k][lab == i] = False
-	leg = {4: (yy >= 62) & (xx < 62), 5: (yy >= 65), 6: (yy >= 65) | ((xx >= 50) & (yy >= 59)), 7: (yy >= 65) | ((xx < 39) & (yy >= 62)) | ((xx >= 53) & (yy >= 60))}
-	thigh = {4: [(38, 56), (52, 56), (52, 64), (50, 69), (46, 69), (42, 64), (38, 66)], 5: [(38, 58), (51, 58), (51, 66), (45, 66), (38, 66)],
-		6: [(38, 56), (52, 56), (55, 62), (47, 66), (40, 66), (36, 66)], 7: [(38, 56), (52, 56), (57, 63), (53, 65), (45, 62), (38, 66), (34, 64)]}
-	split = {4: 43, 5: 43, 6: 43, 7: 45}      # 이보다 왼쪽 = 뒤에 있는 다리
-	def lower(k):
-		d = D[k]; o = np.zeros_like(d); o[poly_mask(thigh[k], s)] = ink
-		m = leg[k] & (d[..., 3] > 0) & ~ndimage.binary_dilation(white[k]); o[m] = d[m]; return o
-	def upper(k):
-		d = D[k].copy(); m = ~leg[k] | (ndimage.binary_dilation(white[k]) & (yy < 70)); d[~m] = 0; return d
-	def shade(im, m, near):
-		"""장화 갈색만 밝거나 어둡게"""
-		r = im[..., :3].astype(int); b = m & (im[..., 3] > 0) & (yy >= 60) & (r[..., 0] > r[..., 2] + 18) & (r[..., 0] < 150)
-		lum = r.sum(-1); out = im.copy()
-		tone = np.array([(62, 32, 24), (112, 70, 46)] if near else [(38, 19, 17), (62, 31, 24)], np.uint8); out[b, :3] = tone[(lum[b] > (np.median(lum[b]) if b.any() else 0) - 1).astype(int)]
-		return out
-	def legs(im, k, front_near):
-		front = xx >= split[k]; im = shade(im, front, front_near); return shade(im, ~front, not front_near)
-	def over(lo, up, dx, dy):
-		o = lo.copy(); u = np.roll(up, (dy, dx), (0, 1)); m = u[..., 3] > 0; o[m] = u[m]; return o
-	first = [D[4], D[5], D[6], legs(D[7], 7, False)]
-	second = [over(legs(lower(4), 4, False), upper(7), -1, 0), over(legs(lower(5), 5, False), upper(6), 0, 3), over(legs(lower(6), 6, True), upper(5), 0, -3), over(legs(lower(7), 7, True), upper(4), 2, 0)]
-	for k, im in enumerate(first + second): put(a, k, 1, s, biggest(im))
-	return a
-
-
 ALL = ["boss_chaos", "boss_knight", "boss_wyrm", "boss_tempest", "boss_undertaker", "boss_king", "boss_commander", "boss_captain", "enemy_firedrake", "enemy_archer", "enemy_spellblade", "enemy_mage", "enemy_shieldbearer",
 	"enemy_bonethrower", "enemy_harpy", "enemy_ghoul", "enemy_knifer", "enemy_specter", "enemy_bat", "npc_finn", "npc_nina", "npc_marta", "npc_leo", "npc_godwin", "player_arden", "player_borg", "player_lisel", "player_ian"]
 
 if __name__ == "__main__":
-	for n in sys.argv[1:] or ALL + ["ian_idle", "ian_run"]:
-		if n in ("ian_idle", "ian_run"):      # 다른 칸에서 다시 만들어 몇 번을 돌려도 같다
+	for n in sys.argv[1:] or ALL + ["ian_idle"]:
+		if n == "ian_idle":      # 다른 칸에서 다시 만들어 몇 번을 돌려도 같다
 			p = os.path.join(HD, "player_ian.png"); tag = PngInfo(); tag.add_text("cleaned", "1")
-			Image.fromarray((ian_idle if n == "ian_idle" else ian_run)(np.array(Image.open(p).convert("RGBA")))).save(p, pnginfo=tag); print(n); continue
+			Image.fromarray(ian_idle(np.array(Image.open(p).convert("RGBA")))).save(p, pnginfo=tag); print(n); continue
 		p = os.path.join(HD, n + ".png"); src = Image.open(p)
 		if src.info.get("cleaned"): print(n, "이미 다듬음"); continue
 		if n.startswith("boss_") and src.width == 4096: print(n, "관절 시트라 건너뜀"); continue

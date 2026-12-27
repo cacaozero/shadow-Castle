@@ -4233,7 +4233,7 @@ const HD_ANIMS := {
 	"dash": [9, 8, 16], "throw": [10, 6, 16], "cast": [11, 6, 12], "uplift": [12, 8, 16],
 	"walk": [13, 8, 10],
 	"guard": [15, 8, 12], "parry": [16, 6, 14],   # 막기·튕겨내기 (tools/hero_guard.py)
-	"run_full": [17, 10, 20],   # 리젤만: 한 걸음이 5장이라 두 걸음 10장이 두 줄에 걸쳐 있다 (pixellab_hd.py runfull)
+	"run_full": [17, 10, 20],   # 리젤·이안: 한 걸음이 5장이라 두 걸음 10장이 두 줄에 걸쳐 있다 (pixellab_hd.py runfull)
 	"shootwalk": [14, 8, 10],   # 아르덴만: 활을 끝까지 당긴 채 걷기 (2026-12-20)
 }
 # 서기 동작이 다른 캐릭터: [장 수, 초당 장 수]. 이안은 8장으로 천천히 숨쉰다 (tools/sprite_cleanup.py ian_idle)
