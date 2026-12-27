@@ -224,6 +224,13 @@
 - 예전 위+K 순간이동은 위+회피(`updodge`), 아래+K 회복은 위+서브웨폰(`upsub`)으로 옮김
 - 이펙트 `spell_wall_*`·`spell_fall_*`(room.gd FX_SHEETS): `python3 tools/element_fx.py <pixelfx 폴더>`, 벽은 pixelfx 새 효과 `tools/pixelfx/projectiles/element-wall.js`
 
+## 리젤 영창 · 보스방 장식 · 묘지기 관절 시트 (2026-12-27)
+- 영창(리젤만): K를 누르고 있으면 모으고 떼면 나감. player.gd "리젤 영창" 구역 `CHARGE_TAP` 0.16초(이보다 짧으면 예전 그대로)·`CHARGE_FULL` 1.5초, `_begin_charge`/`_update_charge`/`_end_charge`, 모은 정도 0~1을 `_charged(sp, c)`가 기술 수치로 바꿈. 위·아래는 누른 순간에 정해지고, 맞기·구르기·근접 공격·캐릭터 바꾸기·대화로 끊김(MP는 뗄 때만 씀)
+- 탄: 반경 +30c·피해 x(1+1.6c), 큰 그림 `spell_big_<속성>`, 부딪히면 `Wave._blast`(`spell_burst_<속성>`, 피해 60%). 떨어지는 마법: "count" 개(큰 것 1→5, 낙뢰 3→9, 늘어난 몫은 피해 60%). 월: 크기 x(1+0.5c) + 지나간 자리에 `SpellBarrier`(`BARRIER_TIME` 1.5초, 56px마다 한 칸, 0.5초마다 월 피해의 30%와 밀어내기, 적의 탄은 `Wave.shots_of`로 찾아 없앰, 회오리 제외)
+- 이펙트 16장: `python3 tools/element_fx.py <pixelfx 폴더> [이름 ...]`, 방어벽은 pixelfx 새 효과 `tools/pixelfx/projectiles/element-barrier.js`
+- 보스방 장식: 도형 대신 도트 18장 `assets/decor/boss/*.png`(`python3 tools/boss_decor.py`). room.gd `BOSS_DECOR` 표(보스 → 장식)와 `_draw_boss_decor`, 도깨비불 같은 움직이는 것은 `_place_boss_fx`(pixelfx). 새 보스방 장식도 도형 말고 여기에 추가
+- 망자의 묘지기: `python3 tools/gravekeeper_rig.py` → `hd/boss_gravekeeper.png`(간수장·사서와 같은 256칸 16x6 관절 시트, 행 2 내려치기·3 영혼 등불 들기·4 퍼 올려 던지기). 옛 거상 그림(tools/make_colossus.py)은 시트가 없을 때만 씀
+
 ## 미완료 / 다음 후보
 - 하트/서브웨폰/부술 수 있는 장식: 구현됨 (아래 "하트·골드·장식" 참고). 원거리 K는 MP, 서브웨폰은 하트
 - 상점: 휴식처 두 석상 사이 상인(main.gd `_place_merchant`, `ShopMenu`, `Merchant`). 판매 목록 `_shop_stock`(소모품 → 이 구역 한정 상품 → 공통 장비. 공통은 구역별 점수 상한, 한정 상품은 ITEMS의 `"shop_zone": 구역`(drop 0, 구역마다 3개, 목록에 ★, `ShopMenu.is_local`)), 값 `ShopMenu.price_of`, 되팔기 1/4. 골드 `gold`/`add_gold`

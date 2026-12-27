@@ -2988,6 +2988,23 @@ const FX_SHEETS := {
 	"spell_fall_ice": [272, 232, 8, 72, 30, false, 150, 208],  # fire/meteor
 	"spell_fall_volt": [240, 264, 8, 48, 30, false, 120, 228],  # lightning/lightning-strike
 	"spell_fall_arcane": [232, 172, 7, 66, 30, false, 124, 150],  # arcane/star-fall
+	# 리젤 영창 (K 오래 누르기): 모으는 빛 · 커진 탄 · 터짐 · 월이 남기는 방어벽
+	"spell_charge_fire": [120, 86, 6, 48, 30, true, 58, 57],  # arcane/spell-charge
+	"spell_charge_ice": [120, 86, 6, 48, 30, true, 58, 57],  # arcane/spell-charge
+	"spell_charge_volt": [120, 86, 6, 48, 30, true, 58, 57],  # arcane/spell-charge
+	"spell_charge_arcane": [120, 86, 6, 48, 30, true, 58, 57],  # arcane/spell-charge
+	"spell_big_fire": [136, 56, 4, 36, 30, true, 112, 28],  # fire/fireball
+	"spell_big_ice": [176, 64, 3, 24, 30, true, 146, 32],  # ice/ice-lance
+	"spell_big_volt": [144, 60, 4, 24, 30, true, 108, 30],  # projectiles/plasma-shot
+	"spell_big_arcane": [136, 98, 8, 72, 30, true, 65, 50],  # arcane/arcane-orb
+	"spell_burst_fire": [224, 200, 6, 34, 30, false, 112, 100],  # explosions/plasma-explosion
+	"spell_burst_ice": [224, 200, 6, 34, 30, false, 112, 100],  # explosions/plasma-explosion
+	"spell_burst_volt": [224, 200, 6, 34, 30, false, 112, 100],  # explosions/plasma-explosion
+	"spell_burst_arcane": [224, 200, 6, 34, 30, false, 112, 100],  # explosions/plasma-explosion
+	"spell_barrier_fire": [84, 104, 6, 24, 30, true, 42, 94],  # projectiles/element-barrier
+	"spell_barrier_ice": [84, 104, 6, 24, 30, true, 42, 94],  # projectiles/element-barrier
+	"spell_barrier_volt": [84, 104, 6, 24, 30, true, 42, 94],  # projectiles/element-barrier
+	"spell_barrier_arcane": [84, 104, 6, 24, 30, true, 42, 94],  # projectiles/element-barrier
 }
 # 효과 중심이 기준점보다 얼마나 위에 있는지 (시트 픽셀). 맞은 자리 한가운데에 띄울 때 쓴다
 const FX_CENTER_UP := {"boss_rage": 30.0, "hit_spark": 20.0, "blink": 30.0, "pickup": 30.0, "diary_collect": 30.0, "enemy_death": 17.0, "parry": 30.0, "crit_hit": 8.0}
