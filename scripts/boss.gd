@@ -229,7 +229,9 @@ const GEYSER_ERUPT := 1.15      # fish_geyser 시트에서 물기둥이 솟는 �
 @export var boss_id: String = "knight"
 @export var hp_scale: float = 1.0   # 코옵 인원에 따른 체력 배율
 @export var gravity: float = 1500.0
-@export var contact_damage: int = 0   # 몸이 닿았을 때 피해 (0이면 없음. 보스는 기술로만 피해를 준다)
+@export var contact_damage: int = 10   # 몸이 닿았을 때 피해 (기술처럼 _d()로 보스·구역 배율이 걸린다. 0이면 없음)
+const CONTACT_BOX := Vector2(0.8, 0.85)   # 접촉 판정은 몸 크기보다 조금 작게 (스치기만 해도 맞지 않게)
+const CONTACT_PULLS := ["chain", "voidpull", "ng_chainprison"]   # 끌어당기는 기술: 끌려온 몸에 닿은 무적 시간으로 본 공격을 흘리지 않게, 발동 중엔 접촉 피해 없음
 @export var wake_range: float = 520.0
 
 var cfg: Dictionary = {}
@@ -390,14 +392,15 @@ func _physics_process(delta: float) -> void:
 		"dead":
 			velocity.x = 0.0
 
-	# 몸에 닿았을 때의 피해 (기본은 꺼져 있음)
-	if contact_damage > 0 and state in ["idle", "windup", "active", "recover"]:
+	# 몸에 닿았을 때의 피해 (2026-12-27). 등장·포효·쓰러짐과 사라져 있는 동안은 없음
+	if _contact_on():
+		var body := Rect2(global_position - body_size * CONTACT_BOX / 2.0, body_size * CONTACT_BOX)
 		for pl in get_tree().get_nodes_in_group("players"):
-			if hurt_rect().intersects(pl.hurt_rect()):
+			if body.intersects(pl.hurt_rect()) and not pl.contact_safe():
 				var kdir := signf(pl.global_position.x - global_position.x)
 				if kdir == 0.0:
 					kdir = 1.0
-				pl.take_damage(contact_damage, Vector2(kdir * 300.0, -250.0))
+				pl.take_damage(_d(contact_damage), Vector2(kdir * 300.0, -250.0))
 
 	move_and_slide()
 	if style == "fish":
@@ -405,6 +408,14 @@ func _physics_process(delta: float) -> void:
 	_rescue_if_lost()
 	_update_sprite()
 	queue_redraw()
+
+
+func _contact_on() -> bool:
+	if contact_damage <= 0 or not (state in ["idle", "windup", "active", "recover"]):
+		return false
+	if state == "windup" and skill == "backstab":
+		return false   # 그림자로 사라진 동안
+	return not (state == "active" and skill in CONTACT_PULLS)
 
 
 func _rage_skill() -> String:
