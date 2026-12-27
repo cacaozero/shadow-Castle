@@ -1,0 +1,187 @@
+{
+ "frames": [
+  {
+   "filename": "boss_scythe 0",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 103,
+    "h": 84
+   },
+   "duration": 50
+  },
+  {
+   "filename": "boss_scythe 1",
+   "frame": {
+    "x": 103,
+    "y": 0,
+    "w": 103,
+    "h": 84
+   },
+   "duration": 50
+  },
+  {
+   "filename": "boss_scythe 2",
+   "frame": {
+    "x": 206,
+    "y": 0,
+    "w": 103,
+    "h": 84
+   },
+   "duration": 50
+  },
+  {
+   "filename": "boss_scythe 3",
+   "frame": {
+    "x": 309,
+    "y": 0,
+    "w": 103,
+    "h": 84
+   },
+   "duration": 50
+  },
+  {
+   "filename": "boss_scythe 4",
+   "frame": {
+    "x": 412,
+    "y": 0,
+    "w": 103,
+    "h": 84
+   },
+   "duration": 50
+  },
+  {
+   "filename": "boss_scythe 5",
+   "frame": {
+    "x": 515,
+    "y": 0,
+    "w": 103,
+    "h": 84
+   },
+   "duration": 50
+  },
+  {
+   "filename": "boss_scythe 6",
+   "frame": {
+    "x": 618,
+    "y": 0,
+    "w": 103,
+    "h": 84
+   },
+   "duration": 50
+  },
+  {
+   "filename": "boss_scythe 7",
+   "frame": {
+    "x": 721,
+    "y": 0,
+    "w": 103,
+    "h": 84
+   },
+   "duration": 50
+  },
+  {
+   "filename": "boss_scythe 8",
+   "frame": {
+    "x": 0,
+    "y": 84,
+    "w": 103,
+    "h": 84
+   },
+   "duration": 50
+  },
+  {
+   "filename": "boss_scythe 9",
+   "frame": {
+    "x": 103,
+    "y": 84,
+    "w": 103,
+    "h": 84
+   },
+   "duration": 50
+  },
+  {
+   "filename": "boss_scythe 10",
+   "frame": {
+    "x": 206,
+    "y": 84,
+    "w": 103,
+    "h": 84
+   },
+   "duration": 50
+  },
+  {
+   "filename": "boss_scythe 11",
+   "frame": {
+    "x": 309,
+    "y": 84,
+    "w": 103,
+    "h": 84
+   },
+   "duration": 50
+  },
+  {
+   "filename": "boss_scythe 12",
+   "frame": {
+    "x": 412,
+    "y": 84,
+    "w": 103,
+    "h": 84
+   },
+   "duration": 50
+  },
+  {
+   "filename": "boss_scythe 13",
+   "frame": {
+    "x": 515,
+    "y": 84,
+    "w": 103,
+    "h": 84
+   },
+   "duration": 50
+  },
+  {
+   "filename": "boss_scythe 14",
+   "frame": {
+    "x": 618,
+    "y": 84,
+    "w": 103,
+    "h": 84
+   },
+   "duration": 50
+  },
+  {
+   "filename": "boss_scythe 15",
+   "frame": {
+    "x": 721,
+    "y": 84,
+    "w": 103,
+    "h": 84
+   },
+   "duration": 50
+  }
+ ],
+ "meta": {
+  "image": "boss_scythe.png",
+  "format": "RGBA8888",
+  "size": {
+   "w": 824,
+   "h": 168
+  },
+  "source": "pixelfx projectiles/boss-throw",
+  "pixelfx": {
+   "fps": 20,
+   "loop": true,
+   "frame": {
+    "w": 103,
+    "h": 84
+   },
+   "columns": 8,
+   "count": 16,
+   "pivot": {
+    "x": 61,
+    "y": 42
+   }
+  }
+ }
+}

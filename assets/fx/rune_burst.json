@@ -1,0 +1,427 @@
+{
+ "frames": [
+  {
+   "filename": "rune_burst 0",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 178,
+    "h": 147
+   },
+   "duration": 33
+  },
+  {
+   "filename": "rune_burst 1",
+   "frame": {
+    "x": 178,
+    "y": 0,
+    "w": 178,
+    "h": 147
+   },
+   "duration": 33
+  },
+  {
+   "filename": "rune_burst 2",
+   "frame": {
+    "x": 356,
+    "y": 0,
+    "w": 178,
+    "h": 147
+   },
+   "duration": 33
+  },
+  {
+   "filename": "rune_burst 3",
+   "frame": {
+    "x": 534,
+    "y": 0,
+    "w": 178,
+    "h": 147
+   },
+   "duration": 33
+  },
+  {
+   "filename": "rune_burst 4",
+   "frame": {
+    "x": 712,
+    "y": 0,
+    "w": 178,
+    "h": 147
+   },
+   "duration": 33
+  },
+  {
+   "filename": "rune_burst 5",
+   "frame": {
+    "x": 890,
+    "y": 0,
+    "w": 178,
+    "h": 147
+   },
+   "duration": 33
+  },
+  {
+   "filename": "rune_burst 6",
+   "frame": {
+    "x": 1068,
+    "y": 0,
+    "w": 178,
+    "h": 147
+   },
+   "duration": 33
+  },
+  {
+   "filename": "rune_burst 7",
+   "frame": {
+    "x": 1246,
+    "y": 0,
+    "w": 178,
+    "h": 147
+   },
+   "duration": 33
+  },
+  {
+   "filename": "rune_burst 8",
+   "frame": {
+    "x": 0,
+    "y": 147,
+    "w": 178,
+    "h": 147
+   },
+   "duration": 33
+  },
+  {
+   "filename": "rune_burst 9",
+   "frame": {
+    "x": 178,
+    "y": 147,
+    "w": 178,
+    "h": 147
+   },
+   "duration": 33
+  },
+  {
+   "filename": "rune_burst 10",
+   "frame": {
+    "x": 356,
+    "y": 147,
+    "w": 178,
+    "h": 147
+   },
+   "duration": 33
+  },
+  {
+   "filename": "rune_burst 11",
+   "frame": {
+    "x": 534,
+    "y": 147,
+    "w": 178,
+    "h": 147
+   },
+   "duration": 33
+  },
+  {
+   "filename": "rune_burst 12",
+   "frame": {
+    "x": 712,
+    "y": 147,
+    "w": 178,
+    "h": 147
+   },
+   "duration": 33
+  },
+  {
+   "filename": "rune_burst 13",
+   "frame": {
+    "x": 890,
+    "y": 147,
+    "w": 178,
+    "h": 147
+   },
+   "duration": 33
+  },
+  {
+   "filename": "rune_burst 14",
+   "frame": {
+    "x": 1068,
+    "y": 147,
+    "w": 178,
+    "h": 147
+   },
+   "duration": 33
+  },
+  {
+   "filename": "rune_burst 15",
+   "frame": {
+    "x": 1246,
+    "y": 147,
+    "w": 178,
+    "h": 147
+   },
+   "duration": 33
+  },
+  {
+   "filename": "rune_burst 16",
+   "frame": {
+    "x": 0,
+    "y": 294,
+    "w": 178,
+    "h": 147
+   },
+   "duration": 33
+  },
+  {
+   "filename": "rune_burst 17",
+   "frame": {
+    "x": 178,
+    "y": 294,
+    "w": 178,
+    "h": 147
+   },
+   "duration": 33
+  },
+  {
+   "filename": "rune_burst 18",
+   "frame": {
+    "x": 356,
+    "y": 294,
+    "w": 178,
+    "h": 147
+   },
+   "duration": 33
+  },
+  {
+   "filename": "rune_burst 19",
+   "frame": {
+    "x": 534,
+    "y": 294,
+    "w": 178,
+    "h": 147
+   },
+   "duration": 33
+  },
+  {
+   "filename": "rune_burst 20",
+   "frame": {
+    "x": 712,
+    "y": 294,
+    "w": 178,
+    "h": 147
+   },
+   "duration": 33
+  },
+  {
+   "filename": "rune_burst 21",
+   "frame": {
+    "x": 890,
+    "y": 294,
+    "w": 178,
+    "h": 147
+   },
+   "duration": 33
+  },
+  {
+   "filename": "rune_burst 22",
+   "frame": {
+    "x": 1068,
+    "y": 294,
+    "w": 178,
+    "h": 147
+   },
+   "duration": 33
+  },
+  {
+   "filename": "rune_burst 23",
+   "frame": {
+    "x": 1246,
+    "y": 294,
+    "w": 178,
+    "h": 147
+   },
+   "duration": 33
+  },
+  {
+   "filename": "rune_burst 24",
+   "frame": {
+    "x": 0,
+    "y": 441,
+    "w": 178,
+    "h": 147
+   },
+   "duration": 33
+  },
+  {
+   "filename": "rune_burst 25",
+   "frame": {
+    "x": 178,
+    "y": 441,
+    "w": 178,
+    "h": 147
+   },
+   "duration": 33
+  },
+  {
+   "filename": "rune_burst 26",
+   "frame": {
+    "x": 356,
+    "y": 441,
+    "w": 178,
+    "h": 147
+   },
+   "duration": 33
+  },
+  {
+   "filename": "rune_burst 27",
+   "frame": {
+    "x": 534,
+    "y": 441,
+    "w": 178,
+    "h": 147
+   },
+   "duration": 33
+  },
+  {
+   "filename": "rune_burst 28",
+   "frame": {
+    "x": 712,
+    "y": 441,
+    "w": 178,
+    "h": 147
+   },
+   "duration": 33
+  },
+  {
+   "filename": "rune_burst 29",
+   "frame": {
+    "x": 890,
+    "y": 441,
+    "w": 178,
+    "h": 147
+   },
+   "duration": 33
+  },
+  {
+   "filename": "rune_burst 30",
+   "frame": {
+    "x": 1068,
+    "y": 441,
+    "w": 178,
+    "h": 147
+   },
+   "duration": 33
+  },
+  {
+   "filename": "rune_burst 31",
+   "frame": {
+    "x": 1246,
+    "y": 441,
+    "w": 178,
+    "h": 147
+   },
+   "duration": 33
+  },
+  {
+   "filename": "rune_burst 32",
+   "frame": {
+    "x": 0,
+    "y": 588,
+    "w": 178,
+    "h": 147
+   },
+   "duration": 33
+  },
+  {
+   "filename": "rune_burst 33",
+   "frame": {
+    "x": 178,
+    "y": 588,
+    "w": 178,
+    "h": 147
+   },
+   "duration": 33
+  },
+  {
+   "filename": "rune_burst 34",
+   "frame": {
+    "x": 356,
+    "y": 588,
+    "w": 178,
+    "h": 147
+   },
+   "duration": 33
+  },
+  {
+   "filename": "rune_burst 35",
+   "frame": {
+    "x": 534,
+    "y": 588,
+    "w": 178,
+    "h": 147
+   },
+   "duration": 33
+  },
+  {
+   "filename": "rune_burst 36",
+   "frame": {
+    "x": 712,
+    "y": 588,
+    "w": 178,
+    "h": 147
+   },
+   "duration": 33
+  },
+  {
+   "filename": "rune_burst 37",
+   "frame": {
+    "x": 890,
+    "y": 588,
+    "w": 178,
+    "h": 147
+   },
+   "duration": 33
+  },
+  {
+   "filename": "rune_burst 38",
+   "frame": {
+    "x": 1068,
+    "y": 588,
+    "w": 178,
+    "h": 147
+   },
+   "duration": 33
+  },
+  {
+   "filename": "rune_burst 39",
+   "frame": {
+    "x": 1246,
+    "y": 588,
+    "w": 178,
+    "h": 147
+   },
+   "duration": 33
+  }
+ ],
+ "meta": {
+  "image": "rune_burst.png",
+  "format": "RGBA8888",
+  "size": {
+   "w": 1424,
+   "h": 735
+  },
+  "source": "pixelfx arcane/mana-burst",
+  "pixelfx": {
+   "fps": 30,
+   "loop": false,
+   "frame": {
+    "w": 178,
+    "h": 147
+   },
+   "columns": 8,
+   "count": 40,
+   "pivot": {
+    "x": 90,
+    "y": 122
+   }
+  }
+ }
+}

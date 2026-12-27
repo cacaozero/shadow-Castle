@@ -1,0 +1,187 @@
+{
+ "frames": [
+  {
+   "filename": "boss_feather 0",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 84,
+    "h": 42
+   },
+   "duration": 50
+  },
+  {
+   "filename": "boss_feather 1",
+   "frame": {
+    "x": 84,
+    "y": 0,
+    "w": 84,
+    "h": 42
+   },
+   "duration": 50
+  },
+  {
+   "filename": "boss_feather 2",
+   "frame": {
+    "x": 168,
+    "y": 0,
+    "w": 84,
+    "h": 42
+   },
+   "duration": 50
+  },
+  {
+   "filename": "boss_feather 3",
+   "frame": {
+    "x": 252,
+    "y": 0,
+    "w": 84,
+    "h": 42
+   },
+   "duration": 50
+  },
+  {
+   "filename": "boss_feather 4",
+   "frame": {
+    "x": 336,
+    "y": 0,
+    "w": 84,
+    "h": 42
+   },
+   "duration": 50
+  },
+  {
+   "filename": "boss_feather 5",
+   "frame": {
+    "x": 420,
+    "y": 0,
+    "w": 84,
+    "h": 42
+   },
+   "duration": 50
+  },
+  {
+   "filename": "boss_feather 6",
+   "frame": {
+    "x": 504,
+    "y": 0,
+    "w": 84,
+    "h": 42
+   },
+   "duration": 50
+  },
+  {
+   "filename": "boss_feather 7",
+   "frame": {
+    "x": 588,
+    "y": 0,
+    "w": 84,
+    "h": 42
+   },
+   "duration": 50
+  },
+  {
+   "filename": "boss_feather 8",
+   "frame": {
+    "x": 0,
+    "y": 42,
+    "w": 84,
+    "h": 42
+   },
+   "duration": 50
+  },
+  {
+   "filename": "boss_feather 9",
+   "frame": {
+    "x": 84,
+    "y": 42,
+    "w": 84,
+    "h": 42
+   },
+   "duration": 50
+  },
+  {
+   "filename": "boss_feather 10",
+   "frame": {
+    "x": 168,
+    "y": 42,
+    "w": 84,
+    "h": 42
+   },
+   "duration": 50
+  },
+  {
+   "filename": "boss_feather 11",
+   "frame": {
+    "x": 252,
+    "y": 42,
+    "w": 84,
+    "h": 42
+   },
+   "duration": 50
+  },
+  {
+   "filename": "boss_feather 12",
+   "frame": {
+    "x": 336,
+    "y": 42,
+    "w": 84,
+    "h": 42
+   },
+   "duration": 50
+  },
+  {
+   "filename": "boss_feather 13",
+   "frame": {
+    "x": 420,
+    "y": 42,
+    "w": 84,
+    "h": 42
+   },
+   "duration": 50
+  },
+  {
+   "filename": "boss_feather 14",
+   "frame": {
+    "x": 504,
+    "y": 42,
+    "w": 84,
+    "h": 42
+   },
+   "duration": 50
+  },
+  {
+   "filename": "boss_feather 15",
+   "frame": {
+    "x": 588,
+    "y": 42,
+    "w": 84,
+    "h": 42
+   },
+   "duration": 50
+  }
+ ],
+ "meta": {
+  "image": "boss_feather.png",
+  "format": "RGBA8888",
+  "size": {
+   "w": 672,
+   "h": 84
+  },
+  "source": "pixelfx projectiles/boss-throw",
+  "pixelfx": {
+   "fps": 20,
+   "loop": true,
+   "frame": {
+    "w": 84,
+    "h": 42
+   },
+   "columns": 8,
+   "count": 16,
+   "pivot": {
+    "x": 60,
+    "y": 21
+   }
+  }
+ }
+}
