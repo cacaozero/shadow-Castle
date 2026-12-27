@@ -287,5 +287,6 @@ if __name__ == "__main__":
 	for n in sys.argv[1:] or ALL:
 		p = os.path.join(HD, n + ".png"); src = Image.open(p)
 		if src.info.get("cleaned"): print(n, "이미 다듬음"); continue
+		if n.startswith("boss_") and src.width == 4096: print(n, "관절 시트라 건너뜀"); continue
 		tag = PngInfo(); tag.add_text("cleaned", "1")
 		Image.fromarray(fix(n, np.array(src.convert("RGBA")))).save(p, pnginfo=tag); print(n)

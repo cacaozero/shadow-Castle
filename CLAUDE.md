@@ -272,6 +272,12 @@
 - 행: 0 서기 · 1 걷기 · 2 내려찍기 · 3 돌진(9~12 달리는 고리) · 4 가로 베기 · 5 방패 들기 8 + 포효 8 · 6 검 꽂기(쇠창살, 12~15 버티는 고리) · 7 올려 베기(검기) · 8~10 거두기(8장씩)
 - boss.gd `_knight_frame`(기술 → 줄 `KNIGHT_ROW`, 연속 베기 `KNIGHT_FRENZY`), 칼 궤적 `_knight_fx`. 피해·범위·예고 시간은 그대로. `pixellab_hd.py boss knight`로 다시 만들면 덮어쓰니 주의
 
+## 나머지 보스 8명 동작 시트 (2026-12-27)
+- 도적 대장·흑기사 단장·그림자 왕·금서의 묘지기 `python3 tools/act_humans.py [이름]`, 시계탑·폭풍의 여왕·비룡·혼돈 `python3 tools/act_beasts.py [이름]` → `hd/boss_<번호>.png`(문지기 기사와 같은 256x288칸 16열, 발 y198). 공용 부품(자르기·두 마디 관절·망토·시트 묶기)은 `tools/act_rig.py`
+- 행: 0 서기 · 1 걷기 · 2 포효 8 + 덤 8(막기 또는 사라지기) · 3부터 공격(예고 8 + 타격 8) · 그 아래 거두기(공격마다 8장, 한 줄에 둘). 공격 줄 수는 boss.gd `ACT_ATTACKS`
+- boss.gd `ACT_SKILL`(기술 → [줄, 방식]): hit 한 번 치기 / hold 치고 버티기(12~15 되풀이) / run 달리기 / beat 연속 타격. 새 기술은 여기에 한 줄. `_act_frame`이 칸을 고름. 비룡 입 자리 `_mouth`. 피해·범위·예고 시간은 그대로(비룡 숨결·불덩이가 나오는 자리만 입으로 옮김)
+- `pixellab_hd.py boss <번호>`로 다시 만들면 덮어쓰니 주의. sprite_cleanup.py·boss_rig.py unshadow는 폭 4096 시트를 건너뜀
+
 ## 미완료 / 다음 후보
 - 하트/서브웨폰/부술 수 있는 장식: 구현됨 (아래 "하트·골드·장식" 참고). 원거리 K는 MP, 서브웨폰은 하트
 - 상점: 휴식처 두 석상 사이 상인(main.gd `_place_merchant`, `ShopMenu`, `Merchant`). 판매 목록 `_shop_stock`(소모품 → 이 구역 한정 상품 → 공통 장비. 공통은 구역별 점수 상한, 한정 상품은 ITEMS의 `"shop_zone": 구역`(drop 0, 구역마다 3개, 목록에 ★, `ShopMenu.is_local`)), 값 `ShopMenu.price_of`, 되팔기 1/4. 골드 `gold`/`add_gold`

@@ -610,7 +610,8 @@ def unshadow_all():
 	from scipy import ndimage as nd
 	for p in sorted(glob.glob(os.path.join(OUT, "boss_*.png")) + glob.glob(os.path.join(OUT, "enemy_*.png"))):
 		n = os.path.basename(p)[:-4]; a = np.array(Image.open(p).convert("RGBA")); boss = n.startswith("boss_")
-		if n in ("boss_knight", "boss_warden", "boss_librarian", "boss_leviathan", "enemy_shade", "enemy_specter", "enemy_turret", "enemy_bat", "enemy_firedrake"): continue
+		if boss and a.shape[1] == 4096: continue   # 관절 시트(칸 256)는 처음부터 그림자가 없다
+		if n in ("boss_leviathan", "enemy_shade", "enemy_specter", "enemy_turret", "enemy_bat", "enemy_firedrake"): continue
 		cell, foot = (192, 134) if boss else (96, 76); before = int((a[..., 3] > 0).sum())
 		for cy in range(0, a.shape[0], cell):
 			for cx in range(0, a.shape[1], cell):
