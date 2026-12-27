@@ -5459,9 +5459,14 @@ class SpellWall extends Node2D:
 				var wcol = wall.get("collider")
 				if wcol != null and is_instance_valid(wcol) and wcol.has_method("hit_by"):
 					wcol.hit_by(shooter, false, true)   # 숨은 룬 벽도 마법탄처럼 연다
-				RoomFx.fx_impact(get_parent(), wall["position"], dir, true, data["color"], 0.6)
-				_t = life - FADE
+				_crash(wall["position"])
 				step = 0.0
+			else:   # 옆방으로 이어진 가장자리에는 벽 칸이 없다. 방 끝도 벽처럼 부딪혀 꺼진다 (밖으로 나가면 바닥이 없어 떨어졌음)
+				var edge: float = _room_edge()
+				if (global_position.x + step + dir * 12.0 - edge) * dir >= 0.0:
+					global_position.x = edge - dir * 12.0
+					_crash(Vector2(edge, global_position.y - 14.0))
+					step = 0.0
 		else:
 			step = 0.0
 		global_position.x += step
@@ -5491,6 +5496,21 @@ class SpellWall extends Node2D:
 				b.global_position = global_position - Vector2(dir * SpellBarrier.STEP * 0.5, 0.0)
 		if _fx == null:
 			queue_redraw()
+
+	# 벽이나 방 끝에 부딪혀 불꽃을 튀기고 가라앉는다
+	func _crash(at: Vector2) -> void:
+		RoomFx.fx_impact(get_parent(), at, dir, true, data["color"], 0.6)
+		RoomFx.fx_impact(get_parent(), at - Vector2(0.0, TALL * _size * 0.45), dir, true, data["color"], 0.8 * _size)
+		RoomFx.sfx("hit", 0.8, -4.0)
+		_t = float(data["life"]) - FADE
+
+	# 달리는 쪽 방 끝의 x
+	func _room_edge() -> float:
+		var parent = get_parent()
+		var rm = parent.get("room") if parent != null else null
+		if rm == null or float(rm.width_px) <= 0.0:
+			return INF * dir
+		return float(rm.width_px) if dir > 0.0 else 0.0
 
 	# 상자 안의 적과 장식을 때린다 (_done 에 든 것은 건너뛰고, 때린 것을 넣는다). push 0 = 가운데에서 바깥으로
 	static func hurt(from: Node2D, box: Rect2, d: Dictionary, dmg: int, who, _done: Array, push: float) -> void:

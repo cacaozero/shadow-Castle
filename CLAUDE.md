@@ -247,7 +247,7 @@
 
 ## 리젤 지팡이 속성 기술 (2026-12-27)
 - 리젤의 K·위+K·아래+K는 든 지팡이·완드의 속성(불·얼음·번개·비전)에 따라 바뀜. player.gd `STAFF_ELEMENT`(지팡이 → 속성. 없으면 ITEMS "ranged" → "status" → 비전 차례로 정함, **새 지팡이를 넣으면 여기에도 추가**), `ELEMENT_SKILLS`(속성 → k 탄 / upk 떨어지는 마법 / downk 앞으로 달리는 벽), `weapon_element`/`element_of`/`element_text`. 오브 반지를 끼면 반지 속성이 먼저
-- 내부 클래스 `SpellFall`(가까운 적 자리로 떨어짐, "hits" 초마다 원 안 피해, 번개는 "strikes" 마리), `SpellWall`(바닥을 따라 달림, 벽에 닿으면 사라짐, 숨은 룬 벽을 엶)
+- 내부 클래스 `SpellFall`(가까운 적 자리로 떨어짐, "hits" 초마다 원 안 피해, 번개는 "strikes" 마리), `SpellWall`(바닥을 따라 달림, 벽에 닿으면 사라짐, 숨은 룬 벽을 엶. 옆방으로 이어진 방 끝(벽 칸 없음)도 `_room_edge`로 벽처럼 부딪혀 `_crash`)
 - 예전 위+K 순간이동은 위+회피(`updodge`), 아래+K 회복은 위+서브웨폰(`upsub`)으로 옮김
 - 이펙트 `spell_wall_*`·`spell_fall_*`(room.gd FX_SHEETS): `python3 tools/element_fx.py <pixelfx 폴더>`, 벽은 pixelfx 새 효과 `tools/pixelfx/projectiles/element-wall.js`
 
