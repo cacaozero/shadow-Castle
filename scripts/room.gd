@@ -2081,6 +2081,9 @@ func _trap_step(n, delta: float) -> void:
 			n.d["t"] = float(n.d.get("t", 0.0)) + delta
 			_check_water()
 			n.queue_redraw()
+		"deep":
+			n.d["t"] = float(n.d.get("t", 0.0)) + delta
+			n.queue_redraw()
 
 
 # 가시와 독 늪: 플레이어의 몸이 닿았는지
@@ -2413,6 +2416,8 @@ func _trap_draw(n) -> void:
 			_draw_swamp_front(n)
 		"water":
 			_draw_water(n)
+		"deep":
+			_draw_deep(n)
 		"crusher":
 			_draw_crusher(n)
 		"track":
