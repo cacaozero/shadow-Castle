@@ -4236,6 +4236,8 @@ const HD_ANIMS := {
 	"run_full": [17, 10, 20],   # 리젤만: 한 걸음이 5장이라 두 걸음 10장이 두 줄에 걸쳐 있다 (pixellab_hd.py runfull)
 	"shootwalk": [14, 8, 10],   # 아르덴만: 활을 끝까지 당긴 채 걷기 (2026-12-20)
 }
+# 서기 동작이 다른 캐릭터: [장 수, 초당 장 수]. 이안은 8장으로 천천히 숨쉰다 (tools/sprite_cleanup.py ian_idle)
+const HD_IDLE := {"ian": [8, 4.0]}
 var _move_anim := ""   # 지금 땅에서 재생 중인 이동 동작 (walk/run)
 var _move_t := 0.0
 # 원거리 자세 종류: shoot 기본 원거리(K), throw 서브웨폰 던지기, cast 번개 책·시계
@@ -4253,6 +4255,7 @@ var _trail_t := 0.0           # 대시 잔상 간격
 const ACT_CELL := Vector2i(144, 112)
 const ACT_COLS := 16
 const ACT_ROWS := {"uplift": 3, "guard_cast": 4, "guard_stance": 5, "guard": 6, "parry_ready": 7, "parry": 8, "plunge": 9, "jump": 10, "land": 11, "flip": 12}   # 0~2 = 콤보 1·2·3타
+const ACT_RUN := {"ian": [14, 30.0]}   # 달리기도 동작 시트를 쓰는 캐릭터: [행, 초당 장 수] (16장 = 두 걸음)
 const ACT_SPIN := {"arden": 3, "lisel": 3, "ian": 4}   # 한 바퀴 도는 타 (칸을 고르게 나눠 보여 준다)
 const GUARD_CAST_TIME := 0.62   # 방어 마법을 쓰는 동작 길이 (움직이거나 공격하면 끊긴다)
 const GUARD_CAST_PLANT := 0.24  # 남은 시간이 이만큼일 때 검이 땅에 꽂힌다
@@ -4746,12 +4749,20 @@ func _update_sprite_hd() -> void:
 			_move_anim = mv
 			_move_t = 0.0
 		_move_t += get_physics_process_delta_time()
-		var ma: Array = HD_ANIMS[mv]
-		f = _hd_frame(mv, int(_move_t * float(ma[2])) % int(ma[1]))
+		if act and mv == "run" and ACT_RUN.has(char_id):
+			var ra: Array = ACT_RUN[char_id]
+			f = _act_frame(int(ra[0]), int(_move_t * float(ra[1])) % ACT_COLS)
+		else:
+			var ma: Array = HD_ANIMS[mv]
+			f = _hd_frame(mv, int(_move_t * float(ma[2])) % int(ma[1]))
 	elif act and guard_time > 0.0:
 		f = _act_frame(int(ACT_ROWS["guard_stance"]), int(_anim_t * 12.0) % ACT_COLS)   # 방어 마법이 걸린 동안: 검을 비껴 세우고 버틴다
 	else:
-		f = _hd_frame("idle", _hd_loop("idle"))
+		if HD_IDLE.has(char_id):
+			var ia: Array = HD_IDLE[char_id]
+			f = int(HD_ANIMS["idle"][0]) * HD_COLS + int(_anim_t * float(ia[1])) % int(ia[0])
+		else:
+			f = _hd_frame("idle", _hd_loop("idle"))
 	if not moving:
 		_move_anim = ""   # 멈추거나 뛰어오르거나 공격하면 다음 걸음은 처음부터
 	_hd_sheet()

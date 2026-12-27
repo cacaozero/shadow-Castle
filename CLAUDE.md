@@ -272,6 +272,10 @@
 - 리젤은 한 걸음이 5장이라 두 걸음(왼발·오른발)이 10장. 시트 17~18행 `run_full`(초당 20장), player.gd `_update_sprite_hd`가 이 행이 있는 캐릭터면 run 대신 씀. 다른 셋은 4장씩 8장이라 그대로
 - `python3 tools/pixellab_hd.py runfull lisel 6 10`(runraw 6~15번). 시트를 다시 만들면(sheet·runloop) 막기 행처럼 다시 돌릴 것. 달리기를 새로 뽑을 때는 8장 안에 두 걸음이 다 드는지 먼저 확인
 
+## 이안 서기·달리기 (2026-12-27)
+- 서기: `python3 tools/sprite_cleanup.py ian_idle`이 player_ian.png 0행을 0번 칸 자세에서 8장 숨쉬기로 다시 만듦(몇 번 돌려도 같음). 장 수·빠르기는 player.gd `HD_IDLE`(인벤토리 미리보기도 씀). 시트를 다시 만들면 다시 돌릴 것
+- 달리기: `player_ian_act.png` 14행 16장(= 두 걸음), `tools/hero_rig.py` `run_ian`, player.gd `ACT_RUN`(캐릭터 → 행·빠르기). HD 시트의 옛 run 행은 걷기와 거의 같아 보여서 안 씀
+
 ## 문지기 기사 관절 시트 (2026-12-27)
 - `python3 tools/knight_rig.py [미리보기 폴더]` → `hd/boss_knight.png`(256x**288**칸 16열 11행, 발 y198. 다른 관절 보스(256칸 6행)와 다름). 기준 그림을 잘라 쓰고 팔·허벅지·검만 새로 그림. 손·발 자리를 적으면 팔꿈치·무릎은 두 마디 계산으로 굽음, 자세는 `sheet_poses()`
 - 행: 0 서기 · 1 걷기 · 2 내려찍기 · 3 돌진(9~12 달리는 고리) · 4 가로 베기 · 5 방패 들기 8 + 포효 8 · 6 검 꽂기(쇠창살, 12~15 버티는 고리) · 7 올려 베기(검기) · 8~10 거두기(8장씩)

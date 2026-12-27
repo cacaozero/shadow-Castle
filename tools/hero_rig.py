@@ -2,7 +2,7 @@
 """보르크·리젤·이안의 공격·점프·방어 동작을 관절 인형처럼 움직여 새로 찍는다.   python3 tools/hero_rig.py [borg] [lisel] [ian]
 
 아르덴(arden_rig.py)과 같은 칸(144x112, 16열, 몸 가운데 x72, 발 y86)과 같은 행 순서를 쓴다.
-  0~2 콤보 · 3 올려베기 · 4 방어 마법 쓰기 · 5 방어 태세 · 6 막기 · 7 받아치기 자세 · 8 튕겨내기 · 9 내려찍기 · 10 점프 · 11 착지 · 12 공중제비 · 13 이안 4타(회전 베기)
+  0~2 콤보 · 3 올려베기 · 4 방어 마법 쓰기 · 5 방어 태세 · 6 막기 · 7 받아치기 자세 · 8 튕겨내기 · 9 내려찍기 · 10 점프 · 11 착지 · 12 공중제비 · 13 이안 4타(회전 베기) · 14 이안 달리기(16장 = 두 걸음, 되풀이)
 머리·몸통은 HD 시트의 서기 그림에서 자르고 팔다리·무기·망토는 같은 색으로 그린다. 조각마다 검은 테두리를 둘러 원래 그림체와 맞춘다.
 자세 값은 arden_rig.py 와 같고(발 사이 땅이 원점) oa = 왼손(먼 손) 무기 각도가 더 있다.
 """
@@ -80,6 +80,8 @@ def load(S, name):
 	if name == "borg": face[:31] = False
 	c = {"borg": pal("23130d", "3a2116"), "lisel": pal("8c8ca6", "c4c4d6"), "ian": pal("2c2c34", "3a3a42")}[name]
 	for y, x in zip(*np.nonzero(face)): b[y, x] = c[int(x % 4 > 0)] + (255,)
+	if name == "ian":      # 화살통만 따로 (달릴 때 머리 뒤에 숨지 않게)
+		o = im.copy(); o[~poly_mask([(35, 26), (41, 26), (42, 38), (38, 38)], 96)] = 0; P["quiver"] = Part(o)
 	P["back"] = Part(b); return P
 
 
@@ -178,6 +180,7 @@ def frame(name, S, P, k):
 		if name == "ian": dagger(d, q, oa, 1.0, p["glow"])
 		return q
 	if not back: cape(pt(S["root"])); hair()
+	if p.get("qv"): lay(d, lambda o: P["quiver"].draw(o, M @ R(p["qv"], (40, 40))))
 	if p["behind"] > 0.5: weapon()
 	if not two: fist(far_arm(), True)
 	over = p["over"] > 0.5
@@ -257,6 +260,21 @@ def rows_lisel():
 	return o
 
 
+def run_ian(n=COLS):
+	"""달리기: 몸을 앞으로 깊이 숙이고 보폭을 크게. 두 발이 다 뜨는 순간이 있고, 단검 든 두 팔은 다리와 엇갈려 앞뒤로 젓는다"""
+	#      (때 0~1, 발 x, 발 y): 0 앞발 딛기 → 0.36 뒤로 차기 → 뒤꿈치 걷어 올리기 → 무릎 앞으로 → 다시 딛기
+	foot = [(0, 10, 0), (0.18, -3, 0), (0.36, -16, 0), (0.48, -20, -8), (0.60, -12, -13), (0.72, 0, -12), (0.84, 11, -9), (0.93, 14, -4), (1, 10, 0)]
+	ts = [q[0] for q in foot]; at = lambda u, i: float(np.interp(u % 1.0, ts, [q[i] for q in foot])); out = []
+	for i in range(n):
+		u = i / n; w = 2 * math.pi * u; s = math.cos(w); f = dict(A.BASE)      # u 0 = 가까운 발이 앞에 닿는 순간
+		up = 1.6 * math.cos(2 * w - 2 * math.pi * 0.88)      # 두 발이 뜰 때 몸이 가장 높다 (한 바퀴에 두 번)
+		f.update(hx=-1, hy=-25.5 - up, lean=35, head=-2, bx=at(u, 1), by=at(u, 2), fx=at(u + 0.5, 1), fy=at(u + 0.5, 2),
+			sx=3 - 11 * s, sy=-29 - 3.0 * abs(s) - up * 0.5, a=52 + 50 * s, ox=8 + 11 * s, oy=-30 - 3.0 * abs(s) - up * 0.5, oa=52 - 50 * s,
+			qv=-48, ca=168, cb=184 + 5 * math.sin(w), cl=30, cw=w * 2)
+		out.append(f)
+	return out
+
+
 def rows_ian():
 	o = [[dict(f) for f in r] for r in A.sheet()]
 	o.append([dict(f) for f in o[2]])      # 13: 4타 회전 베기
@@ -285,6 +303,7 @@ def rows_ian():
 	for r in (3, 10, 11, 12, 13):      # 왼손 단검은 손이 가는 쪽으로
 		for f in o[r]: f["oa"] = math.degrees(math.atan2(f["oy"] + 41, f["ox"] - 4)) * 0.6
 	for f in o[13]: f["oa"] = f["a"] + 180
+	o.append(run_ian())      # 14: 달리기
 	return o
 
 

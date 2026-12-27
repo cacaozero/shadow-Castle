@@ -280,11 +280,37 @@ def fix(name, a):
 	return a
 
 
+def ian_idle(a):
+	"""이안 서기 8장(0행): 0번 칸 자세 그대로 천천히 숨쉰다. 가슴 → 머리·앞손 차례로 1도트 내려갔다 올라오고 망토 자락만 살짝 흔들린다.
+	(예전 4장은 웅크리며 단검을 치켜들었다 툭 끊겨 경박해 보였다. 빠르기는 player.gd HD_IDLE)"""
+	s = 96; base = cell(a, 0, 0, s)
+	chest = (0, 0, 1, 1, 1, 1, 0, 0); head = (0, 0, 0, 1, 1, 1, 1, 0); cape = (0, 0, 1, 1, 2, 2, 1, 1)
+	for k in range(8):
+		im = base.copy()
+		if cape[k]:      # 망토 자락: 아래로 갈수록 뒤로 더 밀린다
+			for y in range(56, 72):
+				n = min(cape[k], 1 + (y >= 63)); e = 37 if y < 65 else 35
+				row = base[y, :e].copy(); im[y, :e - n] = row[n:]; im[y, e - n:e] = row[-1]
+		if chest[k]:     # 가슴과 뒷팔, 화살통 (허리 어두운 줄 하나가 접힌다)
+			im[39:53, :53] = im[38:52, :53].copy(); im[24:39, :41] = im[23:38, :41].copy()
+			im[39:48, 53:] = im[38:47, 53:].copy()
+		if head[k]: im[24:39, 41:] = base[23:38, 41:]; im[23, 41:] = 0
+		if head[k]:      # 앞팔과 단검
+			arm = base[47:69, 53:].copy(); im[48:70, 53:][arm[..., 3] > 0] = arm[arm[..., 3] > 0]
+			new = np.zeros_like(im[48:70, 53:]); new[:] = arm; keep = base[48:70, 53:].copy(); keep[:, 3:] = 0
+			keep[:19] = 0; new[keep[..., 3] > 0] = keep[keep[..., 3] > 0]; im[48:70, 53:] = new
+		put(a, k, 0, s, im)
+	return a
+
+
 ALL = ["boss_chaos", "boss_knight", "boss_wyrm", "boss_tempest", "boss_undertaker", "boss_king", "boss_commander", "boss_captain", "enemy_firedrake", "enemy_archer", "enemy_spellblade", "enemy_mage", "enemy_shieldbearer",
 	"enemy_bonethrower", "enemy_harpy", "enemy_ghoul", "enemy_knifer", "enemy_specter", "enemy_bat", "npc_finn", "npc_nina", "npc_marta", "npc_leo", "npc_godwin", "player_arden", "player_borg", "player_lisel", "player_ian"]
 
 if __name__ == "__main__":
-	for n in sys.argv[1:] or ALL:
+	for n in sys.argv[1:] or ALL + ["ian_idle"]:
+		if n == "ian_idle":      # 0번 칸에서 다시 만들어 몇 번을 돌려도 같다
+			p = os.path.join(HD, "player_ian.png"); tag = PngInfo(); tag.add_text("cleaned", "1")
+			Image.fromarray(ian_idle(np.array(Image.open(p).convert("RGBA")))).save(p, pnginfo=tag); print(n); continue
 		p = os.path.join(HD, n + ".png"); src = Image.open(p)
 		if src.info.get("cleaned"): print(n, "이미 다듬음"); continue
 		if n.startswith("boss_") and src.width == 4096: print(n, "관절 시트라 건너뜀"); continue
