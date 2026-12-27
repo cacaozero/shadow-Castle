@@ -2992,7 +2992,17 @@ func _update_charge(delta: float, has_input: bool) -> void:
 			_shake(2.5, 0.12)   # 다 모였다
 
 
-# 영창으로 키운 기술 (c = 0~1). 값은 모두 c 에 비례한다
+# 월은 모은 단계(소리와 고리가 한 번씩 나는 1·2·3단)마다 눈에 띄게 달라진다 (2026-12-27 사용자: 2단과 3단이 길이도 똑같다)
+# run 달리는 시간 배율, trail 방어벽이 남는 길이(달린 길이의 몇 배), crests 이어 달리는 물결 수, bar 방어벽 그림 크기, burst 끝에서 터지는 반경
+const WALL_STAGES := [
+	{"run": 1.0, "trail": 0.25, "crests": 1, "size_mul": 1.0, "bar": 0.4, "burst": 0.0},
+	{"run": 1.0, "trail": 0.35, "crests": 1, "size_mul": 1.0, "bar": 0.42, "burst": 0.0},
+	{"run": 1.0, "trail": 0.65, "crests": 2, "size_mul": 1.06, "bar": 0.48, "burst": 0.0},
+	{"run": 1.05, "trail": 1.0, "crests": 3, "size_mul": 1.12, "bar": 0.55, "burst": 80.0},
+]
+
+
+# 영창으로 키운 기술 (c = 0~1). 월의 단계 값(WALL_STAGES) 말고는 모두 c 에 비례한다
 # 크기와 폭은 화면을 덮지 않을 만큼만 키운다 (2026-12-27 사용자: 너무 크고 넓다). 세지는 것은 피해 배율로
 func _charged(sp: Dictionary, c: float) -> Dictionary:
 	var d: Dictionary = sp.duplicate()
@@ -3008,8 +3018,9 @@ func _charged(sp: Dictionary, c: float) -> Dictionary:
 			d["count"] = int(sp.get("strikes", 1)) + int(floor(c * (3.0 if sp.has("strikes") else 2.0) + 0.05))
 		"wall":
 			d["mult"] = 1.0 + 0.8 * c
-			d["size_mul"] = 1.0 + 0.12 * c
 			d["barrier"] = BARRIER_TIME
+			d.merge(WALL_STAGES[clampi(int(c * 3.0), 0, 3)], true)
+			d["life"] = float(sp["life"]) * float(d["run"])
 	return d
 
 
@@ -5493,6 +5504,11 @@ class SpellWall extends Node2D:
 	var _size: float = 1.0        # 영창으로 커진 배율
 	var _planted: float = INF     # 마지막 방어벽을 세운 x
 	var _barrier_hits: Dictionary = {}   # 방어벽들이 함께 쓰는 '적 → 마지막으로 맞은 시각'
+	var _tails: Array = []        # 앞머리를 뒤따르는 물결 (2단 하나, 3단 둘)
+	var _reach: float = 0.0       # 방어벽을 남기는 거리
+	var _x0: float = 0.0
+	var _ended: bool = false
+	const TAIL_GAP := 50.0
 	const TALL := 104.0     # 맞는 높이
 	const BACK := 54.0      # 앞머리 뒤로 맞는 길이
 	const FADE := 0.16
@@ -5503,12 +5519,25 @@ class SpellWall extends Node2D:
 		_fx = RoomFx.fx_attach(self, "spell_wall_" + String(data["element"]), 0.75 * _size)
 		if _fx != null:
 			_fx.scale.x *= dir
+			for i in range(1, int(data.get("crests", 1))):
+				var tail: AnimatedSprite2D = RoomFx.fx_attach(self, "spell_wall_" + String(data["element"]), 0.75 * _size * (1.0 - 0.14 * float(i)))
+				if tail != null:
+					tail.scale.x *= dir
+					tail.position.x = -dir * TAIL_GAP * float(i)
+					tail.show_behind_parent = true
+					tail.frame = (i * 9) % 24   # 물결마다 다른 순간
+					_tails.append(tail)
 			_grow(0.25)
+		_x0 = global_position.x
+		_reach = float(data["speed"]) * (float(data["life"]) - FADE) * float(data.get("trail", 1.0))
 
 	# 바닥에서 솟아오르고 끝에서 가라앉는 높이
 	func _grow(k: float) -> void:
 		if _fx != null:
 			_fx.scale.y = absf(_fx.scale.x) * k
+		for i in range(_tails.size()):   # 뒤 물결은 달려 나간 만큼 늦게 솟는다
+			var tail: AnimatedSprite2D = _tails[i]
+			tail.scale.y = absf(tail.scale.x) * k * clampf((absf(global_position.x - _x0) - TAIL_GAP * float(i + 1)) / 40.0, 0.0, 1.0)
 
 	func _physics_process(delta: float) -> void:
 		_t += delta
@@ -5537,6 +5566,7 @@ class SpellWall extends Node2D:
 					step = 0.0
 		else:
 			step = 0.0
+			_finish()
 		global_position.x += step
 		# 발밑 바닥을 따라간다. 바닥이 없으면 떨어진다
 		var qf := PhysicsRayQueryParameters2D.create(global_position + Vector2(0.0, -12.0), global_position + Vector2(0.0, 6.0 + _fall * delta), 1 | PLATFORM_LAYER)
@@ -5551,7 +5581,7 @@ class SpellWall extends Node2D:
 			var tall: float = TALL * _size
 			var x0: float = global_position.x - (BACK * _size if dir > 0.0 else 16.0)
 			hurt(self, Rect2(x0, global_position.y - tall, BACK * _size + 16.0, tall + 4.0), data, damage, shooter, _hit, dir)
-			if data.has("barrier") and not ground.is_empty() and (_planted == INF or absf(global_position.x - _planted) >= SpellBarrier.STEP):
+			if data.has("barrier") and not ground.is_empty() and absf(global_position.x - _x0) <= _reach and (_planted == INF or absf(global_position.x - _planted) >= SpellBarrier.STEP):
 				_planted = global_position.x
 				var b := SpellBarrier.new()
 				b.data = data
@@ -5571,6 +5601,19 @@ class SpellWall extends Node2D:
 		RoomFx.fx_impact(get_parent(), at - Vector2(0.0, TALL * _size * 0.45), dir, true, data["color"], 0.8 * _size)
 		RoomFx.sfx("hit", 0.8, -4.0)
 		_t = float(data["life"]) - FADE
+
+	# 3단까지 모은 월은 다 달린 자리에서 한 번 터진다 (월 피해의 절반)
+	func _finish() -> void:
+		var r: float = float(data.get("burst", 0.0))
+		if _ended or r <= 0.0:
+			return
+		_ended = true
+		var at: Vector2 = global_position - Vector2(0.0, 34.0)
+		RoomFx.fx_spawn_at(get_parent(), "spell_burst_" + String(data["element"]), at, dir < 0.0, r / 170.0)
+		RoomFx.sfx("slam", 0.95, -4.0)
+		if shooter != null and is_instance_valid(shooter):
+			shooter._shake(4.0, 0.2)
+		hurt(self, Rect2(at - Vector2(r, r), Vector2(r, r) * 2.0), data, int(round(float(damage) * 0.5)), shooter, [], 0.0)
 
 	# 달리는 쪽 방 끝의 x
 	func _room_edge() -> float:
@@ -5639,7 +5682,7 @@ class SpellBarrier extends Node2D:
 
 	func _ready() -> void:
 		z_index = 3
-		_fx = RoomFx.fx_attach(self, "spell_barrier_" + String(data["element"]), 0.42 + 0.13 * float(data.get("charge", 1.0)))
+		_fx = RoomFx.fx_attach(self, "spell_barrier_" + String(data["element"]), float(data.get("bar", 0.55)))
 		if _fx != null:
 			_fx.frame = randi() % 24   # 칸마다 다른 순간에서 시작해 똑같이 일렁이지 않게
 			_fx.scale.x *= 1.0 if randf() < 0.5 else -1.0
