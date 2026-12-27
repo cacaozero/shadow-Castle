@@ -1855,6 +1855,7 @@ func _physics_process(delta: float) -> void:
 	if _charge != "" and (stun > 0.0 or dodge_time > 0.0 or attacking or _crouched or is_down or hp <= 0):
 		_end_charge()   # 맞거나 구르거나 휘두르면 영창이 끊긴다 (MP 는 아직 쓰지 않았다)
 	invincible = maxf(invincible - delta, 0.0)
+	_contact_safe_t = maxf(_contact_safe_t - delta, 0.0)
 	# 발판에서 내려가는 중: 잠깐 지나면 다시 발판을 밟을 수 있다
 	if _drop_time > 0.0:
 		_drop_time -= delta
@@ -2639,6 +2640,10 @@ func _start_attack(kind: String, index: int) -> void:
 const PLUNGE_FX := {"arden": ["plunge_gold", 110.0], "borg": ["plunge_ember", 230.0], "lisel": ["plunge_arcane", 230.0], "ian": ["plunge_venom", 120.0]}
 
 
+const PLUNGE_SAFE := 0.35            # 내려찍고 착지한 뒤 몸에 닿아도 안 맞는 시간 (빠져나올 틈)
+var _contact_safe_t: float = 0.0
+
+
 # 내려찍기: 아래로 급강하하며 아래에 있는 적을 치고, 착지하면 주변에 충격을 준다
 func _update_plunge() -> void:
 	velocity.x = 0.0
@@ -2662,6 +2667,7 @@ func _update_plunge() -> void:
 		RoomFx.sfx("slam", 1.0, -5.0)
 		_shake(6.0, 0.25)
 		_hit_in_box(land_box, dmg, Vector2(0.0, float(data["launch"])), bool(data.get("breaker", false)), float(data["knockback"]))
+		_contact_safe_t = PLUNGE_SAFE
 		attacking = false
 		atk_index = 0
 		atk_kind = "basic"
@@ -3789,6 +3795,11 @@ func hurt_rect() -> Rect2:
 # 회피(구르기/대시) 무적 중이면 true: 적·보스 투사체가 맞지 않고 그대로 통과해 날아간다
 func dodges_shots() -> bool:
 	return hp > 0 and _dodge_inv > 0.0 and invincible > 0.0
+
+
+# 적·보스의 몸에 닿아도 피해를 받지 않는 순간: 내려찍는 중과 착지 직후 (위에서 덮치는 공격이라 몸에 닿을 수밖에 없다)
+func contact_safe() -> bool:
+	return (attacking and atk_kind == "plunge") or _contact_safe_t > 0.0
 
 
 # 지금 맞으면 받아치는지 (적·보스 투사체가 튕겨 나가는 모습을 보여 줄 때 묻는다)

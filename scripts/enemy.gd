@@ -16,6 +16,7 @@ const OBSTACLE_JUMP := -480.0
 const ZONE_HP_GROWTH := 0.5        # 체력 40 x (1 + 0.5 x zf)
 const CONTACT_BASE := 12           # 몸통 피해 12 + 10 x zf (방어력이 높아도 25%는 들어간다: player.gd MIN_DAMAGE_RATE)
 const CONTACT_PER_ZONE := 10
+const SWING_CONTACT := 0.7         # 칼을 휘두르는 적(SWING_AIS)의 몸에 닿았을 때: 휘두르기보다 약하게 (2026-12-27)
 const SHOT_BASE := 8               # 탄 피해 8 + 6 x zf
 const SHOT_PER_ZONE := 6
 const XP_GROWTH := 0.5             # 경험치 20 x (1 + 0.5 x zf)
@@ -46,7 +47,7 @@ const KINDS := {
 	# ---- 4구역: 기계 (시계탑)
 	"automaton": {"tint": Color(0.70, 0.60, 0.25), "hp": 1.0, "spd": 1.0, "dmg": 1.0, "ai": "melee", "shape": "machine"},
 	"sentinel": {"tint": Color(0.55, 0.50, 0.32), "hp": 2.2, "spd": 0.6, "dmg": 1.4, "ai": "heavy", "shape": "machine", "xp": 1.6},
-	"turret": {"tint": Color(0.85, 0.72, 0.30), "hp": 1.0, "spd": 0.0, "dmg": 0.0, "ai": "shooter", "shape": "turret", "detect": 460.0,
+	"turret": {"tint": Color(0.85, 0.72, 0.30), "hp": 1.0, "spd": 0.0, "dmg": 0.6, "ai": "shooter", "shape": "turret", "detect": 460.0,
 		"keep_min": 0.0, "keep_max": 440.0,
 		"shot": {"speed": 460.0, "cd": 2.4, "burst": 3, "dmg": 0.8, "color": Color(1.0, 0.85, 0.35), "radius": 6.0}},
 	# ---- 5구역: 마법 (대도서관)
@@ -302,17 +303,19 @@ func _physics_process(delta: float) -> void:
 				velocity.y *= slow
 
 		# 접촉 피해 (모든 플레이어가 대상). 돌진 중에는 더 아프다
-		if contact_damage > 0 and (ai != "specter" or _fade > 0.5) and not (ai in SWING_AIS):   # 칼을 휘두르는 적은 휘두를 때만 피해 (_swing)
+		if contact_damage > 0 and (ai != "specter" or _fade > 0.5):
 			var cdmg := contact_damage if _dash_t <= 0.0 else int(round(float(contact_damage) * 1.5))
+			if ai in SWING_AIS:
+				cdmg = maxi(int(round(float(contact_damage) * SWING_CONTACT)), 1)
 			for pl in get_tree().get_nodes_in_group("players"):
-				if hurt_rect().intersects(pl.hurt_rect()):
+				if hurt_rect().intersects(pl.hurt_rect()) and not pl.contact_safe():
 					var kdir := signf(pl.global_position.x - global_position.x)
 					if kdir == 0.0:
 						kdir = 1.0
 					var hp_before: int = int(pl.hp)
 					pl.take_damage(cdmg, Vector2(kdir * 300.0, -250.0), false, String(cfg.get("status", "")), float(cfg.get("status_time", 0.0)))
 					if int(pl.hp) < hp_before:
-						if not _ranged and _strike_t < 0.0 and _wind <= 0.0:
+						if not _ranged and not (ai in SWING_AIS) and _strike_t < 0.0 and _wind <= 0.0:
 							_strike(1)   # 부딪쳐 때릴 때도 공격 동작을 보여 준다
 						elif ai in ["bat", "harpy"] and _strike_t >= 0.0:
 							_mob_fx(1)   # 내리꽂아 닿는 순간의 할퀴기
