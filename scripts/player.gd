@@ -4228,7 +4228,7 @@ const SPRITE_ROWS := 7
 # 행: [행, 프레임 수, 초당 프레임]. pixellab_hd.py 의 ANIMS 와 같아야 함
 # 무기마다 다른 그림과 캐릭터 색 바꾸기는 새 시트에는 아직 없음 (새 시트를 쓰면 꺼짐)
 const HD_COLS := 8
-const HD_ROWS := 17
+const HD_ROWS := 19
 const HD_SCALE := 1.0
 const HD_ANIMS := {
 	"idle": [0, 4, 6], "run": [1, 8, 15], "jump": [2, 8, 12], "attack": [3, 8, 16],
@@ -4237,6 +4237,7 @@ const HD_ANIMS := {
 	"dash": [9, 8, 16], "throw": [10, 6, 16], "cast": [11, 6, 12], "uplift": [12, 8, 16],
 	"walk": [13, 8, 10],
 	"guard": [15, 8, 12], "parry": [16, 6, 14],   # 막기·튕겨내기 (tools/hero_guard.py)
+	"run_full": [17, 10, 20],   # 리젤만: 한 걸음이 5장이라 두 걸음 10장이 두 줄에 걸쳐 있다 (pixellab_hd.py runfull)
 	"shootwalk": [14, 8, 10],   # 아르덴만: 활을 끝까지 당긴 채 걷기 (2026-12-20)
 }
 var _move_anim := ""   # 지금 땅에서 재생 중인 이동 동작 (walk/run)
@@ -4743,6 +4744,8 @@ func _update_sprite_hd() -> void:
 	elif absf(velocity.x) > 20.0:
 		moving = true
 		var mv: String = "run" if _running or not _hd_has("walk") else "walk"
+		if mv == "run" and _hd_has("run_full"):
+			mv = "run_full"
 		if mv != _move_anim:   # 걷기 ↔ 달리기가 바뀌거나 새로 움직이기 시작하면 첫 장부터
 			_move_anim = mv
 			_move_t = 0.0

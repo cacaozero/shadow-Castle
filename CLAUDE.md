@@ -258,6 +258,10 @@
 - 보스방 장식: 도형 대신 도트 18장 `assets/decor/boss/*.png`(`python3 tools/boss_decor.py`). room.gd `BOSS_DECOR` 표(보스 → 장식)와 `_draw_boss_decor`, 도깨비불 같은 움직이는 것은 `_place_boss_fx`(pixelfx). 새 보스방 장식도 도형 말고 여기에 추가
 - 망자의 묘지기: `python3 tools/gravekeeper_rig.py` → `hd/boss_gravekeeper.png`(간수장·사서와 같은 256칸 16x6 관절 시트, 행 2 내려치기·3 영혼 등불 들기·4 퍼 올려 던지기). 옛 거상 그림(tools/make_colossus.py)은 시트가 없을 때만 씀
 
+## 리젤 달리기 (2026-12-27)
+- 리젤은 한 걸음이 5장이라 두 걸음(왼발·오른발)이 10장. 시트 17~18행 `run_full`(초당 20장), player.gd `_update_sprite_hd`가 이 행이 있는 캐릭터면 run 대신 씀. 다른 셋은 4장씩 8장이라 그대로
+- `python3 tools/pixellab_hd.py runfull lisel 6 10`(runraw 6~15번). 시트를 다시 만들면(sheet·runloop) 막기 행처럼 다시 돌릴 것. 달리기를 새로 뽑을 때는 8장 안에 두 걸음이 다 드는지 먼저 확인
+
 ## 미완료 / 다음 후보
 - 하트/서브웨폰/부술 수 있는 장식: 구현됨 (아래 "하트·골드·장식" 참고). 원거리 K는 MP, 서브웨폰은 하트
 - 상점: 휴식처 두 석상 사이 상인(main.gd `_place_merchant`, `ShopMenu`, `Merchant`). 판매 목록 `_shop_stock`(소모품 → 이 구역 한정 상품 → 공통 장비. 공통은 구역별 점수 상한, 한정 상품은 ITEMS의 `"shop_zone": 구역`(drop 0, 구역마다 3개, 목록에 ★, `ShopMenu.is_local`)), 값 `ShopMenu.price_of`, 되팔기 1/4. 골드 `gold`/`add_gold`
