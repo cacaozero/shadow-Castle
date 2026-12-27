@@ -4457,13 +4457,13 @@ class InvMenu extends CanvasLayer:
 	var _msg_until: int = 0
 	var _armed: int = -1
 	var _stick_next: int = 0
-	var _parmed: int = -1   # 장비 프리셋 덮어쓰기 확인 (한 번 더 누르면 저장)
-	var _trig_down: Dictionary = {}   # 패드 LT/RT 를 한 번 누를 때 한 번만
 	var _preview: Sprite2D = null   # 가운데 캐릭터 그림 (고른 색으로)
 	var _preview_key: String = ""
 	var _preview_t: float = 0.0
 	var _ui: Dictionary = {}   # 도트 UI 그림 (assets/ui, tools/make_ui.py). 없으면 옛 사각형
 	var _head_font: Font = null   # 제목용 도트 글꼴 (Galmuri11, 있으면)
+	var _parmed: int = -1   # 장비 프리셋 덮어쓰기 확인 (한 번 더 누르면 저장)
+	var _trig_down: Dictionary = {}   # 패드 LT/RT 를 한 번 누를 때 한 번만
 
 	func _init() -> void:
 		layer = 30
@@ -5134,8 +5134,8 @@ class InvMenu extends CanvasLayer:
 				c.draw_string(font, Vector2(tx, ly), PS.element_text(wel), HORIZONTAL_ALIGNMENT_LEFT, 372.0, 14, PS.ELEMENT_COLORS[wel])
 				ly += 18.0
 			if wel == "" and it.has("ranged"):
-				c.draw_string(font, Vector2(tx, ly), "착용 시 K 원거리 → " + String(PS.RANGED[it["ranged"]]["label"]),
-					HORIZONTAL_ALIGNMENT_LEFT, 372.0, 15, Color(1.0, 0.95, 0.5))
+				c.draw_string(font, Vector2(tx, ly), "착용 시 K 원거리 → %s (리젤은 지팡이 속성)" % String(PS.RANGED[it["ranged"]]["label"]),
+					HORIZONTAL_ALIGNMENT_LEFT, 372.0, 14, Color(1.0, 0.95, 0.5))
 				ly += 18.0
 			elif it.has("status"):
 				c.draw_string(font, Vector2(tx, ly), "공격 시 가끔 %s" % String(PS.STATUS_LABELS.get(String(it["status"]), "")),
@@ -6653,7 +6653,7 @@ class TitleScreen extends CanvasLayer:
 	const ART_SCALE := 3.0                 # 384x216 그림을 화면 1152x648 로
 	const PIX_FONT := "res://assets/fonts/Galmuri11-Bold.ttf"   # 갈무리11 Bold (OFL), 12의 배수 크기로만 쓴다
 	const PIX_MENU_Y := 296.0
-	const PIX_MENU_CX := 228.0             # 메뉴 줄 가운데 x (로고 아래 왼쪽 칸, 오른쪽 절벽 끝에 주인공들이 서 있어 비켜 둠)
+	const PIX_MENU_CX := 204.0             # 메뉴 줄 가운데 x (로고 아래 왼쪽 칸, 오른쪽 절벽 끝에 주인공들이 서 있어 비켜 둠)
 	const PIX_LOGO_CX := 252.0             # 로고 가운데 x
 	var _menu_cx: float = 576.0
 	var _pix: bool = false                 # 도트 타이틀을 쓰는 중
@@ -6709,13 +6709,16 @@ class TitleScreen extends CanvasLayer:
 
 		if _pix:
 			_menu_y = PIX_MENU_Y
+			var parts: PackedStringArray = _summary.split("    ", false)   # 요약은 두 줄로 나눠 액자를 좁게 (옆에 선 일행을 가리지 않게)
+			if parts.size() > 3:
+				_summary = "  ".join(parts.slice(0, 3)) + "\n" + "  ".join(parts.slice(3))
 			_menu_cx = PIX_MENU_CX
 			var pf: Font = _pixel_font()
 			if pf != null:
 				_font = pf
 			# 확인·난이도 안내: 로고와 메뉴 사이, 메뉴 칸 너비로 줄바꿈
-			_prompt = _make_label("", Vector2(_menu_cx - 270.0, 206.0), 24, Color(1.0, 0.62, 0.55))
-			_prompt.size = Vector2(540.0, 64.0)
+			_prompt = _make_label("", Vector2(PIX_LOGO_CX - 252.0, 206.0), 24, Color(1.0, 0.62, 0.55))
+			_prompt.size = Vector2(504.0, 64.0)
 			_prompt.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		else:
 			_title_label = _make_label("그림자 성", Vector2(0, 88), 76, Color(0.86, 0.8, 1.0))
@@ -6748,7 +6751,7 @@ class TitleScreen extends CanvasLayer:
 		var hint_text: String = "W/S · ↑/↓  고르기      Enter · J · A  결정      Esc · B  뒤로"
 		var hint: Label
 		if _pix:
-			hint = _make_label(hint_text, Vector2(_menu_cx - 576.0, 618), 12, Color(1, 1, 1, 0.6))
+			hint = _make_label(hint_text, Vector2(PIX_LOGO_CX - 576.0, 618), 12, Color(1, 1, 1, 0.6))
 		else:
 			hint = _make_label(hint_text, Vector2(0, 612), 15, Color(1, 1, 1, 0.5))
 			hint.add_theme_constant_override("outline_size", 4)
@@ -6789,6 +6792,78 @@ class TitleScreen extends CanvasLayer:
 		add_child(_logo)
 
 	# 주인공 4명이 절벽 끝에서 성을 바라보는 뒷모습 (32x40 칸, 4프레임: 망토·머리카락·목도리가 바람에 흔들림)
+	# 게임 속 새 도트(assets/sprites/hd/player_*.png)가 네 명 다 있으면 그 서 있는 동작을 쓴다. 없으면 옛 뒷모습 그림
+	const PARTY_IDS := ["ian", "arden", "borg", "lisel"]
+	const PARTY_SPOTS := [Vector2(388, 448), Vector2(448, 450), Vector2(516, 448), Vector2(586, 450)]   # 화면 기준 발밑
+	const PARTY_SCALE := 2.0
+	const PARTY_TINT := Color(0.66, 0.66, 0.8)   # 어두운 밤 배경에 맞춰 살짝 어둡고 푸르게
+
+	# 성을 바라보는 뒷모습 (assets/title/party_back.png: 64칸 2열 4행 = 아르덴·보르크·리젤·이안, 숨쉬기 2장, 발 y61).
+	# 게임 속 새 도트 기준 그림을 픽셀랩 8방향 돌리기로 뒤에서 본 모습. 없으면 아래 옆모습(_add_party_hd)
+	const BACK_ROWS := {"arden": 0, "borg": 1, "lisel": 2, "ian": 3}
+	const BACK_IDS := ["borg", "arden", "lisel", "ian"]   # 왼쪽부터 (보르크 도끼·리젤 지팡이가 왼쪽 손에 있어 겹치지 않게)
+	const BACK_SPOTS := [Vector2(440, 448), Vector2(494, 450), Vector2(548, 448), Vector2(600, 450)]   # 화면 기준 발밑
+	const BACK_SCALE := 2.0
+
+	func _add_party_back() -> bool:
+		var path: String = ART_DIR + "party_back.png"
+		if not ResourceLoader.exists(path):
+			return false
+		var tex: Texture2D = load(path)
+		for r in range(BACK_IDS.size()):
+			var row: int = int(BACK_ROWS[BACK_IDS[r]])
+			var sf := SpriteFrames.new()
+			sf.add_animation("idle")
+			sf.set_animation_loop("idle", true)
+			sf.set_animation_speed("idle", 1.4 + float(r) * 0.15)   # 천천히 숨쉬기, 넷이 어긋나게
+			for i in range(2):
+				var at := AtlasTexture.new()
+				at.atlas = tex
+				at.region = Rect2(float(i) * 64.0, float(row) * 64.0, 64.0, 64.0)
+				sf.add_frame("idle", at)
+			var spr := AnimatedSprite2D.new()
+			spr.sprite_frames = sf
+			spr.centered = false
+			spr.offset = Vector2(-32.0, -62.0)   # 발밑
+			spr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+			spr.scale = Vector2(BACK_SCALE, BACK_SCALE)
+			spr.modulate = PARTY_TINT
+			spr.position = BACK_SPOTS[r]
+			add_child(spr)
+			spr.play("idle")
+			spr.frame = r % 2
+		return true
+
+	func _add_party_hd() -> bool:
+		if _add_party_back():
+			return true
+		for id in PARTY_IDS:
+			if not ResourceLoader.exists("res://assets/sprites/hd/player_%s.png" % id):
+				return false
+		for r in range(PARTY_IDS.size()):
+			var tex: Texture2D = load("res://assets/sprites/hd/player_%s.png" % PARTY_IDS[r])
+			var sf := SpriteFrames.new()
+			sf.add_animation("idle")
+			sf.set_animation_loop("idle", true)
+			sf.set_animation_speed("idle", 4.0 + float(r) * 0.3)   # 넷이 똑같이 움직이지 않게
+			for i in range(4):   # 96칸, 0행 = 서기 4장
+				var at := AtlasTexture.new()
+				at.atlas = tex
+				at.region = Rect2(float(i) * 96.0, 0.0, 96.0, 96.0)
+				sf.add_frame("idle", at)
+			var spr := AnimatedSprite2D.new()
+			spr.sprite_frames = sf
+			spr.centered = false
+			spr.offset = Vector2(-48.0, -78.0)   # 발밑 (칸 위에서 78px)
+			spr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+			spr.scale = Vector2(PARTY_SCALE, PARTY_SCALE)
+			spr.modulate = PARTY_TINT
+			spr.position = PARTY_SPOTS[r]
+			add_child(spr)
+			spr.play("idle")
+			spr.frame = r
+		return true
+
 	func _add_party() -> void:
 		if _add_party_hd():
 			return
@@ -6821,45 +6896,6 @@ class TitleScreen extends CanvasLayer:
 			add_child(spr)
 			spr.play("wind")
 			spr.frame = r
-
-	# 게임 속 새 그림체(assets/sprites/hd/player_<캐릭터>.png) 서기 동작으로 절벽 끝에 선 일행. 오른쪽(성)을 바라봄
-	# 시트: 96칸 8열, 0행 = 서기 4장, 발 y78. 넷 다 있어야 씀(하나라도 없으면 옛 뒷모습 그림)
-	const PARTY_HD := ["arden", "borg", "lisel", "ian"]
-	const PARTY_HD_SCALE := 1.0
-	func _add_party_hd() -> bool:
-		var texs: Array = []
-		for c in PARTY_HD:
-			var path: String = "res://assets/sprites/hd/player_%s.png" % c
-			if not ResourceLoader.exists(path):
-				return false
-			texs.append(load(path))
-		# 그림(384x216) 칸 기준 발밑 x, y. 화면에서는 3배. 뒤(왼쪽)부터 앞(절벽 끝)으로
-		var spots: Array = [Vector2(150, 148), Vector2(166, 149), Vector2(183, 148), Vector2(200, 149)]
-		for r in range(PARTY_HD.size()):
-			var sf := SpriteFrames.new()
-			sf.add_animation("idle")
-			sf.set_animation_loop("idle", true)
-			sf.set_animation_speed("idle", 5.0 + float(r) * 0.4)   # 넷이 똑같이 숨쉬지 않게
-			for i in range(4):
-				var at := AtlasTexture.new()
-				at.atlas = texs[r]
-				at.region = Rect2(float(i) * 96.0, 0.0, 96.0, 96.0)
-				sf.add_frame("idle", at)
-			if sf.has_animation("default"):
-				sf.remove_animation("default")
-			var spr := AnimatedSprite2D.new()
-			spr.sprite_frames = sf
-			spr.centered = false
-			spr.offset = Vector2(-48.0, -78.0)   # 발밑
-			spr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-			spr.scale = Vector2(PARTY_HD_SCALE, PARTY_HD_SCALE)
-			spr.modulate = Color(0.82, 0.8, 0.92)   # 어두운 저녁빛에 맞춰 살짝 어둡게
-			var spot: Vector2 = spots[r]
-			spr.position = Vector2(spot.x * ART_SCALE, (spot.y + 1.0) * ART_SCALE)
-			add_child(spr)
-			spr.play("idle")
-			spr.frame = r
-		return true
 
 	# 도트 글꼴 (안티에일리어싱 끔). 없으면 null
 	func _pixel_font() -> Font:
@@ -7012,7 +7048,7 @@ class TitleScreen extends CanvasLayer:
 			_labels.append(info)
 			for i in range(1, _rows.size()):
 				var row_lb: Label = _labels[i]
-				row_lb.position.y += 14.0   # 요약 줄 자리만큼 아래로
+				row_lb.position.y += 30.0 if _summary.contains("\n") else 14.0   # 요약 줄 자리만큼 아래로
 		_fit_panel()
 		_refresh()
 
@@ -7032,10 +7068,12 @@ class TitleScreen extends CanvasLayer:
 			bottom = maxf(bottom, lb.position.y + 30.0)
 		for i in range(_rows.size()):
 			widest = maxf(widest, _font.get_string_size(_row_text(i), HORIZONTAL_ALIGNMENT_LEFT, -1, 24).x)
+		if _mode == "main" and _has_save and _summary != "":
+			widest = maxf(widest, _font.get_multiline_string_size(_summary, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x - 110.0)   # 세이브 요약 줄도 액자 안에
 		if _mode == "difficulty":
 			for d in PS.DIFFICULTIES:
 				widest = maxf(widest, _font.get_string_size(String(d["desc"]), HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x)
-		var w: float = clampf(widest + 150.0, 330.0, 396.0)   # 양옆 칼 자리까지 (왼쪽 칸을 넘지 않게)
+		var w: float = clampf(widest + 150.0, 276.0, 396.0)   # 양옆 칼 자리까지 (왼쪽 칸을 넘지 않게)
 		w = ceilf(w / (ART_SCALE * 2.0)) * ART_SCALE * 2.0
 		var top: float = _menu_y - 24.0
 		var h: float = ceilf((bottom - top + 18.0) / ART_SCALE) * ART_SCALE
@@ -7046,14 +7084,17 @@ class TitleScreen extends CanvasLayer:
 		var key: String = String(_rows[i][0])
 		match key:
 			"bgm":
-				return "배경 음악   %s" % _bar(int(_opt["bgm"]))
+				return ("배경 음악 %s" if _pix else "배경 음악   %s") % _bar(int(_opt["bgm"]))
 			"sfx":
-				return "효과음   %s" % _bar(int(_opt["sfx"]))
+				return ("효과음 %s" if _pix else "효과음   %s") % _bar(int(_opt["sfx"]))
 			"full":
 				return "전체 화면   %s" % ("< 켬 >" if int(_opt["full"]) == 1 else "< 끔 >")
 		return String(_rows[i][1])
 
 	func _bar(v: int) -> String:
+		if _pix:   # 좁은 액자에 맞춰 다섯 칸 (정확한 값은 옆 숫자로)
+			var n: int = ceili(float(v) / 2.0)
+			return "<%s%s> %d" % ["■".repeat(n), "□".repeat(5 - n), v]
 		return "< %s%s >  %d" % ["■".repeat(v), "□".repeat(10 - v), v]
 
 	func _refresh() -> void:
@@ -8745,7 +8786,7 @@ class ShopMenu extends CanvasLayer:
 				c.draw_string(font, Vector2(dx + 14, y + 6.0), PS.element_text(wel), HORIZONTAL_ALIGNMENT_LEFT, 330.0, 13, PS.ELEMENT_COLORS[wel])
 				y += 18.0
 			if wel == "" and it.has("ranged"):
-				c.draw_string(font, Vector2(dx + 14, y + 6.0), "원거리 공격(K)이 바뀝니다", HORIZONTAL_ALIGNMENT_LEFT, 330.0, 14, Color(0.8, 0.7, 1.0))
+				c.draw_string(font, Vector2(dx + 14, y + 6.0), "원거리 공격(K)이 바뀝니다 (리젤은 지팡이 속성)", HORIZONTAL_ALIGNMENT_LEFT, 330.0, 13, Color(0.8, 0.7, 1.0))
 			elif it.has("status"):
 				c.draw_string(font, Vector2(dx + 14, y + 6.0), "공격 시 가끔 %s" % String(PS.STATUS_LABELS.get(String(it["status"]), "")), HORIZONTAL_ALIGNMENT_LEFT, 330.0, 14, Color(0.6, 1.0, 0.6))
 			elif it.has("holy"):
@@ -10840,7 +10881,7 @@ class ForgeMenu extends CanvasLayer:
 			c.draw_string(font, Vector2(dx + 14, y), PS.element_text(wel), HORIZONTAL_ALIGNMENT_LEFT, 330.0, 13, PS.ELEMENT_COLORS[wel])
 			y += 18.0
 		if wel == "" and it.has("ranged"):
-			c.draw_string(font, Vector2(dx + 14, y), "원거리 공격(K)이 바뀝니다", HORIZONTAL_ALIGNMENT_LEFT, 330.0, 13, Color(0.8, 0.7, 1.0))
+			c.draw_string(font, Vector2(dx + 14, y), "원거리 공격(K)이 바뀝니다 (리젤은 지팡이 속성)", HORIZONTAL_ALIGNMENT_LEFT, 330.0, 13, Color(0.8, 0.7, 1.0))
 			y += 18.0
 		elif it.has("status"):
 			c.draw_string(font, Vector2(dx + 14, y), "공격 시 가끔 %s" % String(PS.STATUS_LABELS.get(String(it["status"]), "")), HORIZONTAL_ALIGNMENT_LEFT, 330.0, 13, Color(0.6, 1.0, 0.6))
