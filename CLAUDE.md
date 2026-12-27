@@ -301,6 +301,7 @@
 ## 맵 함정 도트 (2026-12-27)
 - 바닥 가시 `^`·떨어지는 천장 `K`·움직이는 발판 `m`/`k`와 길: `python3 tools/make_traps.py` → `assets/traps/*.png`(1배). 독 늪 겉면 `swamp_top.png`/`swamp_deep.png`는 pixelfx 새 효과 `tools/pixelfx/nature/bog-surface.js`(64x32 칸 4열 24장, 초당 10장, kind top/deep)
 - room.gd `trap_tex`(그림이 없으면 옛 도형)·`draw_trap_row`(왼쪽/가운데/오른쪽/한 칸짜리를 너비만큼 이어 그림). 피해·판정·움직임은 그대로
+
 ## 접촉 피해 (2026-12-27)
 - 몬스터 전부와 보스 전부 몸에 닿으면 피해. 칼 든 적(SWING_AIS)은 enemy.gd `SWING_CONTACT` 0.7배(휘두르기보다 약함), 포탑은 KINDS dmg 0.6. 돌진 중 1.5배, 굳어 있는 적·흐려진 원령은 없음
 - 보스: boss.gd `contact_damage` 10에 기술처럼 `_d()` 배율. 판정은 몸 크기 x `CONTACT_BOX`. `_contact_on()`: 잠듦·등장·포효·쓰러짐·backstab으로 사라진 동안·끌어당기는 기술(`CONTACT_PULLS`) 발동 중에는 없음. 새 끌어당기기 기술은 여기에 추가
