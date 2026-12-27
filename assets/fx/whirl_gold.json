@@ -1,0 +1,167 @@
+{
+ "frames": [
+  {
+   "filename": "whirl_gold 0",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 145,
+    "h": 97
+   },
+   "duration": 28
+  },
+  {
+   "filename": "whirl_gold 1",
+   "frame": {
+    "x": 145,
+    "y": 0,
+    "w": 145,
+    "h": 97
+   },
+   "duration": 28
+  },
+  {
+   "filename": "whirl_gold 2",
+   "frame": {
+    "x": 290,
+    "y": 0,
+    "w": 145,
+    "h": 97
+   },
+   "duration": 28
+  },
+  {
+   "filename": "whirl_gold 3",
+   "frame": {
+    "x": 435,
+    "y": 0,
+    "w": 145,
+    "h": 97
+   },
+   "duration": 28
+  },
+  {
+   "filename": "whirl_gold 4",
+   "frame": {
+    "x": 580,
+    "y": 0,
+    "w": 145,
+    "h": 97
+   },
+   "duration": 28
+  },
+  {
+   "filename": "whirl_gold 5",
+   "frame": {
+    "x": 725,
+    "y": 0,
+    "w": 145,
+    "h": 97
+   },
+   "duration": 28
+  },
+  {
+   "filename": "whirl_gold 6",
+   "frame": {
+    "x": 870,
+    "y": 0,
+    "w": 145,
+    "h": 97
+   },
+   "duration": 28
+  },
+  {
+   "filename": "whirl_gold 7",
+   "frame": {
+    "x": 1015,
+    "y": 0,
+    "w": 145,
+    "h": 97
+   },
+   "duration": 28
+  },
+  {
+   "filename": "whirl_gold 8",
+   "frame": {
+    "x": 0,
+    "y": 97,
+    "w": 145,
+    "h": 97
+   },
+   "duration": 28
+  },
+  {
+   "filename": "whirl_gold 9",
+   "frame": {
+    "x": 145,
+    "y": 97,
+    "w": 145,
+    "h": 97
+   },
+   "duration": 28
+  },
+  {
+   "filename": "whirl_gold 10",
+   "frame": {
+    "x": 290,
+    "y": 97,
+    "w": 145,
+    "h": 97
+   },
+   "duration": 28
+  },
+  {
+   "filename": "whirl_gold 11",
+   "frame": {
+    "x": 435,
+    "y": 97,
+    "w": 145,
+    "h": 97
+   },
+   "duration": 28
+  },
+  {
+   "filename": "whirl_gold 12",
+   "frame": {
+    "x": 580,
+    "y": 97,
+    "w": 145,
+    "h": 97
+   },
+   "duration": 28
+  },
+  {
+   "filename": "whirl_gold 13",
+   "frame": {
+    "x": 725,
+    "y": 97,
+    "w": 145,
+    "h": 97
+   },
+   "duration": 28
+  }
+ ],
+ "meta": {
+  "image": "whirl_gold.png",
+  "format": "RGBA8888",
+  "size": {
+   "w": 1160,
+   "h": 194
+  },
+  "source": "M05_whirl_sheet",
+  "pixelfx": {
+   "fps": 36,
+   "loop": false,
+   "frame": {
+    "w": 145,
+    "h": 97
+   },
+   "columns": 8,
+   "count": 14,
+   "pivot": {
+    "x": 69,
+    "y": 48
+   }
+  }
+ }
+}

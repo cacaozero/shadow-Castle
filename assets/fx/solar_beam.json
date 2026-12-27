@@ -1,0 +1,327 @@
+{
+ "frames": [
+  {
+   "filename": "solar_beam 0",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 243,
+    "h": 131
+   },
+   "duration": 33
+  },
+  {
+   "filename": "solar_beam 1",
+   "frame": {
+    "x": 243,
+    "y": 0,
+    "w": 243,
+    "h": 131
+   },
+   "duration": 33
+  },
+  {
+   "filename": "solar_beam 2",
+   "frame": {
+    "x": 486,
+    "y": 0,
+    "w": 243,
+    "h": 131
+   },
+   "duration": 33
+  },
+  {
+   "filename": "solar_beam 3",
+   "frame": {
+    "x": 729,
+    "y": 0,
+    "w": 243,
+    "h": 131
+   },
+   "duration": 33
+  },
+  {
+   "filename": "solar_beam 4",
+   "frame": {
+    "x": 972,
+    "y": 0,
+    "w": 243,
+    "h": 131
+   },
+   "duration": 33
+  },
+  {
+   "filename": "solar_beam 5",
+   "frame": {
+    "x": 1215,
+    "y": 0,
+    "w": 243,
+    "h": 131
+   },
+   "duration": 33
+  },
+  {
+   "filename": "solar_beam 6",
+   "frame": {
+    "x": 1458,
+    "y": 0,
+    "w": 243,
+    "h": 131
+   },
+   "duration": 33
+  },
+  {
+   "filename": "solar_beam 7",
+   "frame": {
+    "x": 1701,
+    "y": 0,
+    "w": 243,
+    "h": 131
+   },
+   "duration": 33
+  },
+  {
+   "filename": "solar_beam 8",
+   "frame": {
+    "x": 0,
+    "y": 131,
+    "w": 243,
+    "h": 131
+   },
+   "duration": 33
+  },
+  {
+   "filename": "solar_beam 9",
+   "frame": {
+    "x": 243,
+    "y": 131,
+    "w": 243,
+    "h": 131
+   },
+   "duration": 33
+  },
+  {
+   "filename": "solar_beam 10",
+   "frame": {
+    "x": 486,
+    "y": 131,
+    "w": 243,
+    "h": 131
+   },
+   "duration": 33
+  },
+  {
+   "filename": "solar_beam 11",
+   "frame": {
+    "x": 729,
+    "y": 131,
+    "w": 243,
+    "h": 131
+   },
+   "duration": 33
+  },
+  {
+   "filename": "solar_beam 12",
+   "frame": {
+    "x": 972,
+    "y": 131,
+    "w": 243,
+    "h": 131
+   },
+   "duration": 33
+  },
+  {
+   "filename": "solar_beam 13",
+   "frame": {
+    "x": 1215,
+    "y": 131,
+    "w": 243,
+    "h": 131
+   },
+   "duration": 33
+  },
+  {
+   "filename": "solar_beam 14",
+   "frame": {
+    "x": 1458,
+    "y": 131,
+    "w": 243,
+    "h": 131
+   },
+   "duration": 33
+  },
+  {
+   "filename": "solar_beam 15",
+   "frame": {
+    "x": 1701,
+    "y": 131,
+    "w": 243,
+    "h": 131
+   },
+   "duration": 33
+  },
+  {
+   "filename": "solar_beam 16",
+   "frame": {
+    "x": 0,
+    "y": 262,
+    "w": 243,
+    "h": 131
+   },
+   "duration": 33
+  },
+  {
+   "filename": "solar_beam 17",
+   "frame": {
+    "x": 243,
+    "y": 262,
+    "w": 243,
+    "h": 131
+   },
+   "duration": 33
+  },
+  {
+   "filename": "solar_beam 18",
+   "frame": {
+    "x": 486,
+    "y": 262,
+    "w": 243,
+    "h": 131
+   },
+   "duration": 33
+  },
+  {
+   "filename": "solar_beam 19",
+   "frame": {
+    "x": 729,
+    "y": 262,
+    "w": 243,
+    "h": 131
+   },
+   "duration": 33
+  },
+  {
+   "filename": "solar_beam 20",
+   "frame": {
+    "x": 972,
+    "y": 262,
+    "w": 243,
+    "h": 131
+   },
+   "duration": 33
+  },
+  {
+   "filename": "solar_beam 21",
+   "frame": {
+    "x": 1215,
+    "y": 262,
+    "w": 243,
+    "h": 131
+   },
+   "duration": 33
+  },
+  {
+   "filename": "solar_beam 22",
+   "frame": {
+    "x": 1458,
+    "y": 262,
+    "w": 243,
+    "h": 131
+   },
+   "duration": 33
+  },
+  {
+   "filename": "solar_beam 23",
+   "frame": {
+    "x": 1701,
+    "y": 262,
+    "w": 243,
+    "h": 131
+   },
+   "duration": 33
+  },
+  {
+   "filename": "solar_beam 24",
+   "frame": {
+    "x": 0,
+    "y": 393,
+    "w": 243,
+    "h": 131
+   },
+   "duration": 33
+  },
+  {
+   "filename": "solar_beam 25",
+   "frame": {
+    "x": 243,
+    "y": 393,
+    "w": 243,
+    "h": 131
+   },
+   "duration": 33
+  },
+  {
+   "filename": "solar_beam 26",
+   "frame": {
+    "x": 486,
+    "y": 393,
+    "w": 243,
+    "h": 131
+   },
+   "duration": 33
+  },
+  {
+   "filename": "solar_beam 27",
+   "frame": {
+    "x": 729,
+    "y": 393,
+    "w": 243,
+    "h": 131
+   },
+   "duration": 33
+  },
+  {
+   "filename": "solar_beam 28",
+   "frame": {
+    "x": 972,
+    "y": 393,
+    "w": 243,
+    "h": 131
+   },
+   "duration": 33
+  },
+  {
+   "filename": "solar_beam 29",
+   "frame": {
+    "x": 1215,
+    "y": 393,
+    "w": 243,
+    "h": 131
+   },
+   "duration": 33
+  }
+ ],
+ "meta": {
+  "image": "solar_beam.png",
+  "format": "RGBA8888",
+  "size": {
+   "w": 1944,
+   "h": 524
+  },
+  "source": "R3_SolarBeam",
+  "pixelfx": {
+   "fps": 30,
+   "loop": false,
+   "frame": {
+    "w": 243,
+    "h": 131
+   },
+   "columns": 8,
+   "count": 30,
+   "pivot": {
+    "x": 40,
+    "y": 65
+   }
+  }
+ }
+}

@@ -1,0 +1,303 @@
+{
+ "frames": [
+  {
+   "filename": "sub-throw 0",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 150,
+    "h": 96
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 150,
+    "h": 96
+   },
+   "sourceSize": {
+    "w": 150,
+    "h": 96
+   },
+   "duration": 33
+  },
+  {
+   "filename": "sub-throw 1",
+   "frame": {
+    "x": 150,
+    "y": 0,
+    "w": 150,
+    "h": 96
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 150,
+    "h": 96
+   },
+   "sourceSize": {
+    "w": 150,
+    "h": 96
+   },
+   "duration": 33
+  },
+  {
+   "filename": "sub-throw 2",
+   "frame": {
+    "x": 300,
+    "y": 0,
+    "w": 150,
+    "h": 96
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 150,
+    "h": 96
+   },
+   "sourceSize": {
+    "w": 150,
+    "h": 96
+   },
+   "duration": 33
+  },
+  {
+   "filename": "sub-throw 3",
+   "frame": {
+    "x": 0,
+    "y": 96,
+    "w": 150,
+    "h": 96
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 150,
+    "h": 96
+   },
+   "sourceSize": {
+    "w": 150,
+    "h": 96
+   },
+   "duration": 33
+  },
+  {
+   "filename": "sub-throw 4",
+   "frame": {
+    "x": 150,
+    "y": 96,
+    "w": 150,
+    "h": 96
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 150,
+    "h": 96
+   },
+   "sourceSize": {
+    "w": 150,
+    "h": 96
+   },
+   "duration": 33
+  },
+  {
+   "filename": "sub-throw 5",
+   "frame": {
+    "x": 300,
+    "y": 96,
+    "w": 150,
+    "h": 96
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 150,
+    "h": 96
+   },
+   "sourceSize": {
+    "w": 150,
+    "h": 96
+   },
+   "duration": 33
+  },
+  {
+   "filename": "sub-throw 6",
+   "frame": {
+    "x": 0,
+    "y": 192,
+    "w": 150,
+    "h": 96
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 150,
+    "h": 96
+   },
+   "sourceSize": {
+    "w": 150,
+    "h": 96
+   },
+   "duration": 33
+  },
+  {
+   "filename": "sub-throw 7",
+   "frame": {
+    "x": 150,
+    "y": 192,
+    "w": 150,
+    "h": 96
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 150,
+    "h": 96
+   },
+   "sourceSize": {
+    "w": 150,
+    "h": 96
+   },
+   "duration": 33
+  },
+  {
+   "filename": "sub-throw 8",
+   "frame": {
+    "x": 300,
+    "y": 192,
+    "w": 150,
+    "h": 96
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 150,
+    "h": 96
+   },
+   "sourceSize": {
+    "w": 150,
+    "h": 96
+   },
+   "duration": 33
+  },
+  {
+   "filename": "sub-throw 9",
+   "frame": {
+    "x": 0,
+    "y": 288,
+    "w": 150,
+    "h": 96
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 150,
+    "h": 96
+   },
+   "sourceSize": {
+    "w": 150,
+    "h": 96
+   },
+   "duration": 33
+  },
+  {
+   "filename": "sub-throw 10",
+   "frame": {
+    "x": 150,
+    "y": 288,
+    "w": 150,
+    "h": 96
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 150,
+    "h": 96
+   },
+   "sourceSize": {
+    "w": 150,
+    "h": 96
+   },
+   "duration": 33
+  },
+  {
+   "filename": "sub-throw 11",
+   "frame": {
+    "x": 300,
+    "y": 288,
+    "w": 150,
+    "h": 96
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 150,
+    "h": 96
+   },
+   "sourceSize": {
+    "w": 150,
+    "h": 96
+   },
+   "duration": 33
+  }
+ ],
+ "meta": {
+  "app": "https://github.com/patch-gg/pixelfx",
+  "version": "1",
+  "image": "sub-throw.png",
+  "format": "RGBA8888",
+  "size": {
+   "w": 450,
+   "h": 384
+  },
+  "scale": "1",
+  "frameTags": [
+   {
+    "name": "sub-throw",
+    "from": 0,
+    "to": 11,
+    "direction": "forward"
+   }
+  ],
+  "pixelfx": {
+   "id": "projectiles/sub-throw",
+   "name": "Sub Throw",
+   "fps": 30,
+   "loop": true,
+   "frames": 12,
+   "frameSize": [
+    150,
+    96
+   ],
+   "pivot": [
+    96,
+    48
+   ],
+   "columns": 3
+  }
+ }
+}

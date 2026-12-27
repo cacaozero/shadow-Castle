@@ -1,0 +1,187 @@
+{
+ "frames": [
+  {
+   "filename": "boss_sword 0",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 60,
+    "h": 100
+   },
+   "duration": 50
+  },
+  {
+   "filename": "boss_sword 1",
+   "frame": {
+    "x": 60,
+    "y": 0,
+    "w": 60,
+    "h": 100
+   },
+   "duration": 50
+  },
+  {
+   "filename": "boss_sword 2",
+   "frame": {
+    "x": 120,
+    "y": 0,
+    "w": 60,
+    "h": 100
+   },
+   "duration": 50
+  },
+  {
+   "filename": "boss_sword 3",
+   "frame": {
+    "x": 180,
+    "y": 0,
+    "w": 60,
+    "h": 100
+   },
+   "duration": 50
+  },
+  {
+   "filename": "boss_sword 4",
+   "frame": {
+    "x": 240,
+    "y": 0,
+    "w": 60,
+    "h": 100
+   },
+   "duration": 50
+  },
+  {
+   "filename": "boss_sword 5",
+   "frame": {
+    "x": 300,
+    "y": 0,
+    "w": 60,
+    "h": 100
+   },
+   "duration": 50
+  },
+  {
+   "filename": "boss_sword 6",
+   "frame": {
+    "x": 360,
+    "y": 0,
+    "w": 60,
+    "h": 100
+   },
+   "duration": 50
+  },
+  {
+   "filename": "boss_sword 7",
+   "frame": {
+    "x": 420,
+    "y": 0,
+    "w": 60,
+    "h": 100
+   },
+   "duration": 50
+  },
+  {
+   "filename": "boss_sword 8",
+   "frame": {
+    "x": 0,
+    "y": 100,
+    "w": 60,
+    "h": 100
+   },
+   "duration": 50
+  },
+  {
+   "filename": "boss_sword 9",
+   "frame": {
+    "x": 60,
+    "y": 100,
+    "w": 60,
+    "h": 100
+   },
+   "duration": 50
+  },
+  {
+   "filename": "boss_sword 10",
+   "frame": {
+    "x": 120,
+    "y": 100,
+    "w": 60,
+    "h": 100
+   },
+   "duration": 50
+  },
+  {
+   "filename": "boss_sword 11",
+   "frame": {
+    "x": 180,
+    "y": 100,
+    "w": 60,
+    "h": 100
+   },
+   "duration": 50
+  },
+  {
+   "filename": "boss_sword 12",
+   "frame": {
+    "x": 240,
+    "y": 100,
+    "w": 60,
+    "h": 100
+   },
+   "duration": 50
+  },
+  {
+   "filename": "boss_sword 13",
+   "frame": {
+    "x": 300,
+    "y": 100,
+    "w": 60,
+    "h": 100
+   },
+   "duration": 50
+  },
+  {
+   "filename": "boss_sword 14",
+   "frame": {
+    "x": 360,
+    "y": 100,
+    "w": 60,
+    "h": 100
+   },
+   "duration": 50
+  },
+  {
+   "filename": "boss_sword 15",
+   "frame": {
+    "x": 420,
+    "y": 100,
+    "w": 60,
+    "h": 100
+   },
+   "duration": 50
+  }
+ ],
+ "meta": {
+  "image": "boss_sword.png",
+  "format": "RGBA8888",
+  "size": {
+   "w": 480,
+   "h": 200
+  },
+  "source": "pixelfx projectiles/boss-throw",
+  "pixelfx": {
+   "fps": 20,
+   "loop": true,
+   "frame": {
+    "w": 60,
+    "h": 100
+   },
+   "columns": 8,
+   "count": 16,
+   "pivot": {
+    "x": 30,
+    "y": 60
+   }
+  }
+ }
+}

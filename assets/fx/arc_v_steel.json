@@ -1,0 +1,157 @@
+{
+ "frames": [
+  {
+   "filename": "arc_v_steel 0",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 102,
+    "h": 115
+   },
+   "duration": 25
+  },
+  {
+   "filename": "arc_v_steel 1",
+   "frame": {
+    "x": 102,
+    "y": 0,
+    "w": 102,
+    "h": 115
+   },
+   "duration": 25
+  },
+  {
+   "filename": "arc_v_steel 2",
+   "frame": {
+    "x": 204,
+    "y": 0,
+    "w": 102,
+    "h": 115
+   },
+   "duration": 25
+  },
+  {
+   "filename": "arc_v_steel 3",
+   "frame": {
+    "x": 306,
+    "y": 0,
+    "w": 102,
+    "h": 115
+   },
+   "duration": 25
+  },
+  {
+   "filename": "arc_v_steel 4",
+   "frame": {
+    "x": 408,
+    "y": 0,
+    "w": 102,
+    "h": 115
+   },
+   "duration": 25
+  },
+  {
+   "filename": "arc_v_steel 5",
+   "frame": {
+    "x": 510,
+    "y": 0,
+    "w": 102,
+    "h": 115
+   },
+   "duration": 25
+  },
+  {
+   "filename": "arc_v_steel 6",
+   "frame": {
+    "x": 612,
+    "y": 0,
+    "w": 102,
+    "h": 115
+   },
+   "duration": 25
+  },
+  {
+   "filename": "arc_v_steel 7",
+   "frame": {
+    "x": 714,
+    "y": 0,
+    "w": 102,
+    "h": 115
+   },
+   "duration": 25
+  },
+  {
+   "filename": "arc_v_steel 8",
+   "frame": {
+    "x": 0,
+    "y": 115,
+    "w": 102,
+    "h": 115
+   },
+   "duration": 25
+  },
+  {
+   "filename": "arc_v_steel 9",
+   "frame": {
+    "x": 102,
+    "y": 115,
+    "w": 102,
+    "h": 115
+   },
+   "duration": 25
+  },
+  {
+   "filename": "arc_v_steel 10",
+   "frame": {
+    "x": 204,
+    "y": 115,
+    "w": 102,
+    "h": 115
+   },
+   "duration": 25
+  },
+  {
+   "filename": "arc_v_steel 11",
+   "frame": {
+    "x": 306,
+    "y": 115,
+    "w": 102,
+    "h": 115
+   },
+   "duration": 25
+  },
+  {
+   "filename": "arc_v_steel 12",
+   "frame": {
+    "x": 408,
+    "y": 115,
+    "w": 102,
+    "h": 115
+   },
+   "duration": 25
+  }
+ ],
+ "meta": {
+  "image": "arc_v_steel.png",
+  "format": "RGBA8888",
+  "size": {
+   "w": 816,
+   "h": 230
+  },
+  "source": "M03_overhead_sheet",
+  "pixelfx": {
+   "fps": 40,
+   "loop": false,
+   "frame": {
+    "w": 102,
+    "h": 115
+   },
+   "columns": 8,
+   "count": 13,
+   "pivot": {
+    "x": 17,
+    "y": 75
+   }
+  }
+ }
+}

@@ -1,0 +1,167 @@
+{
+ "frames": [
+  {
+   "filename": "hit_magic 0",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 121,
+    "h": 94
+   },
+   "duration": 28
+  },
+  {
+   "filename": "hit_magic 1",
+   "frame": {
+    "x": 121,
+    "y": 0,
+    "w": 121,
+    "h": 94
+   },
+   "duration": 28
+  },
+  {
+   "filename": "hit_magic 2",
+   "frame": {
+    "x": 242,
+    "y": 0,
+    "w": 121,
+    "h": 94
+   },
+   "duration": 28
+  },
+  {
+   "filename": "hit_magic 3",
+   "frame": {
+    "x": 363,
+    "y": 0,
+    "w": 121,
+    "h": 94
+   },
+   "duration": 28
+  },
+  {
+   "filename": "hit_magic 4",
+   "frame": {
+    "x": 484,
+    "y": 0,
+    "w": 121,
+    "h": 94
+   },
+   "duration": 28
+  },
+  {
+   "filename": "hit_magic 5",
+   "frame": {
+    "x": 605,
+    "y": 0,
+    "w": 121,
+    "h": 94
+   },
+   "duration": 28
+  },
+  {
+   "filename": "hit_magic 6",
+   "frame": {
+    "x": 726,
+    "y": 0,
+    "w": 121,
+    "h": 94
+   },
+   "duration": 28
+  },
+  {
+   "filename": "hit_magic 7",
+   "frame": {
+    "x": 847,
+    "y": 0,
+    "w": 121,
+    "h": 94
+   },
+   "duration": 28
+  },
+  {
+   "filename": "hit_magic 8",
+   "frame": {
+    "x": 0,
+    "y": 94,
+    "w": 121,
+    "h": 94
+   },
+   "duration": 28
+  },
+  {
+   "filename": "hit_magic 9",
+   "frame": {
+    "x": 121,
+    "y": 94,
+    "w": 121,
+    "h": 94
+   },
+   "duration": 28
+  },
+  {
+   "filename": "hit_magic 10",
+   "frame": {
+    "x": 242,
+    "y": 94,
+    "w": 121,
+    "h": 94
+   },
+   "duration": 28
+  },
+  {
+   "filename": "hit_magic 11",
+   "frame": {
+    "x": 363,
+    "y": 94,
+    "w": 121,
+    "h": 94
+   },
+   "duration": 28
+  },
+  {
+   "filename": "hit_magic 12",
+   "frame": {
+    "x": 484,
+    "y": 94,
+    "w": 121,
+    "h": 94
+   },
+   "duration": 28
+  },
+  {
+   "filename": "hit_magic 13",
+   "frame": {
+    "x": 605,
+    "y": 94,
+    "w": 121,
+    "h": 94
+   },
+   "duration": 28
+  }
+ ],
+ "meta": {
+  "image": "hit_magic.png",
+  "format": "RGBA8888",
+  "size": {
+   "w": 968,
+   "h": 188
+  },
+  "source": "R07_energy_hit_sheet",
+  "pixelfx": {
+   "fps": 36,
+   "loop": false,
+   "frame": {
+    "w": 121,
+    "h": 94
+   },
+   "columns": 8,
+   "count": 14,
+   "pivot": {
+    "x": 60,
+    "y": 47
+   }
+  }
+ }
+}

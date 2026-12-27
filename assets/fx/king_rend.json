@@ -1,0 +1,197 @@
+{
+ "frames": [
+  {
+   "filename": "king_rend 0",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 203,
+    "h": 135
+   },
+   "duration": 25
+  },
+  {
+   "filename": "king_rend 1",
+   "frame": {
+    "x": 203,
+    "y": 0,
+    "w": 203,
+    "h": 135
+   },
+   "duration": 25
+  },
+  {
+   "filename": "king_rend 2",
+   "frame": {
+    "x": 406,
+    "y": 0,
+    "w": 203,
+    "h": 135
+   },
+   "duration": 25
+  },
+  {
+   "filename": "king_rend 3",
+   "frame": {
+    "x": 609,
+    "y": 0,
+    "w": 203,
+    "h": 135
+   },
+   "duration": 25
+  },
+  {
+   "filename": "king_rend 4",
+   "frame": {
+    "x": 812,
+    "y": 0,
+    "w": 203,
+    "h": 135
+   },
+   "duration": 25
+  },
+  {
+   "filename": "king_rend 5",
+   "frame": {
+    "x": 1015,
+    "y": 0,
+    "w": 203,
+    "h": 135
+   },
+   "duration": 25
+  },
+  {
+   "filename": "king_rend 6",
+   "frame": {
+    "x": 1218,
+    "y": 0,
+    "w": 203,
+    "h": 135
+   },
+   "duration": 25
+  },
+  {
+   "filename": "king_rend 7",
+   "frame": {
+    "x": 1421,
+    "y": 0,
+    "w": 203,
+    "h": 135
+   },
+   "duration": 25
+  },
+  {
+   "filename": "king_rend 8",
+   "frame": {
+    "x": 0,
+    "y": 135,
+    "w": 203,
+    "h": 135
+   },
+   "duration": 25
+  },
+  {
+   "filename": "king_rend 9",
+   "frame": {
+    "x": 203,
+    "y": 135,
+    "w": 203,
+    "h": 135
+   },
+   "duration": 25
+  },
+  {
+   "filename": "king_rend 10",
+   "frame": {
+    "x": 406,
+    "y": 135,
+    "w": 203,
+    "h": 135
+   },
+   "duration": 25
+  },
+  {
+   "filename": "king_rend 11",
+   "frame": {
+    "x": 609,
+    "y": 135,
+    "w": 203,
+    "h": 135
+   },
+   "duration": 25
+  },
+  {
+   "filename": "king_rend 12",
+   "frame": {
+    "x": 812,
+    "y": 135,
+    "w": 203,
+    "h": 135
+   },
+   "duration": 25
+  },
+  {
+   "filename": "king_rend 13",
+   "frame": {
+    "x": 1015,
+    "y": 135,
+    "w": 203,
+    "h": 135
+   },
+   "duration": 25
+  },
+  {
+   "filename": "king_rend 14",
+   "frame": {
+    "x": 1218,
+    "y": 135,
+    "w": 203,
+    "h": 135
+   },
+   "duration": 25
+  },
+  {
+   "filename": "king_rend 15",
+   "frame": {
+    "x": 1421,
+    "y": 135,
+    "w": 203,
+    "h": 135
+   },
+   "duration": 25
+  },
+  {
+   "filename": "king_rend 16",
+   "frame": {
+    "x": 0,
+    "y": 270,
+    "w": 203,
+    "h": 135
+   },
+   "duration": 25
+  }
+ ],
+ "meta": {
+  "image": "king_rend.png",
+  "format": "RGBA8888",
+  "size": {
+   "w": 1624,
+   "h": 405
+  },
+  "source": "M1_CrescentRend",
+  "pixelfx": {
+   "fps": 40,
+   "loop": false,
+   "frame": {
+    "w": 203,
+    "h": 135
+   },
+   "columns": 8,
+   "count": 17,
+   "pivot": {
+    "x": 111,
+    "y": 110
+   }
+  }
+ }
+}

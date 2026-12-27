@@ -1,0 +1,457 @@
+{
+ "frames": [
+  {
+   "filename": "guard-ward 0",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 108,
+    "h": 96
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 108,
+    "h": 96
+   },
+   "sourceSize": {
+    "w": 108,
+    "h": 96
+   },
+   "duration": 33
+  },
+  {
+   "filename": "guard-ward 1",
+   "frame": {
+    "x": 108,
+    "y": 0,
+    "w": 108,
+    "h": 96
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 108,
+    "h": 96
+   },
+   "sourceSize": {
+    "w": 108,
+    "h": 96
+   },
+   "duration": 33
+  },
+  {
+   "filename": "guard-ward 2",
+   "frame": {
+    "x": 216,
+    "y": 0,
+    "w": 108,
+    "h": 96
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 108,
+    "h": 96
+   },
+   "sourceSize": {
+    "w": 108,
+    "h": 96
+   },
+   "duration": 33
+  },
+  {
+   "filename": "guard-ward 3",
+   "frame": {
+    "x": 324,
+    "y": 0,
+    "w": 108,
+    "h": 96
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 108,
+    "h": 96
+   },
+   "sourceSize": {
+    "w": 108,
+    "h": 96
+   },
+   "duration": 33
+  },
+  {
+   "filename": "guard-ward 4",
+   "frame": {
+    "x": 432,
+    "y": 0,
+    "w": 108,
+    "h": 96
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 108,
+    "h": 96
+   },
+   "sourceSize": {
+    "w": 108,
+    "h": 96
+   },
+   "duration": 33
+  },
+  {
+   "filename": "guard-ward 5",
+   "frame": {
+    "x": 0,
+    "y": 96,
+    "w": 108,
+    "h": 96
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 108,
+    "h": 96
+   },
+   "sourceSize": {
+    "w": 108,
+    "h": 96
+   },
+   "duration": 33
+  },
+  {
+   "filename": "guard-ward 6",
+   "frame": {
+    "x": 108,
+    "y": 96,
+    "w": 108,
+    "h": 96
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 108,
+    "h": 96
+   },
+   "sourceSize": {
+    "w": 108,
+    "h": 96
+   },
+   "duration": 33
+  },
+  {
+   "filename": "guard-ward 7",
+   "frame": {
+    "x": 216,
+    "y": 96,
+    "w": 108,
+    "h": 96
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 108,
+    "h": 96
+   },
+   "sourceSize": {
+    "w": 108,
+    "h": 96
+   },
+   "duration": 33
+  },
+  {
+   "filename": "guard-ward 8",
+   "frame": {
+    "x": 324,
+    "y": 96,
+    "w": 108,
+    "h": 96
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 108,
+    "h": 96
+   },
+   "sourceSize": {
+    "w": 108,
+    "h": 96
+   },
+   "duration": 33
+  },
+  {
+   "filename": "guard-ward 9",
+   "frame": {
+    "x": 432,
+    "y": 96,
+    "w": 108,
+    "h": 96
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 108,
+    "h": 96
+   },
+   "sourceSize": {
+    "w": 108,
+    "h": 96
+   },
+   "duration": 33
+  },
+  {
+   "filename": "guard-ward 10",
+   "frame": {
+    "x": 0,
+    "y": 192,
+    "w": 108,
+    "h": 96
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 108,
+    "h": 96
+   },
+   "sourceSize": {
+    "w": 108,
+    "h": 96
+   },
+   "duration": 33
+  },
+  {
+   "filename": "guard-ward 11",
+   "frame": {
+    "x": 108,
+    "y": 192,
+    "w": 108,
+    "h": 96
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 108,
+    "h": 96
+   },
+   "sourceSize": {
+    "w": 108,
+    "h": 96
+   },
+   "duration": 33
+  },
+  {
+   "filename": "guard-ward 12",
+   "frame": {
+    "x": 216,
+    "y": 192,
+    "w": 108,
+    "h": 96
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 108,
+    "h": 96
+   },
+   "sourceSize": {
+    "w": 108,
+    "h": 96
+   },
+   "duration": 33
+  },
+  {
+   "filename": "guard-ward 13",
+   "frame": {
+    "x": 324,
+    "y": 192,
+    "w": 108,
+    "h": 96
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 108,
+    "h": 96
+   },
+   "sourceSize": {
+    "w": 108,
+    "h": 96
+   },
+   "duration": 33
+  },
+  {
+   "filename": "guard-ward 14",
+   "frame": {
+    "x": 432,
+    "y": 192,
+    "w": 108,
+    "h": 96
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 108,
+    "h": 96
+   },
+   "sourceSize": {
+    "w": 108,
+    "h": 96
+   },
+   "duration": 33
+  },
+  {
+   "filename": "guard-ward 15",
+   "frame": {
+    "x": 0,
+    "y": 288,
+    "w": 108,
+    "h": 96
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 108,
+    "h": 96
+   },
+   "sourceSize": {
+    "w": 108,
+    "h": 96
+   },
+   "duration": 33
+  },
+  {
+   "filename": "guard-ward 16",
+   "frame": {
+    "x": 108,
+    "y": 288,
+    "w": 108,
+    "h": 96
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 108,
+    "h": 96
+   },
+   "sourceSize": {
+    "w": 108,
+    "h": 96
+   },
+   "duration": 33
+  },
+  {
+   "filename": "guard-ward 17",
+   "frame": {
+    "x": 216,
+    "y": 288,
+    "w": 108,
+    "h": 96
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 108,
+    "h": 96
+   },
+   "sourceSize": {
+    "w": 108,
+    "h": 96
+   },
+   "duration": 33
+  },
+  {
+   "filename": "guard-ward 18",
+   "frame": {
+    "x": 324,
+    "y": 288,
+    "w": 108,
+    "h": 96
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 108,
+    "h": 96
+   },
+   "sourceSize": {
+    "w": 108,
+    "h": 96
+   },
+   "duration": 33
+  }
+ ],
+ "meta": {
+  "app": "https://github.com/patch-gg/pixelfx",
+  "version": "1",
+  "image": "guard-ward.png",
+  "format": "RGBA8888",
+  "size": {
+   "w": 540,
+   "h": 384
+  },
+  "scale": "1",
+  "frameTags": [
+   {
+    "name": "guard-ward",
+    "from": 0,
+    "to": 18,
+    "direction": "forward"
+   }
+  ],
+  "pixelfx": {
+   "id": "impacts/guard-ward",
+   "name": "Guard Ward",
+   "fps": 30,
+   "loop": false,
+   "frames": 19,
+   "frameSize": [
+    108,
+    96
+   ],
+   "pivot": [
+    36,
+    50
+   ],
+   "columns": 5
+  }
+ }
+}

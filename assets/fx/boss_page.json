@@ -1,0 +1,187 @@
+{
+ "frames": [
+  {
+   "filename": "boss_page 0",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 30,
+    "h": 30
+   },
+   "duration": 50
+  },
+  {
+   "filename": "boss_page 1",
+   "frame": {
+    "x": 30,
+    "y": 0,
+    "w": 30,
+    "h": 30
+   },
+   "duration": 50
+  },
+  {
+   "filename": "boss_page 2",
+   "frame": {
+    "x": 60,
+    "y": 0,
+    "w": 30,
+    "h": 30
+   },
+   "duration": 50
+  },
+  {
+   "filename": "boss_page 3",
+   "frame": {
+    "x": 90,
+    "y": 0,
+    "w": 30,
+    "h": 30
+   },
+   "duration": 50
+  },
+  {
+   "filename": "boss_page 4",
+   "frame": {
+    "x": 120,
+    "y": 0,
+    "w": 30,
+    "h": 30
+   },
+   "duration": 50
+  },
+  {
+   "filename": "boss_page 5",
+   "frame": {
+    "x": 150,
+    "y": 0,
+    "w": 30,
+    "h": 30
+   },
+   "duration": 50
+  },
+  {
+   "filename": "boss_page 6",
+   "frame": {
+    "x": 180,
+    "y": 0,
+    "w": 30,
+    "h": 30
+   },
+   "duration": 50
+  },
+  {
+   "filename": "boss_page 7",
+   "frame": {
+    "x": 210,
+    "y": 0,
+    "w": 30,
+    "h": 30
+   },
+   "duration": 50
+  },
+  {
+   "filename": "boss_page 8",
+   "frame": {
+    "x": 0,
+    "y": 30,
+    "w": 30,
+    "h": 30
+   },
+   "duration": 50
+  },
+  {
+   "filename": "boss_page 9",
+   "frame": {
+    "x": 30,
+    "y": 30,
+    "w": 30,
+    "h": 30
+   },
+   "duration": 50
+  },
+  {
+   "filename": "boss_page 10",
+   "frame": {
+    "x": 60,
+    "y": 30,
+    "w": 30,
+    "h": 30
+   },
+   "duration": 50
+  },
+  {
+   "filename": "boss_page 11",
+   "frame": {
+    "x": 90,
+    "y": 30,
+    "w": 30,
+    "h": 30
+   },
+   "duration": 50
+  },
+  {
+   "filename": "boss_page 12",
+   "frame": {
+    "x": 120,
+    "y": 30,
+    "w": 30,
+    "h": 30
+   },
+   "duration": 50
+  },
+  {
+   "filename": "boss_page 13",
+   "frame": {
+    "x": 150,
+    "y": 30,
+    "w": 30,
+    "h": 30
+   },
+   "duration": 50
+  },
+  {
+   "filename": "boss_page 14",
+   "frame": {
+    "x": 180,
+    "y": 30,
+    "w": 30,
+    "h": 30
+   },
+   "duration": 50
+  },
+  {
+   "filename": "boss_page 15",
+   "frame": {
+    "x": 210,
+    "y": 30,
+    "w": 30,
+    "h": 30
+   },
+   "duration": 50
+  }
+ ],
+ "meta": {
+  "image": "boss_page.png",
+  "format": "RGBA8888",
+  "size": {
+   "w": 240,
+   "h": 60
+  },
+  "source": "pixelfx projectiles/boss-throw",
+  "pixelfx": {
+   "fps": 20,
+   "loop": true,
+   "frame": {
+    "w": 30,
+    "h": 30
+   },
+   "columns": 8,
+   "count": 16,
+   "pivot": {
+    "x": 15,
+    "y": 15
+   }
+  }
+ }
+}

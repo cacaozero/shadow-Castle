@@ -1,0 +1,147 @@
+{
+ "frames": [
+  {
+   "filename": "arc_up_arcane 0",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 92,
+    "h": 108
+   },
+   "duration": 25
+  },
+  {
+   "filename": "arc_up_arcane 1",
+   "frame": {
+    "x": 92,
+    "y": 0,
+    "w": 92,
+    "h": 108
+   },
+   "duration": 25
+  },
+  {
+   "filename": "arc_up_arcane 2",
+   "frame": {
+    "x": 184,
+    "y": 0,
+    "w": 92,
+    "h": 108
+   },
+   "duration": 25
+  },
+  {
+   "filename": "arc_up_arcane 3",
+   "frame": {
+    "x": 276,
+    "y": 0,
+    "w": 92,
+    "h": 108
+   },
+   "duration": 25
+  },
+  {
+   "filename": "arc_up_arcane 4",
+   "frame": {
+    "x": 368,
+    "y": 0,
+    "w": 92,
+    "h": 108
+   },
+   "duration": 25
+  },
+  {
+   "filename": "arc_up_arcane 5",
+   "frame": {
+    "x": 460,
+    "y": 0,
+    "w": 92,
+    "h": 108
+   },
+   "duration": 25
+  },
+  {
+   "filename": "arc_up_arcane 6",
+   "frame": {
+    "x": 552,
+    "y": 0,
+    "w": 92,
+    "h": 108
+   },
+   "duration": 25
+  },
+  {
+   "filename": "arc_up_arcane 7",
+   "frame": {
+    "x": 644,
+    "y": 0,
+    "w": 92,
+    "h": 108
+   },
+   "duration": 25
+  },
+  {
+   "filename": "arc_up_arcane 8",
+   "frame": {
+    "x": 0,
+    "y": 108,
+    "w": 92,
+    "h": 108
+   },
+   "duration": 25
+  },
+  {
+   "filename": "arc_up_arcane 9",
+   "frame": {
+    "x": 92,
+    "y": 108,
+    "w": 92,
+    "h": 108
+   },
+   "duration": 25
+  },
+  {
+   "filename": "arc_up_arcane 10",
+   "frame": {
+    "x": 184,
+    "y": 108,
+    "w": 92,
+    "h": 108
+   },
+   "duration": 25
+  },
+  {
+   "filename": "arc_up_arcane 11",
+   "frame": {
+    "x": 276,
+    "y": 108,
+    "w": 92,
+    "h": 108
+   },
+   "duration": 25
+  }
+ ],
+ "meta": {
+  "image": "arc_up_arcane.png",
+  "format": "RGBA8888",
+  "size": {
+   "w": 736,
+   "h": 216
+  },
+  "source": "M02_rising_sheet",
+  "pixelfx": {
+   "fps": 40,
+   "loop": false,
+   "frame": {
+    "w": 92,
+    "h": 108
+   },
+   "columns": 8,
+   "count": 12,
+   "pivot": {
+    "x": 10,
+    "y": 55
+   }
+  }
+ }
+}

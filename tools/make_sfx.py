@@ -97,4 +97,9 @@ crum=lp(n,1500)*np.exp(-4*x)*(0.5+0.5*(rng.uniform(0,1,len(n))>0.97).astype(floa
 save('wall_break', mix(crum, sweep(120,40,0.25)*env(int(SR*0.25),0.001,curve=5)*1.2, *[delay(lp(noise(0.04),3000)*env(int(SR*0.04),0.001,curve=8)*0.5, 0.1+i*0.09) for i in range(5)]), 0.8)
 save('ui_move', tone(1200,0.045,0.001,8,(1,0.3)), 0.35)
 save('ui_ok', mix(tone(880,0.07,0.001,6,(1,0.3)), delay(tone(1320,0.1,0.001,6,(1,0.3)),0.05)), 0.4)
+# --- 타격감 (2026-12-27): 묵직한 타격음, 내려찍기 바람 소리, 착지 충격 ---
+d=0.24; save('strike', np.tanh(1.6*mix(lp(noise(0.16),np.linspace(4500,1200,int(SR*0.16)))*env(int(SR*0.16),0.001,curve=8)*1.6, sweep(210,48,d)*env(int(SR*d),0.001,curve=5)*1.3, hp(noise(0.015),2500)*env(int(SR*0.015),0.0005,curve=5)*0.7)), 0.9)
+d=0.34; n=noise(d); q=np.arange(len(n))/len(n)
+save('plunge', np.tanh(1.4*mix(hp(lp(n,np.linspace(6500,1100,len(n))),350)*np.sin(np.pi*q**0.7)**1.5*1.8, sweep(620,120,d)*np.sin(np.pi*q)*0.35)), 0.8)
+d=0.6; save('slam', np.tanh(1.6*mix(lp(noise(0.45),np.linspace(3200,200,int(SR*0.45)))*env(int(SR*0.45),0.001,curve=6)*1.5, sweep(125,32,d)*env(int(SR*d),0.001,curve=3.8)*1.5, *[delay(lp(noise(0.05),2600)*env(int(SR*0.05),0.001,curve=8)*(0.45-0.08*k), 0.12+0.085*k) for k in range(4)])), 0.95)
 print('ok')

@@ -1,0 +1,177 @@
+{
+ "frames": [
+  {
+   "filename": "plunge_venom 0",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 127,
+    "h": 96
+   },
+   "duration": 33
+  },
+  {
+   "filename": "plunge_venom 1",
+   "frame": {
+    "x": 127,
+    "y": 0,
+    "w": 127,
+    "h": 96
+   },
+   "duration": 33
+  },
+  {
+   "filename": "plunge_venom 2",
+   "frame": {
+    "x": 254,
+    "y": 0,
+    "w": 127,
+    "h": 96
+   },
+   "duration": 33
+  },
+  {
+   "filename": "plunge_venom 3",
+   "frame": {
+    "x": 381,
+    "y": 0,
+    "w": 127,
+    "h": 96
+   },
+   "duration": 33
+  },
+  {
+   "filename": "plunge_venom 4",
+   "frame": {
+    "x": 508,
+    "y": 0,
+    "w": 127,
+    "h": 96
+   },
+   "duration": 33
+  },
+  {
+   "filename": "plunge_venom 5",
+   "frame": {
+    "x": 635,
+    "y": 0,
+    "w": 127,
+    "h": 96
+   },
+   "duration": 33
+  },
+  {
+   "filename": "plunge_venom 6",
+   "frame": {
+    "x": 762,
+    "y": 0,
+    "w": 127,
+    "h": 96
+   },
+   "duration": 33
+  },
+  {
+   "filename": "plunge_venom 7",
+   "frame": {
+    "x": 889,
+    "y": 0,
+    "w": 127,
+    "h": 96
+   },
+   "duration": 33
+  },
+  {
+   "filename": "plunge_venom 8",
+   "frame": {
+    "x": 0,
+    "y": 96,
+    "w": 127,
+    "h": 96
+   },
+   "duration": 33
+  },
+  {
+   "filename": "plunge_venom 9",
+   "frame": {
+    "x": 127,
+    "y": 96,
+    "w": 127,
+    "h": 96
+   },
+   "duration": 33
+  },
+  {
+   "filename": "plunge_venom 10",
+   "frame": {
+    "x": 254,
+    "y": 96,
+    "w": 127,
+    "h": 96
+   },
+   "duration": 33
+  },
+  {
+   "filename": "plunge_venom 11",
+   "frame": {
+    "x": 381,
+    "y": 96,
+    "w": 127,
+    "h": 96
+   },
+   "duration": 33
+  },
+  {
+   "filename": "plunge_venom 12",
+   "frame": {
+    "x": 508,
+    "y": 96,
+    "w": 127,
+    "h": 96
+   },
+   "duration": 33
+  },
+  {
+   "filename": "plunge_venom 13",
+   "frame": {
+    "x": 635,
+    "y": 96,
+    "w": 127,
+    "h": 96
+   },
+   "duration": 33
+  },
+  {
+   "filename": "plunge_venom 14",
+   "frame": {
+    "x": 762,
+    "y": 96,
+    "w": 127,
+    "h": 96
+   },
+   "duration": 33
+  }
+ ],
+ "meta": {
+  "image": "plunge_venom.png",
+  "format": "RGBA8888",
+  "size": {
+   "w": 1016,
+   "h": 192
+  },
+  "source": "M06_ground_slam_sheet",
+  "pixelfx": {
+   "fps": 30,
+   "loop": false,
+   "frame": {
+    "w": 127,
+    "h": 96
+   },
+   "columns": 8,
+   "count": 15,
+   "pivot": {
+    "x": 64,
+    "y": 75
+   }
+  }
+ }
+}
