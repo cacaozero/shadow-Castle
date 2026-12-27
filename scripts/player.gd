@@ -2956,10 +2956,10 @@ func _update_charge(delta: float, has_input: bool) -> void:
 # 월은 모은 단계(소리와 고리가 한 번씩 나는 1·2·3단)마다 눈에 띄게 달라진다 (2026-12-27 사용자: 2단과 3단이 길이도 똑같다)
 # run 달리는 시간 배율, trail 방어벽이 남는 길이(달린 길이의 몇 배), crests 이어 달리는 물결 수, bar 방어벽 그림 크기, burst 끝에서 터지는 반경
 const WALL_STAGES := [
-	{"run": 1.0, "trail": 0.3, "crests": 1, "size_mul": 1.0, "bar": 0.4, "burst": 0.0},
-	{"run": 1.0, "trail": 0.5, "crests": 1, "size_mul": 1.0, "bar": 0.42, "burst": 0.0},
-	{"run": 1.15, "trail": 0.75, "crests": 2, "size_mul": 1.06, "bar": 0.48, "burst": 0.0},
-	{"run": 1.35, "trail": 1.0, "crests": 3, "size_mul": 1.12, "bar": 0.55, "burst": 80.0},
+	{"run": 1.0, "trail": 0.25, "crests": 1, "size_mul": 1.0, "bar": 0.4, "burst": 0.0},
+	{"run": 1.0, "trail": 0.35, "crests": 1, "size_mul": 1.0, "bar": 0.42, "burst": 0.0},
+	{"run": 1.0, "trail": 0.65, "crests": 2, "size_mul": 1.06, "bar": 0.48, "burst": 0.0},
+	{"run": 1.05, "trail": 1.0, "crests": 3, "size_mul": 1.12, "bar": 0.55, "burst": 80.0},
 ]
 
 
