@@ -488,7 +488,7 @@ func _on_active_start() -> void:
 			summon.emit([global_position + Vector2(-170.0, 0.0), global_position + Vector2(170.0, 0.0)])
 		"slash_dash":
 			velocity.x = facing * 820.0 * tempo
-			_melee_fx("thrust_blood", true, 0.7)
+			_melee_fx("thrust_blood", true, 0.7, -1.0, 28.0 if _act_rig else 0.0)   # 앞으로 뻗은 칼 높이
 		"dagger", "chain":
 			_stage = 0
 		"backstab":
@@ -701,7 +701,7 @@ func _state_active() -> void:
 			while _stage < 7 and state_time >= 0.08 + float(_stage) * 0.09:
 				var ang := deg_to_rad(lerpf(-8.0, 32.0, float(_stage) / 6.0))
 				var dir := Vector2(float(facing), 0.0).rotated(ang * float(facing))
-				_throw(global_position + Vector2(facing * 40.0 * _s(), -8.0 * _s()), dir * 440.0 * tempo, 10, 11.0, "proj_fire", 0.42, {"status": "burn", "status_time": 3.0, "color": Color(1.0, 0.5, 0.2)})
+				_throw(global_position + _mouth(85.0, 48.0, Vector2(40.0, -8.0)), dir * 440.0 * tempo, 10, 11.0, "proj_fire", 0.42, {"status": "burn", "status_time": 3.0, "color": Color(1.0, 0.5, 0.2)})
 				_stage += 1
 			if _stage >= 7 and state_time >= 0.8:
 				_drop_cone()
@@ -787,12 +787,12 @@ func _state_active() -> void:
 
 
 # 근접 공격 이펙트 (pixelfx 시트, room.gd FX_SHEETS). 기준점은 보스 발밑, 보는 쪽으로 뒤집는다.
-# follow 면 보스에 붙여서 돌진하는 동안 같이 움직이고, 아니면 그 자리에 남는다. ahead 는 발밑에서 앞으로 띄울 거리
-func _melee_fx(id: String, follow: bool, size_k: float = 1.0, ahead: float = -1.0) -> void:
+# follow 면 보스에 붙여서 돌진하는 동안 같이 움직이고, 아니면 그 자리에 남는다. ahead 는 발밑에서 앞으로, up 은 위로 띄울 거리
+func _melee_fx(id: String, follow: bool, size_k: float = 1.0, ahead: float = -1.0, up: float = 0.0) -> void:
 	var k: float = maxf(_s(), 1.0) * 0.9 * size_k
 	if ahead < 0.0:
 		ahead = -body_size.x * 0.15   # 베기는 몸 조금 뒤에서 시작해야 궤적이 몸 앞을 덮는다
-	var local: Vector2 = Vector2(facing * ahead, body_size.y / 2.0)
+	var local: Vector2 = Vector2(facing * ahead, body_size.y / 2.0 - up)
 	if follow:
 		var spr: AnimatedSprite2D = RoomFx.fx_make(id, facing < 0, k)
 		if spr == null:
@@ -1760,7 +1760,7 @@ func _draw() -> void:
 			for sd in [-1.0, 1.0]:
 				Warn.draw_chain(self, Vector2(sd * 20.0, 4.0), Vector2(sd * 520.0, 4.0))
 	# 도적의 돌진 잔상
-	if skill == "slash_dash" and state == "active":
+	if skill == "slash_dash" and state == "active" and not _act_rig:   # 새 시트는 달리는 그림이 따로 있다
 		draw_rect(Rect2(-facing * 90.0 - 10.0 if facing > 0 else 10.0, -26.0, 90.0, 52.0), Color(cfg["color"].r, cfg["color"].g, cfg["color"].b, 0.25))
 
 
@@ -1953,7 +1953,8 @@ func _sig_prepare(skill_name: String) -> void:
 					{"drop": "boss_cage", "drop_mul": 0.6, "drop_up": 65.0, "stay": 0.7, "land_fx": "crusher_dust", "land_mul": 0.5, "status": "freeze", "status_time": 1.2, "snd": "slam"})
 		"sunbeam":   # 비룡: 입에서 태양 광선. 낮게 깔려 뛰어넘는다
 			var by: float = _ground_under(global_position.x) - 40.0
-			_haz(Vector2(global_position.x + f * body_size.x * 0.5, by), Rect2(0.0 if f > 0.0 else -680.0, -14.0, 680.0, 28.0), lead, 0.4, 17,
+			var ahead: float = maxf(absf(_mouth(93.0, 0.0, Vector2.ZERO).x) - body_size.x * 0.5, 0.0)   # 그림만 입 앞에서 시작하고 맞는 자리는 몸 앞부터 그대로
+			_haz(Vector2(global_position.x + f * (body_size.x * 0.5 + ahead), by), Rect2(-ahead if f > 0.0 else ahead - 680.0, -14.0, 680.0, 28.0), lead, 0.4, 17,
 				{"fx": "solar_beam", "fx_lead": 0.24, "fx_mul": 1.55, "fx_flip": f < 0.0, "lane": f, "lane_len": 680.0, "magic": true, "status": "burn", "status_time": 3.0, "snd": "boss_roar"})
 		"shadowswords":   # 그림자 왕: 머리 위에 뜬 그림자 검이 차례로 꽂힌다
 			var m: int = 5 + phase
@@ -2060,7 +2061,7 @@ func _sig_start(skill_name: String) -> void:
 					{"rest": "boss_bomb", "rest_mul": 0.55, "rest_from": global_position, "fx": "time_burst", "fx_lead": 0.1, "fx_mul": 0.36, "fx_up": 44.0, "magic": true, "snd": "slam"})
 			RoomFx.sfx("parry", 1.3)
 		"piston":   # 시계탑: 태엽 팔을 길게 뻗어 친다
-			_melee_fx("thrust", false, 0.62)
+			_melee_fx("thrust", false, 0.62, 30.0 if _act_rig else -1.0, 46.0 if _act_rig else 0.0)   # 내지른 주먹 높이
 			RoomFx.sfx("parry", 0.6)
 		"rewind":
 			var spot: Vector2 = _rewind_spot()
@@ -2093,7 +2094,7 @@ func _sig_start(skill_name: String) -> void:
 			RoomFx.sfx("dodge", 0.5)
 		"firebombs":   # 비룡: 불덩이를 뱉어 바닥에 불을 지른다
 			for i in range(2 + phase):
-				var m0: Vector2 = global_position + Vector2(f * 46.0 * _s(), -14.0 * _s())
+				var m0: Vector2 = global_position + _mouth(36.0, 98.0, Vector2(46.0, -14.0))
 				var fx1: float = clampf(_px() + (float(i) - float(1 + phase) * 0.5) * 170.0, 50.0, _room_width() - 50.0)
 				_throw(m0, _lob(m0, Vector2(fx1, _ground_under(fx1)), 0.8 + 0.12 * float(i)), 11, 13.0, "proj_fire", 0.55,
 					{"fall": GRAV, "pool": "fire", "status": "burn", "status_time": 2.0, "color": Color(1.0, 0.5, 0.2)})
@@ -2108,7 +2109,7 @@ func _sig_start(skill_name: String) -> void:
 			_cone = RoomFx.fx_make("fire_cone", f < 0.0, 0.8)
 			if _cone != null:
 				_cone.z_index = 4
-				_cone.position = Vector2(f * 40.0 * _s(), -8.0 * _s())
+				_cone.position = _mouth(85.0, 48.0, Vector2(40.0, -8.0))
 				add_child(_cone)
 				_cone.play()
 		"kingrend":   # 그림자 왕: 초승달 베기
@@ -2431,6 +2432,9 @@ const GHOST_KNIGHT := ["res://assets/sprites/hd/enemy_dread_knight.png", 4, 4, 4
 func _ghost_of(b) -> Array:
 	if b._spr == null:
 		return []
+	if b._act_rig:   # 동작 시트: 도적 대장은 돌진 자세, 시계탑은 되감는 자세
+		var r: int = (3 if style == "rogue" else 7) * RIG_COLS
+		return [b._spr.texture, b._spr.hframes, b._spr.vframes, r + 7, r + 10, b._spr_scale0.x, body_size.y * 0.5, Color(1.3, 0.4, 0.55, 0.7) if style == "rogue" else Color(1.5, 1.2, 0.5, 0.5), b._spr.offset.y]
 	return [b._spr.texture, b._spr.hframes, b._spr.vframes, 2 * b._spr.hframes, 3 * b._spr.hframes, b._spr_scale0.x, body_size.y * 0.5, Color(1.3, 0.4, 0.55, 0.7) if style == "rogue" else Color(1.5, 1.2, 0.5, 0.5)]
 
 
@@ -2631,6 +2635,8 @@ class Hazard extends Node2D:
 			g.scale = Vector2.ONE * float(ghost[5])
 			g.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 			g.position.y = -float(ghost[6]) if float(ghost[6]) > 0.0 else -(134.0 * 0.25 if g.texture.get_height() == 768 else 38.0) * float(ghost[5])
+			if ghost.size() > 8:
+				g.offset.y = float(ghost[8])   # 위로 더 높은 칸
 			g.flip_h = vel.x < 0.0
 			g.modulate = ghost[7]
 			g.modulate.a = 0.0
@@ -3675,6 +3681,127 @@ func _knight_frame() -> int:
 	return int(_anim * 14.0) % RIG_COLS
 
 
+# ---------------------------------------------------------------- 보스 8명 동작 시트 (tools/act_humans.py · tools/act_beasts.py, 256x288칸 16열)
+# 줄 0 서기 · 1 걷기 · 2 포효 8 + 덤 8(막기 또는 사라지기) · 3부터 공격(예고 8 + 타격 8) · 그 뒤 거두기(공격마다 8장, 한 줄에 공격 둘)
+const ACT_TALL := 288
+const ACT_ATTACKS := {"captain": 6, "commander": 5, "king": 6, "undertaker": 6, "clockwarden": 6, "tempest": 6, "wyrm": 6, "chaos": 5}
+# 기술 → [줄, 방식, ...]
+#  hit 타격 8장을 차례로 · hold 4장 치고 나서 12~15를 되풀이 · run 9~12 달리는 고리
+#  beat 이어서 여러 번: [첫 줄, "beat", 간격, 횟수, 간격 안에서 때리는 때, (있으면) 차례대로 쓰는 줄들]
+const ACT_SKILL := {
+	"captain": {"slash_dash": [3, "run"], "backstab": [4, "hit"], "ng_shadowstep": [4, "beat", 0.6, 3, 0.3], "dagger": [5, "beat", 0.14, 3, 0.03],
+		"smokebomb": [6, "hit"], "clonedance": [7, "hold"], "evade": [8, "hit"]},
+	"commander": {"cleave": [3, "hit"], "ng_legion": [3, "hit"], "greatsweep": [4, "beat", 0.6, 2, 0.13], "execute": [5, "hit"], "volley": [6, "hold"],
+		"ghostcharge": [7, "hold"], "summon": [7, "hold"]},
+	"king": {"kingrend": [5, "hit"], "kingdash": [4, "run"], "counter": [3, "hit"], "shadowswords": [6, "hold"], "darkbeam": [7, "hold"],
+		"starfall": [8, "hold"], "nova": [8, "hold"], "summon": [8, "hold"], "ng_eclipse": [8, "hold"], "teleport": [8, "hit"]},
+	"undertaker": {"reap": [3, "hit"], "scythe": [4, "hit"], "belltoll": [5, "hold"], "coffins": [6, "hold"], "wisps": [7, "hold"], "summon": [8, "hit"], "ng_gravefield": [8, "hit"]},
+	"clockwarden": {"gear": [3, "hit"], "piston": [4, "hit"], "pendulum": [5, "hold"], "timebomb": [6, "hit"], "rewind": [7, "hold"], "ng_timestop": [7, "hold"], "clockhands": [8, "hold"]},
+	"tempest": {"swoop": [3, "run"], "thunder": [4, "hit"], "ng_tempest": [4, "hit"], "gust": [5, "hit"], "cyclone": [6, "hit"], "featherfall": [7, "hold"], "chainbolt": [8, "hold"]},
+	"wyrm": {"breath": [3, "hold"], "tailsweep": [4, "hit"], "clawrush": [5, "beat", 0.45, 2, 0.02], "firebombs": [6, "hold"], "ng_meteor": [6, "hold"], "flyby": [7, "hold"], "sunbeam": [8, "hold"]},
+	"chaos": {"maw": [3, "hit"], "echo": [4, "hold"], "gaze": [5, "hold"], "voidpull": [6, "hold"], "tendrils": [7, "hold"], "summon": [7, "hold"], "ng_chaos": [7, "hold"], "teleport": [3, "hit"]},
+}
+const ACT_WALK := {"captain": 34.0, "tempest": 18.0, "wyrm": 22.0, "chaos": 16.0}   # 걷기 초당 장수 (없으면 24)
+const ACT_VANISH := ["captain", "undertaker", "chaos"]   # 덤 8장이 사라지기인 보스
+var _act_rig := false
+
+
+# 비룡의 입 자리 (몸 가운데 기준). x, up = 시트에서 발밑 가운데부터 입까지 (숨결 85, 48 / 불덩이 36, 98 / 광선 93)
+func _mouth(x: float, up: float, old: Vector2) -> Vector2:
+	if _act_rig:
+		return Vector2(float(facing) * x * _spr_scale0.x, body_size.y / 2.0 - up * _spr_scale0.y)
+	return Vector2(float(facing) * old.x, old.y) * _s()
+
+
+# 예고 끝 자세(7)로 가는 네 장: 때리기 d초 전
+func _act_cock(row: int, d: float) -> int:
+	return row * RIG_COLS + clampi(7 - int(d / 0.03), 4, 7)
+
+
+func _act_beat(def: Array, t: float) -> int:
+	var row: int = int(def[0])
+	var gap: float = float(def[2])
+	var at: float = float(def[4])
+	var i: int = clampi(int(t / gap), 0, int(def[3]) - 1)
+	var u: float = t - float(i) * gap
+	var lead: float = minf(0.12, gap * 0.35)   # 다음 타를 준비하는 시간
+	if u < at:
+		return _act_cock(row, at - u)
+	if i < int(def[3]) - 1 and gap + at - u < lead:
+		return _act_cock(row, gap + at - u)
+	return row * RIG_COLS + 8 + clampi(int((u - at + 0.02) / KNIGHT_HIT), 0, 7)
+
+
+func _act_frame() -> int:
+	var def: Array = (ACT_SKILL[boss_id] as Dictionary).get(skill, [3, "hit"])
+	var row: int = int(def[0])
+	var first: int = row * RIG_COLS
+	match state:
+		"windup":
+			var u: float = clampf(state_time / maxf(_windup_dur, 0.01), 0.0, 0.999)
+			if skill == "teleport" and boss_id in ACT_VANISH:
+				return 2 * RIG_COLS + 8 + int(u * 8.0)   # 그림자 속으로 가라앉는다
+			return first + mini(int(u * 10.0), 7)
+		"active":
+			match skill:
+				"teleport":
+					return 2 * RIG_COLS + 15 if boss_id in ACT_VANISH else first + 7
+				"counter":
+					if _stage == 0:
+						return 2 * RIG_COLS + 12 + int(_anim * 7.0) % 4   # 검을 세우고 기다린다
+				"backstab":
+					if _stage == 0:
+						return first + mini(4 + int(state_time / 0.07), 7)   # 등 뒤에 나타나 칼을 치켜든다
+				"evade":
+					return first + (8 if state_time < 0.08 else 9 if state_time < 0.14 else mini(10 + int((state_time - 0.14) / 0.05), 15))
+				"execute":
+					if _stage < 2:
+						return first + (8 if _stage == 0 and state_time < 0.08 else 9 + int(_anim * 8.0) % 2)   # 머리 위로 치켜들고 떠 있다
+					return first + 11 + int(_anim * 14.0) % 2   # 칼끝을 아래로 내리꽂힌다
+				"flyby":
+					if _stage == 3:
+						return first + 12   # 날개를 치켜들고 내려앉는다
+					return first + 12 + int(_anim * 11.0) % 4
+			match String(def[1]):
+				"run":
+					return first + (8 if state_time < 0.03 else 9 + int((state_time - 0.03) / 0.05) % 4)
+				"beat":
+					return _act_beat(def, state_time)
+				"hold":
+					if state_time >= KNIGHT_HIT * 4.0:
+						return first + 12 + int(_anim * 8.0) % 4
+			return first + 8 + clampi(int((state_time + 0.02) / KNIGHT_HIT), 0, 7)
+		"recover":
+			if skill == "teleport" and boss_id in ACT_VANISH:
+				return 2 * RIG_COLS + 15 - mini(int(state_time / 0.04), 7) if state_time < 0.32 else int(_anim * 12.0) % RIG_COLS
+			if skill == "counter" and _stage == 0:
+				return 2 * RIG_COLS + 11 - mini(int(state_time / 0.05), 3) if state_time < 0.2 else int(_anim * 12.0) % RIG_COLS
+			var back: float = clampf(_recover_time - 0.02, 0.2, 0.75)   # 마지막 자세에서 잠깐 머물다 천천히 거둔다
+			if skill == "execute":
+				back = maxf(back, 0.7)
+				if state_time < back * 0.4:
+					return first + 13 + mini(int(state_time / 0.05), 2)   # 땅에 박힌 검
+			var k: float = clampf((state_time - back * 0.2) / (back * 0.8), 0.0, 1.0)
+			if k <= 0.0:
+				if skill == "flyby":
+					k = 0.001   # 내려앉은 자세부터
+				elif def[1] == "run":
+					return first + 14 + mini(int(state_time / 0.05), 1)
+				else:
+					return first + 15
+			if k < 1.0:
+				return (3 + int(ACT_ATTACKS[boss_id])) * RIG_COLS + (row - 3) * 8 + mini(int(k * 8.0), 7)
+		"rage":
+			return 2 * RIG_COLS + (mini(int(state_time * 14.0), 3) if _stage == 0 else 4 + int(_anim * 10.0) % 4)
+		"sleep":
+			return 0
+		_:
+			if absf(velocity.x) > 5.0:
+				var w: int = int(_anim * float(ACT_WALK.get(boss_id, 24.0))) % RIG_COLS
+				return RIG_COLS + (RIG_COLS - 1 - w if velocity.x * float(facing) < -5.0 else w)
+	return int(_anim * 12.0) % RIG_COLS
+
+
 func _rig_swing(t: float) -> int:
 	return 8 + clampi(int(t / 0.03), 0, 4)
 
@@ -3693,10 +3820,11 @@ func _setup_sprite() -> void:
 	_rig = hd and _spr.texture.get_width() == RIG_COLS * 256
 	_fish_rig = hd and _spr.texture.get_width() == FISH_COLS * 240
 	_spr.hframes = FISH_COLS if _fish_rig else (RIG_COLS if _rig else SPRITE_COLS)
-	_knight_rig = _rig and _spr.texture.get_height() == KNIGHT_ROWS * KNIGHT_TALL
+	_knight_rig = _rig and not ACT_SKILL.has(boss_id) and _spr.texture.get_height() == KNIGHT_ROWS * KNIGHT_TALL
 	_spr.vframes = FISH_ROWS if _fish_rig else (RIG_ROWS if _rig else SPRITE_ROWS)
-	if _knight_rig:
-		_spr.vframes = KNIGHT_ROWS
+	_act_rig = _rig and ACT_SKILL.has(boss_id) and _spr.texture.get_height() % ACT_TALL == 0
+	if _knight_rig or _act_rig:
+		_spr.vframes = int(_spr.texture.get_height() / float(KNIGHT_TALL))
 		_spr.offset.y = -float(KNIGHT_TALL - 256) / 2.0   # 위로만 더 높은 칸이라 발 높이를 맞춘다
 	_spr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	_spr.scale = Vector2(2.0, 2.0) * _s() * (0.5 if hd else 1.0)
@@ -3741,7 +3869,7 @@ func _update_sprite() -> void:
 	if _fish_rig:
 		_spr.frame = _fish_frame()
 	else:
-		_spr.frame = _knight_frame() if _knight_rig else _rig_frame() if _rig else row * SPRITE_COLS + col
+		_spr.frame = _knight_frame() if _knight_rig else _act_frame() if _act_rig else _rig_frame() if _rig else row * SPRITE_COLS + col
 	_spr.flip_h = facing < 0
 	var pk: float = clampf(1.0 - state_time / PUNCH_TIME, 0.0, 1.0) if state == "active" else 0.0
 	if _rig or _fish_rig:
