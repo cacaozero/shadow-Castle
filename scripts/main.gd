@@ -5134,8 +5134,8 @@ class InvMenu extends CanvasLayer:
 				c.draw_string(font, Vector2(tx, ly), PS.element_text(wel), HORIZONTAL_ALIGNMENT_LEFT, 372.0, 14, PS.ELEMENT_COLORS[wel])
 				ly += 18.0
 			if wel == "" and it.has("ranged"):
-				c.draw_string(font, Vector2(tx, ly), "착용 시 K 원거리 → " + String(PS.RANGED[it["ranged"]]["label"]),
-					HORIZONTAL_ALIGNMENT_LEFT, 372.0, 15, Color(1.0, 0.95, 0.5))
+				c.draw_string(font, Vector2(tx, ly), "착용 시 K 원거리 → %s (리젤은 지팡이 속성)" % String(PS.RANGED[it["ranged"]]["label"]),
+					HORIZONTAL_ALIGNMENT_LEFT, 372.0, 14, Color(1.0, 0.95, 0.5))
 				ly += 18.0
 			elif it.has("status"):
 				c.draw_string(font, Vector2(tx, ly), "공격 시 가끔 %s" % String(PS.STATUS_LABELS.get(String(it["status"]), "")),
@@ -8703,7 +8703,7 @@ class ShopMenu extends CanvasLayer:
 				c.draw_string(font, Vector2(dx + 14, y + 6.0), PS.element_text(wel), HORIZONTAL_ALIGNMENT_LEFT, 330.0, 13, PS.ELEMENT_COLORS[wel])
 				y += 18.0
 			if wel == "" and it.has("ranged"):
-				c.draw_string(font, Vector2(dx + 14, y + 6.0), "원거리 공격(K)이 바뀝니다", HORIZONTAL_ALIGNMENT_LEFT, 330.0, 14, Color(0.8, 0.7, 1.0))
+				c.draw_string(font, Vector2(dx + 14, y + 6.0), "원거리 공격(K)이 바뀝니다 (리젤은 지팡이 속성)", HORIZONTAL_ALIGNMENT_LEFT, 330.0, 13, Color(0.8, 0.7, 1.0))
 			elif it.has("status"):
 				c.draw_string(font, Vector2(dx + 14, y + 6.0), "공격 시 가끔 %s" % String(PS.STATUS_LABELS.get(String(it["status"]), "")), HORIZONTAL_ALIGNMENT_LEFT, 330.0, 14, Color(0.6, 1.0, 0.6))
 			elif it.has("holy"):
@@ -10798,7 +10798,7 @@ class ForgeMenu extends CanvasLayer:
 			c.draw_string(font, Vector2(dx + 14, y), PS.element_text(wel), HORIZONTAL_ALIGNMENT_LEFT, 330.0, 13, PS.ELEMENT_COLORS[wel])
 			y += 18.0
 		if wel == "" and it.has("ranged"):
-			c.draw_string(font, Vector2(dx + 14, y), "원거리 공격(K)이 바뀝니다", HORIZONTAL_ALIGNMENT_LEFT, 330.0, 13, Color(0.8, 0.7, 1.0))
+			c.draw_string(font, Vector2(dx + 14, y), "원거리 공격(K)이 바뀝니다 (리젤은 지팡이 속성)", HORIZONTAL_ALIGNMENT_LEFT, 330.0, 13, Color(0.8, 0.7, 1.0))
 			y += 18.0
 		elif it.has("status"):
 			c.draw_string(font, Vector2(dx + 14, y), "공격 시 가끔 %s" % String(PS.STATUS_LABELS.get(String(it["status"]), "")), HORIZONTAL_ALIGNMENT_LEFT, 330.0, 13, Color(0.6, 1.0, 0.6))
