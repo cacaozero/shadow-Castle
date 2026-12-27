@@ -6572,7 +6572,9 @@ class TitleScreen extends CanvasLayer:
 	const ART_DIR := "res://assets/title/"
 	const ART_SCALE := 3.0                 # 384x216 그림을 화면 1152x648 로
 	const PIX_FONT := "res://assets/fonts/Galmuri11-Bold.ttf"   # 갈무리11 Bold (OFL), 12의 배수 크기로만 쓴다
-	const PIX_MENU_Y := 330.0
+	const PIX_MENU_Y := 296.0
+	const PIX_MENU_CX := 276.0             # 메뉴 줄 가운데 x (로고 아래 왼쪽 칸, 오른쪽은 성과 주인공 그림)
+	var _menu_cx: float = 576.0
 	var _pix: bool = false                 # 도트 타이틀을 쓰는 중
 	var _menu_y: float = MENU_Y
 	var _logo: TextureRect
@@ -6606,29 +6608,34 @@ class TitleScreen extends CanvasLayer:
 				sky.play()
 			_add_castle()
 		var n: int = 0
-		for x in ([333.0, 825.0] if _pix else [330.0, 822.0]):
+		for x in ([] if _pix else [330.0, 822.0]):
 			var torch: AnimatedSprite2D = RS.fx_make("title_torch")
 			if torch != null:
-				torch.position = Vector2(x, 548.0 if _pix else 500.0)
+				torch.position = Vector2(x, 500.0)
 				add_child(torch)
 				torch.frame = n * 17   # 두 횃불이 똑같이 흔들리지 않게
 				torch.play()
 			n += 1
 		if _pix:
-			_add_heroes()
+			_add_party()
 			# 불씨와 재가 화면 아래에서 올라온다 (pixelfx weather/ember-drift, 화면 3배)
 			var embers: AnimatedSprite2D = RS.fx_make("title_embers", false, 1.5)
 			if embers != null:
 				embers.position = Vector2(576, 648)
+				embers.modulate = Color(1, 1, 1, 0.7)   # 어두운 밤이라 불씨는 은은하게
 				add_child(embers)
 				embers.play()
 
 		if _pix:
 			_menu_y = PIX_MENU_Y
+			_menu_cx = PIX_MENU_CX
 			var pf: Font = _pixel_font()
 			if pf != null:
 				_font = pf
-			_prompt = _make_label("", Vector2(0, PIX_MENU_Y - 58.0), 24, Color(1.0, 0.62, 0.55))
+			# 확인·난이도 안내: 로고와 메뉴 사이, 메뉴 칸 너비로 줄바꿈
+			_prompt = _make_label("", Vector2(_menu_cx - 270.0, 206.0), 24, Color(1.0, 0.62, 0.55))
+			_prompt.size = Vector2(540.0, 64.0)
+			_prompt.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		else:
 			_title_label = _make_label("그림자 성", Vector2(0, 88), 76, Color(0.86, 0.8, 1.0))
 			_make_label("SHADOW CASTLE", Vector2(0, 186), 22, Color(0.75, 0.68, 0.95, 0.85))
@@ -6660,7 +6667,7 @@ class TitleScreen extends CanvasLayer:
 		var hint_text: String = "W/S · ↑/↓  고르기      Enter · J · A  결정      Esc · B  뒤로"
 		var hint: Label
 		if _pix:
-			hint = _make_label(hint_text, Vector2(0, 618), 12, Color(1, 1, 1, 0.6))
+			hint = _make_label(hint_text, Vector2(_menu_cx - 576.0, 618), 12, Color(1, 1, 1, 0.6))
 		else:
 			hint = _make_label(hint_text, Vector2(0, 612), 15, Color(1, 1, 1, 0.5))
 			hint.add_theme_constant_override("outline_size", 4)
@@ -6697,38 +6704,40 @@ class TitleScreen extends CanvasLayer:
 		_logo.scale = Vector2(ART_SCALE, ART_SCALE)
 		_logo.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		var lsz: Vector2 = _logo.texture.get_size() * ART_SCALE
-		_logo.position = Vector2(roundf((1152.0 - lsz.x) / 2.0 / ART_SCALE) * ART_SCALE, 18.0)
+		_logo.position = Vector2(roundf((PIX_MENU_CX - lsz.x / 2.0) / ART_SCALE) * ART_SCALE, 24.0)   # 왼쪽 위, 메뉴 칸 가운데
 		add_child(_logo)
 
-	# 주인공 4명 (새 그림체 서기 동작): 왼쪽 둘은 오른쪽을, 오른쪽 둘은 왼쪽을 본다
-	func _add_heroes() -> void:
-		var path: String = ART_DIR + "title_heroes.png"
+	# 주인공 4명이 절벽 끝에서 성을 바라보는 뒷모습 (32x40 칸, 4프레임: 망토·머리카락·목도리가 바람에 흔들림)
+	func _add_party() -> void:
+		var path: String = ART_DIR + "title_party.png"
 		if not ResourceLoader.exists(path):
 			return
 		var tex: Texture2D = load(path)
-		var spots: Array = [[130.0, false], [262.0, false], [890.0, true], [1022.0, true]]
+		# 그림(384x216) 칸 기준 발밑 x, y. 화면에서는 3배
+		var spots: Array = [Vector2(170, 184), Vector2(200, 185), Vector2(232, 184), Vector2(262, 184)]
 		for r in range(4):
 			var sf := SpriteFrames.new()
-			sf.add_animation("idle")
-			sf.set_animation_loop("idle", true)
-			sf.set_animation_speed("idle", 6.0)
+			sf.add_animation("wind")
+			sf.set_animation_loop("wind", true)
+			sf.set_animation_speed("wind", 3.0 + float(r) * 0.4)   # 넷이 똑같이 흔들리지 않게
 			for i in range(4):
 				var at := AtlasTexture.new()
 				at.atlas = tex
-				at.region = Rect2(float(i) * 96.0, float(r) * 96.0, 96.0, 96.0)
-				sf.add_frame("idle", at)
+				at.region = Rect2(float(i) * 32.0, float(r) * 40.0, 32.0, 40.0)
+				sf.add_frame("wind", at)
 			if sf.has_animation("default"):
 				sf.remove_animation("default")
 			var spr := AnimatedSprite2D.new()
 			spr.sprite_frames = sf
 			spr.centered = false
-			spr.offset = Vector2(-48.0, -78.0)   # 발밑 (시트 foot 78)
+			spr.offset = Vector2(-16.0, -39.0)   # 발밑
 			spr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-			spr.scale = Vector2(-2.0 if bool(spots[r][1]) else 2.0, 2.0)
-			spr.position = Vector2(float(spots[r][0]), 600.0)
+			spr.scale = Vector2(ART_SCALE, ART_SCALE)
+			var spot: Vector2 = spots[r]
+			spr.position = Vector2(spot.x * ART_SCALE, (spot.y + 1.0) * ART_SCALE)
 			add_child(spr)
-			spr.play("idle")
-			spr.frame = r   # 넷이 똑같이 숨 쉬지 않게
+			spr.play("wind")
+			spr.frame = r
 
 	# 도트 글꼴 (안티에일리어싱 끔). 없으면 null
 	func _pixel_font() -> Font:
@@ -6818,7 +6827,7 @@ class TitleScreen extends CanvasLayer:
 			"difficulty":
 				for i in range(PS.DIFFICULTIES.size()):
 					_rows.append(["d%d" % i, String(PS.DIFFICULTIES[i]["name"])])
-				_prompt.text = "난이도를 고르세요  (설정에서 언제든 바꿀 수 있어요)"
+				_prompt.text = "난이도를 고르세요\n(설정에서 언제든 바꿀 수 있어요)" if _pix else "난이도를 고르세요  (설정에서 언제든 바꿀 수 있어요)"
 				sel = diff
 			"confirm":
 				_rows.append(["no", "아니오"])
@@ -6832,7 +6841,7 @@ class TitleScreen extends CanvasLayer:
 		_labels.clear()
 		for i in range(_rows.size()):
 			var lb := Label.new()
-			lb.position = Vector2(0, _menu_y + float(i) * _row_step())   # 메뉴가 많으면 줄 간격을 좁힌다
+			lb.position = Vector2(_menu_cx - 576.0, _menu_y + float(i) * _row_step())   # 메뉴가 많으면 줄 간격을 좁힌다
 			lb.size = Vector2(1152, 40)
 			lb.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			lb.add_theme_font_override("font", _font)
@@ -6847,7 +6856,7 @@ class TitleScreen extends CanvasLayer:
 			_labels.append(lb)
 		if mode == "difficulty":
 			_diff_desc = Label.new()
-			_diff_desc.position = Vector2(0, _menu_y + float(_rows.size()) * _row_step() + 8.0)
+			_diff_desc.position = Vector2(_menu_cx - 576.0, _menu_y + float(_rows.size()) * _row_step() + 8.0)
 			_diff_desc.size = Vector2(1152, 24)
 			_diff_desc.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			_diff_desc.add_theme_font_override("font", _font)
@@ -6865,7 +6874,7 @@ class TitleScreen extends CanvasLayer:
 		if mode == "main" and _has_save and _summary != "":
 			var info := Label.new()
 			info.text = _summary
-			info.position = Vector2(0, _menu_y + (30.0 if _pix else 34.0))
+			info.position = Vector2(_menu_cx - 576.0, _menu_y + (30.0 if _pix else 34.0))
 			info.size = Vector2(1152, 20)
 			info.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			info.add_theme_font_override("font", _font)
@@ -6904,11 +6913,11 @@ class TitleScreen extends CanvasLayer:
 		if _mode == "difficulty":
 			for d in PS.DIFFICULTIES:
 				widest = maxf(widest, _font.get_string_size(String(d["desc"]), HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x)
-		var w: float = maxf(330.0, widest + 150.0)   # 양옆 칼 자리까지
+		var w: float = clampf(widest + 150.0, 330.0, 396.0)   # 양옆 칼 자리까지 (왼쪽 칸을 넘지 않게)
 		w = ceilf(w / (ART_SCALE * 2.0)) * ART_SCALE * 2.0
 		var top: float = _menu_y - 24.0
 		var h: float = ceilf((bottom - top + 18.0) / ART_SCALE) * ART_SCALE
-		_panel.position = Vector2((1152.0 - w) / 2.0, top)
+		_panel.position = Vector2(roundf((_menu_cx - w / 2.0) / ART_SCALE) * ART_SCALE, top)
 		_panel.size = Vector2(w / ART_SCALE, h / ART_SCALE)
 
 	func _row_text(i: int) -> String:
@@ -6937,8 +6946,8 @@ class TitleScreen extends CanvasLayer:
 					var cy: float = lb.position.y + 21.0
 					var c0: Sprite2D = _cursors[0]
 					var c1: Sprite2D = _cursors[1]
-					c0.position = Vector2(roundf(576.0 - half - 30.0), cy)
-					c1.position = Vector2(roundf(576.0 + half + 30.0), cy)
+					c0.position = Vector2(roundf(_menu_cx - half - 30.0), cy)
+					c1.position = Vector2(roundf(_menu_cx + half + 30.0), cy)
 			else:
 				lb.text = txt
 				lb.modulate = ROW_COLOR

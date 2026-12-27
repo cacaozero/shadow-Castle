@@ -73,35 +73,7 @@ WIN = [hexc(c) for c in ["#4a1a14", "#a8421c", "#e8862c", "#ffc860", "#fff0b0"]]
 GROUND = [hexc(c) for c in ["#040308", "#0a0712", "#120d1e", "#1c152c", "#2c2240", "#40325a"]]
 
 
-# ---------------------------------------------------------------- 하늘
-def draw_sky(c):
-	n = len(SKY) - 1
-	top, bot = 0, 150
-	for y in range(H):
-		f = min(1.0, max(0.0, (y - top) / float(bot - top)))
-		f = f ** 1.35 * n
-		i = int(f)
-		t = f - i
-		for x in range(W):
-			a = SKY[min(i, n)]
-			b = SKY[min(i + 1, n)]
-			# 띠 사이를 2단계 디더로만 (매끈한 그라데이션 대신 도트 띠)
-			tt = 0.0 if t < 0.33 else (0.5 if t < 0.66 else 1.0)
-			c.put(x, y, b if dith(x, y, tt) else a)
-	rnd = random.Random(7)
-	for _ in range(150):
-		x = rnd.randrange(W)
-		y = int(rnd.random() ** 1.6 * 120)
-		lvl = rnd.random()
-		if lvl < 0.7:
-			c.put(x, y, hexc("#6c6890"))
-		elif lvl < 0.93:
-			c.put(x, y, hexc("#b8b4dc"))
-		else:
-			for dx, dy in ((0, 0), (1, 0), (-1, 0), (0, 1), (0, -1)):
-				c.put(x + dx, y + dy, hexc("#e8e6ff") if (dx, dy) == (0, 0) else hexc("#8a86b8"))
-
-
+# ---------------------------------------------------------------- 달
 def draw_moon(c, cx, cy, r):
 	# 핏빛 후광 (동심원 디더)
 	for y in range(cy - r * 3, cy + r * 3):
@@ -157,298 +129,415 @@ def ridge(rnd, base, amp, rough, n=W):
 	return out
 
 
-def draw_hills(c):
-	rnd = random.Random(11)
-	far = ridge(rnd, 150, 34, 1.4)
-	for x in range(W):
-		for y in range(far[x], H):
-			col = FAR[0]
-			if y == far[x]:
-				col = FAR[2] if far[x] <= far[x - 1] and x > 180 else FAR[1]
-			elif y == far[x] + 1 and x > 200 and far[x] < far[x - 1]:
-				col = FAR[1]
-			c.put(x, y, col)
-	# 먼 산 아래쪽 안개 띠
-	for y in range(150, 176):
+# ---------------------------------------------------------------- 절벽 위에서 본 그림자 성 (2026-12-27)
+# 화면 구성: 왼쪽 위 로고·메뉴, 오른쪽에 핏빛 달을 등진 그림자 성(깊은 골짜기 건너), 아래 가운데 높은 절벽 끝에 선 주인공 4명(뒷모습)
+NIGHT = [hexc(c) for c in ["#020107", "#05030d", "#080514", "#0c071b", "#120a22", "#1a0c27", "#250f2a", "#33122b", "#45162b", "#5a1a2a"]]
+BACKLIT = hexc("#07050d")      # 달을 등진 성 실루엣
+CLIFF = [hexc(c) for c in ["#030206", "#07050c", "#0c0914", "#130e1d", "#1d1529", "#2c2038", "#463252"]]
+FOG = hexc("#2a1c34")
+
+
+def draw_night(c):
+	n = len(NIGHT) - 1
+	for y in range(H):
+		f = min(1.0, y / 150.0) ** 1.25 * n
+		i = int(f)
+		t = f - i
+		tt = 0.0 if t < 0.33 else (0.5 if t < 0.66 else 1.0)
 		for x in range(W):
-			t = 1.0 - abs(y - 163) / 13.0
-			if dith(x, y, t * 0.45):
-				c.put(x, y, hexc("#3a2850"))
-	near = ridge(random.Random(5), 182, 14, 1.0)
-	for x in range(W):
-		for y in range(near[x], H):
-			col = NEAR[0]
-			if y == near[x]:
-				col = NEAR[2] if x > 200 else NEAR[1]
-			c.put(x, y, col)
+			# 달 쪽(오른쪽)이 조금 더 붉다
+			k = i + (1 if x > 230 and y > 60 and dith(x, y, min(1.0, (x - 230) / 150.0) * 0.5) else 0)
+			a = NIGHT[min(k, n)]
+			b = NIGHT[min(k + 1, n)]
+			c.put(x, y, b if dith(x, y, tt) else a)
+	rnd = random.Random(17)
+	for _ in range(110):
+		x = rnd.randrange(W)
+		y = int(rnd.random() ** 1.8 * 110)
+		v = rnd.random()
+		c.put(x, y, hexc("#4c4868") if v < 0.75 else hexc("#9894bc"))
+		if v > 0.96:
+			for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+				c.put(x + dx, y + dy, hexc("#3c3858"))
 
 
-# ---------------------------------------------------------------- 성
-def tower(c, x0, x1, y0, y1, roof_h, wins=(), rim=True, flag=False):
-	# 몸통: 가운데 어두운 돌, 오른쪽(달빛) 테두리 밝게, 왼쪽 그림자
+def far_ridges(c):
+	# 골짜기 양쪽 먼 산 두 겹 (달빛 테두리는 달 쪽 비탈에만)
+	for layer, (base, amp, seed, col, top) in enumerate([(132, 30, 31, hexc("#110a1c"), hexc("#241634")), (150, 18, 37, hexc("#0b0714"), hexc("#1a1028"))]):
+		ys = ridge(random.Random(seed), base, amp, 1.2)
+		for x in range(W):
+			for y in range(ys[x], H):
+				col2 = col
+				if y == ys[x] and ys[x] < ys[x - 1]:
+					col2 = top
+				c.put(x, y, col2)
+
+
+def fog_band(c, y0, y1, strength, col=FOG):
+	mid = (y0 + y1) / 2.0
+	half = (y1 - y0) / 2.0
 	for y in range(y0, y1):
-		for x in range(x0, x1):
-			col = STONE[2]
-			if x == x0:
-				col = STONE[1]
-			elif x == x1 - 1 and rim:
-				col = STONE[5]
-			elif x == x1 - 2 and rim:
-				col = STONE[4] if dith(x, y, 0.5) else STONE[3]
-			# 벽돌 줄 (4줄마다 살짝)
-			if (y - y0) % 5 == 0 and x0 < x < x1 - 2 and dith(x, y, 0.35):
-				col = STONE[1]
-			c.put(x, y, col)
-	# 처마 띠
-	for x in range(x0 - 1, x1 + 1):
-		c.put(x, y0, STONE[4] if x >= (x0 + x1) // 2 else STONE[3])
-		c.put(x, y0 + 1, STONE[1])
-	# 고깔 지붕
-	cx = (x0 + x1 - 1) / 2.0
-	half = (x1 - x0) / 2.0 + 1
-	for i in range(roof_h):
-		y = y0 - 1 - i
-		w = half * (1.0 - i / float(roof_h))
-		for x in range(int(cx - w + 0.5), int(cx + w + 0.5) + 1):
-			col = ROOF[2]
-			if x > cx:
-				col = ROOF[3] if dith(x, y, 0.5) else ROOF[2]
-				if x >= int(cx + w + 0.5) - 1:
-					col = ROOF[4]
-			elif x <= int(cx - w + 0.5):
-				col = ROOF[1]
-			# 지붕 비늘
-			if i % 3 == 2 and dith(x, y, 0.5):
-				col = ROOF[1]
-			c.put(x, y, col)
-	tip = y0 - roof_h
-	c.put(int(cx + 0.5), tip - 1, ROOF[4])
-	c.put(int(cx + 0.5), tip - 2, ROOF[3])
-	if flag:
-		px = int(cx + 0.5)
-		for y in range(tip - 9, tip - 1):
-			c.put(px, y, STONE[3])
-		for i, row in enumerate([4, 5, 5, 4, 3]):
-			for x in range(row):
-				c.put(px + 1 + x, tip - 9 + i, hexc("#8a1c2a") if x < row - 1 else hexc("#4a0e1a"))
-	for (wx, wy, ww, wh) in wins:
-		window(c, x0 + wx, y0 + wy, ww, wh)
-
-
-def window(c, x, y, w, h):
-	# 아치 창: 테두리 어둡게, 안쪽 불빛 (위 밝게)
-	for yy in range(-1, h + 1):
-		for xx in range(-1, w + 1):
-			if yy == -1 and (xx == -1 or xx == w):
-				continue
-			c.put(x + xx, y + yy, STONE[0])
-	for yy in range(h):
-		for xx in range(w):
-			if yy == 0 and w >= 3 and (xx == 0 or xx == w - 1):
-				continue
-			k = 3 if yy < h // 2 else 2
-			if w >= 3 and xx == w // 2 and yy > 0:
-				col = WIN[1]   # 창살
-			else:
-				col = WIN[k + 1] if (yy == 1 and xx == 1) else WIN[k]
-			c.put(x + xx, y + yy, col)
-	# 창 아래로 번지는 불빛
-	for xx in range(w):
-		if dith(x + xx, y + h + 1, 0.5):
-			c.put(x + xx, y + h + 1, mix(STONE[2], WIN[1], 0.6))
-
-
-def wall(c, x0, x1, y0, y1):
-	for y in range(y0, y1):
-		for x in range(x0, x1):
-			col = STONE[2] if (y - y0) % 6 else STONE[1]
-			if y == y0 + 1:
-				col = STONE[3]
-			c.put(x, y, col)
-	# 성가퀴
-	for x in range(x0, x1):
-		if (x - x0) % 4 < 2:
-			c.put(x, y0 - 1, STONE[3] if (x - x0) % 4 == 1 else STONE[2])
-			c.put(x, y0 - 2, STONE[4] if (x - x0) % 4 == 1 else STONE[2])
-		c.put(x, y0, STONE[4])
-
-
-def buttress(c, x, y0, y1, rightlit=True):
-	for y in range(y0, y1):
-		w = 1 + (y - y0) // 6
-		for xx in range(w + 1):
-			col = STONE[1]
-			if xx == w:
-				col = STONE[4] if rightlit else STONE[1]
-			c.put(x + xx, y, col)
-
-
-def draw_crag(c):
-	# 성이 앉은 바위산
-	rnd = random.Random(21)
-	top = 140
-	for y in range(top, H):
-		f = (y - top) / float(H - top)
-		half = 64 + f * 120 + rnd.uniform(-2, 2)
-		x0, x1 = int(192 - half), int(192 + half)
-		for x in range(x0, x1):
-			col = GROUND[1]
-			if x > x1 - 3:
-				col = GROUND[3]
-			elif x > 192 and dith(x, y, 0.25):
-				col = GROUND[2]
-			c.put(x, y, col)
-	# 바위 금
-	for _ in range(26):
-		x = rnd.randrange(140, 244)
-		y = rnd.randrange(146, 200)
-		for i in range(rnd.randrange(3, 9)):
-			c.put(x + i // 2, y + i, GROUND[0])
-			if x + i // 2 > 192:
-				c.put(x + i // 2 + 1, y + i, GROUND[3])
-
-
-def draw_castle(c):
-	draw_crag(c)
-	# 뒤쪽 탑들 (조금 더 어둡게 보이도록 먼저)
-	wall(c, 128, 256, 122, 146)
-	for wx in range(134, 252, 14):
-		window(c, wx, 130, 1, 3)
-	tower(c, 120, 132, 104, 146, 14, wins=[(4, 10, 2, 4), (5, 24, 1, 3)])
-	tower(c, 252, 264, 104, 146, 14, wins=[(4, 10, 2, 4), (6, 24, 1, 3)])
-	tower(c, 142, 154, 84, 124, 16, wins=[(4, 8, 3, 5), (5, 22, 2, 4)], flag=True)
-	tower(c, 230, 242, 84, 124, 16, wins=[(4, 8, 3, 5), (5, 22, 2, 4)], flag=True)
-	# 본관
-	wall(c, 158, 226, 100, 146)
-	buttress(c, 158, 110, 146)
-	buttress(c, 222, 110, 146)
-	# 큰 장미창 (본관 가운데)
-	cx, cy = 192, 116
-	for y in range(cy - 7, cy + 8):
-		for x in range(cx - 7, cx + 8):
-			d = ((x - cx) ** 2 + (y - cy) ** 2) ** 0.5
-			if d <= 7.2:
-				col = STONE[0]
-				if d <= 5.8:
-					col = WIN[3] if d < 2 else (WIN[2] if (x + y) % 3 else WIN[1])
-					if abs(x - cx) <= 0 or abs(y - cy) <= 0 or abs(abs(x - cx) - abs(y - cy)) <= 0:
-						col = WIN[1]
+		t = 1.0 - abs(y - mid) / half
+		for x in range(W):
+			wob = 0.5 + 0.5 * __import__("math").sin(x * 0.07 + y * 0.3)
+			if dith(x, y, t * strength * (0.6 + 0.4 * wob)):
 				c.put(x, y, col)
-	for (wx, wy) in [(166, 108), (172, 108), (210, 108), (216, 108), (166, 126), (216, 126)]:
-		window(c, wx, wy, 3, 6)
-	# 성문
-	for y in range(132, 146):
-		for x in range(185, 200):
-			dx = abs(x - 192)
-			if y - 132 < 4 and dx > 3 + (y - 132) * 1.4:
+
+
+def silhouette_castle(c, cx, base):
+	# 그림자 성: 달 앞에 선 실루엣. 바위 기둥 위에 높은 첨탑과 탑들, 몇몇 창에 핏빛 불
+	m = Pix(W, H)
+	ink = BACKLIT
+
+	def rect(x0, y0, x1, y1):
+		for y in range(y0, y1):
+			for x in range(x0, x1):
+				m.put(x, y, ink)
+
+	def spire(x0, x1, y0, h):
+		cxs = (x0 + x1 - 1) / 2.0
+		half = (x1 - x0) / 2.0 + 1
+		for i in range(h):
+			w = half * (1.0 - i / float(h)) ** 1.15
+			for x in range(int(cxs - w + 0.5), int(cxs + w + 0.5) + 1):
+				m.put(x, y0 - 1 - i, ink)
+		m.put(int(cxs + 0.5), y0 - h - 1, ink)
+		m.put(int(cxs + 0.5), y0 - h - 2, ink)
+
+	def crenel(x0, x1, y):
+		for x in range(x0, x1):
+			if (x - x0) % 3 != 2:
+				m.put(x, y - 1, ink)
+				m.put(x, y - 2, ink)
+
+	# 바위 기둥 (안개 속에서 솟음)
+	rnd = random.Random(41)
+	for y in range(base - 22, H):
+		f = (y - (base - 22)) / 40.0
+		half = 26 + f * 18 + rnd.uniform(-1.5, 1.5)
+		for x in range(int(cx - half), int(cx + half * 0.8)):
+			m.put(x, y, ink)
+	rect(cx - 30, base - 44, cx + 22, base - 22)          # 성벽
+	crenel(cx - 30, cx + 22, base - 44)
+	rect(cx - 36, base - 66, cx - 26, base - 22); spire(cx - 36, cx - 26, base - 66, 14)
+	rect(cx + 18, base - 60, cx + 27, base - 22); spire(cx + 18, cx + 27, base - 60, 12)
+	rect(cx - 18, base - 78, cx + 10, base - 44)           # 본관
+	crenel(cx - 18, cx + 10, base - 78)
+	rect(cx - 22, base - 96, cx - 14, base - 60); spire(cx - 22, cx - 14, base - 96, 16)
+	rect(cx + 6, base - 92, cx + 14, base - 60); spire(cx + 6, cx + 14, base - 92, 14)
+	rect(cx - 9, base - 120, cx + 1, base - 70); spire(cx - 9, cx + 1, base - 120, 26)   # 가장 높은 첨탑
+	for (bx, by) in [(cx - 13, base - 104), (cx + 2, base - 104)]:   # 첨탑 사이 버팀벽
+		for i in range(8):
+			m.put(bx + (i // 3 if bx < cx else -i // 3), by + i, ink)
+	# 무너진 다리 (성에서 절벽 쪽으로 뻗다 끊김)
+	for x in range(cx - 70, cx - 30):
+		y = base - 30 + int(((x - (cx - 50)) / 20.0) ** 2)
+		if x < cx - 62 and (x % 3 == 0):
+			continue
+		m.put(x, y, ink)
+		m.put(x, y + 1, ink)
+		if (x - cx) % 7 == 0:
+			for k in range(2, 7):
+				m.put(x, y + k, ink)
+	# 테두리: 달과 가까운 가장자리일수록 밝게 (역광)
+	mx, my = MOON_C
+	for y in range(H):
+		for x in range(W):
+			if m.get(x, y) is None or m.get(x, y)[3] == 0:
 				continue
-			col = STONE[0]
-			if dx <= 6 and y > 134:
-				col = hexc("#2a0c10") if (x + y) % 2 else hexc("#1a070c")
+			edge = False
+			for dx, dy in ((1, 0), (-1, 0), (0, -1), (0, 1)):
+				q = m.get(x + dx, y + dy)
+				if q is not None and q[3] == 0:
+					edge = True
+			col = ink
+			if edge:
+				d = ((x - mx) ** 2 + (y - my) ** 2) ** 0.5
+				t = max(0.0, 1.0 - d / 70.0)
+				if t > 0.55:
+					col = hexc("#b0707e")
+				elif t > 0.3:
+					col = hexc("#5a2c40")
+				elif t > 0.08:
+					col = hexc("#26142a")
 			c.put(x, y, col)
-	# 가운데 첨탑 둘 + 높은 탑
-	tower(c, 166, 178, 66, 100, 18, wins=[(4, 8, 3, 5), (5, 22, 2, 4)])
-	tower(c, 206, 218, 66, 100, 18, wins=[(4, 8, 3, 5), (5, 22, 2, 4)])
-	tower(c, 184, 200, 44, 100, 26, wins=[(6, 8, 4, 7), (6, 26, 4, 6), (7, 42, 2, 4)], flag=True)
-	# 첨탑 사이 다리
-	for x in range(178, 184):
-		c.put(x, 82, STONE[3])
-		c.put(x, 83, STONE[1])
-	for x in range(200, 206):
-		c.put(x, 82, STONE[4])
-		c.put(x, 83, STONE[1])
+	# 창: 몇 개만 핏빛·주황 불
+	for (wx, wy, hot) in [(cx - 5, base - 104, 1), (cx - 5, base - 88, 0), (cx - 19, base - 84, 0), (cx + 9, base - 80, 1),
+			(cx - 10, base - 62, 0), (cx - 2, base - 62, 1), (cx + 4, base - 62, 0), (cx - 32, base - 52, 0), (cx + 21, base - 48, 1),
+			(cx - 24, base - 36, 0), (cx + 12, base - 34, 0)]:
+		cols = (hexc("#ff9a40"), hexc("#c04020")) if hot else (hexc("#c83a2a"), hexc("#6a1418"))
+		c.put(wx, wy, cols[0])
+		c.put(wx, wy + 1, cols[1])
+		if hot:
+			c.put(wx + 1, wy, cols[1])
 
 
-# ---------------------------------------------------------------- 앞쪽 땅, 마른 나무, 돌기둥
-def draw_tree(c, x, y, h, flip=1, seed=1):
+def draw_cliff(c):
+	# 앞쪽 높은 절벽: 왼쪽 끝에서 x 290 근처까지, 오른쪽 끝은 골짜기로 뚝 떨어진다. 윗면에 달빛
+	import math
+	rnd = random.Random(5)
+	top = []
+	for x in range(W):
+		y = 184 + 3.0 * math.sin(x * 0.045) + 1.5 * math.sin(x * 0.13) + rnd.uniform(-0.5, 0.5)
+		if x < 60:
+			y -= (60 - x) * 0.35     # 왼쪽은 조금 높은 바위
+		top.append(int(y))
+	edge = 292
+	for x in range(W):
+		if x > edge + 6:
+			continue
+		ty = top[x]
+		if x > edge:
+			ty += (x - edge) * 5       # 끝이 꺾여 내려감
+		if x > edge - 14:
+			ty += max(0, int((x - (edge - 14)) * 0.35))   # 끝으로 갈수록 살짝 처진 바위
+		for y in range(ty, H):
+			d = y - ty
+			col = CLIFF[1]
+			if d == 0:
+				col = CLIFF[5] if x > 120 else CLIFF[4]
+			elif d == 1:
+				col = CLIFF[3]
+			elif d < 4 and dith(x, y, 0.5):
+				col = CLIFF[2]
+			if x >= edge - 3 and d > 1 and dith(x, y, 0.6 - (edge + 6 - x) * 0.05):
+				col = CLIFF[3] if (x + y // 3) % 3 == 0 else CLIFF[2]   # 달을 보는 절벽 면
+			c.put(x, y, col)
+	# 절벽 면의 금
+	for _ in range(30):
+		x = rnd.randrange(10, edge)
+		y = rnd.randrange(top[x] + 4, H)
+		for i in range(rnd.randrange(3, 8)):
+			c.put(x + (i // 3), y + i, CLIFF[0])
+	# 마른 풀
+	for x in range(0, edge, 2):
+		if rnd.random() < 0.4:
+			for i in range(rnd.randrange(1, 4)):
+				c.put(x + (1 if i == 2 else 0), top[x] - 1 - i, CLIFF[3] if x > 120 else CLIFF[2])
+	# 절벽 왼쪽 마른 나무와 기울어진 비석
+	draw_tree_dark(c, 24, top[24], 34, 1, 12)
+	for (gx, h) in [(70, 8), (84, 6)]:
+		for i in range(h):
+			c.put(gx + (i // 4), top[gx] - 1 - i, CLIFF[4] if i > h - 3 else CLIFF[3])
+			c.put(gx + 1 + (i // 4), top[gx] - 1 - i, CLIFF[2])
+		for i in range(-2, 4):
+			c.put(gx + 1 + i, top[gx] - h + 2, CLIFF[4])
+	return top
+
+
+def draw_tree_dark(c, x, y, h, flip, seed):
+	import math
 	rnd = random.Random(seed)
-	col = GROUND[0]
 
 	def branch(bx, by, ang, length, width):
-		import math
 		for i in range(int(length)):
 			px = bx + math.cos(ang) * i
 			py = by - math.sin(ang) * i
 			for w in range(max(1, int(width * (1 - i / length) + 0.5))):
-				c.put(int(px) + w * flip, int(py), col)
+				c.put(int(px) + w * flip, int(py), CLIFF[0])
 		ex = bx + math.cos(ang) * length
 		ey = by - math.sin(ang) * length
 		if length > 4:
 			branch(ex, ey, ang + rnd.uniform(0.3, 0.7), length * 0.62, width * 0.6)
-			branch(ex, ey, ang - rnd.uniform(0.3, 0.8), length * 0.55, width * 0.6)
-
-	import math
-	branch(x, y, math.pi / 2 + 0.12 * flip, h, 3)
+			branch(ex, ey, ang - rnd.uniform(0.4, 0.9), length * 0.55, width * 0.6)
+	branch(x, y, math.pi / 2 - 0.15 * flip, h, 4)
 
 
-def draw_ground(c):
-	rnd = random.Random(9)
-	gy = [200 + int(2.5 * __import__("math").sin(x * 0.05) + rnd.uniform(-0.6, 0.6)) for x in range(W)]
-	for x in range(W):
-		for y in range(gy[x], H):
-			col = GROUND[1] if y > gy[x] + 1 else GROUND[3]
-			if y == gy[x] + 2 and dith(x, y, 0.5):
-				col = GROUND[2]
-			c.put(x, y, col)
-	# 풀/돌 부스러기
-	for x in range(0, W, 2):
-		if rnd.random() < 0.35:
-			h = rnd.randrange(1, 4)
-			for i in range(h):
-				c.put(x, gy[x] - 1 - i, GROUND[2])
-	# 무덤 십자가 몇 개 (먼 쪽, 왼쪽·오른쪽 끝)
-	for (x, s) in [(18, 1), (34, 0), (352, 1), (368, 0)]:
-		y = gy[x]
-		hh = 9 if s else 7
-		for i in range(hh):
-			c.put(x, y - 1 - i, GROUND[3])
-			c.put(x + 1, y - 1 - i, GROUND[2])
-		for i in range(-2, 4):
-			c.put(x + i, y - hh + 2, GROUND[3])
-	draw_tree(c, 8, 202, 26, 1, 4)
-	draw_tree(c, 378, 202, 24, -1, 8)
-	return gy
-
-
-def draw_pillar(c, x, top, bottom):
-	# 횃불을 다는 돌기둥 (가로 9칸)
-	for y in range(top, bottom):
-		for xx in range(9):
-			col = STONE[2]
-			if xx == 0:
-				col = STONE[0]
-			elif xx == 8:
-				col = STONE[0]
-			elif xx >= 6:
-				col = STONE[4] if xx == 6 else STONE[3]
-			elif xx == 1:
-				col = STONE[1]
-			if (y - top) % 7 == 0:
-				col = STONE[1] if xx < 6 else STONE[3]
-			c.put(x + xx, y, col)
-	# 머리돌과 받침
-	for xx in range(-1, 10):
-		c.put(x + xx, top - 1, STONE[5] if xx > 5 else STONE[3])
-		c.put(x + xx, top - 2, STONE[4] if xx > 5 else STONE[2])
-		c.put(x + xx, top, STONE[1])
-		c.put(x + xx, bottom - 1, STONE[3])
-		c.put(x + xx, bottom - 2, STONE[2])
-	for xx in range(-2, 11):
-		c.put(x + xx, bottom, STONE[2] if xx < 6 else STONE[4])
-		c.put(x + xx, bottom + 1, STONE[1])
+MOON_C = (300, 70)
 
 
 def make_bg():
-	c = Pix(W, H, SKY[0])
-	draw_sky(c)
-	draw_moon(c, 308, 46, 20)
-	draw_hills(c)
-	draw_castle(c)
-	draw_ground(c)
-	# 횃불 기둥: 캔버스 x 106~115 / 270~279 (화면 가운데 x 333 / 825), 위가 화면 y 510
-	draw_pillar(c, 106, 172, 200)
-	draw_pillar(c, 270, 172, 200)
+	c = Pix(W, H, NIGHT[0])
+	draw_night(c)
+	draw_moon(c, MOON_C[0], MOON_C[1], 30)
+	far_ridges(c)
+	fog_band(c, 130, 168, 0.55, hexc("#2a1a30"))
+	silhouette_castle(c, 302, 160)
+	fog_band(c, 150, 196, 0.7, hexc("#1e1428"))
+	draw_cliff(c)
 	return c.im
+
+
+# ---------------------------------------------------------------- 주인공 4명 뒷모습 (절벽 끝에서 성을 바라봄)
+# 그림 하나 = 32x40, 발밑 y 39. 4프레임: 망토·머리카락·목도리가 바람에 흔들리고 리젤 지팡이 구슬이 깜빡인다.
+FIG_W, FIG_H = 32, 40
+OUTL = hexc("#05030a")
+RIM = hexc("#c890a0")      # 달빛 테두리 (앞쪽 달이 비추므로 윗면·바깥면)
+RIM2 = hexc("#6a4058")
+SHADE = hexc("#0a0712")
+
+
+class Fig:
+	def __init__(self):
+		self.px = {}
+
+	def put(self, x, y, col):
+		if 0 <= x < FIG_W and 0 <= y < FIG_H:
+			self.px[(x, y)] = col
+
+	def rect(self, x0, y0, x1, y1, col):
+		for y in range(y0, y1):
+			for x in range(x0, x1):
+				self.put(x, y, col)
+
+	def ell(self, cx, cy, rx, ry, col):
+		for y in range(int(cy - ry - 1), int(cy + ry + 2)):
+			for x in range(int(cx - rx - 1), int(cx + rx + 2)):
+				if ((x + 0.5 - cx) / rx) ** 2 + ((y + 0.5 - cy) / ry) ** 2 <= 1.0:
+					self.put(x, y, col)
+
+	def poly(self, pts, col):
+		ys = [p[1] for p in pts]
+		for y in range(int(min(ys)), int(max(ys)) + 1):
+			yc = y + 0.5
+			xs = []
+			n = len(pts)
+			for i in range(n):
+				x0, y0 = pts[i]
+				x1, y1 = pts[(i + 1) % n]
+				if (y0 <= yc < y1) or (y1 <= yc < y0):
+					xs.append(x0 + (yc - y0) * (x1 - x0) / (y1 - y0))
+			xs.sort()
+			for i in range(0, len(xs) - 1, 2):
+				for x in range(int(round(xs[i])), int(round(xs[i + 1]))):
+					self.put(x, y, col)
+
+	def line(self, x0, y0, x1, y1, col):
+		n = int(max(abs(x1 - x0), abs(y1 - y0))) + 1
+		for i in range(n + 1):
+			t = i / float(n)
+			self.put(int(round(x0 + (x1 - x0) * t)), int(round(y0 + (y1 - y0) * t)), col)
+
+	def finish(self, glow=()):
+		im = Image.new("RGBA", (FIG_W, FIG_H), (0, 0, 0, 0))
+		p = im.load()
+		mask = set(self.px.keys())
+		for (x, y), col in self.px.items():
+			# 달을 등져 그늘진 등 쪽: 밤빛으로 어둡게 (빛나는 구슬만 그대로)
+			self.px[(x, y)] = col if (x, y) in glow else mix(col, SHADE, 0.42)
+			p[x, y] = self.px[(x, y)]
+		# 달빛 테두리: 위나 바깥(왼쪽 위·오른쪽 위)이 비어 있는 칸
+		for (x, y) in mask:
+			if (x, y) in glow:
+				continue
+			up = (x, y - 1) not in mask
+			side = (x - 1, y) not in mask or (x + 1, y) not in mask
+			if up:
+				p[x, y] = mix(self.px[(x, y)], RIM, 0.65)
+			elif side and y < FIG_H - 10:
+				p[x, y] = mix(self.px[(x, y)], RIM2, 0.55)
+		# 바깥 외곽선
+		for (x, y) in list(mask):
+			for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+				q = (x + dx, y + dy)
+				if q not in mask and 0 <= q[0] < FIG_W and 0 <= q[1] < FIG_H:
+					p[q[0], q[1]] = OUTL
+		return im
+
+
+def fig_arden(f, k):
+	# 기사: 금발 뒷머리, 은빛 어깨 갑옷, 붉은 안감의 남색 망토, 왼팔(화면 왼쪽)에 방패, 오른손(화면 오른쪽)에 늘어뜨린 검
+	sway = [0, 1, 1, 0][k]
+	f.rect(13, 31, 15, 38, hexc("#262838")); f.rect(17, 31, 19, 38, hexc("#2c2e42"))      # 다리 (사이 틈)
+	f.rect(12, 37, 15, 39, hexc("#1a1a26")); f.rect(17, 37, 20, 39, hexc("#1a1a26"))
+	f.poly([(12, 13), (20, 13), (23 + sway, 33), (20 + sway, 35), (16 + sway, 34), (12 + sway, 35), (9 + sway, 33)], hexc("#18203e"))   # 망토 (아래로 퍼짐)
+	f.line(9 + sway, 33, 12 + sway, 35, hexc("#6a1828")); f.line(20 + sway, 35, 23 + sway, 33, hexc("#6a1828"))
+	f.line(23 + sway, 27, 23 + sway, 33, hexc("#6a1828"))
+	f.line(16, 17, 16 + sway, 32, hexc("#10162e")); f.line(13, 20, 12 + sway, 31, hexc("#10162e"))
+	f.ell(11.5, 14, 2.6, 2, hexc("#6a6e88")); f.ell(20.5, 14, 2.6, 2, hexc("#6a6e88"))   # 어깨 갑옷
+	f.ell(16, 9, 2.8, 3, hexc("#a07e34"))          # 머리 (금발)
+	for (hx, hy) in [(13, 9), (13, 11), (19, 9), (19, 11), (14, 12), (18, 12), (16 + sway, 12)]:
+		f.put(hx, hy, hexc("#8a6a28"))
+	f.put(15, 5, hexc("#a07e34")); f.put(17, 6, hexc("#a07e34"))
+	f.rect(15, 12, 18, 13, hexc("#2a2c44"))         # 목깃
+	f.poly([(5, 16), (10, 16), (10, 26), (7.5, 29), (5, 26)], hexc("#1c2648"))   # 방패 (화면 왼쪽)
+	f.line(5, 16, 5, 26, hexc("#806020")); f.line(9, 16, 9, 26, hexc("#806020")); f.line(5, 16, 9, 16, hexc("#806020"))
+	f.line(7, 18, 7, 25, hexc("#a8802a")); f.line(6, 20, 8, 20, hexc("#a8802a"))
+	f.rect(22, 16, 24, 21, hexc("#3a3c52"))         # 오른팔
+	f.rect(22, 21, 25, 22, hexc("#c09040"))          # 코등이
+	f.line(23, 22, 24, 36, hexc("#9a9cb8"))          # 검날
+	f.line(24, 22, 25, 36, hexc("#d0d2e8"))
+
+
+def fig_borg(f, k):
+	# 전사: 넓은 몸, 굽은 뿔 투구, 털 망토, 두 손으로 비스듬히 어깨에 멘 양날 도끼
+	sway = [0, 0, 1, 1][k]
+	f.rect(10, 31, 14, 38, hexc("#2a2018")); f.rect(18, 31, 22, 38, hexc("#2a2018"))
+	f.rect(9, 37, 14, 39, hexc("#18120c")); f.rect(18, 37, 23, 39, hexc("#18120c"))
+	f.poly([(9, 14), (23, 14), (25, 18), (26 + sway, 32), (22 + sway, 33), (16 + sway, 32), (10 + sway, 33), (6 + sway, 32), (7, 18)], hexc("#3a2816"))   # 털 망토
+	for xx in range(7, 26, 2):
+		f.put(xx + sway, 32 + (xx // 2) % 2, hexc("#2a1c10"))
+	f.line(12, 18, 11 + sway, 31, hexc("#2a1c10")); f.line(19, 18, 20 + sway, 31, hexc("#2a1c10"))
+	f.ell(8.5, 15, 3, 2.6, hexc("#5a4226")); f.ell(23.5, 15, 3, 2.6, hexc("#5a4226"))   # 어깨 털
+	f.ell(16, 10, 3.8, 3.6, hexc("#40425a"))        # 투구
+	f.line(16, 6, 16, 13, hexc("#2c2e40"))          # 투구 이음
+	for (hx, hy) in [(12, 9), (11, 8), (10, 7), (9, 5), (9, 4), (10, 3)]:   # 왼쪽 뿔 (위로 굽음)
+		f.put(hx, hy, hexc("#c8b890")); f.put(hx, hy + 1, hexc("#a89870"))
+	for (hx, hy) in [(20, 9), (21, 8), (22, 7), (23, 5), (23, 4), (22, 3)]:
+		f.put(hx, hy, hexc("#c8b890")); f.put(hx, hy + 1, hexc("#a89870"))
+	f.rect(14, 13, 18, 15, hexc("#6a4420"))          # 뒤로 넘긴 붉은 수염 끝
+	f.line(6, 26, 28, 5, hexc("#5a3a1e"))             # 도끼 자루 (몸 뒤에서 비스듬히)
+	f.poly([(26, 2), (31, 1), (31, 9), (26, 8)], hexc("#7a7c96"))    # 양날 도끼 머리 (오른쪽 날)
+	f.poly([(24, 5), (27, 3), (28, 9), (25, 10)], hexc("#7a7c96"))
+	f.line(31, 1, 31, 9, hexc("#c8cadc")); f.line(26, 4, 28, 7, hexc("#4a4c62"))
+	f.rect(5, 23, 8, 27, hexc("#4a4c60"))             # 아래 손 (쇠 팔목 보호대)
+	f.rect(23, 15, 26, 18, hexc("#4a4c60"))           # 위 손
+
+
+def fig_lisel(f, k):
+	# 마법사: 끝이 꺾인 높은 마녀 모자, 등까지 내려오는 은빛 머리, 검은 망토, 오른손(화면 오른쪽) 지팡이와 푸른 구슬
+	sway = [0, 1, 2, 1][k]
+	f.rect(14, 32, 16, 39, hexc("#1c1a2a")); f.rect(17, 32, 19, 39, hexc("#1c1a2a"))
+	f.poly([(12, 14), (20, 14), (23 + sway // 2, 35), (16, 36), (9 + sway // 2, 35)], hexc("#130f20"))    # 망토
+	f.line(9 + sway // 2, 35, 23 + sway // 2, 35, hexc("#3a1e4a"))
+	f.line(15, 22, 14 + sway // 2, 34, hexc("#0c0a16"))
+	f.poly([(13, 10), (19, 10), (19 + sway, 25), (16, 27), (13 + sway, 25)], hexc("#8a8aa6"))   # 은빛 머리
+	for yy in range(12, 25, 3):
+		f.put(15 + sway // 2, yy, hexc("#6a6a88")); f.put(17 + sway // 2, yy + 1, hexc("#6a6a88"))
+	f.poly([(7, 9), (25, 9), (23, 11), (9, 11)], hexc("#2a1a40"))               # 모자 챙
+	f.poly([(12, 9), (20, 9), (17, 2), (15, 2)], hexc("#2a1a40"))               # 모자 꼭대기
+	f.line(15, 2, 12 - sway // 2, 1, hexc("#2a1a40")); f.line(16, 3, 13 - sway // 2, 2, hexc("#2a1a40"))
+	f.line(12, 8, 20, 8, hexc("#806020"))
+	f.rect(21, 17, 23, 22, hexc("#1e1830"))           # 팔
+	f.line(24, 5, 24, 39, hexc("#3a2818"))            # 지팡이
+	f.line(23, 5, 25, 5, hexc("#5a4428"))
+	orb = [hexc("#6ad8ff"), hexc("#8ae4ff"), hexc("#b8f2ff"), hexc("#8ae4ff")][k]
+	f.ell(24, 3, 1.9, 1.9, orb)
+	f.put(24, 2, hexc("#ffffff"))
+
+
+def fig_ian(f, k):
+	# 도적: 두건, 바람에 날리는 붉은 목도리, 짧은 회녹색 망토, 양손에 거꾸로 쥔 단검, 다리를 벌린 낮은 자세
+	sway = [0, 1, 2, 1][k]
+	f.poly([(12, 30), (14, 30), (12, 38), (9, 38)], hexc("#2a2620")); f.poly([(18, 30), (20, 30), (23, 38), (20, 38)], hexc("#2a2620"))
+	f.rect(8, 37, 12, 39, hexc("#1a140e")); f.rect(20, 37, 24, 39, hexc("#1a140e"))
+	f.poly([(11, 15), (21, 15), (23 + sway // 2, 31), (16, 30), (9 + sway // 2, 31)], hexc("#1e2a24"))   # 망토
+	f.line(14, 18, 13, 29, hexc("#141e18")); f.line(18, 18, 19 + sway // 2, 29, hexc("#141e18"))
+	f.ell(16, 11, 3.6, 4, hexc("#26322c"))            # 두건
+	f.put(16, 6, hexc("#26322c")); f.put(15, 6, hexc("#26322c"))
+	f.rect(12, 14, 21, 16, hexc("#8a1c22"))           # 목도리
+	f.poly([(20, 14), (23 + sway, 13 + sway // 2), (27 + sway, 15 + sway), (22, 16)], hexc("#8a1c22"))   # 날리는 끝
+	f.line(23 + sway, 16 + sway, 26 + sway, 18 + sway, hexc("#6a1218"))
+	f.rect(8, 18, 10, 23, hexc("#2a2620")); f.rect(22, 18, 24, 23, hexc("#2a2620"))   # 팔
+	f.line(8, 23, 6, 28, hexc("#c8c8dc")); f.line(23, 23, 25, 28, hexc("#c8c8dc"))   # 거꾸로 쥔 단검
+	f.put(9, 23, hexc("#806020")); f.put(23, 23, hexc("#806020"))
+
+
+PARTY = [fig_arden, fig_borg, fig_lisel, fig_ian]
+
+
+def make_party():
+	# 4행(아르덴·보르크·리젤·이안) x 4프레임, 칸 32x40
+	out = Image.new("RGBA", (FIG_W * 4, FIG_H * 4), (0, 0, 0, 0))
+	for r, fn in enumerate(PARTY):
+		for k in range(4):
+			f = Fig()
+			fn(f, k)
+			glow = set()
+			if fn is fig_lisel:
+				glow = {(x, y) for x in range(22, 27) for y in range(0, 5)}
+			out.paste(f.finish(glow), (k * FIG_W, r * FIG_H))
+	return out
 
 
 # ---------------------------------------------------------------- 로고
@@ -606,31 +695,13 @@ def make_cursor():
 	return c.im
 
 
-# ---------------------------------------------------------------- 주인공
-def make_heroes(src):
-	order = ["arden", "borg", "lisel", "ian"]
-	F = 96
-	out = Image.new("RGBA", (F * 4, F * 4), (0, 0, 0, 0))
-	for r, cid in enumerate(order):
-		p = os.path.join(src, "player_%s.png" % cid)
-		if not os.path.exists(p):
-			print("주인공 시트 없음:", p)
-			continue
-		sheet = Image.open(p).convert("RGBA")
-		for i in range(4):
-			out.paste(sheet.crop((i * F, 0, i * F + F, F)), (i * F, r * F))
-	return out
-
-
 def main():
 	os.makedirs(OUT, exist_ok=True)
 	make_bg().save(os.path.join(OUT, "title_bg.png"))
 	make_logo().save(os.path.join(OUT, "title_logo.png"))
 	make_panel().save(os.path.join(OUT, "title_panel.png"))
 	make_cursor().save(os.path.join(OUT, "title_cursor.png"))
-	src = sys.argv[1] if len(sys.argv) > 1 else os.path.join(ROOT, "assets", "sprites", "hd")
-	if os.path.isdir(src):
-		make_heroes(src).save(os.path.join(OUT, "title_heroes.png"))
+	make_party().save(os.path.join(OUT, "title_party.png"))
 	print("done:", OUT)
 
 
