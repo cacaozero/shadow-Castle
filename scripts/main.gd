@@ -4543,7 +4543,8 @@ class InvMenu extends CanvasLayer:
 				_preview.material = null
 			_preview.visible = true
 			_preview_t += delta
-			_preview.frame = int(_preview_t * 5.0) % 4
+			var idle: Array = PS.HD_IDLE.get(ch, [4, 5.0])   # [장 수, 초당 장 수]
+			_preview.frame = int(_preview_t * float(idle[1])) % int(idle[0])
 			return
 		if key != _preview_key:
 			_preview_key = key
