@@ -468,7 +468,7 @@ static func fx_ids_for(cid: String, gear: Dictionary) -> Array:
 		"lisel":
 			out.append_array(["arc_h_arcane", "arc_v_arcane", "arc_up_arcane", "whirl_arcane", "bolt_arcane", "staff_sweep", "heal_aoe"])
 		"ian":
-			out.append_array(["flurry_venom", "smoke_vortex", "parry_ready"])
+			out.append_array(["flurry_venom", "smoke_vortex", "parry_ready", "venom_trap", "venom_bite"])
 	out.append(String((PLUNGE_FX.get(cid, ["smash"]) as Array)[0]))
 	var el: String = element_of(cid, gear)
 	if el != "":
