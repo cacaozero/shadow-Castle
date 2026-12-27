@@ -793,6 +793,33 @@ func _load_room(id: String, entry: String) -> void:
 	_maze_on_load(id)   # 그림자 미궁: 새 층 연출, 미궁 밖으로 나가면 정리
 	for p in _actives():
 		p._emit_xp()   # 경험치 바에 이 구역에서 받는 비율을 다시 쓴다
+	_warm_fx()
+
+
+# 이 방에서 곧 쓸 이펙트 그림을 미리 읽는다: 합류한 캐릭터(Q로 바꿀 수 있으니 모두)의 기술, 이 방의 적과 보스 기술
+func _warm_fx() -> void:
+	var ids: Array = []
+	for cid in _unlocked:
+		ids.append_array(PlayerScript.fx_ids_for(String(cid), PlayerScript.gear_of(String(cid))))
+	ids.append_array(RoomScript.FX_WARM_COMMON)
+	for sp in room.enemy_spawns:
+		var v: String = String(sp["variant"])
+		for key in [v, v + ":5"]:
+			for f in EnemyScript.MOB_FX.get(key, []):
+				ids.append(String(f[0]))
+		if EnemyScript.SHOT_LOOK.has(v):
+			ids.append(String(EnemyScript.SHOT_LOOK[v][0]))
+		ids.append_array(RoomScript.FX_WARM_ENEMY.get(v, []))
+	var rd: Dictionary = RoomsData.ROOMS.get(current_room_id, {})
+	if rd.has("kneel") or rd.has("purge"):
+		ids.append("curse_purify")   # 조건 상자가 나타나는 빛기둥
+	if room.boss_id != "" and (not bool(_cleared.get(current_room_id, false)) or not _rematch.is_empty()):
+		ids.append_array(RoomScript.FX_WARM_BOSS)
+		for s in BossScript.BOSSES[room.boss_id]["skills"]:
+			ids.append_array(RoomScript.FX_WARM_SKILL.get(String(s[0]), []))
+		if _ng_level() > 0:
+			ids.append_array(RoomScript.FX_WARM_SKILL.get(String(BossScript.NG_SKILLS.get(room.boss_id, "")), []))
+	RoomScript.fx_warm(ids)
 
 
 # 살아 있는 플레이어들을 입구 근처에 나란히 세운다
@@ -1441,6 +1468,7 @@ func _take_sub(who, pk) -> void:
 	var old_sid: String = PlayerScript.sub_of(cid)
 	var at: Vector2 = pk.global_position
 	PlayerScript.SUBS[cid] = new_sid
+	RoomScript.fx_warm(PlayerScript.fx_ids_for(cid, PlayerScript.gear_of(cid)))   # 새 서브웨폰 그림도 미리
 	if String(pk.key) != "":
 		_collected[pk.key] = true   # 방에 정해진 서브웨폰(금빛 횃불)은 한 번 주우면 다시 나오지 않는다
 	pk.remove_from_group("sub_pickups")

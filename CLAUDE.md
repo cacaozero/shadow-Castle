@@ -272,6 +272,10 @@
 - 행: 0 서기 · 1 걷기 · 2 내려찍기 · 3 돌진(9~12 달리는 고리) · 4 가로 베기 · 5 방패 들기 8 + 포효 8 · 6 검 꽂기(쇠창살, 12~15 버티는 고리) · 7 올려 베기(검기) · 8~10 거두기(8장씩)
 - boss.gd `_knight_frame`(기술 → 줄 `KNIGHT_ROW`, 연속 베기 `KNIGHT_FRENZY`), 칼 궤적 `_knight_fx`. 피해·범위·예고 시간은 그대로. `pixellab_hd.py boss knight`로 다시 만들면 덮어쓰니 주의
 
+## 이펙트 시트 미리 읽기 (2026-12-27)
+- 큰 이펙트 시트를 처음 쓰는 순간 읽으면 30~110ms 멈춤(메테오 끊김의 원인). room.gd `fx_warm(번호들)`이 미리 읽음: PC는 스레드로 두 장씩, 웹은 스레드가 없어 그 자리에서(까만 방 이동 화면). 부르는 곳: main.gd `_warm_fx`(`_load_room` 끝), player.gd `recalc_stats`(장비 바꿈), `_take_sub`
+- **새 이펙트를 넣으면** 캐릭터 기술은 player.gd `fx_ids_for`, 보스 기술은 room.gd `FX_WARM_SKILL`(모든 보스 공통은 `FX_WARM_BOSS`), 적은 `MOB_FX`/`FX_WARM_ENEMY`, 누구나 쓰는 것은 `FX_WARM_COMMON`에 추가. 빠져도 그림은 나오고 처음 한 번만 멈칫함
+
 ## 미완료 / 다음 후보
 - 하트/서브웨폰/부술 수 있는 장식: 구현됨 (아래 "하트·골드·장식" 참고). 원거리 K는 MP, 서브웨폰은 하트
 - 상점: 휴식처 두 석상 사이 상인(main.gd `_place_merchant`, `ShopMenu`, `Merchant`). 판매 목록 `_shop_stock`(소모품 → 이 구역 한정 상품 → 공통 장비. 공통은 구역별 점수 상한, 한정 상품은 ITEMS의 `"shop_zone": 구역`(drop 0, 구역마다 3개, 목록에 ★, `ShopMenu.is_local`)), 값 `ShopMenu.price_of`, 되팔기 1/4. 골드 `gold`/`add_gold`

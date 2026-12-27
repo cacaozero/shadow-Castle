@@ -457,6 +457,39 @@ static func element_of(char_id: String, gear: Dictionary) -> String:
 	return "arcane"
 
 
+# 이 캐릭터가 지금 장비로 곧 쓸 이펙트 시트들. 방에 들어갈 때·장비를 바꿀 때 미리 읽어 첫 시전에 멈칫하지 않게 한다 (room.gd fx_warm)
+static func fx_ids_for(cid: String, gear: Dictionary) -> Array:
+	var out: Array = ["cast_circle", "muzzle", "arc_h_steel", "arc_v_steel", "arc_up_steel", "thrust"]
+	match cid:
+		"arden":
+			out.append_array(["whirl_gold", "cleave_gold", "guard_cross", "parry_ready", "proj_arrow"])
+		"borg":
+			out.append_array(["arc_h_ember", "arc_v_ember", "arc_up_ember", "guard_whirl", "slam_ember", "wave_ember"])
+		"lisel":
+			out.append_array(["arc_h_arcane", "arc_v_arcane", "arc_up_arcane", "whirl_arcane", "bolt_arcane", "staff_sweep", "heal_aoe"])
+		"ian":
+			out.append_array(["flurry_venom", "smoke_vortex", "parry_ready"])
+	out.append(String((PLUNGE_FX.get(cid, ["smash"]) as Array)[0]))
+	var el: String = element_of(cid, gear)
+	if el != "":
+		for part in ["fall", "charge", "big", "burst", "wall", "barrier"]:
+			out.append("spell_%s_%s" % [part, el])
+		out.append(String({"fire": "proj_fire", "ice": "proj_ice", "volt": "proj_lightning"}.get(el, "bolt_arcane")))
+	var sid: String = sub_of(cid)
+	if sid != "" and SUBWEAPONS.has(sid):
+		var sw: Dictionary = SUBWEAPONS[sid]
+		match String(sw.get("kind", "")):
+			"thunder":
+				out.append("sub_thunder")
+			"timestop":
+				out.append("sub_timestop")
+			_:
+				out.append("sub_%s_fly" % String(sw["shape"]))
+				if bool(sw.get("flask", false)):
+					out.append_array(["sub_flask_burst", "holy_flame"])
+	return out
+
+
 # 무기·원거리가 적에게 거는 상태 이상. 무기는 ITEMS 의 "status" (맞힐 때 STATUS_WEAPON_CHANCE 확률),
 # 원거리는 RANGED 의 "status"/"status_time" (항상), 번개는 "stun_hit" (짧은 경직).
 # 지속 피해 한 번 = 맞힌 피해 x 배율 (최소 1). 시간과 피해 간격은 room.gd STATUS_INFO
@@ -3464,6 +3497,7 @@ func char_name() -> String:
 
 func recalc_stats() -> void:
 	stats = stats_for(char_id, level, equipment)
+	RoomFx.fx_warm(fx_ids_for(char_id, equipment))   # 새로 든 지팡이의 마법 그림을 미리 읽는다 (읽은 것은 건너뜀)
 	max_hp = int(stats["max_hp"])
 	max_mp = int(stats["max_mp"])
 	atk = int(stats["atk"])
