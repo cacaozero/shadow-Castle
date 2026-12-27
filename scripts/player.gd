@@ -371,7 +371,7 @@ const RANGED := {
 }
 # ---------------------------------------------------------------- 리젤 지팡이 속성 기술 (2026-12-27)
 # 지팡이·완드마다 속성이 하나 있고, K / 위+K / 아래+K 가 그 속성의 기술로 바뀐다 (element_of, element_skill).
-# 구슬 반지("ranged")를 끼면 반지 속성이 먼저다. 새 지팡이·완드를 ITEMS 에 넣으면 STAFF_ELEMENT 에도 넣을 것
+# 든 지팡이 속성이 늘 먼저고, 구슬 반지("ranged") 속성은 지팡이를 안 들었을 때만 쓴다. 새 지팡이·완드를 ITEMS 에 넣으면 STAFF_ELEMENT 에도 넣을 것
 # (없으면 "ranged" → "status" 순으로 정하고, 그것도 없으면 비전). power = 마법력(MAG)을 몇 배 더하는지
 const STAFF_ELEMENT := {
 	"apprentice_wand": "fire", "rune_wand": "fire", "sage_staff": "fire", "starfall_staff": "fire",
@@ -445,14 +445,16 @@ static func element_text(el: String) -> String:
 static func element_of(char_id: String, gear: Dictionary) -> String:
 	if not bool(CHARS[char_id].get("caster", false)):
 		return ""
+	var el: String = weapon_element(String(gear.get("weapon", "")))
+	if el != "":
+		return el   # 든 지팡이가 먼저 (2026-12-27: 번개 반지를 끼면 어느 지팡이든 번개 기술만 나가던 것)
 	for key in EQUIP_KEYS:
 		var id: String = String(gear.get(String(key), ""))
 		if String(key) != "weapon" and id != "" and ITEMS.has(id):
 			var ring: String = _ranged_element(String(ITEMS[id].get("ranged", "")))
 			if ring != "":
 				return ring
-	var el: String = weapon_element(String(gear.get("weapon", "")))
-	return el if el != "" else "arcane"
+	return "arcane"
 
 
 # 무기·원거리가 적에게 거는 상태 이상. 무기는 ITEMS 의 "status" (맞힐 때 STATUS_WEAPON_CHANCE 확률),
