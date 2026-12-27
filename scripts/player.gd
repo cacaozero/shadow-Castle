@@ -1534,15 +1534,15 @@ const ARMOR_MDEF_RATE := 0.34   # 장비 방어력의 약 1/3이 마법 방어�
 const DROP_TIER2_ZONE := 2      # 2단계 장비(드롭 가중치 2)가 적에게서 떨어지기 시작하는 구역
 const DROP_TIER3_ZONE := 4      # 3단계 장비(드롭 가중치 1)가 적에게서 떨어지기 시작하는 구역
 const STAT_LABEL_KO := {"str": "힘", "con": "체질", "int": "지능", "mnd": "정신력", "lck": "행운"}
-const DASH_SPEED := 760.0           # 대시 능력을 얻으면 회피가 대시로 바뀐다 (약 228px)
-const DASH_DURATION := 0.30
+const DASH_SPEED := 760.0           # 대시 능력을 얻으면 회피가 대시로 바뀐다 (약 180px)
+const DASH_DURATION := 0.24
 const DOUBLE_JUMP_POWER := 0.95     # 이단 점프의 힘 (첫 점프 대비)
 const MP_REGEN := 3.0               # 초당 MP 회복
 const SKILL_MP_RATE := 0.5          # 기술(돌진 찌르기·내려찍기) MP 소모 = 기술 표 "cost" x 이 값 (기력 바를 없애며 MP로 옮김)
 const HIT_MP := 1                   # 근접 공격이 맞을 때마다 차는 MP (콤보가 높으면 +1, +2)
 const PARRY_MP := 5                 # 받아치기에 성공하면 차는 MP
-const DODGE_DURATION := 0.28        # 회피(구르기) 지속 시간
-const DODGE_SPEED := 520.0          # 회피 속도 (약 145px 이동)
+const DODGE_DURATION := 0.22        # 회피(구르기) 지속 시간
+const DODGE_SPEED := 520.0          # 회피 속도 (약 115px 이동)
 const DODGE_COOLDOWN := 0.55        # 다시 회피할 수 있을 때까지 시간
 const DODGE_INVINCIBLE := 0.30      # 회피 중 무적 시간
 const SLIDE_SPEED := 620.0          # 슬라이드 능력: S + 회피로 낮게 미끄러진다 (한 칸 높이 통로를 지나감)
@@ -2335,11 +2335,7 @@ func _read_skill_input() -> String:
 		return "plunge"
 	if InputMap.has_action(_act_up) and Input.is_action_pressed(_act_up):
 		return "uplift"
-	if _tap_timer > 0.0:
-		# 콤보 도중에 반대 방향을 눌러 몸을 돌리는 것은 돌진 찌르기가 아니라 기본 공격 (방향 전환 공격)
-		if attacking and atk_kind == "basic" and _tap_dir != facing:
-			return "basic"
-		return "thrust"
+	# 앞+공격 돌진 찌르기는 2026-12-18에 뺐음: 방향을 누르고 공격해도 기본 공격(그 방향으로 돌아섬)
 	return "basic"
 
 

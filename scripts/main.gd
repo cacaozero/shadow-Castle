@@ -76,6 +76,8 @@ var _boss_cutin: CanvasLayer = null   # 보스 등장 컷인 (위아래 검은 �
 var _status_panel: ColorRect
 var _status_label: Label
 var _room_label: Label
+var _room_banner = null        # 새 방에 들어가면 가운데 위에 뜨는 방 이름 (RoomBanner)
+var _banner_last: String = ""  # 마지막으로 이름을 띄운 방 (같은 방을 다시 불러오면 안 띄움)
 var _msg_label: Label
 var _prompt_label: Label
 var _fade: ColorRect
@@ -124,6 +126,7 @@ var _opt_diff: int = 1    # 난이도 기본값 (0 쉬움 / 1 보통 / 2 어려�
 const WINDOW_SIZES := [Vector2i(1152, 648), Vector2i(1280, 720), Vector2i(1600, 900), Vector2i(1920, 1080)]
 static var _applied_win: int = -1   # 마지막으로 맞춘 창 크기 (장면을 다시 불러도 창을 또 옮기지 않게)
 var _options = null       # 설정 / 일시정지 메뉴 (OptionsMenu)
+var _touch_pad = null     # 모바일 터치 조작 (TouchPad)
 var _play_time: float = 0.0   # 플레이 시간(초). 세이브에 함께 저장, 엔딩 크레딧에 표시
 var _title = null
 
@@ -200,6 +203,9 @@ func _ready() -> void:
 	_options.keys_changed.connect(_save_settings)
 	_options.pause_action.connect(_on_pause_action)
 	_options.closed.connect(_on_options_closed)
+	_touch_pad = TouchPad.new()   # 모바일 화면 버튼 (휴대폰에서만 보임)
+	add_child(_touch_pad)
+	_touch_pad.build(_font)
 	_build_room_info()
 	_make_npc_menu()   # 생존자와 이야기할 때 고르는 창
 	_ach_load()   # 업적 (세이브와 따로)
@@ -763,6 +769,13 @@ func _load_room(id: String, entry: String) -> void:
 	cam.reset_smoothing()
 
 	_room_label.text = room.display_name
+	if id != _banner_last and _room_banner != null:
+		_banner_last = id
+		var zname: String = ""
+		var zi: int = int(room.zone)
+		if zi >= 1 and zi <= ZONE_NAMES.size():
+			zname = String(ZONE_NAMES[zi - 1])
+		_room_banner.show_name(room.display_name, zname)
 	if id != MAZE_ROOM:
 		_visited[id] = true
 	# 배경 음악: 아직 안 쓰러뜨린 보스 방은 조용히(긴장감), 그 밖에는 구역/휴식처 곡
@@ -2685,30 +2698,30 @@ func _decor_avoid_cells(id: String) -> Array:
 
 
 const DIARY_PAGES := [
-	{"room": "tut3", "cell": [38, 3], "title": "The First Week",
-		"text": "Spring, the first year of the Grey Blight.\n\nThree villages fell silent this week. The sickness takes the breath first, then the color, then the name.\n\nMy physicians speak of patience. I have none left. I have ordered the gates opened to all who flee. No one will be turned away from this castle while I am king."},
-	{"room": "hall1", "cell": [6, 5], "title": "The Great Hall",
-		"text": "We have turned the great hall into a ward. There are more cots than candles now.\n\nMy captain sleeps on the stairs with his sword across his knees, as if steel could stop a fever. I told him to rest. He told me a king should not count the dead alone.\n\nHe is the better man."},
-	{"room": "cata1", "cell": [12, 4], "title": "The Crypt Fills",
-		"text": "The crypt is full. The gravekeeper asked me where we should lay the rest, and I had no answer for him.\n\nTonight Maren coughed at supper. She smiled and said it was only the dust.\n\nMy daughter has never once been able to lie to me."},
-	{"room": "cata2", "cell": [7, 13], "title": "A Voice Below",
-		"text": "Beneath the royal crypt lies an old well, sealed since my grandfather's day. Tonight it spoke.\n\nIt knew my name, and hers. It said: \"Give me what you will never use, and none within these walls shall die.\"\n\nI told it to be silent. I did not tell it no."},
-	{"room": "clock1", "cell": [36, 5], "title": "Counting",
-		"text": "The keeper of the clock tower says the great bell skipped an hour last night.\n\nI sat by Maren's bed and counted her breaths until dawn. Fewer than the night before.\n\nA king is asked to weigh many things. I find I can only weigh one."},
-	{"room": "aq2", "cell": [5, 6], "title": "The Black Water",
-		"text": "I went down to where the well meets the cistern. The voice asked for my eternity: my rest, my death, the quiet that comes after.\n\nA fair price, I thought. What use has a dead man for rest?\n\nI wrote my name in my own blood upon the black water, and the water drank the ink and kept it."},
-	{"room": "lib1", "cell": [24, 5], "title": "No One Died",
-		"text": "It worked. No one has died for forty days.\n\nThe sick do not recover, but they do not die. The old do not age. The candles do not burn down.\n\nThe librarian came to me pale as paper. Every book in the forbidden stacks now ends on the same page: the page of my contract."},
-	{"room": "pris1", "cell": [12, 3], "title": "Close the Gates",
-		"text": "Those who ride out past the walls turn to dust before the border stone. The promise holds only inside these walls.\n\nToday I ordered the gates sealed and told the warden to let no one leave.\n\nI called it mercy. They call it a prison. Perhaps both are true."},
-	{"room": "bar2", "cell": [34, 6], "title": "Rusted Oaths",
-		"text": "The black knights still drill in the yard, though none of them sleeps anymore.\n\nTheir commander asked me what it is they guard. I could not tell him that it is the shadow, and that the shadow is me.\n\nTheir oath to protect the crown has chained them to it."},
-	{"room": "wall1", "cell": [28, 4], "title": "It Has Wings",
-		"text": "My shadow no longer follows me. It walks the ramparts at night, and tonight it grew wings.\n\nThe guards call it a wyrm. I watched it circle the bell tower and felt my own heart beat in time with its wings.\n\nEverything I wished for, it now wears as its own."},
-	{"room": "wall2", "cell": [24, 6], "title": "Maren",
-		"text": "Maren came to me today. She is well again, but she does not grow.\n\nShe asked me why the sun never rises over the bell tower. I told her it was winter. Five years of winter.\n\nShe is the reason for all of this, and she is the one I can no longer bear to look at."},
-	{"room": "throne1", "cell": [35, 5], "title": "Five Pieces",
-		"text": "I can feel it eating what is left of me. Tonight, while it slept, I tore it into five pieces and hid them where my oldest friends keep watch.\n\nIf you are reading this, you came from outside, so it can still be undone. Gather the pieces. Bring them to me.\n\nI promised my people a morning. Let me keep that promise."},
+	{"room": "tut3", "cell": [38, 3], "title": "첫 주",
+		"text": "회색 역병의 첫해, 봄.\n\n이번 주에만 마을 셋이 조용해졌다. 그 병은 먼저 숨을 앗고, 다음엔 얼굴빛을, 마지막엔 이름을 앗아 간다.\n\n의원들은 참으라고만 한다. 내게는 더 참을 힘이 없다. 피난 오는 이들에게 성문을 모두 열라 명했다. 내가 왕으로 있는 한, 이 성에서 쫓겨나는 자는 없을 것이다."},
+	{"room": "hall1", "cell": [6, 5], "title": "대전",
+		"text": "대전을 병실로 바꾸었다. 이제 촛불보다 침상이 더 많다.\n\n근위대장은 무릎 위에 검을 올려놓은 채 계단에서 잠든다. 강철로 열병을 막을 수 있다는 듯이. 쉬라고 했더니, 왕이 홀로 죽은 이를 헤아려서는 안 된다고 답했다.\n\n그가 나보다 나은 사람이다."},
+	{"room": "cata1", "cell": [12, 4], "title": "가득 찬 묘지",
+		"text": "지하 묘지가 가득 찼다. 묘지기가 나머지는 어디에 묻어야 하느냐고 물었지만, 나는 답하지 못했다.\n\n오늘 저녁 식탁에서 마렌이 기침을 했다. 그 아이는 웃으며 먼지 때문이라고 했다.\n\n내 딸은 한 번도 내게 거짓말을 제대로 해낸 적이 없다."},
+	{"room": "cata2", "cell": [7, 13], "title": "아래에서 들린 목소리",
+		"text": "왕실 묘지 아래에는 할아버지 때부터 봉인된 옛 우물이 있다. 오늘 밤, 그 우물이 말을 했다.\n\n그것은 내 이름도, 그 아이의 이름도 알고 있었다. 그것이 말했다. \"네가 결코 쓰지 않을 것을 내게 다오. 그러면 이 성벽 안에서는 아무도 죽지 않으리라.\"\n\n나는 입 다물라고 했다. 싫다고는 하지 않았다."},
+	{"room": "clock1", "cell": [36, 5], "title": "헤아림",
+		"text": "시계탑지기가 말하길, 어젯밤 큰 종이 한 시간을 건너뛰었다고 한다.\n\n나는 마렌의 머리맡에 앉아 새벽까지 그 아이의 숨을 헤아렸다. 전날 밤보다 적었다.\n\n왕은 많은 것을 저울에 달아야 한다. 그런데 내 저울에는 이제 하나밖에 올라가지 않는다."},
+	{"room": "aq2", "cell": [5, 6], "title": "검은 물",
+		"text": "우물이 저수조와 만나는 곳까지 내려갔다. 목소리는 내 영원을 달라고 했다. 내 안식, 내 죽음, 그 뒤에 오는 고요를.\n\n공정한 값이라 생각했다. 죽은 자에게 안식이 무슨 소용인가?\n\n나는 검은 물 위에 내 피로 이름을 적었다. 물은 그 글씨를 삼키고, 놓아주지 않았다."},
+	{"room": "lib1", "cell": [24, 5], "title": "아무도 죽지 않았다",
+		"text": "효험이 있었다. 사십 일 동안 아무도 죽지 않았다.\n\n병자는 낫지 않지만 죽지도 않는다. 늙은이는 더 늙지 않는다. 촛불은 타들어 가지 않는다.\n\n사서가 종잇장처럼 하얗게 질려 나를 찾아왔다. 금서 서가의 모든 책이 이제 같은 쪽에서 끝난다고 했다. 내 계약서가 적힌 쪽에서."},
+	{"room": "pris1", "cell": [12, 3], "title": "성문을 닫아라",
+		"text": "성벽 밖으로 말을 달린 이들은 국경 표석에 닿기도 전에 먼지가 된다. 그 약속은 이 성벽 안에서만 지켜진다.\n\n오늘 나는 성문을 봉하라 명하고, 간수장에게 아무도 내보내지 말라 일렀다.\n\n나는 그것을 자비라 불렀다. 백성은 감옥이라 부른다. 어쩌면 둘 다 옳을 것이다."},
+	{"room": "bar2", "cell": [34, 6], "title": "녹슨 맹세",
+		"text": "흑기사들은 여전히 연병장에서 훈련한다. 이제 그들 중 누구도 잠들지 않는데도.\n\n단장이 자신들이 지키는 것이 무엇이냐고 물었다. 나는 그것이 그림자이며, 그 그림자가 바로 나라고 말할 수 없었다.\n\n왕관을 지키겠다던 그들의 맹세가 그들을 왕관에 묶어 버렸다."},
+	{"room": "wall1", "cell": [28, 4], "title": "날개가 돋았다",
+		"text": "내 그림자가 더는 나를 따라오지 않는다. 밤이면 홀로 성벽 위를 걷더니, 오늘 밤엔 날개가 돋았다.\n\n병사들은 그것을 비룡이라 부른다. 종탑 위를 맴도는 그것을 보며, 내 심장이 그 날갯짓에 맞춰 뛰는 것을 느꼈다.\n\n내가 바랐던 모든 것을, 이제 그것이 제 것인 양 두르고 있다."},
+	{"room": "wall2", "cell": [24, 6], "title": "마렌",
+		"text": "오늘 마렌이 나를 찾아왔다. 그 아이는 다시 건강해졌지만, 더는 자라지 않는다.\n\n왜 종탑 위로는 해가 뜨지 않느냐고 물었다. 나는 겨울이라서라고 답했다. 다섯 해째 이어지는 겨울이라고.\n\n이 모든 일은 그 아이 때문에 시작되었는데, 이제 나는 그 아이를 차마 바라볼 수가 없다."},
+	{"room": "throne1", "cell": [35, 5], "title": "다섯 조각",
+		"text": "그것이 내게 남은 것을 갉아먹는 것이 느껴진다. 오늘 밤 그것이 잠든 사이, 나는 그것을 다섯 조각으로 찢어 내 오랜 벗들이 지키는 곳에 숨겼다.\n\n이 글을 읽는 그대가 성 밖에서 왔다면, 아직 되돌릴 수 있다. 조각을 모아 내게 가져오라.\n\n나는 백성에게 아침을 약속했다. 그 약속을 지키게 해 다오."},
 ]
 # 일기장 12장을 모두 모았을 때 엔딩 대화 뒤에 이어지는 이야기
 const DIARY_ENDING := [
@@ -2744,7 +2757,7 @@ func _collect_diary(pk, who) -> void:
 	_diary[str(idx)] = true
 	RoomScript.fx_spawn_centered(room, "diary_collect", pk.global_position)   # 보랏빛 반짝임 (pixelfx)
 	RoomScript.sfx("level_up", 0.8, -4.0)
-	_show_message(_tag(who.player_id) + "King's Diary  %d / %d  -  \"%s\"   (B: read again)" % [_diary_count(), DIARY_PAGES.size(), String(DIARY_PAGES[idx]["title"])])
+	_show_message(_tag(who.player_id) + "왕의 일기  %d / %d  -  \"%s\"   (B: 다시 읽기)" % [_diary_count(), DIARY_PAGES.size(), String(DIARY_PAGES[idx]["title"])])
 	_open_diary.call_deferred(idx)
 	_chaos_awaken_check.call_deferred()   # 숨겨진 진보스: 일기·조각을 다 모았으면 우물이 깨어난다
 
@@ -3265,24 +3278,17 @@ func _make_hud() -> void:
 	_huds[3] = _make_compact_hud(layer, "P3", Vector2(16, 536), _body_colors[2])
 	_huds[4] = _make_compact_hud(layer, "P4", Vector2(940, 536), _body_colors[3])
 
-	var hint := Label.new()
-	hint.position = Vector2(16, 112)
-	hint.text = "P1: A/D Move  Space Jump  Shift Dodge  J Attack  W+J Uplift  Tap dir+J Thrust  Air S+J Plunge  K/W+K/S+K Ranged(MP)  L Subweapon(Hearts)  Q Switch  E Save  Tab Status"
-	hint.add_theme_font_size_override("font_size", 14)
-	hint.modulate = Color(1, 1, 1, 0.6)
-	layer.add_child(hint)
-
-	var hint2 := Label.new()
-	hint2.position = Vector2(16, 132)
-	hint2.text = "P2: Enter to join (Arrows, Ctrl Jump, . Attack, / Dodge, , Special, ; Sub, ] Switch)   Gamepad: any button joins (A Jump, X Attack, B Dodge, Y Special, RT Sub, LB Switch, RB Save)"
-	hint2.add_theme_font_size_override("font_size", 13)
-	hint2.modulate = Color(1, 1, 1, 0.45)
-	layer.add_child(hint2)
+	# 화면 위 조작법 글씨는 2026-12-19에 뺐음: Esc 일시정지 메뉴의 "조작법"에서 본다
 
 	_room_label = Label.new()
-	_room_label.position = Vector2(16, 156)
+	_room_label.position = Vector2(16, 112)
 	_room_label.modulate = Color(0.8, 0.8, 1.0, 0.8)
 	layer.add_child(_room_label)
+
+	# 방 이름 배너 (새 방에 들어갈 때 잠깐)
+	_room_banner = RoomBanner.new()
+	_room_banner.font = _font
+	layer.add_child(_room_banner)
 
 	# 미니맵 (오른쪽 위, 2번 플레이어 체력 바 아래)
 	_minimap = MiniMap.new()
@@ -3290,14 +3296,14 @@ func _make_hud() -> void:
 	layer.add_child(_minimap)
 
 	_shard_label = Label.new()
-	_shard_label.position = Vector2(16, 180)
+	_shard_label.position = Vector2(16, 136)
 	_shard_label.text = "Shadow Shards  0 / %d" % SHARD_TOTAL
 	_shard_label.add_theme_font_size_override("font_size", 14)
 	_shard_label.modulate = Color(0.8, 0.6, 1.0, 0.8)
 	layer.add_child(_shard_label)
 
 	_res_label = Label.new()
-	_res_label.position = Vector2(16, 200)
+	_res_label.position = Vector2(16, 156)
 	_res_label.add_theme_font_size_override("font_size", 15)
 	_res_label.modulate = Color(1.0, 0.85, 0.8, 0.9)
 	layer.add_child(_res_label)
@@ -3560,7 +3566,7 @@ func _refresh_status() -> void:
 	if _status_label == null:
 		return
 	var lines := PackedStringArray()
-	lines.append("STATUS   (Tab to close)     I : Inventory / Equipment     B : King's Diary  %d / %d     %s" % [_diary_count(), DIARY_PAGES.size(), _trial_summary()])
+	lines.append("STATUS   (Tab to close)     I : Inventory / Equipment     B : 왕의 일기  %d / %d     %s" % [_diary_count(), DIARY_PAGES.size(), _trial_summary()])
 	var count := 0
 	for p in _actives():
 		count += 1
@@ -5990,9 +5996,13 @@ class MiniMap extends Control:
 	const ROWS := 5.0
 	var game = null
 
+	const ALPHA := 0.5   # 미니맵 전체 투명도 (2026-12-18: 너무 진해서 배경이 안 보여 낮춤)
+	const BACK_ALPHA := 0.15   # 미니맵 바탕 어둡기
+
 	func _ready() -> void:
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
 		set_anchors_preset(Control.PRESET_FULL_RECT)
+		modulate = Color(1, 1, 1, ALPHA)
 
 	func _process(_delta: float) -> void:
 		queue_redraw()
@@ -6007,13 +6017,83 @@ class MiniMap extends Control:
 			return
 		var vs := get_viewport_rect().size
 		var box := Rect2(vs.x - W - 18.0, 84.0, W, H)
-		draw_rect(box.grow(3.0), Color(0.02, 0.02, 0.06, 0.72))
+		draw_rect(box.grow(3.0), Color(0.02, 0.02, 0.06, BACK_ALPHA))
 		var cp: Vector2 = MapPainter.pos_of(rooms[cur])
 		var base: Vector2 = cp - Vector2(floorf(COLS * 0.5), floorf(ROWS * 0.5))
 		MapPainter.paint(self, st, box.position, base, W / COLS, H / ROWS, Rect2(base, Vector2(COLS, ROWS)), true)
 		draw_rect(box.grow(3.0), Color(0.55, 0.5, 0.8, 0.8), false, 1.5)
 		var font: Font = st["font"]
 		draw_string(font, Vector2(box.position.x, box.end.y + 17.0), "M  지도", HORIZONTAL_ALIGNMENT_RIGHT, W, 12, Color(1, 1, 1, 0.5))
+
+
+# 방 이름 배너: 새 방에 들어가면 화면 가운데 위에 고딕 띠와 방 이름이 잠깐 떴다 사라진다 (2026-12-18)
+# 위 작은 줄은 구역 이름(방 이름과 같으면 생략). 띠는 금빛 테두리 + 양끝 마름모 장식, 코드로 그린다
+class RoomBanner extends Control:
+	const SHOW_TIME := 2.8    # 전체 시간 (초)
+	const FADE_IN := 0.35
+	const FADE_OUT := 0.7
+	const TOP := 200.0        # 띠 가운데 높이 (위 가운데 보스 러시·미궁 글자(y 122)와 안 겹치게)
+	const BAND_H := 46.0
+	const GOLD := Color(0.86, 0.70, 0.38)
+	const GOLD_DIM := Color(0.55, 0.42, 0.22)
+	var font: Font = null
+	var _title: String = ""
+	var _sub: String = ""
+	var _t: float = -1.0
+
+	func _ready() -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		set_anchors_preset(Control.PRESET_FULL_RECT)
+
+	func show_name(title: String, sub: String) -> void:
+		_title = title
+		_sub = "" if sub == title else sub
+		_t = 0.0
+		queue_redraw()
+
+	func _process(delta: float) -> void:
+		if _t < 0.0:
+			return
+		_t += delta
+		if _t > SHOW_TIME:
+			_t = -1.0
+		queue_redraw()
+
+	func _draw() -> void:
+		if _t < 0.0 or _title == "":
+			return
+		var a: float = 1.0
+		if _t < FADE_IN:
+			a = _t / FADE_IN
+		elif _t > SHOW_TIME - FADE_OUT:
+			a = clampf((SHOW_TIME - _t) / FADE_OUT, 0.0, 1.0)
+		var f: Font = font if font != null else ThemeDB.fallback_font
+		var vs := get_viewport_rect().size
+		var size_big: int = 26
+		var tw: float = f.get_string_size(_title, HORIZONTAL_ALIGNMENT_LEFT, -1, size_big).x
+		# 띠가 왼쪽에서 펼쳐진다
+		var grow: float = clampf(_t / FADE_IN, 0.0, 1.0)
+		var bw: float = (tw + 120.0) * (0.6 + 0.4 * grow)
+		var cx: float = vs.x * 0.5
+		var band := Rect2(cx - bw * 0.5, TOP - BAND_H * 0.5, bw, BAND_H)
+		draw_rect(band, Color(0.03, 0.02, 0.05, 0.62 * a))
+		draw_line(band.position, Vector2(band.end.x, band.position.y), Color(GOLD, 0.9 * a), 2.0)
+		draw_line(Vector2(band.position.x, band.end.y), band.end, Color(GOLD, 0.9 * a), 2.0)
+		draw_line(band.position + Vector2(6, 4), Vector2(band.end.x - 6, band.position.y + 4), Color(GOLD_DIM, 0.6 * a), 1.0)
+		draw_line(Vector2(band.position.x + 6, band.end.y - 4), band.end - Vector2(6, 4), Color(GOLD_DIM, 0.6 * a), 1.0)
+		for side in [-1.0, 1.0]:
+			var ex: float = cx + side * (bw * 0.5 + 10.0)
+			var pts := PackedVector2Array([Vector2(ex, TOP - 9.0), Vector2(ex + 7.0, TOP), Vector2(ex, TOP + 9.0), Vector2(ex - 7.0, TOP)])
+			draw_colored_polygon(pts, Color(GOLD, 0.95 * a))
+			draw_line(Vector2(cx + side * bw * 0.5, TOP), Vector2(ex - side * 7.0, TOP), Color(GOLD, 0.8 * a), 2.0)
+		# 글자 (그림자 + 본문)
+		var ty: float = TOP + float(size_big) * 0.36
+		draw_string(f, Vector2(cx - tw * 0.5 + 2.0, ty + 2.0), _title, HORIZONTAL_ALIGNMENT_LEFT, -1, size_big, Color(0, 0, 0, 0.8 * a))
+		draw_string(f, Vector2(cx - tw * 0.5, ty), _title, HORIZONTAL_ALIGNMENT_LEFT, -1, size_big, Color(1.0, 0.94, 0.80, a))
+		if _sub != "":
+			var sw: float = f.get_string_size(_sub, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x
+			draw_string(f, Vector2(cx - sw * 0.5 + 1.0, band.position.y - 7.0), _sub, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(0, 0, 0, 0.7 * a))
+			draw_string(f, Vector2(cx - sw * 0.5, band.position.y - 8.0), _sub, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(GOLD, 0.95 * a))
 
 
 # ---------------------------------------------------------------- 서브웨폰 액자 (HUD, 캐릭터 이름 아래)
@@ -6568,6 +6648,19 @@ class TitleScreen extends CanvasLayer:
 	var _confirm_action: String = "new"   # 확인 창에서 "예"를 고르면 할 일 (new / ngplus)
 	var diff: int = 1                     # 난이도 (새 게임을 고르면 쉬움 / 보통 / 어려움을 먼저 묻는다)
 	var _diff_desc: Label
+	# 도트 타이틀 (assets/title/*.png, tools/make_title.py). 그림이 없으면 옛 도형 타이틀
+	const ART_DIR := "res://assets/title/"
+	const ART_SCALE := 3.0                 # 384x216 그림을 화면 1152x648 로
+	const PIX_FONT := "res://assets/fonts/Galmuri11-Bold.ttf"   # 갈무리11 Bold (OFL), 12의 배수 크기로만 쓴다
+	const PIX_MENU_Y := 296.0
+	const PIX_MENU_CX := 276.0             # 메뉴 줄 가운데 x (로고 아래 왼쪽 칸, 오른쪽은 성과 주인공 그림)
+	var _menu_cx: float = 576.0
+	var _pix: bool = false                 # 도트 타이틀을 쓰는 중
+	var _menu_y: float = MENU_Y
+	var _logo: TextureRect
+	var _panel: NinePatchRect
+	var _cursors: Array = []               # 고른 줄 양옆의 작은 칼
+	var _bats: Array = []                  # [박쥐, 속도, 기준 y, 흔들림 위상]
 
 	func _init() -> void:
 		layer = 45
@@ -6583,36 +6676,160 @@ class TitleScreen extends CanvasLayer:
 		bg.color = Color(0.035, 0.03, 0.07)
 		bg.set_anchors_preset(Control.PRESET_FULL_RECT)
 		add_child(bg)
-		# 밤하늘 (시트가 없으면 어두운 배경만)
-		var sky: AnimatedSprite2D = RS.fx_make("title_sky", false, 2.0)
-		if sky != null:
-			sky.position = Vector2(576, 648)
-			add_child(sky)
-			sky.play()
-		_add_castle()
+		_pix = ResourceLoader.exists(ART_DIR + "title_bg.png") and ResourceLoader.exists(ART_DIR + "title_logo.png")
+		if _pix:
+			_build_pixel_art()
+		else:
+			# 옛 타이틀: 밤하늘 (시트가 없으면 어두운 배경만) + 도형 성
+			var sky: AnimatedSprite2D = RS.fx_make("title_sky", false, 2.0)
+			if sky != null:
+				sky.position = Vector2(576, 648)
+				add_child(sky)
+				sky.play()
+			_add_castle()
 		var n: int = 0
-		for x in [330.0, 822.0]:
+		for x in ([] if _pix else [330.0, 822.0]):
 			var torch: AnimatedSprite2D = RS.fx_make("title_torch")
 			if torch != null:
-				torch.position = Vector2(x, 500)
+				torch.position = Vector2(x, 500.0)
 				add_child(torch)
 				torch.frame = n * 17   # 두 횃불이 똑같이 흔들리지 않게
 				torch.play()
 			n += 1
+		if _pix:
+			_add_party()
+			# 불씨와 재가 화면 아래에서 올라온다 (pixelfx weather/ember-drift, 화면 3배)
+			var embers: AnimatedSprite2D = RS.fx_make("title_embers", false, 1.5)
+			if embers != null:
+				embers.position = Vector2(576, 648)
+				embers.modulate = Color(1, 1, 1, 0.7)   # 어두운 밤이라 불씨는 은은하게
+				add_child(embers)
+				embers.play()
 
-		_title_label = _make_label("그림자 성", Vector2(0, 88), 76, Color(0.86, 0.8, 1.0))
-		_make_label("SHADOW CASTLE", Vector2(0, 186), 22, Color(0.75, 0.68, 0.95, 0.85))
-		_prompt = _make_label("", Vector2(0, 262), 18, Color(1.0, 0.6, 0.55))
+		if _pix:
+			_menu_y = PIX_MENU_Y
+			_menu_cx = PIX_MENU_CX
+			var pf: Font = _pixel_font()
+			if pf != null:
+				_font = pf
+			# 확인·난이도 안내: 로고와 메뉴 사이, 메뉴 칸 너비로 줄바꿈
+			_prompt = _make_label("", Vector2(_menu_cx - 270.0, 206.0), 24, Color(1.0, 0.62, 0.55))
+			_prompt.size = Vector2(540.0, 64.0)
+			_prompt.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		else:
+			_title_label = _make_label("그림자 성", Vector2(0, 88), 76, Color(0.86, 0.8, 1.0))
+			_make_label("SHADOW CASTLE", Vector2(0, 186), 22, Color(0.75, 0.68, 0.95, 0.85))
+			_prompt = _make_label("", Vector2(0, 262), 18, Color(1.0, 0.6, 0.55))
 		_menu = Control.new()
 		_menu.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		add_child(_menu)
-		var hint := _make_label("W/S · ↑/↓  고르기      Enter · J · A  결정      Esc · B  뒤로", Vector2(0, 612), 15, Color(1, 1, 1, 0.5))
-		hint.add_theme_constant_override("outline_size", 4)
+		if _pix:
+			_panel = NinePatchRect.new()
+			_panel.texture = load(ART_DIR + "title_panel.png")
+			_panel.patch_margin_left = 16
+			_panel.patch_margin_top = 16
+			_panel.patch_margin_right = 16
+			_panel.patch_margin_bottom = 16
+			_panel.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+			_panel.scale = Vector2(ART_SCALE, ART_SCALE)
+			_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			_menu.add_child(_panel)
+			if ResourceLoader.exists(ART_DIR + "title_cursor.png"):
+				var ctex: Texture2D = load(ART_DIR + "title_cursor.png")
+				for i in range(2):
+					var cur := Sprite2D.new()
+					cur.texture = ctex
+					cur.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+					cur.scale = Vector2(-ART_SCALE if i == 1 else ART_SCALE, ART_SCALE)   # 오른쪽 칼은 뒤집어 안쪽을 가리킨다
+					cur.z_index = 1
+					_menu.add_child(cur)
+					_cursors.append(cur)
+		var hint_text: String = "W/S · ↑/↓  고르기      Enter · J · A  결정      Esc · B  뒤로"
+		var hint: Label
+		if _pix:
+			hint = _make_label(hint_text, Vector2(_menu_cx - 576.0, 618), 12, Color(1, 1, 1, 0.6))
+		else:
+			hint = _make_label(hint_text, Vector2(0, 612), 15, Color(1, 1, 1, 0.5))
+			hint.add_theme_constant_override("outline_size", 4)
 
 		_set_mode("main", 0)
 		_active = true
 		_opened_at = Time.get_ticks_msec()
 		get_tree().paused = true
+
+	# 도트 타이틀 배경 + 로고 (3배로 키워 그린다) + 하늘을 나는 박쥐
+	func _build_pixel_art() -> void:
+		var bgt := TextureRect.new()
+		bgt.texture = load(ART_DIR + "title_bg.png")
+		bgt.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		bgt.scale = Vector2(ART_SCALE, ART_SCALE)
+		bgt.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		add_child(bgt)
+		# 박쥐 두 마리가 달 앞을 천천히 가로지른다 (pixelfx critters/bat)
+		var bat_info: Array = [[Vector2(-80, 170), 46.0], [Vector2(1300, 238), -34.0]]
+		for b in bat_info:
+			var bat: AnimatedSprite2D = RS.fx_make("title_bat", float(b[1]) < 0.0, 1.0 if float(b[1]) > 0.0 else 0.5)
+			if bat == null:
+				continue
+			var start: Vector2 = b[0]
+			bat.position = start
+			bat.modulate = Color(0.75, 0.7, 0.85, 1.0) if float(b[1]) > 0.0 else Color(0.5, 0.45, 0.6, 1.0)   # 먼 박쥐는 어둡게
+			add_child(bat)
+			bat.frame = _bats.size() * 11
+			bat.play()
+			_bats.append([bat, float(b[1]), start.y, float(_bats.size()) * 2.0])
+		_logo = TextureRect.new()
+		_logo.texture = load(ART_DIR + "title_logo.png")
+		_logo.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		_logo.scale = Vector2(ART_SCALE, ART_SCALE)
+		_logo.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var lsz: Vector2 = _logo.texture.get_size() * ART_SCALE
+		_logo.position = Vector2(roundf((PIX_MENU_CX - lsz.x / 2.0) / ART_SCALE) * ART_SCALE, 24.0)   # 왼쪽 위, 메뉴 칸 가운데
+		add_child(_logo)
+
+	# 주인공 4명이 절벽 끝에서 성을 바라보는 뒷모습 (32x40 칸, 4프레임: 망토·머리카락·목도리가 바람에 흔들림)
+	func _add_party() -> void:
+		var path: String = ART_DIR + "title_party.png"
+		if not ResourceLoader.exists(path):
+			return
+		var tex: Texture2D = load(path)
+		# 그림(384x216) 칸 기준 발밑 x, y. 화면에서는 3배
+		var spots: Array = [Vector2(170, 184), Vector2(200, 185), Vector2(232, 184), Vector2(262, 184)]
+		for r in range(4):
+			var sf := SpriteFrames.new()
+			sf.add_animation("wind")
+			sf.set_animation_loop("wind", true)
+			sf.set_animation_speed("wind", 3.0 + float(r) * 0.4)   # 넷이 똑같이 흔들리지 않게
+			for i in range(4):
+				var at := AtlasTexture.new()
+				at.atlas = tex
+				at.region = Rect2(float(i) * 32.0, float(r) * 40.0, 32.0, 40.0)
+				sf.add_frame("wind", at)
+			if sf.has_animation("default"):
+				sf.remove_animation("default")
+			var spr := AnimatedSprite2D.new()
+			spr.sprite_frames = sf
+			spr.centered = false
+			spr.offset = Vector2(-16.0, -39.0)   # 발밑
+			spr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+			spr.scale = Vector2(ART_SCALE, ART_SCALE)
+			var spot: Vector2 = spots[r]
+			spr.position = Vector2(spot.x * ART_SCALE, (spot.y + 1.0) * ART_SCALE)
+			add_child(spr)
+			spr.play("wind")
+			spr.frame = r
+
+	# 도트 글꼴 (안티에일리어싱 끔). 없으면 null
+	func _pixel_font() -> Font:
+		if not ResourceLoader.exists(PIX_FONT):
+			return null
+		var f: FontFile = load(PIX_FONT)
+		if f == null:
+			return null
+		f.antialiasing = TextServer.FONT_ANTIALIASING_NONE
+		f.hinting = TextServer.HINTING_NONE
+		f.subpixel_positioning = TextServer.SUBPIXEL_POSITIONING_DISABLED
+		return f
 
 	# 성 그림자: 가운데 높은 탑과 양옆 탑들, 창문 몇 개에 불빛
 	func _add_castle() -> void:
@@ -6649,11 +6866,23 @@ class TitleScreen extends CanvasLayer:
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		l.add_theme_font_override("font", _font)
 		l.add_theme_font_size_override("font_size", size)
-		l.add_theme_color_override("font_outline_color", Color(0.02, 0.01, 0.05))
-		l.add_theme_constant_override("outline_size", 8)
+		if _pix:
+			_pixel_style(l, size)
+		else:
+			l.add_theme_color_override("font_outline_color", Color(0.02, 0.01, 0.05))
+			l.add_theme_constant_override("outline_size", 8)
 		l.modulate = color
 		add_child(l)
 		return l
+
+	# 도트 글자: 부드러운 외곽선 대신 오른쪽 아래 도트 그림자
+	func _pixel_style(l: Label, size: int) -> void:
+		var d: int = 3 if size >= 24 else 2
+		l.add_theme_color_override("font_shadow_color", Color(0.04, 0.01, 0.07, 0.95))
+		l.add_theme_constant_override("shadow_offset_x", d)
+		l.add_theme_constant_override("shadow_offset_y", d)
+		l.add_theme_constant_override("shadow_outline_size", 0)
+		l.add_theme_constant_override("outline_size", 0)
 
 	func _set_mode(mode: String, sel: int) -> void:
 		_mode = mode
@@ -6678,7 +6907,7 @@ class TitleScreen extends CanvasLayer:
 			"difficulty":
 				for i in range(PS.DIFFICULTIES.size()):
 					_rows.append(["d%d" % i, String(PS.DIFFICULTIES[i]["name"])])
-				_prompt.text = "난이도를 고르세요  (설정에서 언제든 바꿀 수 있어요)"
+				_prompt.text = "난이도를 고르세요\n(설정에서 언제든 바꿀 수 있어요)" if _pix else "난이도를 고르세요  (설정에서 언제든 바꿀 수 있어요)"
 				sel = diff
 			"confirm":
 				_rows.append(["no", "아니오"])
@@ -6692,24 +6921,32 @@ class TitleScreen extends CanvasLayer:
 		_labels.clear()
 		for i in range(_rows.size()):
 			var lb := Label.new()
-			lb.position = Vector2(0, MENU_Y + float(i) * (ROW_H if _rows.size() <= 4 else 44.0))   # 메뉴가 많으면 줄 간격을 좁힌다
+			lb.position = Vector2(_menu_cx - 576.0, _menu_y + float(i) * _row_step())   # 메뉴가 많으면 줄 간격을 좁힌다
 			lb.size = Vector2(1152, 40)
 			lb.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			lb.add_theme_font_override("font", _font)
-			lb.add_theme_font_size_override("font_size", 28)
-			lb.add_theme_color_override("font_outline_color", Color(0.02, 0.01, 0.05))
-			lb.add_theme_constant_override("outline_size", 8)
+			if _pix:
+				lb.add_theme_font_size_override("font_size", 24)
+				_pixel_style(lb, 24)
+			else:
+				lb.add_theme_font_size_override("font_size", 28)
+				lb.add_theme_color_override("font_outline_color", Color(0.02, 0.01, 0.05))
+				lb.add_theme_constant_override("outline_size", 8)
 			_menu.add_child(lb)
 			_labels.append(lb)
 		if mode == "difficulty":
 			_diff_desc = Label.new()
-			_diff_desc.position = Vector2(0, MENU_Y + float(_rows.size()) * ROW_H + 8.0)
+			_diff_desc.position = Vector2(_menu_cx - 576.0, _menu_y + float(_rows.size()) * _row_step() + 8.0)
 			_diff_desc.size = Vector2(1152, 24)
 			_diff_desc.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			_diff_desc.add_theme_font_override("font", _font)
-			_diff_desc.add_theme_font_size_override("font_size", 16)
-			_diff_desc.add_theme_color_override("font_outline_color", Color(0.02, 0.01, 0.05))
-			_diff_desc.add_theme_constant_override("outline_size", 5)
+			if _pix:
+				_diff_desc.add_theme_font_size_override("font_size", 12)
+				_pixel_style(_diff_desc, 12)
+			else:
+				_diff_desc.add_theme_font_size_override("font_size", 16)
+				_diff_desc.add_theme_color_override("font_outline_color", Color(0.02, 0.01, 0.05))
+				_diff_desc.add_theme_constant_override("outline_size", 5)
 			_diff_desc.modulate = Color(0.85, 0.85, 1.0, 0.85)
 			_menu.add_child(_diff_desc)
 			_labels.append(_diff_desc)
@@ -6717,20 +6954,51 @@ class TitleScreen extends CanvasLayer:
 		if mode == "main" and _has_save and _summary != "":
 			var info := Label.new()
 			info.text = _summary
-			info.position = Vector2(0, MENU_Y + 34.0)
+			info.position = Vector2(_menu_cx - 576.0, _menu_y + (30.0 if _pix else 34.0))
 			info.size = Vector2(1152, 20)
 			info.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			info.add_theme_font_override("font", _font)
-			info.add_theme_font_size_override("font_size", 13)
-			info.add_theme_color_override("font_outline_color", Color(0.02, 0.01, 0.05))
-			info.add_theme_constant_override("outline_size", 5)
+			if _pix:
+				info.add_theme_font_size_override("font_size", 12)
+				_pixel_style(info, 12)
+			else:
+				info.add_theme_font_size_override("font_size", 13)
+				info.add_theme_color_override("font_outline_color", Color(0.02, 0.01, 0.05))
+				info.add_theme_constant_override("outline_size", 5)
 			info.modulate = Color(1, 1, 1, 0.55)
 			_menu.add_child(info)
 			_labels.append(info)
 			for i in range(1, _rows.size()):
 				var row_lb: Label = _labels[i]
 				row_lb.position.y += 14.0   # 요약 줄 자리만큼 아래로
+		_fit_panel()
 		_refresh()
+
+	func _row_step() -> float:
+		if _pix:
+			return 44.0 if _rows.size() <= 5 else 40.0
+		return ROW_H if _rows.size() <= 4 else 44.0
+
+	# 메뉴 액자를 줄 수에 맞춘다 (액자는 3배로 그려지므로 크기는 1/3 로)
+	func _fit_panel() -> void:
+		if _panel == null:
+			return
+		var bottom: float = _menu_y
+		var widest: float = 0.0
+		for i in range(_labels.size()):
+			var lb: Label = _labels[i]
+			bottom = maxf(bottom, lb.position.y + 30.0)
+		for i in range(_rows.size()):
+			widest = maxf(widest, _font.get_string_size(_row_text(i), HORIZONTAL_ALIGNMENT_LEFT, -1, 24).x)
+		if _mode == "difficulty":
+			for d in PS.DIFFICULTIES:
+				widest = maxf(widest, _font.get_string_size(String(d["desc"]), HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x)
+		var w: float = clampf(widest + 150.0, 330.0, 396.0)   # 양옆 칼 자리까지 (왼쪽 칸을 넘지 않게)
+		w = ceilf(w / (ART_SCALE * 2.0)) * ART_SCALE * 2.0
+		var top: float = _menu_y - 24.0
+		var h: float = ceilf((bottom - top + 18.0) / ART_SCALE) * ART_SCALE
+		_panel.position = Vector2(roundf((_menu_cx - w / 2.0) / ART_SCALE) * ART_SCALE, top)
+		_panel.size = Vector2(w / ART_SCALE, h / ART_SCALE)
 
 	func _row_text(i: int) -> String:
 		var key: String = String(_rows[i][0])
@@ -6751,8 +7019,15 @@ class TitleScreen extends CanvasLayer:
 			var lb: Label = _labels[i]
 			var txt: String = _row_text(i)
 			if i == _sel:
-				lb.text = "▶  " + txt + "  ◀"
+				lb.text = txt if (_pix and _cursors.size() == 2) else "▶  " + txt + "  ◀"
 				lb.modulate = SEL_COLOR
+				if _pix and _cursors.size() == 2:
+					var half: float = _font.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 24).x / 2.0
+					var cy: float = lb.position.y + 21.0
+					var c0: Sprite2D = _cursors[0]
+					var c1: Sprite2D = _cursors[1]
+					c0.position = Vector2(roundf(_menu_cx - half - 30.0), cy)
+					c1.position = Vector2(roundf(_menu_cx + half + 30.0), cy)
 			else:
 				lb.text = txt
 				lb.modulate = ROW_COLOR
@@ -6763,6 +7038,26 @@ class TitleScreen extends CanvasLayer:
 		_t += delta
 		if _title_label != null:
 			_title_label.modulate.a = 0.82 + 0.18 * sin(_t * 1.6)
+		if _logo != null:
+			var g: float = 0.92 + 0.08 * sin(_t * 1.6)
+			_logo.modulate = Color(g, g, g, 1.0)
+		# 고른 줄의 칼이 살짝 안쪽으로 찌른다 (3px = 그림 한 도트)
+		if _cursors.size() == 2:
+			var poke: float = 3.0 if fmod(_t, 0.8) < 0.4 else 0.0
+			var c0: Sprite2D = _cursors[0]
+			var c1: Sprite2D = _cursors[1]
+			c0.offset.x = poke / ART_SCALE
+			c1.offset.x = poke / ART_SCALE
+		for b in _bats:
+			var bat: AnimatedSprite2D = b[0]
+			if not is_instance_valid(bat):
+				continue
+			bat.position.x += float(b[1]) * delta
+			bat.position.y = float(b[2]) + 14.0 * sin(_t * 0.7 + float(b[3]))
+			if float(b[1]) > 0.0 and bat.position.x > 1260.0:
+				bat.position.x = -120.0
+			elif float(b[1]) < 0.0 and bat.position.x < -120.0:
+				bat.position.x = 1300.0
 		for i in range(_windows.size()):
 			var win: ColorRect = _windows[i]
 			win.color.a = 0.6 + 0.25 * sin(_t * (2.0 + float(i) * 0.7) + float(i))
@@ -7059,9 +7354,13 @@ class OptionsMenu extends CanvasLayer:
 			"pause":
 				_title.text = "일시정지"
 				_rows.append(["resume", "계속하기"])
+				_rows.append(["controls", "조작법"])
 				_rows.append(["settings", "설정"])
 				_rows.append(["title", "타이틀로"])
 				_rows.append(["quit", "게임 종료"])
+			"controls":
+				_title.text = "조작법"
+				_rows.append(["back", "돌아가기"])
 			"settings":
 				_title.text = "설정"
 				_rows.append(["bgm", "배경 음악"])
@@ -7092,12 +7391,16 @@ class OptionsMenu extends CanvasLayer:
 		var row_h: float = 29.0 if page == "keys" else 44.0
 		var font_size: int = 18 if page == "keys" else 24
 		var top: float = 76.0
+		if page == "controls":
+			top = PANEL_H - 108.0   # 조작법 표 아래에 "돌아가기"만
 		for i in range(_rows.size()):
 			var y: float = top + float(i) * row_h
 			var nl := _label(_panel, Vector2(70, y), Vector2(PANEL_W - 140, row_h), font_size, HORIZONTAL_ALIGNMENT_LEFT)
 			var vl := _label(_panel, Vector2(70, y), Vector2(PANEL_W - 140, row_h), font_size, HORIZONTAL_ALIGNMENT_RIGHT)
 			_names.append(nl)
 			_vals.append(vl)
+		if page == "controls":
+			_build_controls()
 		match page:
 			"keys":
 				_hint.text = "W/S · ↑/↓ 고르기    Enter · J · A 키 바꾸기    Esc · B 뒤로"
@@ -7110,6 +7413,46 @@ class OptionsMenu extends CanvasLayer:
 		else:
 			_msg.text = ""
 		_refresh()
+
+	# 조작법 표 (동작 | 1P 키 | 2P 키 | 패드). 바꾼 키도 그대로 보여 준다. 만든 글씨는 _names 에 넣어 쪽을 바꿀 때 지운다
+	const PAD_NAMES := {
+		"left": "왼쪽 스틱", "right": "왼쪽 스틱", "up": "왼쪽 스틱", "down": "왼쪽 스틱",
+		"jump": "A", "attack": "X", "skill": "Y", "sub": "RT", "dodge": "B",
+		"item": "LT", "item_next": "L3", "interact": "RB", "switch": "LB",
+	}
+	const CONTROL_EXTRA := [
+		"위 + 공격 올려베기    공중에서 아래 + 공격 내려찍기 (MP)",
+		"I 인벤토리 (2P [, 패드 R3)   Tab 상태창   M 지도 (패드 Start)",
+		"N 몬스터 도감   B 왕의 일기   H 업적   Esc 일시정지 (패드 Back)",
+		"2P 참가: Enter 또는 패드 아무 버튼    F9 두 번: 새 게임",
+		"리젤: K / 위+K / 아래+K 속성 마법 (길게: 영창) · 위+회피 순간이동 · 위+서브웨폰 회복",
+	]
+
+	func _build_controls() -> void:
+		var xs: Array = [60.0, 250.0, 370.0, 490.0]
+		var heads: Array = ["동작", "1P", "2P", "패드"]
+		var y: float = 66.0
+		for c in range(4):
+			var h := _label(_panel, Vector2(float(xs[c]), y), Vector2(180, 22), 15, HORIZONTAL_ALIGNMENT_LEFT)
+			h.text = String(heads[c])
+			h.modulate = SEL_COLOR
+			_names.append(h)
+		y += 24.0
+		for act in PS.KEY_ACTIONS:
+			var cells: Array = [String(ACT_NAMES.get(act, act)), key_name(PS.key_for(1, String(act))), key_name(PS.key_for(2, String(act))), String(PAD_NAMES.get(act, "-"))]
+			for c in range(4):
+				var l := _label(_panel, Vector2(float(xs[c]), y), Vector2(180, 20), 14, HORIZONTAL_ALIGNMENT_LEFT)
+				l.text = String(cells[c])
+				l.modulate = ROW_COLOR
+				_names.append(l)
+			y += 20.0
+		y += 6.0
+		for line in CONTROL_EXTRA:
+			var e := _label(_panel, Vector2(40, y), Vector2(PANEL_W - 80, 20), 14, HORIZONTAL_ALIGNMENT_LEFT)
+			e.text = String(line)
+			e.modulate = Color(0.75, 0.72, 0.85)
+			_names.append(e)
+			y += 18.0
 
 	func _value(i: int) -> String:
 		var key: String = String(_rows[i][0])
@@ -7279,6 +7622,9 @@ class OptionsMenu extends CanvasLayer:
 				match key:
 					"resume":
 						_close()
+					"controls":
+						RS.sfx("ui_ok")
+						_set_page("controls", 0)
 					"settings":
 						RS.sfx("ui_ok")
 						_set_page("settings", 0)
@@ -7313,6 +7659,8 @@ class OptionsMenu extends CanvasLayer:
 					_waiting = true
 					_show_msg("바꿀 키를 누르세요. (Esc 취소)", 60000)
 					_refresh()
+			"controls":
+				_back()
 			"confirm":
 				if key == "yes":
 					visible = false
@@ -7328,11 +7676,13 @@ class OptionsMenu extends CanvasLayer:
 				_set_page("settings", 5 if _key_pid == 1 else 6)
 			"settings":
 				if _in_game:
-					_set_page("pause", 1)
+					_set_page("pause", 2)
 				else:
 					_close()
+			"controls":
+				_set_page("pause", 1)
 			"confirm":
-				_set_page("pause", 2 if _confirm_what == "title" else 3)
+				_set_page("pause", 3 if _confirm_what == "title" else 4)
 			_:
 				_close()
 
@@ -7565,7 +7915,7 @@ class DiaryView extends CanvasLayer:
 		left.position = Vector2(86, 50)
 		left.size = Vector2(330, 548)
 		add_child(left)
-		var head := _label(font, "The King's Diary", Vector2(20, 12), 24, Color(0.85, 0.72, 1.0))
+		var head := _label(font, "왕의 일기장", Vector2(20, 12), 24, Color(0.85, 0.72, 1.0))
 		left.add_child(head)
 		_count = _label(font, "", Vector2(20, 46), 15, Color(0.75, 0.7, 0.8))
 		left.add_child(_count)
@@ -7612,7 +7962,7 @@ class DiaryView extends CanvasLayer:
 		seal.size = Vector2(30, 30)
 		seal.rotation = 0.785
 		_paper.add_child(seal)
-		var hint := _label(font, "↑↓ Select      Esc / B : Close", Vector2(500, 606), 14, Color(1, 1, 1, 0.55))
+		var hint := _label(font, "↑↓ 고르기      Esc / B : 닫기", Vector2(500, 606), 14, Color(1, 1, 1, 0.55))
 		add_child(hint)
 
 	func _label(font: Font, text: String, pos: Vector2, size: int, col: Color) -> Label:
@@ -7644,10 +7994,10 @@ class DiaryView extends CanvasLayer:
 		var z: int = int(_rooms.get(rid, {}).get("zone", 1))
 		if z >= 1 and z <= _zone_names.size():
 			return String(_zone_names[z - 1])
-		return "the castle"
+		return "성"
 
 	func _refresh() -> void:
-		_count.text = "Pages found  %d / %d" % [_found.size(), _pages.size()]
+		_count.text = "찾은 장  %d / %d" % [_found.size(), _pages.size()]
 		for i in range(_rows.size()):
 			var r: Label = _rows[i]
 			r.visible = i < _pages.size()
@@ -7664,13 +8014,13 @@ class DiaryView extends CanvasLayer:
 			return
 		if _found.has(str(_sel)):
 			_title.text = String(_pages[_sel]["title"])
-			_sub.text = "Page %d of the king's diary" % (_sel + 1)
+			_sub.text = "왕의 일기 %d번째 장" % (_sel + 1)
 			_body.text = String(_pages[_sel]["text"])
 			_paper.modulate = Color(1, 1, 1)
 		else:
 			_title.text = "? ? ?"
-			_sub.text = "Page %d - not found yet" % (_sel + 1)
-			_body.text = "This page has not been found.\n\nA torn page glows faintly somewhere in the %s." % _zone_of(_sel)
+			_sub.text = "%d번째 장 - 아직 찾지 못함" % (_sel + 1)
+			_body.text = "아직 찾지 못한 장이다.\n\n%s 어딘가에서 찢어진 종이 한 장이 희미하게 빛나고 있다." % _zone_of(_sel)
 			_paper.modulate = Color(0.62, 0.58, 0.66)
 
 	func _input(event: InputEvent) -> void:
@@ -10479,3 +10829,229 @@ class ForgeMenu extends CanvasLayer:
 		if PS.is_two_handed(id):
 			s += " (양손)"
 		return s
+
+
+# ================================================================ 모바일 터치 조작
+# 휴대폰·태블릿(터치 화면)에서 1번 플레이어를 움직이는 화면 버튼.
+# 버튼을 누르면 1번 플레이어의 키보드 키를 누른 것과 똑같은 입력을 만들어 보낸다
+# (Input.parse_input_event). 그래서 게임 조작과 모든 메뉴(위아래 W/S, 확인 J, 뒤로 K)가 그대로 움직인다.
+# PC 에서는 숨어 있다가 화면을 터치하면 나타난다.
+class TouchPad extends CanvasLayer:
+	const PS := preload("res://scripts/player.gd")
+	const PAD_R := 108.0          # 방향 패드 반지름
+	const PAD_DEAD := 20.0        # 가운데 이만큼은 방향 없음
+	const ALPHA := 0.42
+	var _font: Font
+	var _canvas: Control
+	var _touches: Dictionary = {}   # 손가락 번호 -> 버튼 id ("pad" 는 방향 패드)
+	var _held: Dictionary = {}      # 지금 누르고 있는 키 코드 -> true
+	var _pad_dir: Vector2 = Vector2.ZERO
+	var _pad_touch: Vector2 = Vector2.ZERO
+	var _shown: bool = false
+
+	func _init() -> void:
+		layer = 70   # 모든 메뉴보다 위
+		process_mode = Node.PROCESS_MODE_ALWAYS   # 메뉴로 게임이 멈춰 있어도 눌린다
+
+	func build(font: Font) -> void:
+		_font = font
+		_canvas = Control.new()
+		_canvas.set_anchors_preset(Control.PRESET_FULL_RECT)
+		_canvas.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		add_child(_canvas)
+		_canvas.draw.connect(_paint)
+		_shown = OS.has_feature("mobile") or OS.has_feature("web_android") or OS.has_feature("web_ios")
+		visible = _shown
+
+	# 버튼 목록: [id, 글자, 가운데, 반지름, 동작 이름 또는 키 코드]
+	func _buttons() -> Array:
+		var s: Vector2 = get_viewport().get_visible_rect().size
+		var w: float = s.x
+		var h: float = s.y
+		var list: Array = [
+			["jump", "점프", Vector2(w - 92, h - 92), 54.0, "jump"],
+			["attack", "공격", Vector2(w - 212, h - 70), 50.0, "attack"],
+			["dodge", "회피", Vector2(w - 92, h - 214), 42.0, "dodge"],
+			["skill", "원거리", Vector2(w - 206, h - 188), 40.0, "skill"],
+			["sub", "서브", Vector2(w - 318, h - 54), 34.0, "sub"],
+			["interact", "행동", Vector2(w - 312, h - 146), 34.0, "interact"],
+			["item", "물약", Vector2(w - 86, h - 320), 32.0, "item"],
+			["item_next", "물약▶", Vector2(w - 168, h - 290), 28.0, "item_next"],
+			["switch", "교체", Vector2(64, h - 296), 32.0, "switch"],
+		]
+		# 위쪽 가운데 작은 메뉴 줄
+		var tops: Array = [["메뉴", KEY_ESCAPE], ["지도", KEY_M], ["가방", KEY_I], ["상태", KEY_TAB],
+			["일기", KEY_B], ["도감", KEY_N], ["업적", KEY_H]]
+		var bw := 58.0
+		var x0: float = w * 0.5 - bw * float(tops.size()) * 0.5
+		for i in tops.size():
+			list.append(["top%d" % i, tops[i][0], Vector2(x0 + bw * (float(i) + 0.5), 20.0), -1.0, tops[i][1]])
+		return list
+
+	func _pad_center() -> Vector2:
+		var s: Vector2 = get_viewport().get_visible_rect().size
+		return Vector2(150.0, s.y - 150.0)
+
+	func _hit(b: Array, pos: Vector2) -> bool:
+		var c: Vector2 = b[2]
+		var r: float = b[3]
+		if r < 0.0:   # 위쪽 네모 버튼
+			return absf(pos.x - c.x) < 28.0 and absf(pos.y - c.y) < 20.0
+		return pos.distance_to(c) < r + 10.0
+
+	func _code_of(b: Array) -> int:
+		var v = b[4]
+		if v is String:
+			return PS.key_for(1, String(v))
+		return int(v)
+
+	func _send(code: int, down: bool) -> void:
+		if down == _held.has(code):
+			return
+		if down:
+			_held[code] = true
+		else:
+			_held.erase(code)
+		var ev := InputEventKey.new()
+		ev.keycode = code as Key
+		ev.physical_keycode = code as Key
+		ev.pressed = down
+		Input.parse_input_event(ev)
+
+	func _input(event: InputEvent) -> void:
+		if event is InputEventScreenTouch:
+			if not _shown:
+				_shown = true
+				visible = true
+			var t := event as InputEventScreenTouch
+			if t.pressed:
+				_touch_down(t.index, t.position)
+			else:
+				_touch_up(t.index)
+		elif event is InputEventScreenDrag:
+			var d := event as InputEventScreenDrag
+			if String(_touches.get(d.index, "")) == "pad":
+				_pad_move(d.position)
+		elif event is InputEventKey and _shown and not OS.has_feature("mobile"):
+			# PC 에서 진짜 키보드를 쓰면 다시 숨긴다 (우리가 만든 입력은 device 가 같아 구분이 안 되므로 눌린 키로 판단)
+			var k := event as InputEventKey
+			if k.pressed and not _held.has(int(k.physical_keycode)) and _touches.is_empty():
+				_shown = false
+				visible = false
+
+	func _touch_down(idx: int, pos: Vector2) -> void:
+		if pos.distance_to(_pad_center()) < PAD_R + 40.0:
+			_touches[idx] = "pad"
+			_pad_move(pos)
+			get_viewport().set_input_as_handled()
+			return
+		for b in _buttons():
+			if _hit(b, pos):
+				_touches[idx] = String(b[0])
+				_send(_code_of(b), true)
+				get_viewport().set_input_as_handled()
+				_canvas.queue_redraw()
+				return
+
+	func _touch_up(idx: int) -> void:
+		if not _touches.has(idx):
+			return
+		var id: String = String(_touches[idx])
+		_touches.erase(idx)
+		if id == "pad":
+			_pad_touch = Vector2.ZERO
+			_set_dir(Vector2.ZERO)
+		else:
+			for b in _buttons():
+				if String(b[0]) == id:
+					# 같은 키를 다른 손가락이 누르고 있으면 떼지 않는다
+					var still := false
+					for other in _touches.values():
+						if String(other) == id:
+							still = true
+					if not still:
+						_send(_code_of(b), false)
+		get_viewport().set_input_as_handled()
+		_canvas.queue_redraw()
+
+	func _pad_move(pos: Vector2) -> void:
+		var v: Vector2 = pos - _pad_center()
+		_pad_touch = v.limit_length(PAD_R)
+		var dir := Vector2.ZERO
+		if v.length() > PAD_DEAD:
+			var n: Vector2 = v.normalized()
+			# 8방향: 비스듬히 누르면 두 키를 함께 누른다
+			if n.x > 0.38:
+				dir.x = 1.0
+			elif n.x < -0.38:
+				dir.x = -1.0
+			if n.y > 0.38:
+				dir.y = 1.0
+			elif n.y < -0.38:
+				dir.y = -1.0
+		_set_dir(dir)
+		_canvas.queue_redraw()
+
+	func _set_dir(dir: Vector2) -> void:
+		_pad_dir = dir
+		_send(PS.key_for(1, "left"), dir.x < 0.0)
+		_send(PS.key_for(1, "right"), dir.x > 0.0)
+		_send(PS.key_for(1, "up"), dir.y < 0.0)
+		_send(PS.key_for(1, "down"), dir.y > 0.0)
+		_canvas.queue_redraw()
+
+	# 앱이 뒤로 가거나 창이 바뀌면 눌린 키를 모두 뗀다
+	func _notification(what: int) -> void:
+		if what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_APPLICATION_PAUSED:
+			release_all()
+
+	func release_all() -> void:
+		_touches.clear()
+		_pad_touch = Vector2.ZERO
+		for code in _held.keys():
+			_send(int(code), false)
+		_pad_dir = Vector2.ZERO
+		if _canvas != null:
+			_canvas.queue_redraw()
+
+	func _paint() -> void:
+		var pc: Vector2 = _pad_center()
+		var line := Color(1, 1, 1, ALPHA)
+		var fill := Color(0.08, 0.06, 0.12, ALPHA * 0.8)
+		var lit := Color(1.0, 0.84, 0.45, 0.55)
+		# 방향 패드
+		_canvas.draw_circle(pc, PAD_R, fill)
+		_canvas.draw_arc(pc, PAD_R, 0.0, TAU, 48, line, 2.0)
+		for a in [Vector2.RIGHT, Vector2.LEFT, Vector2.UP, Vector2.DOWN]:
+			var on: bool = (a.x != 0.0 and a.x == _pad_dir.x) or (a.y != 0.0 and a.y == _pad_dir.y)
+			var tip: Vector2 = pc + a * (PAD_R - 22.0)
+			var side: Vector2 = Vector2(-a.y, a.x) * 14.0
+			_canvas.draw_colored_polygon(PackedVector2Array([tip + a * 12.0, tip - a * 8.0 + side, tip - a * 8.0 - side]),
+				lit if on else line)
+		_canvas.draw_circle(pc + _pad_touch, 30.0, Color(1, 1, 1, ALPHA * 0.6))
+		# 버튼
+		var pressed: Dictionary = {}
+		for v in _touches.values():
+			pressed[String(v)] = true
+		for b in _buttons():
+			var c: Vector2 = b[2]
+			var r: float = b[3]
+			var on: bool = pressed.has(String(b[0]))
+			var txt: String = String(b[1])
+			var fs: int = 18 if r >= 40.0 else 15
+			if r < 0.0:
+				var rect := Rect2(c - Vector2(27, 17), Vector2(54, 34))
+				_canvas.draw_rect(rect, lit if on else fill)
+				_canvas.draw_rect(rect, line, false, 1.5)
+				fs = 14
+			else:
+				_canvas.draw_circle(c, r, lit if on else fill)
+				_canvas.draw_arc(c, r, 0.0, TAU, 40, line, 2.0)
+			if _font != null:
+				var tw: float = _font.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+				_canvas.draw_string(_font, c + Vector2(-tw * 0.5, fs * 0.35), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs,
+					Color(1, 1, 1, 0.85))
+
+	func _process(_delta: float) -> void:
+		if visible and _canvas != null and not _touches.is_empty():
+			_canvas.queue_redraw()
