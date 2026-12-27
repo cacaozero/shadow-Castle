@@ -1,0 +1,407 @@
+{
+ "frames": [
+  {
+   "filename": "bone_spike 0",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 244,
+    "h": 141
+   },
+   "duration": 67
+  },
+  {
+   "filename": "bone_spike 1",
+   "frame": {
+    "x": 244,
+    "y": 0,
+    "w": 244,
+    "h": 141
+   },
+   "duration": 67
+  },
+  {
+   "filename": "bone_spike 2",
+   "frame": {
+    "x": 488,
+    "y": 0,
+    "w": 244,
+    "h": 141
+   },
+   "duration": 67
+  },
+  {
+   "filename": "bone_spike 3",
+   "frame": {
+    "x": 732,
+    "y": 0,
+    "w": 244,
+    "h": 141
+   },
+   "duration": 67
+  },
+  {
+   "filename": "bone_spike 4",
+   "frame": {
+    "x": 976,
+    "y": 0,
+    "w": 244,
+    "h": 141
+   },
+   "duration": 67
+  },
+  {
+   "filename": "bone_spike 5",
+   "frame": {
+    "x": 1220,
+    "y": 0,
+    "w": 244,
+    "h": 141
+   },
+   "duration": 67
+  },
+  {
+   "filename": "bone_spike 6",
+   "frame": {
+    "x": 1464,
+    "y": 0,
+    "w": 244,
+    "h": 141
+   },
+   "duration": 67
+  },
+  {
+   "filename": "bone_spike 7",
+   "frame": {
+    "x": 1708,
+    "y": 0,
+    "w": 244,
+    "h": 141
+   },
+   "duration": 67
+  },
+  {
+   "filename": "bone_spike 8",
+   "frame": {
+    "x": 0,
+    "y": 141,
+    "w": 244,
+    "h": 141
+   },
+   "duration": 67
+  },
+  {
+   "filename": "bone_spike 9",
+   "frame": {
+    "x": 244,
+    "y": 141,
+    "w": 244,
+    "h": 141
+   },
+   "duration": 67
+  },
+  {
+   "filename": "bone_spike 10",
+   "frame": {
+    "x": 488,
+    "y": 141,
+    "w": 244,
+    "h": 141
+   },
+   "duration": 67
+  },
+  {
+   "filename": "bone_spike 11",
+   "frame": {
+    "x": 732,
+    "y": 141,
+    "w": 244,
+    "h": 141
+   },
+   "duration": 67
+  },
+  {
+   "filename": "bone_spike 12",
+   "frame": {
+    "x": 976,
+    "y": 141,
+    "w": 244,
+    "h": 141
+   },
+   "duration": 67
+  },
+  {
+   "filename": "bone_spike 13",
+   "frame": {
+    "x": 1220,
+    "y": 141,
+    "w": 244,
+    "h": 141
+   },
+   "duration": 67
+  },
+  {
+   "filename": "bone_spike 14",
+   "frame": {
+    "x": 1464,
+    "y": 141,
+    "w": 244,
+    "h": 141
+   },
+   "duration": 67
+  },
+  {
+   "filename": "bone_spike 15",
+   "frame": {
+    "x": 1708,
+    "y": 141,
+    "w": 244,
+    "h": 141
+   },
+   "duration": 67
+  },
+  {
+   "filename": "bone_spike 16",
+   "frame": {
+    "x": 0,
+    "y": 282,
+    "w": 244,
+    "h": 141
+   },
+   "duration": 67
+  },
+  {
+   "filename": "bone_spike 17",
+   "frame": {
+    "x": 244,
+    "y": 282,
+    "w": 244,
+    "h": 141
+   },
+   "duration": 67
+  },
+  {
+   "filename": "bone_spike 18",
+   "frame": {
+    "x": 488,
+    "y": 282,
+    "w": 244,
+    "h": 141
+   },
+   "duration": 67
+  },
+  {
+   "filename": "bone_spike 19",
+   "frame": {
+    "x": 732,
+    "y": 282,
+    "w": 244,
+    "h": 141
+   },
+   "duration": 67
+  },
+  {
+   "filename": "bone_spike 20",
+   "frame": {
+    "x": 976,
+    "y": 282,
+    "w": 244,
+    "h": 141
+   },
+   "duration": 67
+  },
+  {
+   "filename": "bone_spike 21",
+   "frame": {
+    "x": 1220,
+    "y": 282,
+    "w": 244,
+    "h": 141
+   },
+   "duration": 67
+  },
+  {
+   "filename": "bone_spike 22",
+   "frame": {
+    "x": 1464,
+    "y": 282,
+    "w": 244,
+    "h": 141
+   },
+   "duration": 67
+  },
+  {
+   "filename": "bone_spike 23",
+   "frame": {
+    "x": 1708,
+    "y": 282,
+    "w": 244,
+    "h": 141
+   },
+   "duration": 67
+  },
+  {
+   "filename": "bone_spike 24",
+   "frame": {
+    "x": 0,
+    "y": 423,
+    "w": 244,
+    "h": 141
+   },
+   "duration": 67
+  },
+  {
+   "filename": "bone_spike 25",
+   "frame": {
+    "x": 244,
+    "y": 423,
+    "w": 244,
+    "h": 141
+   },
+   "duration": 67
+  },
+  {
+   "filename": "bone_spike 26",
+   "frame": {
+    "x": 488,
+    "y": 423,
+    "w": 244,
+    "h": 141
+   },
+   "duration": 67
+  },
+  {
+   "filename": "bone_spike 27",
+   "frame": {
+    "x": 732,
+    "y": 423,
+    "w": 244,
+    "h": 141
+   },
+   "duration": 67
+  },
+  {
+   "filename": "bone_spike 28",
+   "frame": {
+    "x": 976,
+    "y": 423,
+    "w": 244,
+    "h": 141
+   },
+   "duration": 67
+  },
+  {
+   "filename": "bone_spike 29",
+   "frame": {
+    "x": 1220,
+    "y": 423,
+    "w": 244,
+    "h": 141
+   },
+   "duration": 67
+  },
+  {
+   "filename": "bone_spike 30",
+   "frame": {
+    "x": 1464,
+    "y": 423,
+    "w": 244,
+    "h": 141
+   },
+   "duration": 67
+  },
+  {
+   "filename": "bone_spike 31",
+   "frame": {
+    "x": 1708,
+    "y": 423,
+    "w": 244,
+    "h": 141
+   },
+   "duration": 67
+  },
+  {
+   "filename": "bone_spike 32",
+   "frame": {
+    "x": 0,
+    "y": 564,
+    "w": 244,
+    "h": 141
+   },
+   "duration": 67
+  },
+  {
+   "filename": "bone_spike 33",
+   "frame": {
+    "x": 244,
+    "y": 564,
+    "w": 244,
+    "h": 141
+   },
+   "duration": 67
+  },
+  {
+   "filename": "bone_spike 34",
+   "frame": {
+    "x": 488,
+    "y": 564,
+    "w": 244,
+    "h": 141
+   },
+   "duration": 67
+  },
+  {
+   "filename": "bone_spike 35",
+   "frame": {
+    "x": 732,
+    "y": 564,
+    "w": 244,
+    "h": 141
+   },
+   "duration": 67
+  },
+  {
+   "filename": "bone_spike 36",
+   "frame": {
+    "x": 976,
+    "y": 564,
+    "w": 244,
+    "h": 141
+   },
+   "duration": 67
+  },
+  {
+   "filename": "bone_spike 37",
+   "frame": {
+    "x": 1220,
+    "y": 564,
+    "w": 244,
+    "h": 141
+   },
+   "duration": 67
+  }
+ ],
+ "meta": {
+  "image": "bone_spike.png",
+  "format": "RGBA8888",
+  "size": {
+   "w": 1952,
+   "h": 705
+  },
+  "source": "pixelfx nature/earth-spike",
+  "pixelfx": {
+   "fps": 15,
+   "loop": false,
+   "frame": {
+    "w": 244,
+    "h": 141
+   },
+   "columns": 8,
+   "count": 38,
+   "pivot": {
+    "x": 114,
+    "y": 124
+   }
+  }
+ }
+}

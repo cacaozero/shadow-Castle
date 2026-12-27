@@ -1,0 +1,287 @@
+{
+ "frames": [
+  {
+   "filename": "chain_bolt 0",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 258,
+    "h": 167
+   },
+   "duration": 33
+  },
+  {
+   "filename": "chain_bolt 1",
+   "frame": {
+    "x": 258,
+    "y": 0,
+    "w": 258,
+    "h": 167
+   },
+   "duration": 33
+  },
+  {
+   "filename": "chain_bolt 2",
+   "frame": {
+    "x": 516,
+    "y": 0,
+    "w": 258,
+    "h": 167
+   },
+   "duration": 33
+  },
+  {
+   "filename": "chain_bolt 3",
+   "frame": {
+    "x": 774,
+    "y": 0,
+    "w": 258,
+    "h": 167
+   },
+   "duration": 33
+  },
+  {
+   "filename": "chain_bolt 4",
+   "frame": {
+    "x": 1032,
+    "y": 0,
+    "w": 258,
+    "h": 167
+   },
+   "duration": 33
+  },
+  {
+   "filename": "chain_bolt 5",
+   "frame": {
+    "x": 1290,
+    "y": 0,
+    "w": 258,
+    "h": 167
+   },
+   "duration": 33
+  },
+  {
+   "filename": "chain_bolt 6",
+   "frame": {
+    "x": 1548,
+    "y": 0,
+    "w": 258,
+    "h": 167
+   },
+   "duration": 33
+  },
+  {
+   "filename": "chain_bolt 7",
+   "frame": {
+    "x": 1806,
+    "y": 0,
+    "w": 258,
+    "h": 167
+   },
+   "duration": 33
+  },
+  {
+   "filename": "chain_bolt 8",
+   "frame": {
+    "x": 0,
+    "y": 167,
+    "w": 258,
+    "h": 167
+   },
+   "duration": 33
+  },
+  {
+   "filename": "chain_bolt 9",
+   "frame": {
+    "x": 258,
+    "y": 167,
+    "w": 258,
+    "h": 167
+   },
+   "duration": 33
+  },
+  {
+   "filename": "chain_bolt 10",
+   "frame": {
+    "x": 516,
+    "y": 167,
+    "w": 258,
+    "h": 167
+   },
+   "duration": 33
+  },
+  {
+   "filename": "chain_bolt 11",
+   "frame": {
+    "x": 774,
+    "y": 167,
+    "w": 258,
+    "h": 167
+   },
+   "duration": 33
+  },
+  {
+   "filename": "chain_bolt 12",
+   "frame": {
+    "x": 1032,
+    "y": 167,
+    "w": 258,
+    "h": 167
+   },
+   "duration": 33
+  },
+  {
+   "filename": "chain_bolt 13",
+   "frame": {
+    "x": 1290,
+    "y": 167,
+    "w": 258,
+    "h": 167
+   },
+   "duration": 33
+  },
+  {
+   "filename": "chain_bolt 14",
+   "frame": {
+    "x": 1548,
+    "y": 167,
+    "w": 258,
+    "h": 167
+   },
+   "duration": 33
+  },
+  {
+   "filename": "chain_bolt 15",
+   "frame": {
+    "x": 1806,
+    "y": 167,
+    "w": 258,
+    "h": 167
+   },
+   "duration": 33
+  },
+  {
+   "filename": "chain_bolt 16",
+   "frame": {
+    "x": 0,
+    "y": 334,
+    "w": 258,
+    "h": 167
+   },
+   "duration": 33
+  },
+  {
+   "filename": "chain_bolt 17",
+   "frame": {
+    "x": 258,
+    "y": 334,
+    "w": 258,
+    "h": 167
+   },
+   "duration": 33
+  },
+  {
+   "filename": "chain_bolt 18",
+   "frame": {
+    "x": 516,
+    "y": 334,
+    "w": 258,
+    "h": 167
+   },
+   "duration": 33
+  },
+  {
+   "filename": "chain_bolt 19",
+   "frame": {
+    "x": 774,
+    "y": 334,
+    "w": 258,
+    "h": 167
+   },
+   "duration": 33
+  },
+  {
+   "filename": "chain_bolt 20",
+   "frame": {
+    "x": 1032,
+    "y": 334,
+    "w": 258,
+    "h": 167
+   },
+   "duration": 33
+  },
+  {
+   "filename": "chain_bolt 21",
+   "frame": {
+    "x": 1290,
+    "y": 334,
+    "w": 258,
+    "h": 167
+   },
+   "duration": 33
+  },
+  {
+   "filename": "chain_bolt 22",
+   "frame": {
+    "x": 1548,
+    "y": 334,
+    "w": 258,
+    "h": 167
+   },
+   "duration": 33
+  },
+  {
+   "filename": "chain_bolt 23",
+   "frame": {
+    "x": 1806,
+    "y": 334,
+    "w": 258,
+    "h": 167
+   },
+   "duration": 33
+  },
+  {
+   "filename": "chain_bolt 24",
+   "frame": {
+    "x": 0,
+    "y": 501,
+    "w": 258,
+    "h": 167
+   },
+   "duration": 33
+  },
+  {
+   "filename": "chain_bolt 25",
+   "frame": {
+    "x": 258,
+    "y": 501,
+    "w": 258,
+    "h": 167
+   },
+   "duration": 33
+  }
+ ],
+ "meta": {
+  "image": "chain_bolt.png",
+  "format": "RGBA8888",
+  "size": {
+   "w": 2064,
+   "h": 668
+  },
+  "source": "R6_ChainLightning",
+  "pixelfx": {
+   "fps": 30,
+   "loop": false,
+   "frame": {
+    "w": 258,
+    "h": 167
+   },
+   "columns": 8,
+   "count": 26,
+   "pivot": {
+    "x": 24,
+    "y": 130
+   }
+  }
+ }
+}

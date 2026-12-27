@@ -1,0 +1,37 @@
+{
+ "frames": [
+  {
+   "filename": "boss_cage 0",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 72,
+    "h": 116
+   },
+   "duration": 50
+  }
+ ],
+ "meta": {
+  "image": "boss_cage.png",
+  "format": "RGBA8888",
+  "size": {
+   "w": 72,
+   "h": 116
+  },
+  "source": "pixelfx projectiles/boss-throw",
+  "pixelfx": {
+   "fps": 20,
+   "loop": true,
+   "frame": {
+    "w": 72,
+    "h": 116
+   },
+   "columns": 1,
+   "count": 1,
+   "pivot": {
+    "x": 36,
+    "y": 61
+   }
+  }
+ }
+}

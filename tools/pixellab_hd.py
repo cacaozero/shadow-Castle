@@ -707,6 +707,27 @@ def sheet_npc(nid):
 	print("시트", nid)
 
 
+RUN_FULL_ROW = 17   # player.gd HD_ANIMS "run_full" 과 같은 행
+
+
+# 한 걸음이 4장이 아닌 캐릭터(리젤은 5장)의 달리기: 8장 줄에는 두 걸음이 다 안 들어가 중간에 끊긴다.
+# 온전한 두 걸음을 17행부터 이어 붙이고, 1행에는 걸음마다 가운데 한 장씩 뺀 8장을 넣는다. sheet() 로 시트를 다시 만들면 다시 돌릴 것
+def run_full(cid, first, n):
+	from PIL.PngImagePlugin import PngInfo
+	p = os.path.join(OUT, "player_%s.png" % cid)
+	im = Image.open(p); tag = PngInfo()
+	for k, v in im.info.items():
+		if isinstance(v, str): tag.add_text(k, v)
+	im = im.convert("RGBA")
+	raw = [Image.open(os.path.join(SRC, cid, "runraw_%02d.png" % (first + i))).convert("RGBA") for i in range(n)]
+	h = (RUN_FULL_ROW + (n + 7) // 8) * 96
+	o = Image.new("RGBA", (768, h)); o.paste(im.crop((0, 0, 768, min(im.height, RUN_FULL_ROW * 96))), (0, 0))
+	for i, f in enumerate(raw): o.paste(f, (i % 8 * 96, (RUN_FULL_ROW + i // 8) * 96))
+	short = [f for i, f in enumerate(raw) if i % (n // 2) != 3] if n == 10 else raw[:8]
+	for i, f in enumerate(short): o.paste(f, (i * 96, 96))
+	o.save(p, pnginfo=tag)
+
+
 if __name__ == "__main__":
 	mode = sys.argv[1] if len(sys.argv) > 1 else "sheet"
 	if mode in ("boss", "boss_sheet"):
@@ -745,6 +766,8 @@ if __name__ == "__main__":
 		for cid in (args or list(ACTIONS)):
 			run_loop(cid, seed); sheet(cid)
 		sys.exit()
+	if mode == "runfull":   # runfull <캐릭터> <첫 장> <장 수>: 뽑아 둔 runraw 에서 온전한 두 걸음을 골라 시트 맨 아래에 붙인다
+		run_full(sys.argv[2], int(sys.argv[3]), int(sys.argv[4])); sys.exit()
 	if mode == "redo":   # redo <캐릭터> <동작> [시드]: 그 동작 프레임을 지우고 다시 뽑는다
 		cid, name = sys.argv[2], sys.argv[3]
 		for f in os.listdir(os.path.join(SRC, cid)):

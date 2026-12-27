@@ -81,7 +81,7 @@ var _prompt_label: Label
 var _fade: ColorRect
 
 var _unlocked: Array = ["arden"]  # 파티에 합류한 캐릭터
-var _party_abilities: Dictionary = {"dash": false, "double_jump": false, "air_dash": false, "glide": false, "seal_break": false, "key": false, "wall_climb": false, "slide": false}
+var _party_abilities: Dictionary = {"dash": false, "double_jump": false, "air_dash": false, "glide": false, "seal_break": false, "key": false, "wall_climb": false, "slide": false, "grapple": false, "dive": false}
 var _collected: Dictionary = {}  # 이미 얻은 상자/조각/보스 보상 (이번 실행 동안만 기억)
 var _broken: Dictionary = {}     # 이미 부순 벽
 var _cleared: Dictionary = {}    # 쓰러뜨린 보스방
@@ -521,6 +521,12 @@ func _unhandled_input(event: InputEvent) -> void:
 		elif event.keycode == KEY_F9:
 			_request_new_game()
 			get_viewport().set_input_as_handled()
+		elif event.keycode == KEY_F6:
+			_test_toggle_ability("grapple")   # 테스트용: 갈고리 사슬 켜고 끄기
+			get_viewport().set_input_as_handled()
+		elif event.keycode == KEY_F7:
+			_test_toggle_ability("dive")   # 테스트용: 심연 잠수 켜고 끄기
+			get_viewport().set_input_as_handled()
 		elif event.keycode == KEY_ESCAPE:
 			_open_pause()
 			get_viewport().set_input_as_handled()
@@ -717,6 +723,9 @@ func _load_room(id: String, entry: String) -> void:
 	room.prop_broken.connect(_on_prop_broken)   # 횃불/촛대/통/나무 상자 -> 하트·골드
 	room.sub_taken = _collected.has(id + ":sub")   # 이 방의 서브웨폰을 이미 주웠으면 금빛 횃불을 보통 횃불로
 	room.well_open = _chaos_open()   # 숨겨진 진보스로 내려가는 옛 우물
+	room.collected_keys = _collected   # 조건 상자(기도 자리 h / 전멸 상자 t)를 이미 열었는지
+	room.secret_appear.connect(_on_cond_secret)
+	room.decor_avoid = _decor_avoid_cells(id)   # 방 꾸밈이 일기장·시련 제단·NPC 자리를 비우게
 	add_child(room)
 	move_child(room, 0)  # 맨 뒤에 그려지도록
 
@@ -1093,6 +1102,26 @@ func _spawn_boss_bonus(cfg: Dictionary, pos: Vector2) -> void:
 		_spawn_pickup("item", PlayerScript.roll_drop(party_chars, mini(_loot_zone() + 1, 8)), pos + Vector2(-36.0 - 30.0 * float(i), -10), "")
 
 
+# 아직 게임 안에서 얻을 곳이 없는 능력 (업적 "모든 능력"에서 뺀다). 2막 구역이 들어가면 지울 것
+const ABILITIES_NOT_YET := ["grapple", "dive"]
+
+
+# 테스트용 키(F6): 능력을 켜고 끈다. 끌 때는 파티에서 다시 빼서 세이브에도 남지 않게 한다
+func _test_toggle_ability(id: String) -> void:
+	if not bool(_party_abilities.get(id, false)):
+		_grant_ability(id)
+		_show_message("[테스트] %s  (F6 으로 다시 끔)" % id)
+		return
+	_party_abilities[id] = false
+	for p in _actives():
+		p.abilities[id] = false
+		p.queue_redraw()
+	if room != null:
+		room.set_ability_gates(_party_abilities)
+	_show_message("[테스트] %s 끔" % id)
+	_refresh_status()
+
+
 # 파티 전체가 능력을 얻는다
 func _grant_ability(id: String) -> void:
 	var msg := ""
@@ -1276,6 +1305,14 @@ func _on_prop_broken(pos: Vector2, kind: String, sub: String) -> void:
 		_spawn_drop("heart", pos)
 	elif r < 0.92:
 		_spawn_drop("gold", pos, _gold_amount(2, 6) * (1 if heart_side else 2))
+
+
+# 조건 상자가 나타났다 (room.gd 기도 자리 h / 전멸 상자 t)
+func _on_cond_secret(kind: String, id: String, pos: Vector2, key: String) -> void:
+	if _collected.has(key):
+		return
+	_spawn_pickup(kind, id, pos, key)
+	_show_message("숨겨진 상자가 나타났다!")
 
 
 func _spawn_pickup(kind: String, id: String, pos: Vector2, key: String) -> void:
@@ -1778,6 +1815,8 @@ func _build_room_info() -> void:
 		var nc := 0
 		var ns := 0
 		var nh := 0
+		var nk := 0
+		var np := 0
 		var m: Array = d.get("map", [])
 		for r in range(m.size()):
 			var line: String = String(m[r])
@@ -1807,8 +1846,25 @@ func _build_room_info() -> void:
 						items.append("%s:U" % id)
 					"V":
 						items.append("%s:V" % id)
-					"b", "x", "O", "R", "Y":
-						breaks.append("%s:b%d_%d" % [id, c, r])   # 숨은 벽 (room.gd SECRET_WALLS)
+					"b", "x", "O", "R", "Y", "j":
+						breaks.append("%s:b%d_%d" % [id, c, r])   # 숨은 벽 (room.gd SECRET_WALLS, j 금 간 바닥)
+					"h":
+						if nk < (d.get("kneel", []) as Array).size():
+							hidden.append("%s:h%d" % [id, nk])   # 기도 자리 상자
+						nk += 1
+					"t":
+						if np < (d.get("purge", []) as Array).size():
+							hidden.append("%s:t%d" % [id, np])   # 전멸 상자
+						np += 1
+					"n":
+						breaks.append("%s:b%d_%d" % [id, c, r])   # 사슬 셔터 (갈고리로 연다)
+						if not gates.has("grapple"):
+							gates.append("grapple")
+					"v":
+						if not gates.has("dive"):
+							gates.append("dive")
+					"Q", "N":
+						items.append("%s:%s" % [id, ch])
 					"Z":
 						if not gates.has("dash"):
 							gates.append("dash")
@@ -2606,10 +2662,32 @@ func _party_wipe() -> void:
 # 성 곳곳에 빛의 왕이 남긴 일기장 12장이 떠 있다. 주우면 바로 읽기 창이 열리고, B 키로 언제든 다시 읽는다.
 # 장 번호는 이야기 순서. room = 놓인 방, cell = [칸x, 칸y] (빈칸, 바로 아래가 벽이나 발판). 세이브 키 "diary" (장 번호 문자열 -> true)
 # 모두 모으면 엔딩 대화 뒤에 일기의 마지막 이야기가 이어진다 (DIARY_ENDING)
+# 방 꾸밈(room.gd "방 꾸밈")을 두지 않을 칸: 일기장 쪽, 시련 제단·룬·적 나오는 자리, NPC 자리
+func _decor_avoid_cells(id: String) -> Array:
+	var out: Array = []
+	for pg in DIARY_PAGES:
+		if String(pg.get("room", "")) == id:
+			out.append(pg["cell"])
+	if TRIALS.has(id):
+		var tr: Dictionary = TRIALS[id]
+		if tr.has("altar"):
+			out.append(tr["altar"])
+		for k in ["runes", "spawns"]:
+			for cell in tr.get(k, []):
+				out.append(cell)
+	for nid in NPCS:
+		var npc: Dictionary = NPCS[nid]
+		if String(npc.get("room", "")) == id:
+			out.append(npc["cell"])
+		if id == "haven" and npc.has("haven"):
+			out.append(npc["haven"])
+	return out
+
+
 const DIARY_PAGES := [
 	{"room": "tut3", "cell": [38, 3], "title": "The First Week",
 		"text": "Spring, the first year of the Grey Blight.\n\nThree villages fell silent this week. The sickness takes the breath first, then the color, then the name.\n\nMy physicians speak of patience. I have none left. I have ordered the gates opened to all who flee. No one will be turned away from this castle while I am king."},
-	{"room": "hall1", "cell": [8, 5], "title": "The Great Hall",
+	{"room": "hall1", "cell": [6, 5], "title": "The Great Hall",
 		"text": "We have turned the great hall into a ward. There are more cots than candles now.\n\nMy captain sleeps on the stairs with his sword across his knees, as if steel could stop a fever. I told him to rest. He told me a king should not count the dead alone.\n\nHe is the better man."},
 	{"room": "cata1", "cell": [12, 4], "title": "The Crypt Fills",
 		"text": "The crypt is full. The gravekeeper asked me where we should lay the rest, and I had no answer for him.\n\nTonight Maren coughed at supper. She smiled and said it was only the dust.\n\nMy daughter has never once been able to lie to me."},
@@ -2734,14 +2812,14 @@ const TRIALS := {
 		"spawns": [[12, 18], [42, 18], [26, 18], [36, 18]], "reward": "hp_up"},
 	"clock2": {"title": "질주의 시련", "type": "runes", "time": 40.0, "nohit": false, "altar": [32, 18],
 		"runes": [[40, 11], [18, 11], [6, 15], [11, 8], [16, 5]], "reward": "clock_gear"},
-	"lib2": {"title": "마도의 시련", "type": "slay", "time": 60.0, "nohit": false, "altar": [24, 18],
+	"lib2": {"title": "마도의 시련", "type": "slay", "time": 60.0, "nohit": false, "altar": [21, 18],
 		"waves": [["acolyte", "mage", "acolyte"], ["spellblade", "mage", "specter"], ["spellblade", "acolyte", "mage", "specter"]],
 		"spawns": [[10, 18], [42, 18], [22, 18], [32, 18]], "reward": "scholar_ring"},
 	"pris2": {"title": "철창의 시련", "type": "slay", "time": 75.0, "nohit": true, "altar": [34, 18],
 		"waves": [["guard", "prisoner"], ["crossbow", "guard", "shieldbearer"]],
 		"spawns": [[8, 18], [42, 18], [24, 18], [38, 18]], "reward": "phoenix_charm"},
 	"wall1": {"title": "폭풍의 시련", "type": "runes", "time": 50.0, "nohit": true, "altar": [11, 18],
-		"runes": [[9, 13], [22, 13], [44, 10], [33, 7], [3, 4]], "reward": "dragon_fang"},
+		"runes": [[9, 13], [22, 13], [44, 10], [33, 7], [12, 4]], "reward": "dragon_fang"},
 }
 const TRIAL_REPEAT_GOLD := 40   # 다시 깼을 때 골드 = 이것 x 구역
 const TRIAL_REPEAT_HEARTS := 3
@@ -3495,10 +3573,10 @@ func _refresh_status() -> void:
 			_item_name(p.equipment["weapon"]), _item_name(p.equipment["shield"]), _item_name(p.equipment["armor"])])
 	lines.append("")
 	var ab := PackedStringArray()
-	var ab_names := {"dash": "Dash", "double_jump": "Double Jump", "air_dash": "Air Dash", "glide": "Glide", "seal_break": "Seal Break", "key": "Key", "wall_climb": "Wall Climb", "slide": "Slide"}
+	var ab_names := {"dash": "Dash", "double_jump": "Double Jump", "air_dash": "Air Dash", "glide": "Glide", "seal_break": "Seal Break", "key": "Key", "wall_climb": "Wall Climb", "slide": "Slide", "grapple": "Grapple", "dive": "Dive"}
 	for k in ab_names.keys():
 		ab.append("%s %s" % [ab_names[k], "ON" if _party_abilities[k] else "-"])
-	# 능력이 8개라 한 줄에 4개씩 두 줄로
+	# 능력이 10개라 4개 + 6개 두 줄로
 	lines.append("Abilities:  " + "   ".join(ab.slice(0, 4)))
 	lines.append("            " + "   ".join(ab.slice(4)))
 	# 생존자 의뢰
@@ -3551,7 +3629,7 @@ const NG_BOSS_HP := 0.5        # 회차마다 보스 체력 배율에 더하는 
 const NG_LOOT_SHIFT := 2       # 회차마다 떨어지는 장비 구역을 몇 구역 올려 주는지 (최대 8구역)
 const NG_GOLD_BONUS := 0.5     # 회차마다 골드 배율에 더하는 값
 const NG_MAX := 5              # 이 회차부터는 더 세지지 않는다
-const VAULT_KEYS := ["bar1:T0", "throne1:T1", "lib1:T1"]   # 협동 금고 (여러 캐릭터가 차례로 여는 숨은 상자)
+const VAULT_KEYS := ["bar1:T0", "throne1:T0", "lib1:T0"]   # 협동 금고 (여러 캐릭터가 차례로 여는 숨은 상자)
 const ACH_GOLD := 10000        # 부자 업적: 한 번에 가진 골드
 const ACH_FAST_CLEAR := 3.0 * 3600.0   # 빠른 클리어 업적: 플레이 시간(초)
 # [번호, 이름, 설명]  보스별 업적(BOSS_<보스 번호>)은 _ach_defs 가 BossScript.BOSSES 를 보고 앞에 붙인다 (새 보스도 자동)
@@ -3718,6 +3796,8 @@ func _ach_check() -> void:
 		_ach_unlock("PARTY_FULL")
 	var all_ab := true
 	for k in _party_abilities.keys():
+		if ABILITIES_NOT_YET.has(k):
+			continue
 		if not _party_abilities[k]:
 			all_ab = false
 	if all_ab:
@@ -4931,7 +5011,11 @@ class InvMenu extends CanvasLayer:
 			al.append(String(PS.ATYPE_LABELS[a]))
 		var rid: String = PS.ranged_id_for(ch, gear)
 		var iy: float = sy + 28.0 + 12.0 * 24.0 + 14.0
-		c.draw_string(font, Vector2(sx, iy + 66.0), "K 원거리  " + String(PS.RANGED[rid]["label"]), HORIZONTAL_ALIGNMENT_LEFT, 200.0, 14, Color(1.0, 0.95, 0.5))
+		var el: String = PS.element_of(ch, gear)
+		if el == "":
+			c.draw_string(font, Vector2(sx, iy + 66.0), "K 원거리  " + String(PS.RANGED[rid]["label"]), HORIZONTAL_ALIGNMENT_LEFT, 200.0, 14, Color(1.0, 0.95, 0.5))
+		else:   # 리젤: 지팡이 속성 (기술 이름은 무기 설명에)
+			c.draw_string(font, Vector2(sx, iy + 66.0), "K 속성  %s · %s" % [PS.ELEMENT_NAMES[el], PS.ELEMENT_SKILLS[el]["k"]["label"]], HORIZONTAL_ALIGNMENT_LEFT, 200.0, 14, PS.ELEMENT_COLORS[el])
 		c.draw_string(font, Vector2(sx, iy), "무기  " + " / ".join(wl), HORIZONTAL_ALIGNMENT_LEFT, 200.0, 14, Color(1, 0.85, 0.55))
 		c.draw_string(font, Vector2(sx, iy + 22.0), "방어구  " + " / ".join(al), HORIZONTAL_ALIGNMENT_LEFT, 200.0, 14, Color(0.6, 0.85, 1.0))
 		var shield_txt := "방패  " + ("사용 불가 (양손 무기)" if two else ("사용 가능" if bool(kit["shield"]) else "사용 불가 (직업)"))
@@ -5039,7 +5123,11 @@ class InvMenu extends CanvasLayer:
 				n += 1
 			# 능력치 줄 바로 아래부터 한 줄씩 차례로 (2026-12-20: 고유 전리품 줄이 공격 시 상태 이상 줄과 겹치던 것)
 			var ly: float = ty + 48.0 + wsy + ceilf(float(n) / 2.0) * 21.0 + 2.0
-			if it.has("ranged"):
+			var wel: String = PS.weapon_element(sel)
+			if wel != "" and usable == "":   # 지팡이·완드: 리젤이 K / 위+K / 아래+K 로 쓰는 속성 기술
+				c.draw_string(font, Vector2(tx, ly), PS.element_text(wel), HORIZONTAL_ALIGNMENT_LEFT, 372.0, 14, PS.ELEMENT_COLORS[wel])
+				ly += 18.0
+			if wel == "" and it.has("ranged"):
 				c.draw_string(font, Vector2(tx, ly), "착용 시 K 원거리 → " + String(PS.RANGED[it["ranged"]]["label"]),
 					HORIZONTAL_ALIGNMENT_LEFT, 372.0, 15, Color(1.0, 0.95, 0.5))
 				ly += 18.0
@@ -5060,6 +5148,10 @@ class InvMenu extends CanvasLayer:
 				ly += 18.0
 				c.draw_string(font, Vector2(tx, my), "고유 전리품 · %s만 떨어뜨림" % String(PS.MONSTER_NAMES.get(String(it["monster"]), "몬스터")),
 					HORIZONTAL_ALIGNMENT_LEFT, 372.0, 14, Color(0.5, 0.95, 0.9))
+			if it.has("relic"):
+				c.draw_string(font, Vector2(tx, ly), "숨은 유물 · 세상에 하나뿐, 숨은 상자에서만 나옴",
+					HORIZONTAL_ALIGNMENT_LEFT, 372.0, 14, Color(0.35, 1.0, 0.85))
+				ly += 18.0
 			var piece: Dictionary = PS.set_piece(sel)
 			if it.has("zone_min"):
 				var zm: int = int(it["zone_min"])
@@ -5633,9 +5725,11 @@ class MapPainter:
 		"key": Color(0.95, 0.8, 0.25),
 		"wall_climb": Color(0.45, 0.9, 0.4),
 		"slide": Color(0.95, 0.55, 0.75),
+		"grapple": Color(0.75, 0.78, 0.86),
+		"dive": Color(0.25, 0.45, 0.95),
 	}
-	const GATE_LETTERS := {"dash": "D", "double_jump": "J", "seal_break": "M", "key": "K", "wall_climb": "W", "slide": "S"}
-	const GATE_NAMES := {"dash": "대시", "double_jump": "이단 점프", "seal_break": "봉인", "key": "열쇠", "wall_climb": "벽 타기", "slide": "슬라이드"}
+	const GATE_LETTERS := {"dash": "D", "double_jump": "J", "seal_break": "M", "key": "K", "wall_climb": "W", "slide": "S", "grapple": "G", "dive": "V"}
+	const GATE_NAMES := {"dash": "대시", "double_jump": "이단 점프", "seal_break": "봉인", "key": "열쇠", "wall_climb": "벽 타기", "slide": "슬라이드", "grapple": "갈고리", "dive": "잠수"}
 
 	static func pos_of(d: Dictionary) -> Vector2:
 		var p: Array = d["pos"]
@@ -6865,7 +6959,7 @@ class OptionsMenu extends CanvasLayer:
 		"interact": "상호작용 / 저장", "switch": "캐릭터 전환",
 	}
 	# 메뉴·시스템에 쓰는 키는 동작 키로 고를 수 없다
-	const RESERVED := [KEY_ESCAPE, KEY_M, KEY_TAB, KEY_I, KEY_BRACKETLEFT, KEY_F9, KEY_F4, KEY_BACKSPACE]
+	const RESERVED := [KEY_ESCAPE, KEY_M, KEY_TAB, KEY_I, KEY_BRACKETLEFT, KEY_F9, KEY_F4, KEY_F6, KEY_F7, KEY_BACKSPACE]
 	var _font: Font
 	var _root: Control
 	var _panel: ColorRect
@@ -8254,7 +8348,11 @@ class ShopMenu extends CanvasLayer:
 				if shown == 0:
 					c.draw_string(font, Vector2(dx + 14, y), "능력치 변화 없음", HORIZONTAL_ALIGNMENT_LEFT, 330.0, 14, Color(0.7, 0.7, 0.75))
 					y += 22.0
-			if it.has("ranged"):
+			var wel: String = PS.weapon_element(id2)
+			if wel != "":   # 지팡이·완드의 속성 기술
+				c.draw_string(font, Vector2(dx + 14, y + 6.0), PS.element_text(wel), HORIZONTAL_ALIGNMENT_LEFT, 330.0, 13, PS.ELEMENT_COLORS[wel])
+				y += 18.0
+			if wel == "" and it.has("ranged"):
 				c.draw_string(font, Vector2(dx + 14, y + 6.0), "원거리 공격(K)이 바뀝니다", HORIZONTAL_ALIGNMENT_LEFT, 330.0, 14, Color(0.8, 0.7, 1.0))
 			elif it.has("status"):
 				c.draw_string(font, Vector2(dx + 14, y + 6.0), "공격 시 가끔 %s" % String(PS.STATUS_LABELS.get(String(it["status"]), "")), HORIZONTAL_ALIGNMENT_LEFT, 330.0, 14, Color(0.6, 1.0, 0.6))
@@ -8365,7 +8463,7 @@ const MAZE_LOOT_STEP := 5            # 이 층마다 상자 장비가 한 구역
 const MAZE_BOSS_XP := 0.6            # 보스 층 경험치 (처음 처치의 60%)
 const MAZE_BOSS_HEAL := 0.5          # 보스 층을 깨면 최대 체력의 50% 회복 (쓰러진 동료는 일어난다)
 const MAZE_STRIP := {"C": ".", "T": ".", "H": ".", "D": ".", "J": ".", "U": ".", "V": ".", "S": ".", "W": ".",
-	"M": ".", "L": ".", "Z": ".", "f": ".", "b": ".", "x": ".", "O": ".", "R": ".", "Y": ".", "/": ".", "\\": ".",
+	"M": ".", "L": ".", "Z": ".", "f": ".", "b": ".", "x": ".", "O": ".", "R": ".", "Y": ".", "h": ".", "t": ".", "j": "#",
 	"1": ".", "2": ".", "3": ".", "4": ".", "5": ".", "6": ".", "7": ".", "8": ".", "9": "."}
 var _maze_floor: int = 0             # 지금 층 (0 = 미궁 밖)
 var _maze_data: Dictionary = {}      # 지금 층의 방 데이터 (room.gd setup 에 넘긴다)
@@ -8464,6 +8562,10 @@ func _maze_make_floor() -> void:
 				ch = "r"
 			elif mirror and ch == "r":
 				ch = "l"
+			elif mirror and ch == "/":
+				ch = "\\"   # 뒤집은 방은 계단 방향도 바꾼다
+			elif mirror and ch == "\\":
+				ch = "/"
 			elif ch == "E" and randf() < elite_rate:
 				ch = "e"
 			elif not boss_floor and (ch == "g" or ch == "G"):
@@ -10341,7 +10443,11 @@ class ForgeMenu extends CanvasLayer:
 		c.draw_string(font, Vector2(dx + 14, dy + 80), _stat_line(id), HORIZONTAL_ALIGNMENT_LEFT, 280.0, 13, Color(0.85, 0.9, 1.0))
 		var it: Dictionary = PS.ITEMS[id]
 		var y: float = dy + 102.0
-		if it.has("ranged"):
+		var wel: String = PS.weapon_element(id)
+		if wel != "":   # 지팡이·완드의 속성 기술
+			c.draw_string(font, Vector2(dx + 14, y), PS.element_text(wel), HORIZONTAL_ALIGNMENT_LEFT, 330.0, 13, PS.ELEMENT_COLORS[wel])
+			y += 18.0
+		if wel == "" and it.has("ranged"):
 			c.draw_string(font, Vector2(dx + 14, y), "원거리 공격(K)이 바뀝니다", HORIZONTAL_ALIGNMENT_LEFT, 330.0, 13, Color(0.8, 0.7, 1.0))
 			y += 18.0
 		elif it.has("status"):

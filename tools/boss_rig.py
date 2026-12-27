@@ -50,8 +50,8 @@ class Part:
 		ys, xs = np.nonzero(self.src[..., 3])
 		if len(xs) == 0: return
 		cs = M @ np.array([[xs.min(), xs.max() + 1, xs.min(), xs.max() + 1], [ys.min(), ys.min(), ys.max() + 1, ys.max() + 1], [1, 1, 1, 1]], float)
-		x0, x1 = max(0, int(cs[0].min()) - 1), min(CELL, int(cs[0].max()) + 2)
-		y0, y1 = max(0, int(cs[1].min()) - 1), min(CELL, int(cs[1].max()) + 2)
+		x0, x1 = max(0, int(cs[0].min()) - 1), min(dst.shape[1], int(cs[0].max()) + 2)
+		y0, y1 = max(0, int(cs[1].min()) - 1), min(dst.shape[0], int(cs[1].max()) + 2)
 		if x0 >= x1 or y0 >= y1: return
 		gx, gy = np.meshgrid(np.arange(x0, x1) + 0.5, np.arange(y0, y1) + 0.5)
 		I = np.linalg.inv(M)

@@ -1,0 +1,187 @@
+{
+ "frames": [
+  {
+   "filename": "boss_star 0",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 112,
+    "h": 56
+   },
+   "duration": 50
+  },
+  {
+   "filename": "boss_star 1",
+   "frame": {
+    "x": 112,
+    "y": 0,
+    "w": 112,
+    "h": 56
+   },
+   "duration": 50
+  },
+  {
+   "filename": "boss_star 2",
+   "frame": {
+    "x": 224,
+    "y": 0,
+    "w": 112,
+    "h": 56
+   },
+   "duration": 50
+  },
+  {
+   "filename": "boss_star 3",
+   "frame": {
+    "x": 336,
+    "y": 0,
+    "w": 112,
+    "h": 56
+   },
+   "duration": 50
+  },
+  {
+   "filename": "boss_star 4",
+   "frame": {
+    "x": 448,
+    "y": 0,
+    "w": 112,
+    "h": 56
+   },
+   "duration": 50
+  },
+  {
+   "filename": "boss_star 5",
+   "frame": {
+    "x": 560,
+    "y": 0,
+    "w": 112,
+    "h": 56
+   },
+   "duration": 50
+  },
+  {
+   "filename": "boss_star 6",
+   "frame": {
+    "x": 672,
+    "y": 0,
+    "w": 112,
+    "h": 56
+   },
+   "duration": 50
+  },
+  {
+   "filename": "boss_star 7",
+   "frame": {
+    "x": 784,
+    "y": 0,
+    "w": 112,
+    "h": 56
+   },
+   "duration": 50
+  },
+  {
+   "filename": "boss_star 8",
+   "frame": {
+    "x": 0,
+    "y": 56,
+    "w": 112,
+    "h": 56
+   },
+   "duration": 50
+  },
+  {
+   "filename": "boss_star 9",
+   "frame": {
+    "x": 112,
+    "y": 56,
+    "w": 112,
+    "h": 56
+   },
+   "duration": 50
+  },
+  {
+   "filename": "boss_star 10",
+   "frame": {
+    "x": 224,
+    "y": 56,
+    "w": 112,
+    "h": 56
+   },
+   "duration": 50
+  },
+  {
+   "filename": "boss_star 11",
+   "frame": {
+    "x": 336,
+    "y": 56,
+    "w": 112,
+    "h": 56
+   },
+   "duration": 50
+  },
+  {
+   "filename": "boss_star 12",
+   "frame": {
+    "x": 448,
+    "y": 56,
+    "w": 112,
+    "h": 56
+   },
+   "duration": 50
+  },
+  {
+   "filename": "boss_star 13",
+   "frame": {
+    "x": 560,
+    "y": 56,
+    "w": 112,
+    "h": 56
+   },
+   "duration": 50
+  },
+  {
+   "filename": "boss_star 14",
+   "frame": {
+    "x": 672,
+    "y": 56,
+    "w": 112,
+    "h": 56
+   },
+   "duration": 50
+  },
+  {
+   "filename": "boss_star 15",
+   "frame": {
+    "x": 784,
+    "y": 56,
+    "w": 112,
+    "h": 56
+   },
+   "duration": 50
+  }
+ ],
+ "meta": {
+  "image": "boss_star.png",
+  "format": "RGBA8888",
+  "size": {
+   "w": 896,
+   "h": 112
+  },
+  "source": "pixelfx projectiles/boss-throw",
+  "pixelfx": {
+   "fps": 20,
+   "loop": true,
+   "frame": {
+    "w": 112,
+    "h": 56
+   },
+   "columns": 8,
+   "count": 16,
+   "pivot": {
+    "x": 84,
+    "y": 28
+   }
+  }
+ }
+}

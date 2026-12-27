@@ -1,0 +1,37 @@
+{
+ "frames": [
+  {
+   "filename": "boss_bell 0",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 70,
+    "h": 71
+   },
+   "duration": 50
+  }
+ ],
+ "meta": {
+  "image": "boss_bell.png",
+  "format": "RGBA8888",
+  "size": {
+   "w": 70,
+   "h": 71
+  },
+  "source": "pixelfx projectiles/boss-throw",
+  "pixelfx": {
+   "fps": 20,
+   "loop": true,
+   "frame": {
+    "w": 70,
+    "h": 71
+   },
+   "columns": 1,
+   "count": 1,
+   "pivot": {
+    "x": 35,
+    "y": 36
+   }
+  }
+ }
+}

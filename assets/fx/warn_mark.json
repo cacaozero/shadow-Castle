@@ -1,0 +1,147 @@
+{
+ "frames": [
+  {
+   "filename": "warn_mark 0",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 44,
+    "h": 44
+   },
+   "duration": 67
+  },
+  {
+   "filename": "warn_mark 1",
+   "frame": {
+    "x": 44,
+    "y": 0,
+    "w": 44,
+    "h": 44
+   },
+   "duration": 67
+  },
+  {
+   "filename": "warn_mark 2",
+   "frame": {
+    "x": 88,
+    "y": 0,
+    "w": 44,
+    "h": 44
+   },
+   "duration": 67
+  },
+  {
+   "filename": "warn_mark 3",
+   "frame": {
+    "x": 132,
+    "y": 0,
+    "w": 44,
+    "h": 44
+   },
+   "duration": 67
+  },
+  {
+   "filename": "warn_mark 4",
+   "frame": {
+    "x": 176,
+    "y": 0,
+    "w": 44,
+    "h": 44
+   },
+   "duration": 67
+  },
+  {
+   "filename": "warn_mark 5",
+   "frame": {
+    "x": 220,
+    "y": 0,
+    "w": 44,
+    "h": 44
+   },
+   "duration": 67
+  },
+  {
+   "filename": "warn_mark 6",
+   "frame": {
+    "x": 264,
+    "y": 0,
+    "w": 44,
+    "h": 44
+   },
+   "duration": 67
+  },
+  {
+   "filename": "warn_mark 7",
+   "frame": {
+    "x": 308,
+    "y": 0,
+    "w": 44,
+    "h": 44
+   },
+   "duration": 67
+  },
+  {
+   "filename": "warn_mark 8",
+   "frame": {
+    "x": 0,
+    "y": 44,
+    "w": 44,
+    "h": 44
+   },
+   "duration": 67
+  },
+  {
+   "filename": "warn_mark 9",
+   "frame": {
+    "x": 44,
+    "y": 44,
+    "w": 44,
+    "h": 44
+   },
+   "duration": 67
+  },
+  {
+   "filename": "warn_mark 10",
+   "frame": {
+    "x": 88,
+    "y": 44,
+    "w": 44,
+    "h": 44
+   },
+   "duration": 67
+  },
+  {
+   "filename": "warn_mark 11",
+   "frame": {
+    "x": 132,
+    "y": 44,
+    "w": 44,
+    "h": 44
+   },
+   "duration": 67
+  }
+ ],
+ "meta": {
+  "image": "warn_mark.png",
+  "format": "RGBA8888",
+  "size": {
+   "w": 352,
+   "h": 88
+  },
+  "source": "pixelfx impacts/warn-mark",
+  "pixelfx": {
+   "fps": 15,
+   "loop": true,
+   "frame": {
+    "w": 44,
+    "h": 44
+   },
+   "columns": 8,
+   "count": 12,
+   "pivot": {
+    "x": 22,
+    "y": 40
+   }
+  }
+ }
+}

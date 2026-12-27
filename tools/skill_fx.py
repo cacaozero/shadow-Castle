@@ -45,7 +45,7 @@ def add(name, src, cell, ramp, frames, fps, pivot, **opt):
 
 
 # --- 플레이어 기본 공격 · 올려베기 · 회전 베기 (기준점 = 몸 가운데)
-for tone in ["steel", "ember", "arcane"]:
+for tone in ["steel", "ember", "arcane", "bone"]:   # bone = 몬스터용 (enemy.gd MOB_FX 가 종류마다 색을 입힘)
     add("arc_h_" + tone, "M01_crescent_sheet", P, tone, R(0, 12), 40, (56, 72), squash=0.62)
     add("arc_v_" + tone, "M03_overhead_sheet", P, tone, R(0, 13), 40, (50, 78))
     add("arc_up_" + tone, "M02_rising_sheet", P, tone, R(0, 12), 40, (50, 66))
@@ -79,6 +79,9 @@ add("boss_sigil", "R5_MeteorDescent", W7, "blood", list(R(0, 8)) + [7] * 4, 10, 
 add("boss_pillar", "M6_RisingDragon", W7, "bone", R(4, 28), 40, (128, 186), thick=1, box=(90, 0, 166, 184))   # 바닥 문양은 boss_sigil 이 맡는다
 add("boss_crash", "R5_MeteorDescent", W7, "shadow", R(12, 38), 36, (150, 167), thick=1)
 add("boss_vortex", "R7_AbyssalVortex", W7, "bone", R(6, 40), 30, (128, 112), thick=1)
+add("king_rend", "M1_CrescentRend", W7, "shadow", R(3, 20), 40, (128, 150), thick=1)   # 왕의 월식 베기
+add("solar_beam", "R3_SolarBeam", W7, "ember", R(0, 30), 30, (40, 112), thick=1)   # 비룡 태양 광선: 7번 칸부터 나간다
+add("chain_bolt", "R6_ChainLightning", W7, "steel", R(0, 26), 30, (25, 160), thick=1)   # 폭풍의 여왕 연쇄 번개
 add("boss_lance", "M3_LunarThrust", W7, "blood", R(2, 26), 40, (10, 112), thick=1)
 
 
