@@ -6653,7 +6653,8 @@ class TitleScreen extends CanvasLayer:
 	const ART_SCALE := 3.0                 # 384x216 그림을 화면 1152x648 로
 	const PIX_FONT := "res://assets/fonts/Galmuri11-Bold.ttf"   # 갈무리11 Bold (OFL), 12의 배수 크기로만 쓴다
 	const PIX_MENU_Y := 296.0
-	const PIX_MENU_CX := 252.0             # 메뉴 줄 가운데 x (로고 아래 왼쪽 칸, 오른쪽은 성과 주인공 그림)
+	const PIX_MENU_CX := 228.0             # 메뉴 줄 가운데 x (로고 아래 왼쪽 칸, 오른쪽 절벽 끝에 주인공들이 서 있어 비켜 둠)
+	const PIX_LOGO_CX := 252.0             # 로고 가운데 x
 	var _menu_cx: float = 576.0
 	var _pix: bool = false                 # 도트 타이틀을 쓰는 중
 	var _menu_y: float = MENU_Y
@@ -6784,7 +6785,7 @@ class TitleScreen extends CanvasLayer:
 		_logo.scale = Vector2(ART_SCALE, ART_SCALE)
 		_logo.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		var lsz: Vector2 = _logo.texture.get_size() * ART_SCALE
-		_logo.position = Vector2(roundf((PIX_MENU_CX - lsz.x / 2.0) / ART_SCALE) * ART_SCALE, 24.0)   # 왼쪽 위, 메뉴 칸 가운데
+		_logo.position = Vector2(roundf((PIX_LOGO_CX - lsz.x / 2.0) / ART_SCALE) * ART_SCALE, 24.0)   # 왼쪽 위, 메뉴 칸 가운데
 		add_child(_logo)
 
 	# 주인공 4명이 절벽 끝에서 성을 바라보는 뒷모습 (32x40 칸, 4프레임: 망토·머리카락·목도리가 바람에 흔들림)
