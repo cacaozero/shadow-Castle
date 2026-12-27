@@ -267,6 +267,11 @@
 - 리젤은 한 걸음이 5장이라 두 걸음(왼발·오른발)이 10장. 시트 17~18행 `run_full`(초당 20장), player.gd `_update_sprite_hd`가 이 행이 있는 캐릭터면 run 대신 씀. 다른 셋은 4장씩 8장이라 그대로
 - `python3 tools/pixellab_hd.py runfull lisel 6 10`(runraw 6~15번). 시트를 다시 만들면(sheet·runloop) 막기 행처럼 다시 돌릴 것. 달리기를 새로 뽑을 때는 8장 안에 두 걸음이 다 드는지 먼저 확인
 
+## 문지기 기사 관절 시트 (2026-12-27)
+- `python3 tools/knight_rig.py [미리보기 폴더]` → `hd/boss_knight.png`(256x**288**칸 16열 11행, 발 y198. 다른 관절 보스(256칸 6행)와 다름). 기준 그림을 잘라 쓰고 팔·허벅지·검만 새로 그림. 손·발 자리를 적으면 팔꿈치·무릎은 두 마디 계산으로 굽음, 자세는 `sheet_poses()`
+- 행: 0 서기 · 1 걷기 · 2 내려찍기 · 3 돌진(9~12 달리는 고리) · 4 가로 베기 · 5 방패 들기 8 + 포효 8 · 6 검 꽂기(쇠창살, 12~15 버티는 고리) · 7 올려 베기(검기) · 8~10 거두기(8장씩)
+- boss.gd `_knight_frame`(기술 → 줄 `KNIGHT_ROW`, 연속 베기 `KNIGHT_FRENZY`), 칼 궤적 `_knight_fx`. 피해·범위·예고 시간은 그대로. `pixellab_hd.py boss knight`로 다시 만들면 덮어쓰니 주의
+
 ## 미완료 / 다음 후보
 - 하트/서브웨폰/부술 수 있는 장식: 구현됨 (아래 "하트·골드·장식" 참고). 원거리 K는 MP, 서브웨폰은 하트
 - 상점: 휴식처 두 석상 사이 상인(main.gd `_place_merchant`, `ShopMenu`, `Merchant`). 판매 목록 `_shop_stock`(소모품 → 이 구역 한정 상품 → 공통 장비. 공통은 구역별 점수 상한, 한정 상품은 ITEMS의 `"shop_zone": 구역`(drop 0, 구역마다 3개, 목록에 ★, `ShopMenu.is_local`)), 값 `ShopMenu.price_of`, 되팔기 1/4. 골드 `gold`/`add_gold`
