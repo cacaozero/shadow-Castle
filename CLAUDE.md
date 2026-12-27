@@ -190,6 +190,10 @@
 - project.godot: 가로 화면 `window/handheld/orientation=4`, 안드로이드에서 터치→마우스 흉내 끔(마우스 클릭 = 공격이라서), 모바일은 `gl_compatibility` 렌더러, ETC2/ASTC 가져오기 켬
 - `export_presets.cfg` "Android" 프리셋(그래들 없음, arm64, 서명 끔). AI 빌드: 고도 4.8 리눅스 + 내보내기 템플릿, 가짜 SDK 폴더(platform-tools/adb, build-tools/36.1.0/apksigner, platforms/android-36 빈 파일)를 editor settings `android_sdk_path`에 넣고 `--headless --export-debug "Android" build/ShadowCastle.apk` → uber-apk-signer로 디버그 서명
 
+## 윈도우 데모 빌드 (2026-12-27)
+- `export_presets.cfg` "Windows Demo"(custom feature `demo`, project.godot `config/name.demo` = "그림자 성" → 창 제목·저장 폴더 이름). 고도 4.8 리눅스 + 윈도우 템플릿으로 `--headless --import` 뒤 `--headless --export-release "Windows Demo" build/ShadowCastle.exe`, exe와 pck를 같이 zip으로 묶어 itch.io에 올림
+- 테스트 키 F4(무적)·F6·F7은 `OS.is_debug_build()`일 때만 움직임 = 에디터에서는 그대로, 릴리스 내보내기에서는 꺼짐. 새 테스트 키도 이렇게 막을 것
+
 ## 조작
 - H 업적 목록 (게임 중), N 몬스터 도감
 - 장비 프리셋(2026-12-16): 인벤토리에서 1·2 입기, Shift+1·2 저장(다른 게 있으면 두 번), 프리셋 칸 왼쪽 클릭 입기·오른쪽 클릭 저장, 패드 L3 다음 프리셋 입기·LT/RT 1·2 저장. player.gd "장비 프리셋" 구역 `PRESETS`/`PRESET_LAST`/`preset_wear`(가방+그 캐릭터 장비에서 찾음, 강화로 번호가 바뀐 것도 원래 번호로, 없으면 지금 것 유지), 캐릭터별 `PRESET_COUNT` 2벌. 세이브·2회차 키 "presets"

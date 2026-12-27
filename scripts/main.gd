@@ -1121,6 +1121,8 @@ const ABILITIES_NOT_YET := ["grapple", "dive"]
 
 # 테스트용 키(F6): 능력을 켜고 끈다. 끌 때는 파티에서 다시 빼서 세이브에도 남지 않게 한다
 func _test_toggle_ability(id: String) -> void:
+	if not OS.is_debug_build():
+		return   # 배포판(릴리스 내보내기)에서는 테스트 키를 막는다
 	if not bool(_party_abilities.get(id, false)):
 		_grant_ability(id)
 		_show_message("[테스트] %s  (F6 으로 다시 끔)" % id)
