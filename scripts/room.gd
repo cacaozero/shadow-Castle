@@ -3017,6 +3017,19 @@ const FX_SHEETS := {
 	"king_rend": [203, 135, 8, 17, 40, false, 111, 110],  # 왕의 월식 베기 (이펙트 팩 M1)
 	"solar_beam": [243, 131, 8, 30, 30, false, 40, 65],  # 비룡: 태양 광선, 7번 칸부터 나간다 (R3)
 	"chain_bolt": [258, 167, 8, 26, 30, false, 24, 130],  # 폭풍의 여왕: 연쇄 번개 (R6)
+	# 몬스터 공격 (2026-12-26). arc_*_bone 은 색 없는 베기로, enemy.gd MOB_FX 가 종류마다 색을 입힌다
+	"arc_h_bone": [138, 52, 8, 12, 40, false, 42, 25],
+	"arc_v_bone": [102, 115, 8, 13, 40, false, 17, 75],
+	"arc_up_bone": [92, 108, 8, 12, 40, false, 10, 55],
+	"claw_venom": [128, 96, 5, 28, 36, false, 36, 84],  # melee/claw-swipe 독 초록 (구울)
+	"claw_shadow": [128, 96, 5, 28, 36, false, 36, 84],  # melee/claw-swipe 그림자 보라 (그림자)
+	"claw_frost": [128, 96, 5, 28, 36, false, 36, 84],  # melee/claw-swipe 서늘한 푸른색 (원령·하피)
+	"mob_blink": [136, 96, 6, 49, 30, false, 68, 80],  # arcane/blink-out 보라 (마법사 순간이동, MOB_BLINK_FROM 번 프레임부터)
+	"mob_bone": [120, 80, 3, 12, 30, true, 80, 40],  # projectiles/mob-shot (새 효과, 원본 tools/pixelfx/projectiles/mob-shot.js) 빙글빙글 도는 뼈
+	"mob_knife": [120, 80, 3, 12, 30, true, 80, 40],  # 독 묻은 단검
+	"mob_feather": [120, 80, 3, 12, 30, true, 80, 40],  # 하피 깃털
+	"mob_crescent": [120, 80, 3, 12, 30, true, 80, 40],  # 얼음 검기 (마검사)
+	"mob_skull": [120, 80, 3, 12, 30, true, 80, 40],  # 불타는 해골 혼 (마법사)
 	# 리젤 지팡이 속성 기술 (tools/element_fx.py, 2026-12-27): 아래+K 앞으로 달리는 벽, 위+K 하늘에서 떨어지는 마법
 	"spell_wall_fire": [148, 112, 5, 24, 30, true, 104, 100],  # projectiles/element-wall
 	"spell_wall_ice": [148, 112, 5, 24, 30, true, 104, 100],  # projectiles/element-wall

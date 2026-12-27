@@ -212,6 +212,11 @@
 - player.gd `ACT_SPIN` = 캐릭터별 회전하는 타(아르덴·리젤 3타, 이안 4타, 보르크 없음). 탄을 쏘는 기본 공격(리젤)은 탄이 나가는 순간에 휘두르는 칸이 오게 `a1`을 당김
 - 생존자 창백한 얼굴: tools/sprite_cleanup.py `flesh()`/`NINA`로 니나(청록 옷·갈색 머리)·마르타·레오·고드윈 살색을 고침. 레오 등의 알아보기 힘든 석궁은 `leo_quiver()`가 화살통으로 바꿈. NPC 시트를 다시 만들면 다시 돌릴 것
 
+## 몬스터 공격 동작 · 이펙트 (2026-12-26)
+- 공격 동작 시트 `assets/sprites/hd/enemy_<종류>_act.png`(포탑 뺀 25종): `python3 tools/enemy_rig.py [종류]`가 걷기 시트 첫 칸을 관절 조각으로 잘라 만듦(numpy+scipy, 종류별 자세 `tools/enemy_rig_data.py`). 160x128칸 8열, 칸 가운데 = 걷기 시트 칸 가운데. 행: 0 예고, 1 타격(0~1번 칸이 이미 뻗은 그림 = 피해가 들어가는 순간), 2 서서 숨쉬기(mage 떠 있기, bat 매달리기), 3 걷기(spellblade만), 4·5 두 번째 공격(harpy 깃털, dread_knight 돌진). 발밑 그림자 없음. 걷기 시트를 바꾸면 다시 돌릴 것
+- enemy.gd "공격 동작 시트" 구역: `_strike(행)`이 타격 동작과 이펙트를 같이 시작, `_act_frame`이 칸을 고름(-1이면 예전 시트), `STRIKE_ENDS`가 칸 시간. 시트가 없으면 예전 그림. 피해·범위·예고 시간은 그대로, 쏘는 적은 쏜 뒤 0.3초·마검사는 0.35초 발을 멈춤
+- 종류별 이펙트 `MOB_FX`(휘두르는 순간), 탄 그림과 나오는 자리 `SHOT_LOOK`(판정은 그대로, 그림만 손끝에서 시작), 주문 모으기 `CHARGE_AT`. **새 몬스터를 넣으면 MOB_FX(쏘는 적은 SHOT_LOOK도)에 추가**. 색 없는 베기 `arc_*_bone`(tools/skill_fx.py), `claw_venom/shadow/frost`, 순간이동 `mob_blink`, 탄 `mob_bone/knife/feather/crescent/skull`(pixelfx 새 효과 projectiles/mob-shot)
+
 ## 거대어 수조 · 타격음 · 도트 다듬기 (2026-12-27)
 - 방별 배경: 방 키 `"bg": "이름"` → `assets/bg/<이름>_far.png`·`_mid.png`(없으면 구역 배경), 배경 위 이펙트 `BG_ART_FX`. 수조 배경은 `python3 tools/cistern_bg.py`, 배수관 물줄기 pixelfx `drain_fall`(원본 tools/pixelfx/water)
 - 소리(tools/make_sfx.py): `strike` 때리고 맞는 타격음, `plunge` 내려찍기 휘두름, `slam` 내려찍기 착지(+ `crusher_dust` + 화면 흔들림 `_shake`). 무적(F4)이어도 맞으면 소리·흔들림은 남
