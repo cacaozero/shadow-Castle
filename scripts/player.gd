@@ -5671,16 +5671,38 @@ class SpellBarrier extends Node2D:
 
 
 # ---------------------------------------------------------------- 독 함정 (이안)
+# 바닥에 놓이면 쇠판이 펼쳐지며 가시가 튀어나오고, 끝나면 접힌다. 공중에서 던지면 바닥까지 떨어진 뒤 펼쳐진다
+# 시트 venom_trap: 0~11 펼치기 / 12~35 독이 끓는 고리 / 36~47 접기 (초당 30장)
 class Trap extends Node2D:
 	var damage: int = 5
 	var life: float = 6.0
-	var _tick: float = 0.0
+	var _tick: float = 0.15      # 가시가 다 튀어나온 순간부터 찌른다
+	var _t: float = 0.0          # 바닥에 놓인 뒤 지난 시간
+	var _fall: float = 0.0
+	var _landed: bool = false
+	var _fx: AnimatedSprite2D = null
+	const FLOOR_Y := 6.0         # 기준점에서 바닥까지
+	const OPEN_FRAMES := 12
+	const LOOP_FRAMES := 24
+	const CLOSE_TIME := 0.4
+
+	func _ready() -> void:
+		_fx = RoomFx.fx_make("venom_trap", false, 0.5)
+		if _fx != null:
+			_fx.position = Vector2(0.0, FLOOR_Y)
+			_fx.frame = 1
+			add_child(_fx)
 
 	func _physics_process(delta: float) -> void:
 		life -= delta
 		if life <= 0.0:
 			queue_free()
 			return
+		if not _landed:
+			_drop(delta)
+			if not _landed:
+				return
+		_t += delta
 		_tick -= delta
 		if _tick <= 0.0:
 			_tick = 0.5
@@ -5688,9 +5710,37 @@ class Trap extends Node2D:
 			for e in get_tree().get_nodes_in_group("enemies"):
 				if box.intersects(e.hurt_rect()) and e.has_method("take_dot"):
 					e.take_dot(damage)
-		queue_redraw()
+					var ex: float = clampf(e.global_position.x, global_position.x - 24.0, global_position.x + 24.0)
+					RoomFx.fx_spawn_at(get_parent(), "venom_bite", Vector2(ex, global_position.y - 6.0), randf() < 0.5, 0.5)
+		if _fx != null:
+			_fx.frame = _frame()
+		else:
+			queue_redraw()
 
+	# 발밑 바닥을 찾는다. 없으면 떨어진다. 계단에서는 비탈에 맞춰 기운다
+	func _drop(delta: float) -> void:
+		var q := PhysicsRayQueryParameters2D.create(global_position + Vector2(0.0, -10.0), global_position + Vector2(0.0, FLOOR_Y + 2.0 + _fall * delta), 1 | PLATFORM_LAYER | STAIR_LAYER)
+		var hit: Dictionary = get_world_2d().direct_space_state.intersect_ray(q)
+		if hit.is_empty():
+			_fall = minf(_fall + 1800.0 * delta, 900.0)
+			global_position.y += _fall * delta
+			return
+		_landed = true
+		global_position.y = float(hit["position"].y) - FLOOR_Y
+		var nor: Vector2 = hit["normal"]
+		if _fx != null and nor.y < -0.5:
+			_fx.rotation = nor.angle() + PI * 0.5
+
+	func _frame() -> int:
+		if life < CLOSE_TIME:
+			return OPEN_FRAMES + LOOP_FRAMES + mini(int((CLOSE_TIME - life) * 30.0), 11)
+		var f: int = int(_t * 30.0)
+		return f if f < OPEN_FRAMES else OPEN_FRAMES + (f - OPEN_FRAMES) % LOOP_FRAMES
+
+	# 시트가 없을 때의 도형
 	func _draw() -> void:
+		if _fx != null:
+			return
 		var a := clampf(life / 1.0, 0.0, 1.0)
 		for i in range(5):
 			var x := -24.0 + float(i) * 12.0
