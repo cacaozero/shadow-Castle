@@ -465,10 +465,15 @@ func _on_active_start() -> void:
 	match skill:
 		"charge":
 			velocity.x = facing * 520.0 * tempo
-			_melee_fx("slash_shadow", true)
+			if _knight_rig:
+				_knight_fx("charge")
+			else:
+				_melee_fx("slash_shadow", true)
 		"smash":
 			_melee_fx("smash_dark", false, 1.0, body_size.x / 2.0 + 30.0 * _s())
+			_knight_fx("down")
 		"wave":
+			_knight_fx("up")
 			_throw(global_position + Vector2(facing * 36.0, 18.0), Vector2(facing * 380.0 * tempo, 0.0), 14, 16.0, "arc_v_steel", 0.42, {"art_frame": 4})
 		"counter":
 			_stage = 0
@@ -599,7 +604,10 @@ func _state_active() -> void:
 			if idx != _stage:
 				_stage = idx
 				_hit_done = false
-				_melee_fx("slash_shadow", true)   # 연속 베기 한 번마다 (pixelfx)
+				if _knight_rig and idx > 0:
+					_knight_fx("up" if idx == 1 else "down")   # 가로 → 올려 → 내려 베기, 궤적도 칼을 따라간다
+				else:
+					_melee_fx("slash_shadow", true)   # 연속 베기 한 번마다 (pixelfx)
 			velocity.x = facing * 320.0 * tempo if st < 0.15 else 0.0
 			if st >= 0.04 and st <= 0.25 and not _hit_done:
 				_try_hit(70.0 * s, 80.0 * s, _d(14), Vector2(facing * 300.0, -260.0))
@@ -2018,6 +2026,8 @@ func _sig_start(skill_name: String) -> void:
 	_stage = 0
 	var f := float(facing)
 	match skill_name:
+		"gatefall":   # 문지기 기사: 칼끝을 바닥에 박는다
+			_knight_fx("plant")
 		"smokebomb":   # 도적 대장: 독병을 던지고, 깨진 자리에 독 안개가 남는다
 			for i in range(phase):
 				var to := Vector2(_px() + f * 130.0 * float(i), _ground_under(_px()))
@@ -3562,6 +3572,109 @@ func _rig_frame() -> int:
 	return int(_anim * 14.0) % RIG_COLS
 
 
+# ---------------------------------------------------------------- 문지기 기사 시트 (tools/knight_rig.py, 256x288칸 16열 11행)
+# 0 서기 · 1 걷기 · 2 내려찍기 · 3 돌진 · 4 가로 베기 · 5 방패 들기 8 + 포효 8 · 6 검 꽂기 · 7 올려 베기 (예고 8 + 타격 8)
+# 8 거두기: 내려찍기 + 돌진 · 9 거두기: 가로 베기 + 검 꽂기 · 10 거두기: 올려 베기
+const KNIGHT_ROWS := 11
+const KNIGHT_TALL := 288
+const KNIGHT_ROW := {"smash": 2, "charge": 3, "counter": 5, "gatefall": 6, "wave": 7, "frenzy": 4, "ng_blades": 4}
+const KNIGHT_FRENZY := [4, 7, 2]        # 연속 베기: 가로 베기 → 올려 베기 → 내려찍기
+const KNIGHT_BLADES := [4, 7, 4]        # 2회차 검기 3연발: 낮게 - 높게 - 낮게
+const KNIGHT_BACK := {2: 128, 3: 136, 4: 144, 6: 152, 7: 160}   # 타격 줄 → 거두기 8장의 첫 칸
+const KNIGHT_HIT := 0.035               # 타격 한 장의 시간 (보스 시간)
+var _knight_rig := false
+
+
+# 칼이 지나간 길에 맞춘 궤적 (시트 기준점은 몸 가운데)
+func _knight_fx(kind: String) -> void:
+	if not _knight_rig:
+		return
+	var f := float(facing)
+	var id := "arc_v_steel"
+	var at := Vector2(f * 34.0, 4.0)
+	var mul := 0.64
+	match kind:
+		"up":
+			id = "arc_up_steel"
+			at = Vector2(f * 38.0, -4.0)
+		"charge":
+			id = "thrust_blood"
+			at = Vector2(f * 20.0, 17.0)
+			mul = 0.8
+			RoomFx.fx_spawn_at(get_parent(), "dust_kick", global_position + Vector2(-f * 14.0, body_size.y / 2.0), facing < 0, 0.8)   # 박차고 나간 자리
+		"plant":
+			RoomFx.fx_spawn_at(get_parent(), "crusher_dust", global_position + Vector2(f * 38.0, body_size.y / 2.0), facing < 0, 0.35)
+			RoomFx.sfx("parry", 0.55, -3.0)
+			return
+	var spr: AnimatedSprite2D = RoomFx.fx_make(id, facing < 0, mul)
+	if spr == null:
+		return
+	spr.z_index = 5
+	spr.position = at
+	add_child(spr)
+	spr.play()
+
+
+func _knight_swing(row: int, t: float) -> int:
+	return row * RIG_COLS + 8 + clampi(int(t / KNIGHT_HIT), 0, 7)
+
+
+# 이어 베기: 때리고 나서 gap 초가 되기 직전에 다음 베기의 예고 끝 자세로 옮겨 간다
+func _knight_chain(rows: Array, gap: float) -> int:
+	var i: int = clampi(int(state_time / gap), 0, rows.size() - 1)
+	var t: float = state_time - float(i) * gap
+	if i < rows.size() - 1 and t > gap - 0.09:
+		return int(rows[i + 1]) * RIG_COLS + 5 + clampi(int((t - gap + 0.09) / 0.03), 0, 2)
+	return _knight_swing(int(rows[i]), t + 0.02)
+
+
+func _knight_frame() -> int:
+	var row: int = int(KNIGHT_ROW.get(skill, 2))
+	match state:
+		"windup":
+			var u: float = clampf(state_time / maxf(_windup_dur, 0.01), 0.0, 0.999)
+			return row * RIG_COLS + mini(int(u * 10.0), 7)
+		"active":
+			match skill:
+				"charge":
+					return 3 * RIG_COLS + (8 if state_time < 0.05 else 9 + int((state_time - 0.05) / 0.06) % 4)   # 내달리는 고리
+				"counter":
+					if _stage == 0:
+						return 5 * RIG_COLS + 4 + int(_anim * 7.0) % 4   # 방패 뒤에서 버틴다
+					return _knight_swing(4, state_time + 0.02)
+				"frenzy":
+					return _knight_chain(KNIGHT_FRENZY, 0.4)
+				"ng_blades":
+					return _knight_chain(KNIGHT_BLADES, 0.32)
+				"gatefall":
+					if state_time < KNIGHT_HIT * 4.0:
+						return _knight_swing(6, state_time)
+					return 6 * RIG_COLS + 12 + int(_anim * 7.0) % 4   # 검을 꽂은 채 버틴다
+			return _knight_swing(row, state_time + (0.04 if skill == "smash" else 0.02))   # 판정과 함께 칼이 앞에 와 있게
+		"recover":
+			if skill == "counter":
+				if _stage == 0:
+					return 5 * RIG_COLS + 4 - mini(int(state_time / 0.05), 4) if state_time < 0.25 else int(_anim * 14.0) % RIG_COLS
+				row = 4
+			elif skill == "frenzy":
+				row = 2
+			var back: float = clampf(_recover_time - 0.02, 0.2, 0.75)   # 마지막 자세에서 잠깐 머물다 천천히 거둔다
+			var k: float = clampf((state_time - back * 0.2) / (back * 0.8), 0.0, 1.0)
+			if k <= 0.0 and skill != "charge":
+				return row * RIG_COLS + 15
+			if k < 1.0:
+				return int(KNIGHT_BACK.get(row, 128)) + mini(int(k * 8.0), 7)
+		"rage":
+			return 5 * RIG_COLS + (8 + mini(int(state_time * 14.0), 3) if _stage == 0 else 12 + int(_anim * 10.0) % 4)
+		"sleep":
+			return 0
+		_:
+			if absf(velocity.x) > 5.0:
+				var w: int = int(_anim * 26.0) % RIG_COLS   # 발이 미끄러지지 않는 빠르기
+				return RIG_COLS + (RIG_COLS - 1 - w if velocity.x * float(facing) < -5.0 else w)
+	return int(_anim * 14.0) % RIG_COLS
+
+
 func _rig_swing(t: float) -> int:
 	return 8 + clampi(int(t / 0.03), 0, 4)
 
@@ -3580,7 +3693,11 @@ func _setup_sprite() -> void:
 	_rig = hd and _spr.texture.get_width() == RIG_COLS * 256
 	_fish_rig = hd and _spr.texture.get_width() == FISH_COLS * 240
 	_spr.hframes = FISH_COLS if _fish_rig else (RIG_COLS if _rig else SPRITE_COLS)
+	_knight_rig = _rig and _spr.texture.get_height() == KNIGHT_ROWS * KNIGHT_TALL
 	_spr.vframes = FISH_ROWS if _fish_rig else (RIG_ROWS if _rig else SPRITE_ROWS)
+	if _knight_rig:
+		_spr.vframes = KNIGHT_ROWS
+		_spr.offset.y = -float(KNIGHT_TALL - 256) / 2.0   # 위로만 더 높은 칸이라 발 높이를 맞춘다
 	_spr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	_spr.scale = Vector2(2.0, 2.0) * _s() * (0.5 if hd else 1.0)
 	if _fish_rig:
@@ -3624,7 +3741,7 @@ func _update_sprite() -> void:
 	if _fish_rig:
 		_spr.frame = _fish_frame()
 	else:
-		_spr.frame = _rig_frame() if _rig else row * SPRITE_COLS + col
+		_spr.frame = _knight_frame() if _knight_rig else _rig_frame() if _rig else row * SPRITE_COLS + col
 	_spr.flip_h = facing < 0
 	var pk: float = clampf(1.0 - state_time / PUNCH_TIME, 0.0, 1.0) if state == "active" else 0.0
 	if _rig or _fish_rig:
