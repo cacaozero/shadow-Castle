@@ -5204,84 +5204,84 @@ class InvMenu extends CanvasLayer:
 			if it.has("wtype"):   # 무기 종류의 성질 (리치·속도·모션)
 				wsy = 16.0
 				c.draw_string(font, Vector2(tx, ty + 40.0), PS.weapon_style_text(String(it["wtype"])), HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(0.85, 0.75, 0.5, 0.85))
-			var n := 0
+			# 2026-12-27: 줄을 먼저 다 모은 뒤 칸 높이에 맞춰 간격을 정한다 (줄이 많은 장비에서 맨 아래 비교 줄과 겹치던 것)
+			# 새 설명 줄은 notes 에 [글, 색] 을 더하기만 하면 된다
+			var stats: Array = []
 			for k in ITEM_STATS:
-				var ks: String = String(k)
-				var v: int = PS.item_stat(sel, ks)
-				if v == 0:
-					continue
-				var col: int = n % 2
-				var rw: int = int(floor(float(n) / 2.0))
-				c.draw_string(font, Vector2(tx + float(col) * 190.0, ty + 48.0 + wsy + float(rw) * 21.0),
-					"%s  +%d" % [String(STAT_NAMES[ks]), v], HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(0.95, 0.95, 1.0))
-				n += 1
-			# 능력치 줄 바로 아래부터 한 줄씩 차례로 (2026-12-20: 고유 전리품 줄이 공격 시 상태 이상 줄과 겹치던 것)
-			var ly: float = ty + 48.0 + wsy + ceilf(float(n) / 2.0) * 21.0 + 2.0
+				var v: int = PS.item_stat(sel, String(k))
+				if v != 0:
+					stats.append("%s  +%d" % [String(STAT_NAMES[k]), v])
+			var notes: Array = []
 			var wel: String = PS.weapon_element(sel)
 			if wel != "" and usable == "":   # 지팡이·완드: 리젤이 K / 위+K / 아래+K 로 쓰는 속성 기술
-				c.draw_string(font, Vector2(tx, ly), PS.element_text(wel), HORIZONTAL_ALIGNMENT_LEFT, 372.0, 14, PS.ELEMENT_COLORS[wel])
-				ly += 18.0
+				notes.append([PS.element_text(wel), PS.ELEMENT_COLORS[wel]])
 			if wel == "" and it.has("ranged"):
-				c.draw_string(font, Vector2(tx, ly), "착용 시 K 원거리 → %s (리젤은 지팡이 속성)" % String(PS.RANGED[it["ranged"]]["label"]),
-					HORIZONTAL_ALIGNMENT_LEFT, 372.0, 14, Color(1.0, 0.95, 0.5))
-				ly += 18.0
+				notes.append(["착용 시 K 원거리 → %s (리젤은 지팡이 속성)" % String(PS.RANGED[it["ranged"]]["label"]), Color(1.0, 0.95, 0.5)])
 			elif it.has("status"):
-				c.draw_string(font, Vector2(tx, ly), "공격 시 가끔 %s" % String(PS.STATUS_LABELS.get(String(it["status"]), "")),
-					HORIZONTAL_ALIGNMENT_LEFT, 372.0, 15, Color(0.6, 1.0, 0.6))
-				ly += 18.0
+				notes.append(["공격 시 가끔 %s" % String(PS.STATUS_LABELS.get(String(it["status"]), "")), Color(0.6, 1.0, 0.6)])
 			elif it.has("holy"):
-				c.draw_string(font, Vector2(tx, ly), "성스러움: 끼면 공격이 성스러움 약점에 들어감",
-					HORIZONTAL_ALIGNMENT_LEFT, 372.0, 15, Color(1.0, 0.95, 0.7))
-				ly += 18.0
+				notes.append(["성스러움: 끼면 공격이 성스러움 약점에 들어감", Color(1.0, 0.95, 0.7)])
 			elif it.has("light"):   # 등불: 어두운 방의 불빛 반경
-				c.draw_string(font, Vector2(tx, ly), "등불 %d단계 · 어두운 방에서 더 멀리 보임" % int(it["light"]),
-					HORIZONTAL_ALIGNMENT_LEFT, 372.0, 15, Color(1.0, 0.82, 0.45))
-				ly += 18.0
+				notes.append(["등불 %d단계 · 어두운 방에서 더 멀리 보임" % int(it["light"]), Color(1.0, 0.82, 0.45)])
 			if it.has("monster"):
-				var my: float = ly
-				ly += 18.0
-				c.draw_string(font, Vector2(tx, my), "고유 전리품 · %s만 떨어뜨림" % String(PS.MONSTER_NAMES.get(String(it["monster"]), "몬스터")),
-					HORIZONTAL_ALIGNMENT_LEFT, 372.0, 14, Color(0.5, 0.95, 0.9))
+				notes.append(["고유 전리품 · %s만 떨어뜨림" % String(PS.MONSTER_NAMES.get(String(it["monster"]), "몬스터")), Color(0.5, 0.95, 0.9)])
 			if it.has("relic"):
-				c.draw_string(font, Vector2(tx, ly), "숨은 유물 · 세상에 하나뿐, 숨은 상자에서만 나옴",
-					HORIZONTAL_ALIGNMENT_LEFT, 372.0, 14, Color(0.35, 1.0, 0.85))
-				ly += 18.0
+				notes.append(["숨은 유물 · 세상에 하나뿐, 숨은 상자에서만 나옴", Color(0.35, 1.0, 0.85)])
 			var piece: Dictionary = PS.set_piece(sel)
 			if it.has("zone_min"):
 				var zm: int = int(it["zone_min"])
-				var zy: float = ly
-				ly += 18.0
 				var ztxt: String = ("전설 · " if zm >= 8 else "") + "%d구역부터 나오는 후반 전리품" % zm
 				if not piece.is_empty():
 					ztxt = "%d구역 전리품 · %s" % [zm, PS.armor_set_name(String(piece["mat"]), int(piece["tier"]))]   # 세트 방어구는 세트 이름을 함께
-				c.draw_string(font, Vector2(tx, zy), ztxt, HORIZONTAL_ALIGNMENT_LEFT, 372.0, 14, PS.rarity_color(sel))
+				notes.append([ztxt, PS.rarity_color(sel)])
 			elif not piece.is_empty():
 				# 세트 방어구: 세트 이름 (3부위 / 5부위 효과는 왼쪽 능력치 아래에)
-				c.draw_string(font, Vector2(tx, ly), PS.armor_set_name(String(piece["mat"]), int(piece["tier"])) + "  (3·5부위 효과)",
-					HORIZONTAL_ALIGNMENT_LEFT, 372.0, 14, Color(0.55, 1.0, 0.8))
-			var by: float = maxf(dbox.end.y - 14.0, ly + 4.0)
-			if usable != "":
-				c.draw_string(font, Vector2(tx, by), usable, HORIZONTAL_ALIGNMENT_LEFT, 372.0, 14, Color(1, 0.5, 0.5))
-			elif _zone == "bag":
+				notes.append([PS.armor_set_name(String(piece["mat"]), int(piece["tier"])) + "  (3·5부위 효과)", Color(0.55, 1.0, 0.8)])
+			# 맨 아래: 못 쓰는 까닭, 또는 바꿔 끼면 달라지는 능력치 (한 줄에 3개)
+			var warn: String = usable
+			var hint_txt := ""
+			var diffs: Array = []
+			if warn == "" and _zone == "bag":
 				var key2: String = PS.target_key_in(gear, sel)
 				if key2 == "":
-					c.draw_string(font, Vector2(tx, by), "양손 무기 착용 중에는 방패를 쓸 수 없습니다", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(1, 0.5, 0.5))
+					warn = "양손 무기 착용 중에는 방패를 쓸 수 없습니다"
 				else:
+					hint_txt = "Enter / A : 착용"
 					var d: Dictionary = _derived_delta(sel, key2)
 					var names := {"atk": "공격력", "mag": "마법력", "def": "방어력", "mdef": "마법방어", "max_hp": "체력", "max_mp": "마나"}
-					var sx2: float = tx
-					var shown := 0
 					for k in ["atk", "mag", "def", "mdef", "max_hp", "max_mp"]:
 						var dv: int = int(d[String(k)])
-						if dv == 0:
-							continue
-						var txt := "%s %s%d" % [String(names[k]), "▲+" if dv > 0 else "▼", dv]
-						c.draw_string(font, Vector2(tx + float(shown % 3) * 126.0, by - 20.0 + float(int(floor(float(shown) / 3.0))) * 20.0),
-							txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(0.5, 1.0, 0.55) if dv > 0 else Color(1.0, 0.45, 0.45))
-						shown += 1
-					c.draw_string(font, Vector2(sx2 + 250.0, by + 0.0), "Enter / A : 착용", HORIZONTAL_ALIGNMENT_RIGHT, 122.0, 13, Color(1, 1, 1, 0.45))
-			else:
-				c.draw_string(font, Vector2(tx, by), "Enter / A : 해제", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(1, 1, 1, 0.5))
+						if dv != 0:
+							diffs.append(["%s %s%d" % [String(names[k]), "▲+" if dv > 0 else "▼", dv], Color(0.5, 1.0, 0.55) if dv > 0 else Color(1.0, 0.45, 0.45)])
+			elif warn == "":
+				hint_txt = "Enter / A : 해제"
+			var stat_cols: int = 3 if stats.size() > 4 else 2   # 능력치가 많은 장비는 한 줄에 3개
+			var stat_rows: int = int(ceilf(float(stats.size()) / float(stat_cols)))
+			var foot_rows: int = 1 if warn != "" else int(ceilf(float(diffs.size()) / 3.0))
+			var first: float = ty + 48.0 + (4.0 if stat_cols == 3 and wsy == 0.0 else wsy)   # 셋째 칸이 오른쪽 위 아이콘에 닿지 않게
+			var last: float = dbox.end.y - 14.0
+			var step: float = minf(20.0, (last - first) / float(maxi(stat_rows + notes.size() + foot_rows - 1, 1)))
+			# 안내는 맨 아랫줄 오른쪽. 비교가 그 자리까지 차면 한 줄 위로 올리고, 그럴 자리도 없으면 뺀다 (창 맨 아래에도 같은 안내가 있음)
+			var tail: int = diffs.size() - (foot_rows - 1) * 3 if not diffs.is_empty() else 0
+			if hint_txt != "" and (tail > 2 or foot_rows == 0):
+				var step2: float = minf(20.0, (last - first) / float(maxi(stat_rows + notes.size() + foot_rows, 1)))
+				if step2 >= 16.0:
+					step = step2
+					foot_rows += 1
+				else:
+					hint_txt = ""
+			for i in range(stats.size()):
+				c.draw_string(font, Vector2(tx + float(i % stat_cols) * (126.0 if stat_cols == 3 else 190.0), first + float(int(i / float(stat_cols))) * step), String(stats[i]),
+					HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(0.95, 0.95, 1.0))
+			for i in range(notes.size()):
+				c.draw_string(font, Vector2(tx, first + float(stat_rows + i) * step), String(notes[i][0]), HORIZONTAL_ALIGNMENT_LEFT, 372.0, 14, notes[i][1])
+			var foot: float = last - float(foot_rows - 1) * step
+			if warn != "":
+				c.draw_string(font, Vector2(tx, last), warn, HORIZONTAL_ALIGNMENT_LEFT, 372.0, 14, Color(1, 0.5, 0.5))
+			for i in range(diffs.size()):
+				c.draw_string(font, Vector2(tx + float(i % 3) * 126.0, foot + float(int(i / 3.0)) * step), String(diffs[i][0]), HORIZONTAL_ALIGNMENT_LEFT, -1, 14, diffs[i][1])
+			if hint_txt != "":
+				c.draw_string(font, Vector2(tx + 250.0, last), hint_txt, HORIZONTAL_ALIGNMENT_RIGHT, 122.0, 13, Color(1, 1, 1, 0.45))
 		else:
 			var hint := "비어 있음"
 			if _zone == "equip" and PS.slot_blocked_in(gear, String(PS.EQUIP_KEYS[_ei])):
@@ -8824,10 +8824,12 @@ class ShopMenu extends CanvasLayer:
 			RS.draw_item_icon(c, "use_" + cu2, Vector2(dx + 316, dy + 66), 3)
 			c.draw_string(font, Vector2(dx + 14, dy + 54), String(cd["name"]), HORIZONTAL_ALIGNMENT_LEFT, 330.0, 20, _use_color(cu2))
 			c.draw_string(font, Vector2(dx + 14, dy + 76), "소모품 (파티 공용 주머니)", HORIZONTAL_ALIGNMENT_LEFT, 330.0, 14, Color(0.75, 0.72, 0.68))
-			c.draw_string(font, Vector2(dx + 14, dy + 108), String(cd["desc"]), HORIZONTAL_ALIGNMENT_LEFT, 330.0, 15, Color(0.9, 0.9, 0.95))
-			c.draw_string(font, Vector2(dx + 14, dy + 134), "가진 개수  %d / %d" % [PS.pouch_count(cu2), int(cd["max"])], HORIZONTAL_ALIGNMENT_LEFT, 330.0, 15, Color(0.8, 0.85, 1.0))
+			c.draw_multiline_string(font, Vector2(dx + 14, dy + 108), String(cd["desc"]), HORIZONTAL_ALIGNMENT_LEFT, 330.0, 15, -1, Color(0.9, 0.9, 0.95))
+			# 설명이 두 줄 이상이면 아래 줄들을 그만큼 내린다
+			var more: float = font.get_multiline_string_size(String(cd["desc"]), HORIZONTAL_ALIGNMENT_LEFT, 330.0, 15).y - font.get_height(15)
+			c.draw_string(font, Vector2(dx + 14, dy + 134 + more), "가진 개수  %d / %d" % [PS.pouch_count(cu2), int(cd["max"])], HORIZONTAL_ALIGNMENT_LEFT, 330.0, 15, Color(0.8, 0.85, 1.0))
 			var how: String = "쓰러질 때 저절로 쓰입니다" if cu2 == "elixir" else "R 마시기 / F 고르기  (패드 LT / L3)"
-			c.draw_string(font, Vector2(dx + 14, dy + 160), how, HORIZONTAL_ALIGNMENT_LEFT, 330.0, 14, Color(1, 1, 1, 0.55))
+			c.draw_string(font, Vector2(dx + 14, dy + 160 + more), how, HORIZONTAL_ALIGNMENT_LEFT, 330.0, 14, Color(1, 1, 1, 0.55))
 		elif _index < list.size():
 			var id2: String = String(list[_index])
 			var it: Dictionary = PS.ITEMS[id2]
@@ -8857,6 +8859,12 @@ class ShopMenu extends CanvasLayer:
 				PS.equip_in(g2, id2, key)
 				var after: Dictionary = PS.stats_for(ch, lv, g2)
 				var shown := 0
+				var changed := 0
+				for k in SHOW_STATS:
+					if int(after.get(k, 0)) != int(before.get(k, 0)):
+						changed += 1
+				# 달라지는 능력치가 많으면 아래 설명 줄(최대 2줄)까지 칸 안에 들어오게 간격을 좁힌다
+				var gap: float = minf(22.0, (dy + 374.0 - 36.0 - y) / float(maxi(changed, 1)))
 				for k in SHOW_STATS:
 					var ks: String = String(k)
 					var a: int = int(after.get(ks, 0))
@@ -8866,7 +8874,7 @@ class ShopMenu extends CanvasLayer:
 					var col: Color = Color(0.5, 1.0, 0.55) if a > b else Color(1.0, 0.5, 0.45)
 					var line: String = "%s   %d  →  %d   (%s%d)" % [String(STAT_NAMES[ks]), b, a, "+" if a > b else "", a - b]
 					c.draw_string(font, Vector2(dx + 14, y), line, HORIZONTAL_ALIGNMENT_LEFT, 330.0, 15, col)
-					y += 22.0
+					y += gap
 					shown += 1
 				if shown == 0:
 					c.draw_string(font, Vector2(dx + 14, y), "능력치 변화 없음", HORIZONTAL_ALIGNMENT_LEFT, 330.0, 14, Color(0.7, 0.7, 0.75))
@@ -10307,7 +10315,9 @@ class DexView extends CanvasLayer:
 			_label("아직 쓰러뜨리지 않았다", Vector2(x, y), Vector2(420, 22), 16, Color(0.6, 0.58, 0.68), HORIZONTAL_ALIGNMENT_LEFT, _detail)
 			y += 28.0
 		if String(r["where"]) != "":
-			_label("나오는 곳   " + String(r["where"]), Vector2(x, y), Vector2(420, 40), 14, Color(0.7, 0.75, 0.85), HORIZONTAL_ALIGNMENT_LEFT, _detail)
+			var wl: Label = _label("나오는 곳   " + String(r["where"]), Vector2(x, y), Vector2(420, 40), 14, Color(0.7, 0.75, 0.85), HORIZONTAL_ALIGNMENT_LEFT, _detail)
+			wl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART   # 구역이 여럿이면 두 줄로 (창 밖으로 나가던 것)
+			wl.size = Vector2(420, 40)
 			y += 26.0
 		# 약점
 		y = maxf(y + 10.0, 330.0)
@@ -10897,16 +10907,16 @@ class ForgeMenu extends CanvasLayer:
 				_paint_craft(c, _rows[_index], dx, dy)
 
 		# 가진 재료 (아래)
-		var my: float = dy + 310.0
+		var my: float = dy + 304.0
 		c.draw_string(font, Vector2(dx + 4, my + 14), "가진 재료", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(1.0, 0.75, 0.5))
 		for i in range(PS.MAT_ORDER.size()):
 			var mk: String = String(PS.MAT_ORDER[i])
-			var px: float = dx + 4.0 + float(i % 4) * 89.0
-			var py: float = my + 30.0 + float(int(i / 4.0)) * 28.0
+			var px: float = dx + [0.0, 76.0, 152.0, 254.0][i % 4]   # 이름이 긴 재료(뒤쪽 두 칸)는 넓게
+			var py: float = my + 28.0 + float(int(i / 4.0)) * 24.0
 			if not RS.draw_item_icon(c, "mat_" + mk, Vector2(px + 10, py + 6), 1):
 				c.draw_circle(Vector2(px + 10, py + 6), 6.0, PS.MATERIALS[mk]["color"])
 			var cnt: int = PS.mat_count(mk)
-			c.draw_string(font, Vector2(px + 22, py + 11), "%s %d" % [String(PS.MATERIALS[mk]["name"]), cnt], HORIZONTAL_ALIGNMENT_LEFT, 66.0, 12,
+			c.draw_string(font, Vector2(px + 20, py + 11), "%s %d" % [String(PS.MATERIALS[mk]["name"]), cnt], HORIZONTAL_ALIGNMENT_LEFT, 56.0 if i % 4 < 2 else 82.0, 12,
 				Color(0.92, 0.9, 0.85) if cnt > 0 else Color(0.5, 0.48, 0.46))
 
 		c.draw_string(font, ORIGIN + Vector2(24, PANEL_SIZE.y - 46.0), "가방  %d / %d" % [_bag.size(), _bag_max], HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(0.75, 0.75, 0.8))
