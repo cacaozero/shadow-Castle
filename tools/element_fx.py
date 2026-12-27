@@ -33,6 +33,13 @@ for _el, _pal in (("fire", FIRE), ("ice", ICE), ("volt", VOLT), ("arcane", ARCAN
 	SHEETS["spell_big_" + _el] = (*BIG[_el], 0, None, False)
 	SHEETS["spell_burst_" + _el] = ("explosions/plasma-explosion", {"palette": _pal, "accent": _pal[1:]}, 0, 34, False)
 	SHEETS["spell_barrier_" + _el] = ("projectiles/element-barrier", {"kind": _el, "palette": _pal}, 0, None, False)
+# 떨어지는 동안만 촘촘하게(초당 60장) 뽑을 시트 → 60장/초로 볼 칸 수. 나머지는 30장/초
+FALL60 = {"spell_fall_arcane": 96}
+# 메테오는 불덩이를 따로 떼어(spell_drop_*, 초당 60장) 게임이 화면 주사율에 맞춰 움직인다.
+# 불덩이 머리가 늘 칸의 기준점에 오게 옮겨 담고, spell_fall_* 의 앞 칸에는 바닥에 비친 빛만 남긴다
+METEOR = {"spell_fall_fire": "spell_drop_fire", "spell_fall_ice": "spell_drop_ice"}
+HIT, FROM = 0.62, (-112, -142)      # meteor.js 와 같은 값 (player.gd SpellFall 도)
+DROP_BOX = (170, 192, 124, 146)     # 칸 크기와 그 안의 머리 자리
 # 기준점을 구슬 한가운데로 옮길 시트 (원본은 발밑이 기준)
 PIVOT = {"arcane/spell-charge": None, "arcane/arcane-orb": None}
 
@@ -47,29 +54,72 @@ def freeze(a):
 	return a
 
 
-def build(px, name):
-	fx, opts, f0, f1, cold = SHEETS[name]
+def render(px, fx, opts, fps=0):
+	"""pixelfx 로 뽑아 (칸 목록, 정보) 로"""
 	with tempfile.TemporaryDirectory() as d:
-		subprocess.run(["node", "tools/render.mjs", fx, "--opts", json.dumps(opts), "--sheet", "--out", d], cwd=px, check=True, stdout=subprocess.DEVNULL)
+		subprocess.run(["node", "tools/render.mjs", fx, "--opts", json.dumps(opts), "--sheet", "--out", d] + (["--fps", str(fps)] if fps else []), cwd=px, check=True, stdout=subprocess.DEVNULL)
 		base = os.path.join(d, fx, fx.split("/")[1])
 		m = json.load(open(base + ".json"))["meta"]["pixelfx"]
 		im = np.array(Image.open(base + ".png").convert("RGBA"))
 	(w, h), cols = m["frameSize"], m["columns"]
-	fr = [im[(i // cols) * h:(i // cols + 1) * h, (i % cols) * w:(i % cols + 1) * w].copy() for i in range(m["frames"])][f0:f1]
+	fr = [im[(i // cols) * h:(i // cols + 1) * h, (i % cols) * w:(i % cols + 1) * w].copy() for i in range(m["frames"])]
+	return fr, m
+
+
+def pack(name, fr, fps, loop, pivot, note, fast=0):
+	h, w = fr[0].shape[:2]
+	n = len(fr); c = max(1, min(int(math.ceil(math.sqrt(n * h / w))), 4096 // w))
+	sheet = np.zeros((math.ceil(n / c) * h, c * w, 4), np.uint8)
+	for i, a in enumerate(fr): sheet[(i // c) * h:(i // c + 1) * h, (i % c) * w:(i % c + 1) * w] = a
+	Image.fromarray(sheet).save(os.path.join(OUT, name + ".png"))
+	return '\t"%s": [%d, %d, %d, %d, %d, %s, %d, %d%s],  # %s' % (name, w, h, c, n, fps, str(loop).lower(), *pivot, ", %d" % fast if fast else "", note)
+
+
+def meteor(px, name):
+	"""떨어지는 불덩이(spell_drop_*)와 바닥에서 일어나는 폭발(spell_fall_*)로 나눠 뽑는다"""
+	fx, opts, _, last, cold = SHEETS[name]
+	src = os.path.join(px, "src/fx/fire/meteor.js"); js = open(src).read()
+	light = "floorLight(p, 0, 0.5, 30 + 40 * (t / HIT), 7, GLOW, 0.5 * (t / HIT) ** 2);"
+	assert light in js
+	parts = {"drop": js.replace(light, ""),
+		"floor": js.replace(light, light + " return;").replace('simDraw(p, ps, H, "back");', 'if (t >= HIT) simDraw(p, ps, H, "back");')}
+	out = {}
+	for k, code in parts.items():
+		tmp = "%s-%s" % (name.replace("_", "-"), k); path = os.path.join(px, "src/fx/fire", tmp + ".js")
+		open(path, "w").write(code)
+		try: out[k], m = render(px, "fire/" + tmp, opts, 60)
+		finally: os.remove(path)
+	(ox, oy), hit = m["pivot"], int(math.ceil(HIT * 60))
+	w, h, hx, hy = DROP_BOX; drop = []
+	for i in range(hit):
+		q = i / 60.0 / HIT; k = q * q * 0.35 + q * 0.65
+		x, y = int(round(ox + FROM[0] * (1 - k))) - hx, int(round(oy + FROM[1] * (1 - k))) - hy
+		big = np.pad(out["drop"][i], ((h, h), (w, w), (0, 0)))
+		drop.append(big[y + h:y + 2 * h, x + w:x + 2 * w].copy())
+	floor = out["floor"][::2][:last]
+	for k in range(12): floor[-1 - k][..., 3] = (floor[-1 - k][..., 3] * (k / 12.0)).astype(np.uint8)
+	if cold: drop, floor = [freeze(a) for a in drop], [freeze(a) for a in floor]
+	return pack(METEOR[name], drop, 60, False, (hx, hy), fx + " 의 떨어지는 불덩이") + "\n" + pack(name, floor, 30, False, m["pivot"], fx + " 의 폭발")
+
+
+def build(px, name):
+	if name in METEOR: return meteor(px, name)
+	fx, opts, f0, f1, cold = SHEETS[name]
+	fast = FALL60.get(name, 0)
+	fr, m = render(px, fx, opts, 60 if fast else 0)
+	w, h = m["frameSize"]
+	if fast: fr = fr[:fast] + fr[fast:f1 * 2:2]
+	else: fr = fr[f0:f1]
 	if fx == "arcane/arcane-orb": fr, h = [a[:98] for a in fr], 98   # 날아가는 탄이라 바닥에 비친 빛은 뺀다
 	if cold: fr = [freeze(c) for c in fr]
 	if not m["loop"]:   # 잘라 낸 끝은 12칸에 걸쳐 사라진다
 		for k in range(12): fr[-1 - k][..., 3] = (fr[-1 - k][..., 3] * (k / 12.0)).astype(np.uint8)
-	n = len(fr); c = max(1, min(int(math.ceil(math.sqrt(n * h / w))), 4096 // w))
-	sheet = np.zeros((math.ceil(n / c) * h, c * w, 4), np.uint8)
-	for i, a in enumerate(fr): sheet[(i // c) * h:(i // c + 1) * h, (i % c) * w:(i % c + 1) * w] = a
 	pivot = m["pivot"]
 	if fx in PIVOT:   # 가장 밝은 점들의 가운데 = 구슬
 		lum = sum(a[..., :3].sum(2) * (a[..., 3] / 255.0) for a in fr)
 		ys, xs = np.nonzero(lum > lum.max() * 0.8)
 		pivot = [int(round(xs.mean())), int(round(ys.mean()))]
-	Image.fromarray(sheet).save(os.path.join(OUT, name + ".png"))
-	return '\t"%s": [%d, %d, %d, %d, %d, %s, %d, %d],  # %s' % (name, w, h, c, n, m["fps"], str(m["loop"]).lower(), *pivot, fx)
+	return pack(name, fr, 30 if fast else m["fps"], m["loop"], pivot, fx, fast)
 
 
 if __name__ == "__main__":

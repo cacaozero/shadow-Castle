@@ -2413,13 +2413,33 @@ func _crusher_land(n) -> void:
 
 
 # ---------------------------------------------------------------- 함정 그리기
+# 도트 그림: tools/make_traps.py(가시·천장·발판), 독 늪 겉면은 pixelfx nature/bog-surface. 그림이 없으면 옛 도형으로 그린다
+const TRAP_ART_DIR := "res://assets/traps/"
+const SWAMP_COLS := 4         # swamp_*.png: 64x32 칸(늪 두 칸 너비) 4열, 24장
+const SWAMP_FRAMES := 24
+const SWAMP_FPS := 10.0
+
+
+static func trap_tex(id: String) -> Texture2D:
+	return _art_tex(TRAP_ART_DIR + id + ".png")
+
+
+# 왼쪽 / 가운데 / 오른쪽 / 한 칸짜리 네 칸 그림을 너비 w 만큼 이어 그린다
+static func draw_trap_row(ci: CanvasItem, tex: Texture2D, at: Vector2, w: float) -> void:
+	var n: int = maxi(int(round(w / TILE)), 1)
+	var h: float = float(tex.get_height())
+	for i in range(n):
+		var k: int = 3 if n == 1 else (0 if i == 0 else (2 if i == n - 1 else 1))
+		ci.draw_texture_rect_region(tex, Rect2(at.x + float(i * TILE), at.y, TILE, h), Rect2(float(k * TILE), 0.0, TILE, h))
+
+
 func _trap_draw(n) -> void:
 	match String(n.kind):
 		"ground":
 			_draw_spikes(n)
 			for t in swamp_tiles:
 				var tv: Vector2i = t
-				n.draw_rect(Rect2(tv.x * TILE, tv.y * TILE, TILE, TILE), Color(0.05, 0.08, 0.04))
+				n.draw_rect(Rect2(tv.x * TILE, tv.y * TILE, TILE, TILE), Color(0.05, 0.08, 0.04))   # 늪 바닥 어둠 (겉면 그림이 위를 덮는다)
 		"swamp_front":
 			_draw_swamp_front(n)
 		"water":
@@ -2433,6 +2453,13 @@ func _trap_draw(n) -> void:
 
 
 func _draw_spikes(n: CanvasItem) -> void:
+	var tex: Texture2D = trap_tex("spikes")
+	if tex != null:
+		for t in spike_tiles:
+			var sv: Vector2i = t
+			var k: int = posmod(sv.x * 7 + sv.y * 3 + int(float(sv.x) / 4.0), 4)
+			n.draw_texture_rect_region(tex, Rect2(sv.x * TILE, sv.y * TILE, TILE, TILE), Rect2(float(k * TILE), 0.0, TILE, TILE))
+		return
 	var dark := Color(0.16, 0.15, 0.19)
 	var steel := Color(0.52, 0.52, 0.6)
 	var lit := Color(0.78, 0.78, 0.86)
@@ -2451,6 +2478,16 @@ func _draw_spikes(n: CanvasItem) -> void:
 
 func _draw_swamp_front(n) -> void:
 	var t: float = float(n.d.get("t", 0.0))
+	var top_tex: Texture2D = trap_tex("swamp_top")
+	var deep_tex: Texture2D = trap_tex("swamp_deep")
+	if top_tex != null and deep_tex != null:
+		var f: int = int(t * SWAMP_FPS) % SWAMP_FRAMES
+		var src := Vector2(float((f % SWAMP_COLS) * TILE * 2), float(int(float(f) / float(SWAMP_COLS)) * TILE))
+		for c in swamp_tiles:
+			var cv: Vector2i = c
+			var tex: Texture2D = deep_tex if swamp_tiles.has(cv + Vector2i(0, -1)) else top_tex
+			n.draw_texture_rect_region(tex, Rect2(cv.x * TILE, cv.y * TILE, TILE, TILE), Rect2(src + Vector2(float(posmod(cv.x, 2) * TILE), 0.0), Vector2(TILE, TILE)))
+		return
 	var body := Color(0.22, 0.36, 0.08, 0.6)
 	var glow := Color(0.66, 0.86, 0.18, 0.9)
 	for s in swamp_tiles:
@@ -2473,6 +2510,22 @@ func _draw_crusher(n) -> void:
 	var sx: float = 0.0
 	if String(n.d["state"]) == "shake":
 		sx = 2.0 if int(float(n.d["t"]) * 30.0) % 2 == 0 else -2.0
+	var body_tex: Texture2D = trap_tex("crusher")
+	var chain_tex: Texture2D = trap_tex("chain")
+	if body_tex != null and chain_tex != null:
+		# 사슬: 덩어리 윗면에서 천장까지. 12px 마디가 덩어리와 함께 내려온다
+		for lx in [6.0, w - 14.0]:
+			var cy: float = y
+			while cy > 0.0:
+				var ch: float = minf(12.0, cy)
+				n.draw_texture_rect_region(chain_tex, Rect2(round(float(lx) + sx), round(cy - ch), 8.0, ch), Rect2(0.0, 12.0 - ch, 8.0, ch))
+				cy -= 12.0
+		draw_trap_row(n, body_tex, Vector2(sx, round(y)), w)
+		var face: Texture2D = trap_tex("crusher_face")
+		if face != null and w >= TILE * 2.0:
+			n.draw_texture(face, Vector2(round(w * 0.5 - 11.0) + sx, round(y) + 4.0))
+		_draw_crusher_dust(n, w)
+		return
 	var iron := Color(0.24, 0.23, 0.28)
 	var iron_lit := Color(0.4, 0.39, 0.46)
 	var iron_dark := Color(0.12, 0.11, 0.14)
@@ -2500,7 +2553,11 @@ func _draw_crusher(n) -> void:
 		n.draw_colored_polygon(PackedVector2Array([Vector2(sx + i, y + 22.0), Vector2(sx + i + 8.0, y + 22.0), Vector2(sx + i + 4.0, y + 32.0)]), teeth)
 		n.draw_line(Vector2(sx + i + 4.0, y + 22.0), Vector2(sx + i + 4.0, y + 31.0), iron_dark, 1.0)
 		i += 8.0
-	# 흔들릴 때 위에서 떨어지는 돌가루
+	_draw_crusher_dust(n, w)
+
+
+# 흔들릴 때 위에서 떨어지는 돌가루
+func _draw_crusher_dust(n, w: float) -> void:
 	if String(n.d["state"]) == "shake":
 		var ft: float = float(n.d["t"])
 		for j in range(3):
@@ -2511,6 +2568,20 @@ func _draw_crusher(n) -> void:
 func _draw_track(n) -> void:
 	var a: Vector2 = n.d["a"]
 	var b: Vector2 = n.d["b"]
+	var rail: Texture2D = trap_tex("rail")
+	var end_tex: Texture2D = trap_tex("rail_end")
+	if rail != null and end_tex != null:
+		var total: float = a.distance_to(b)
+		n.draw_set_transform(a.round(), (b - a).angle(), Vector2.ONE)   # 길은 가로 아니면 세로라 도트가 뭉개지지 않는다
+		var s: float = 0.0
+		while s < total:
+			var seg: float = minf(16.0, total - s)
+			n.draw_texture_rect_region(rail, Rect2(s, -3.0, seg, 6.0), Rect2(0.0, 0.0, seg, 6.0))
+			s += 16.0
+		n.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+		n.draw_texture(end_tex, a.round() - Vector2(8.0, 8.0))
+		n.draw_texture(end_tex, b.round() - Vector2(8.0, 8.0))
+		return
 	var col := Color(0.3, 0.28, 0.32, 0.8)
 	n.draw_line(a, b, col, 2.0)
 	for e in [a, b]:
@@ -2606,6 +2677,13 @@ class TrapPlatform extends AnimatableBody2D:
 		position = p0 + (p1 - p0) * (_s / _len)
 
 	func _draw() -> void:
+		var tex: Texture2D = room.trap_tex("platform") if room != null else null
+		if tex != null:
+			room.draw_trap_row(self, tex, Vector2.ZERO, w)
+			var hub: Texture2D = room.trap_tex("platform_hub")
+			if hub != null:
+				draw_texture(hub, Vector2(round(w * 0.5) - 8.0, -1.0))
+			return
 		var wood := Color(0.42, 0.29, 0.17)
 		var iron := Color(0.26, 0.25, 0.3)
 		draw_rect(Rect2(0.0, 0.0, w, 10.0), wood)
@@ -3293,6 +3371,8 @@ const FX_SHEETS := {
 	"guard_whirl": [255, 133, 8, 29, 36, false, 128, 114],  # 보르크 W+K 핏빛 기세
 	"riposte": [121, 100, 8, 12, 36, false, 30, 41],  # 받아치기 반격
 	"smoke_vortex": [245, 193, 8, 30, 36, false, 122, 86],  # 이안 W+K 연막 소용돌이
+	"venom_trap": [96, 72, 7, 49, 30, true, 48, 60],  # traps/venom-trap (이안 독 함정. 칸은 player.gd Trap 이 고른다)
+	"venom_bite": [96, 72, 7, 14, 30, false, 48, 60],  # traps/venom-trap kind bite (독 함정이 적을 찌를 때)
 	"cast_circle": [64, 90, 8, 17, 36, false, 40, 44],  # 마법을 쏘는 손앞 마법진 (코드에서 색을 입힘)
 	"bolt_arcane": [70, 29, 8, 8, 24, true, 58, 14],  # 리젤 마탄
 	"hit_magic": [121, 94, 8, 14, 36, false, 60, 47],  # 마법탄이 터지는 자리 (코드에서 색을 입힘)
@@ -3369,10 +3449,12 @@ const FX_SHEETS := {
 	"spell_wall_ice": [148, 112, 5, 24, 30, true, 104, 100],  # projectiles/element-wall
 	"spell_wall_volt": [148, 112, 5, 24, 30, true, 104, 100],  # projectiles/element-wall
 	"spell_wall_arcane": [148, 112, 5, 24, 30, true, 104, 100],  # projectiles/element-wall
-	"spell_fall_fire": [272, 232, 8, 72, 30, false, 150, 208],  # fire/meteor
-	"spell_fall_ice": [272, 232, 8, 72, 30, false, 150, 208],  # fire/meteor
+	"spell_drop_fire": [170, 192, 7, 38, 60, false, 124, 146],  # fire/meteor 의 떨어지는 불덩이
+	"spell_fall_fire": [272, 232, 8, 72, 30, false, 150, 208],  # fire/meteor 의 폭발
+	"spell_drop_ice": [170, 192, 7, 38, 60, false, 124, 146],  # fire/meteor 의 떨어지는 불덩이
+	"spell_fall_ice": [272, 232, 8, 72, 30, false, 150, 208],  # fire/meteor 의 폭발
 	"spell_fall_volt": [240, 264, 8, 48, 30, false, 120, 228],  # lightning/lightning-strike
-	"spell_fall_arcane": [232, 172, 7, 66, 30, false, 124, 150],  # arcane/star-fall
+	"spell_fall_arcane": [232, 172, 10, 114, 30, false, 124, 150, 96],  # arcane/star-fall, 앞 96칸은 초당 60장
 	# 리젤 영창 (K 오래 누르기): 모으는 빛 · 커진 탄 · 터짐 · 월이 남기는 방어벽
 	"spell_charge_fire": [120, 86, 6, 48, 30, true, 58, 57],  # arcane/spell-charge
 	"spell_charge_ice": [120, 86, 6, 48, 30, true, 58, 57],  # arcane/spell-charge
@@ -3413,15 +3495,84 @@ static func fx_frames(id: String) -> SpriteFrames:
 	var sf: SpriteFrames = SpriteFrames.new()
 	sf.set_animation_speed(&"default", float(m[4]))
 	sf.set_animation_loop(&"default", bool(m[5]))
+	var fast: int = int(m[8]) if m.size() > 8 else 0   # 앞의 이만큼은 두 배 촘촘한 칸 (반 칸 길이)
 	for i in range(int(m[3])):
 		var at: AtlasTexture = AtlasTexture.new()
 		at.atlas = tex
 		var col: int = i % cols
 		var row: int = int(float(i) / float(cols))
 		at.region = Rect2(float(col * w), float(row * h), float(w), float(h))
-		sf.add_frame(&"default", at)
+		sf.add_frame(&"default", at, 0.5 if i < fast else 1.0)
 	_fx_cache[id] = sf
 	return sf
+
+
+# ---------- 이펙트 시트 미리 읽기 (2026-12-27: 메테오 같은 큰 마법을 처음 쓸 때 화면이 멈칫하던 것) ----------
+# 큰 시트는 파일을 풀어 그래픽 메모리에 올리는 데 30~110ms 가 걸린다. 쓰는 순간에 읽으면 그만큼 화면이 멈추므로
+# 방에 들어갈 때·장비를 바꿀 때 곧 쓸 시트를 미리 읽어 둔다 (main.gd _warm_fx, player.gd fx_ids_for).
+# PC 는 뒤쪽 스레드에서 두 장씩, 스레드가 없는 웹은 그 자리에서 (화면이 까만 방 이동 중이라 안 보인다)
+const FX_WARM_COMMON := ["hit_spark", "hit_magic", "crit_hit", "weak_hit", "enemy_death", "status_burn", "status_poison", "status_frost",
+	"level_up", "dex_toast", "ach_unlock", "coin", "heart", "obj_break", "pickup", "parry", "deflect", "guard_hit", "ricochet", "crusher_dust", "blink", "item_potion", "item_ether"]
+const FX_WARM_BOSS := ["boss_intro", "boss_rage", "boss_death", "boss_sigil", "boss_crash", "warn_floor", "warn_lane", "warn_mark", "proj_orb"]
+# 적 종류 → MOB_FX·SHOT_LOOK 밖에서 쓰는 큰 시트
+const FX_WARM_ENEMY := {"dread_knight": ["dread_slam", "dread_flame"], "harpy": ["harpy_feathers"], "shade": ["mob_blink"], "shieldbearer": ["shield_block"]}
+# 보스 기술 → 큰 시트. 새 기술에 큰 이펙트를 쓰면 여기에도 추가 (빠져도 처음 한 번 멈칫할 뿐 그림은 나온다)
+const FX_WARM_SKILL := {
+	"smash": ["smash_dark"], "charge": ["slash_shadow", "thrust_blood"], "gatefall": ["gate_slam", "boss_gate"], "frenzy": ["slash_shadow"],
+	"slash_dash": ["thrust_blood"], "backstab": ["slash_shadow"], "smokebomb": ["boss_flask", "miasma"], "clonedance": ["thrust_blood"],
+	"boneslam": ["smash_dark", "boss_bone"], "gravehands": ["bone_hand"], "bonerain": ["boss_bone"], "miasma": ["miasma", "claw_venom"], "ribs": ["bone_spike"],
+	"piston": ["thrust"], "pendulum": ["boss_pendulum"], "timebomb": ["boss_bomb", "time_burst"], "rewind": ["ng_timestop"], "clockhands": ["boss_clockhand"], "gear": ["boss_gear"],
+	"bookorbit": ["boss_book"], "pagestorm": ["boss_page"], "runeseal": ["rune_burst"], "frostverse": ["frost_spikes"],
+	"chain": ["boss_lance"], "macecombo": ["slash_shadow", "smash_dark"], "ironball": ["boss_ironball"], "ballspin": ["boss_ironball"], "cagefall": ["boss_cage"], "quake": ["slam_ember", "wave_ember"],
+	"breath": ["proj_fire", "fire_cone"], "tailsweep": ["arc_h_ember"], "clawrush": ["claw"], "firebombs": ["proj_fire"], "flyby": ["proj_fire", "slam_ember", "wave_ember"], "sunbeam": ["solar_beam"],
+	"kingrend": ["king_rend"], "kingdash": ["slash_shadow", "dread_flame"], "shadowswords": ["boss_sword"], "darkbeam": ["shadow_beam"], "starfall": ["boss_star"], "nova": ["boss_vortex"],
+	"breach": ["fish_splash"], "spit": ["fish_splash"], "pillar": ["fish_geyser"], "tidalwave": ["tide_wave", "undertow"],
+	"cleave": ["cleave", "dread_slam", "dread_flame"], "greatsweep": ["arc_h_arcane"], "execute": ["boss_crash"], "volley": ["proj_arrow"],
+	"swoop": ["claw"], "thunder": ["storm_strike"], "gust": ["harpy_feathers", "boss_feather"], "cyclone": ["storm_cyclone"], "featherfall": ["boss_feather"], "chainbolt": ["chain_bolt"],
+	"reap": ["reap"], "scythe": ["boss_scythe"], "belltoll": ["boss_bell"], "coffins": ["boss_coffin"], "wisps": ["boss_skull"],
+	"maw": ["chaos_maw"], "gaze": ["gaze_eye", "gaze_beam"], "tendrils": ["chaos_maw"], "voidpull": ["chaos_vortex", "chaos_burst"],
+	"echo": ["dread_flame", "storm_cyclone", "bone_hand", "boss_sword", "boss_gear"],
+	"ng_blades": ["ng_omen"], "ng_shadowstep": ["ng_omen"], "ng_tomestorm": ["ng_omen"], "ng_chainprison": ["ng_omen"], "ng_meteor": ["ng_omen"], "ng_maelstrom": ["ng_omen"],
+	"ng_gravefield": ["ng_omen", "ng_hands"], "ng_timestop": ["ng_omen", "ng_timestop"], "ng_legion": ["ng_omen", "dread_slam", "dread_flame"],
+	"ng_eclipse": ["ng_omen", "boss_vortex"], "ng_tempest": ["ng_omen", "storm_strike", "storm_cyclone"], "ng_chaos": ["ng_omen", "chaos_maw", "dread_flame"],
+}
+const FX_WARM_AT_ONCE := 2                 # 뒤에서 한꺼번에 읽는 장수
+static var _warm_queue: Array = []         # 읽을 차례를 기다리는 시트 번호
+static var _warm_busy: Array = []          # 스레드가 읽는 중인 시트 번호
+
+
+static func fx_warm(ids: Array) -> void:
+	var tree: SceneTree = Engine.get_main_loop() as SceneTree
+	var now: bool = OS.has_feature("web") or tree == null
+	for x in ids:
+		var id: String = String(x)
+		if _fx_cache.has(id) or not FX_SHEETS.has(id):
+			continue
+		if now:
+			fx_frames(id)
+		elif not (id in _warm_queue) and not (id in _warm_busy):
+			_warm_queue.append(id)
+	if not _warm_queue.is_empty() and not tree.process_frame.is_connected(_fx_warm_step):
+		tree.process_frame.connect(_fx_warm_step)
+
+
+# 매 프레임: 다 읽은 시트를 한 장만 넘겨받고, 빈자리만큼 다음 시트를 맡긴다
+static func _fx_warm_step() -> void:
+	for id in _warm_busy:
+		if ResourceLoader.load_threaded_get_status(FX_DIR + String(id) + ".png") != ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+			_warm_busy.erase(id)
+			var _tex: Resource = ResourceLoader.load_threaded_get(FX_DIR + String(id) + ".png")   # 이 변수가 잡고 있는 동안 fx_frames 의 load 는 바로 끝난다
+			fx_frames(String(id))
+			break
+	while _warm_busy.size() < FX_WARM_AT_ONCE and not _warm_queue.is_empty():
+		var next: String = String(_warm_queue.pop_front())
+		var path: String = FX_DIR + next + ".png"
+		if _fx_cache.has(next) or not ResourceLoader.exists(path):
+			continue
+		if ResourceLoader.load_threaded_request(path) == OK:
+			_warm_busy.append(next)
+	if _warm_busy.is_empty() and _warm_queue.is_empty():
+		(Engine.get_main_loop() as SceneTree).process_frame.disconnect(_fx_warm_step)
 
 
 # 시트 하나로 만든 이펙트 노드 (아직 어디에도 붙이지 않은 상태)
@@ -3514,6 +3665,14 @@ const SFX_MAX_VOICES := 16         # 동시에 울리는 효과음 최대 개수
 static var _sfx_cache: Dictionary = {}
 static var sfx_user_db: float = 0.0   # 설정 화면의 효과음 크기 (0 = 기본, 음수 = 작게). main.gd 가 정한다
 static var _sfx_last: Dictionary = {}
+
+
+# 자주 쓰는 소리를 미리 읽어 둔다 (처음 울리는 순간 파일을 읽지 않게)
+static func sfx_warm(ids: Array) -> void:
+	for id in ids:
+		var path: String = SFX_DIR + String(id) + ".wav"
+		if not _sfx_cache.has(id) and ResourceLoader.exists(path):
+			_sfx_cache[id] = load(path) as AudioStream
 
 
 static func sfx(id: String, pitch: float = 1.0, volume_db: float = 0.0) -> void:
