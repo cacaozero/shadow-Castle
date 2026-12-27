@@ -2934,7 +2934,7 @@ func _update_charge(delta: float, has_input: bool) -> void:
 		if _charge_fx != null:
 			_charge_fx.z_index = 6
 	if _charge_fx != null:
-		var k: float = RoomFx.FX_PIXEL * (0.35 + 0.65 * c)
+		var k: float = RoomFx.FX_PIXEL * (0.3 + 0.4 * c)
 		_charge_fx.scale = Vector2(k * float(facing), k)
 		_charge_fx.position = Vector2(16.0 * float(facing), -17.0)   # 치켜든 지팡이 끝
 		_charge_fx.speed_scale = 0.8 + c
@@ -2942,7 +2942,7 @@ func _update_charge(delta: float, has_input: bool) -> void:
 	if step > _charge_step:
 		_charge_step = step
 		RoomFx.sfx("magic", 0.9 + 0.3 * float(step), -7.0 + 2.0 * float(step))   # 한 단계 찰 때마다 높아지는 소리
-		var ring: AnimatedSprite2D = RoomFx.fx_make("hit_magic", false, 0.4 + 0.2 * float(step))
+		var ring: AnimatedSprite2D = RoomFx.fx_make("hit_magic", false, 0.3 + 0.1 * float(step))
 		if ring != null:
 			ring.self_modulate = (ELEMENT_COLORS[el] as Color).lightened(0.25)
 			ring.position = Vector2(16.0 * float(facing), -17.0)
@@ -2954,24 +2954,22 @@ func _update_charge(delta: float, has_input: bool) -> void:
 
 
 # 영창으로 키운 기술 (c = 0~1). 값은 모두 c 에 비례한다
+# 크기와 폭은 화면을 덮지 않을 만큼만 키운다 (2026-12-27 사용자: 너무 크고 넓다). 세지는 것은 피해 배율로
 func _charged(sp: Dictionary, c: float) -> Dictionary:
 	var d: Dictionary = sp.duplicate()
 	d["charge"] = c
 	match String(sp["type"]):
 		"proj":
 			d["mult"] = 1.0 + 1.6 * c
-			d["size"] = float(sp["size"]) + 30.0 * c
+			d["size"] = float(sp["size"]) + 14.0 * c
 			d["life"] = float(sp["life"]) + 0.5 * c
-			d["blast"] = 60.0 + 90.0 * c   # 부딪힌 자리에서 터지는 반경
+			d["blast"] = 50.0 + 40.0 * c   # 부딪힌 자리에서 터지는 반경
 			d["element"] = element_of(char_id, equipment)
 		"fall":
-			d["count"] = int(sp.get("strikes", 1)) + int(floor(c * (6.0 if sp.has("strikes") else 4.0) + 0.05))
-			d["size_mul"] = float(sp["size_mul"]) * (1.0 + 0.3 * c)
-			d["radius"] = float(sp["radius"]) * (1.0 + 0.3 * c)
+			d["count"] = int(sp.get("strikes", 1)) + int(floor(c * (3.0 if sp.has("strikes") else 2.0) + 0.05))
 		"wall":
 			d["mult"] = 1.0 + 0.8 * c
-			d["size_mul"] = 1.0 + 0.5 * c
-			d["life"] = float(sp["life"]) * (1.0 + 0.3 * c)
+			d["size_mul"] = 1.0 + 0.12 * c
 			d["barrier"] = BARRIER_TIME
 	return d
 
@@ -2999,12 +2997,12 @@ func _cast_fall(sp: Dictionary) -> void:
 	var n: int = int(sp.get("count", sp.get("strikes", 1)))
 	var big: bool = not sp.has("strikes")   # 메테오처럼 하나하나가 큰 마법
 	for i in range(n):
-		var at: Vector2 = global_position + Vector2(float(facing) * (200.0 if n == 1 else 120.0 + (95.0 if big else 80.0) * float(i)), 0.0)
+		var at: Vector2 = global_position + Vector2(float(facing) * (200.0 if n == 1 else 120.0 + (75.0 if big else 70.0) * float(i)), 0.0)
 		if not cands.is_empty():
 			at = cands[i % cands.size()].global_position
 			if i >= cands.size():
 				# 적보다 많으면 둘레에 번갈아, 갈수록 멀리
-				at.x += float(facing) * (85.0 if big else 56.0) * (1.0 if i % 2 == 1 else -1.0) * (1.0 + float(i / 2) * 0.5)
+				at.x += float(facing) * (65.0 if big else 50.0) * (1.0 if i % 2 == 1 else -1.0) * (1.0 + float(i / 2) * 0.5)
 		else:
 			# 앞이 벽이면 벽 바로 앞에 떨어진다
 			var q := PhysicsRayQueryParameters2D.create(global_position, at, 1)
@@ -3014,8 +3012,6 @@ func _cast_fall(sp: Dictionary) -> void:
 		var f := SpellFall.new()
 		f.data = sp
 		f.damage = int(sp["damage"]) + int(round(float(_power(sp)) * float(sp["power"])))
-		if i >= int(sp.get("strikes", 1)):
-			f.damage = maxi(int(round(float(f.damage) * 0.6)), 1)   # 영창으로 늘어난 몫은 조금 약하다
 		f.shooter = self
 		f.flip = facing < 0
 		f.delay = float(i) * (0.2 if big else 0.12)
@@ -3347,7 +3343,7 @@ func _spawn_proj(p: Dictionary, dmg: int, special: bool, kind: String = "") -> v
 		fx = 40.0
 	if w.ground:
 		y = 20.0
-	y -= 16.0 * float(p.get("charge", 0.0))   # 큰 탄은 바닥에 덜 묻히게
+	y -= 6.0 * float(p.get("charge", 0.0))   # 큰 탄은 바닥에 덜 묻히게
 	w.position = global_position + Vector2(facing * fx, y)
 	get_parent().add_child(w)
 	if w.ground:
@@ -4948,7 +4944,7 @@ class Wave extends Node2D:
 
 	func _ready() -> void:
 		if not charged.is_empty():
-			_fx = RoomFx.fx_attach(self, "spell_big_" + String(charged["element"]), 0.6 + 1.4 * float(charged["charge"]))
+			_fx = RoomFx.fx_attach(self, "spell_big_" + String(charged["element"]), 0.55 + 0.6 * float(charged["charge"]))
 			if _fx != null:
 				z_index = 5
 				_aim_fx()
@@ -5459,9 +5455,14 @@ class SpellWall extends Node2D:
 				var wcol = wall.get("collider")
 				if wcol != null and is_instance_valid(wcol) and wcol.has_method("hit_by"):
 					wcol.hit_by(shooter, false, true)   # 숨은 룬 벽도 마법탄처럼 연다
-				RoomFx.fx_impact(get_parent(), wall["position"], dir, true, data["color"], 0.6)
-				_t = life - FADE
+				_crash(wall["position"])
 				step = 0.0
+			else:   # 옆방으로 이어진 가장자리에는 벽 칸이 없다. 방 끝도 벽처럼 부딪혀 꺼진다 (밖으로 나가면 바닥이 없어 떨어졌음)
+				var edge: float = _room_edge()
+				if (global_position.x + step + dir * 12.0 - edge) * dir >= 0.0:
+					global_position.x = edge - dir * 12.0
+					_crash(Vector2(edge, global_position.y - 14.0))
+					step = 0.0
 		else:
 			step = 0.0
 		global_position.x += step
@@ -5491,6 +5492,21 @@ class SpellWall extends Node2D:
 				b.global_position = global_position - Vector2(dir * SpellBarrier.STEP * 0.5, 0.0)
 		if _fx == null:
 			queue_redraw()
+
+	# 벽이나 방 끝에 부딪혀 불꽃을 튀기고 가라앉는다
+	func _crash(at: Vector2) -> void:
+		RoomFx.fx_impact(get_parent(), at, dir, true, data["color"], 0.6)
+		RoomFx.fx_impact(get_parent(), at - Vector2(0.0, TALL * _size * 0.45), dir, true, data["color"], 0.8 * _size)
+		RoomFx.sfx("hit", 0.8, -4.0)
+		_t = float(data["life"]) - FADE
+
+	# 달리는 쪽 방 끝의 x
+	func _room_edge() -> float:
+		var parent = get_parent()
+		var rm = parent.get("room") if parent != null else null
+		if rm == null or float(rm.width_px) <= 0.0:
+			return INF * dir
+		return float(rm.width_px) if dir > 0.0 else 0.0
 
 	# 상자 안의 적과 장식을 때린다 (_done 에 든 것은 건너뛰고, 때린 것을 넣는다). push 0 = 가운데에서 바깥으로
 	static func hurt(from: Node2D, box: Rect2, d: Dictionary, dmg: int, who, _done: Array, push: float) -> void:
@@ -5546,12 +5562,12 @@ class SpellBarrier extends Node2D:
 	var _t: float = 0.0
 	var _fx: AnimatedSprite2D = null
 	const STEP := 56.0      # 칸 사이
-	const TALL := 84.0
+	const TALL := 64.0
 	const FADE := 0.25
 
 	func _ready() -> void:
 		z_index = 3
-		_fx = RoomFx.fx_attach(self, "spell_barrier_" + String(data["element"]), 0.5 + 0.25 * float(data.get("charge", 1.0)))
+		_fx = RoomFx.fx_attach(self, "spell_barrier_" + String(data["element"]), 0.42 + 0.13 * float(data.get("charge", 1.0)))
 		if _fx != null:
 			_fx.frame = randi() % 24   # 칸마다 다른 순간에서 시작해 똑같이 일렁이지 않게
 			_fx.scale.x *= 1.0 if randf() < 0.5 else -1.0

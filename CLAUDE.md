@@ -247,13 +247,13 @@
 
 ## 리젤 지팡이 속성 기술 (2026-12-27)
 - 리젤의 K·위+K·아래+K는 든 지팡이·완드의 속성(불·얼음·번개·비전)에 따라 바뀜. player.gd `STAFF_ELEMENT`(지팡이 → 속성. 없으면 ITEMS "ranged" → "status" → 비전 차례로 정함, **새 지팡이를 넣으면 여기에도 추가**), `ELEMENT_SKILLS`(속성 → k 탄 / upk 떨어지는 마법 / downk 앞으로 달리는 벽), `weapon_element`/`element_of`/`element_text`. 오브 반지를 끼면 반지 속성이 먼저
-- 내부 클래스 `SpellFall`(가까운 적 자리로 떨어짐, "hits" 초마다 원 안 피해, 번개는 "strikes" 마리), `SpellWall`(바닥을 따라 달림, 벽에 닿으면 사라짐, 숨은 룬 벽을 엶)
+- 내부 클래스 `SpellFall`(가까운 적 자리로 떨어짐, "hits" 초마다 원 안 피해, 번개는 "strikes" 마리), `SpellWall`(바닥을 따라 달림, 벽에 닿으면 사라짐, 숨은 룬 벽을 엶. 옆방으로 이어진 방 끝(벽 칸 없음)도 `_room_edge`로 벽처럼 부딪혀 `_crash`)
 - 예전 위+K 순간이동은 위+회피(`updodge`), 아래+K 회복은 위+서브웨폰(`upsub`)으로 옮김
 - 이펙트 `spell_wall_*`·`spell_fall_*`(room.gd FX_SHEETS): `python3 tools/element_fx.py <pixelfx 폴더>`, 벽은 pixelfx 새 효과 `tools/pixelfx/projectiles/element-wall.js`
 
 ## 리젤 영창 · 보스방 장식 · 묘지기 관절 시트 (2026-12-27)
 - 영창(리젤만): K를 누르고 있으면 모으고 떼면 나감. player.gd "리젤 영창" 구역 `CHARGE_TAP` 0.16초(이보다 짧으면 예전 그대로)·`CHARGE_FULL` 1.5초, `_begin_charge`/`_update_charge`/`_end_charge`, 모은 정도 0~1을 `_charged(sp, c)`가 기술 수치로 바꿈. 위·아래는 누른 순간에 정해지고, 맞기·구르기·근접 공격·캐릭터 바꾸기·대화로 끊김(MP는 뗄 때만 씀)
-- 탄: 반경 +30c·피해 x(1+1.6c), 큰 그림 `spell_big_<속성>`, 부딪히면 `Wave._blast`(`spell_burst_<속성>`, 피해 60%). 떨어지는 마법: "count" 개(큰 것 1→5, 낙뢰 3→9, 늘어난 몫은 피해 60%). 월: 크기 x(1+0.5c) + 지나간 자리에 `SpellBarrier`(`BARRIER_TIME` 1.5초, 56px마다 한 칸, 0.5초마다 월 피해의 30%와 밀어내기, 적의 탄은 `Wave.shots_of`로 찾아 없앰, 회오리 제외)
+- 탄: 반경 +14c·피해 x(1+1.6c), 큰 그림 `spell_big_<속성>`, 부딪히면 `Wave._blast`(`spell_burst_<속성>`, 피해 60%). 떨어지는 마법: "count" 개(큰 것 1→3, 낙뢰 3→6). 월: 크기 x(1+0.12c) + 지나간 자리에 `SpellBarrier`(`BARRIER_TIME` 1.5초, 56px마다 한 칸, 0.5초마다 월 피해의 30%와 밀어내기, 적의 탄은 `Wave.shots_of`로 찾아 없앰, 회오리 제외). 2026-12-27 사용자가 너무 크고 넓다고 해서 줄임: 크기는 이 이상 키우지 말고 세기는 피해 배율로
 - 이펙트 16장: `python3 tools/element_fx.py <pixelfx 폴더> [이름 ...]`, 방어벽은 pixelfx 새 효과 `tools/pixelfx/projectiles/element-barrier.js`
 - 보스방 장식: 도형 대신 도트 18장 `assets/decor/boss/*.png`(`python3 tools/boss_decor.py`). room.gd `BOSS_DECOR` 표(보스 → 장식)와 `_draw_boss_decor`, 도깨비불 같은 움직이는 것은 `_place_boss_fx`(pixelfx). 새 보스방 장식도 도형 말고 여기에 추가
 - 망자의 묘지기: `python3 tools/gravekeeper_rig.py` → `hd/boss_gravekeeper.png`(간수장·사서와 같은 256칸 16x6 관절 시트, 행 2 내려치기·3 영혼 등불 들기·4 퍼 올려 던지기). 옛 거상 그림(tools/make_colossus.py)은 시트가 없을 때만 씀
