@@ -472,7 +472,7 @@ static func fx_ids_for(cid: String, gear: Dictionary) -> Array:
 	out.append(String((PLUNGE_FX.get(cid, ["smash"]) as Array)[0]))
 	var el: String = element_of(cid, gear)
 	if el != "":
-		for part in ["fall", "charge", "big", "burst", "wall", "barrier"]:
+		for part in ["fall", "drop", "charge", "big", "burst", "wall", "barrier"]:
 			out.append("spell_%s_%s" % [part, el])
 		out.append(String({"fire": "proj_fire", "ice": "proj_ice", "volt": "proj_lightning"}.get(el, "bolt_arcane")))
 	var sid: String = sub_of(cid)
@@ -5396,6 +5396,21 @@ class SpellFall extends Node2D:
 	var _on: bool = false
 	var _n: int = 0
 	var _boom: float = 0.0   # 시트가 없을 때 그리는 폭발
+	# 메테오의 불덩이 (2026-12-27): 시트 안에서 움직이면 초당 30장이라 뚝뚝 끊겨 보여서, 불덩이만 따로 떼어 화면 프레임마다 옮긴다
+	var _drop: AnimatedSprite2D = null
+	var _drop_t: float = 0.0
+	const DROP_TIME := 0.62                      # tools/element_fx.py HIT·FROM 과 같은 값
+	const DROP_FROM := Vector2(-112.0, -142.0)   # 시트 도트 단위
+
+	func _process(delta: float) -> void:
+		if _drop != null and is_instance_valid(_drop):
+			_drop_t += delta
+			_place_drop()
+
+	# 떨어질수록 조금씩 빨라진다
+	func _place_drop() -> void:
+		var q: float = clampf(_drop_t / DROP_TIME, 0.0, 1.0)
+		_drop.position = DROP_FROM * _drop.scale * (1.0 - q * (0.65 + 0.35 * q))
 
 	func _physics_process(delta: float) -> void:
 		_t += delta
@@ -5408,6 +5423,12 @@ class SpellFall extends Node2D:
 			var hit: Dictionary = get_world_2d().direct_space_state.intersect_ray(q)
 			global_position = start + Vector2(0.0, 28.0) if hit.is_empty() else hit["position"]
 			RoomFx.fx_spawn_at(get_parent(), "spell_fall_" + el, global_position, flip, float(data.get("size_mul", 0.75)))
+			_drop = RoomFx.fx_make("spell_drop_" + el, flip, float(data.get("size_mul", 0.75)))
+			if _drop != null:
+				_drop.z_index = 5
+				_place_drop()
+				add_child(_drop)
+				_drop.play()
 		var hits: Array = data["hits"]
 		while _n < hits.size() and _t >= delay + float(hits[_n]):
 			_strike(_n == 0 and hits.size() == 1)

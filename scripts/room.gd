@@ -3369,10 +3369,12 @@ const FX_SHEETS := {
 	"spell_wall_ice": [148, 112, 5, 24, 30, true, 104, 100],  # projectiles/element-wall
 	"spell_wall_volt": [148, 112, 5, 24, 30, true, 104, 100],  # projectiles/element-wall
 	"spell_wall_arcane": [148, 112, 5, 24, 30, true, 104, 100],  # projectiles/element-wall
-	"spell_fall_fire": [272, 232, 8, 72, 30, false, 150, 208],  # fire/meteor
-	"spell_fall_ice": [272, 232, 8, 72, 30, false, 150, 208],  # fire/meteor
+	"spell_drop_fire": [170, 192, 7, 38, 60, false, 124, 146],  # fire/meteor 의 떨어지는 불덩이
+	"spell_fall_fire": [272, 232, 8, 72, 30, false, 150, 208],  # fire/meteor 의 폭발
+	"spell_drop_ice": [170, 192, 7, 38, 60, false, 124, 146],  # fire/meteor 의 떨어지는 불덩이
+	"spell_fall_ice": [272, 232, 8, 72, 30, false, 150, 208],  # fire/meteor 의 폭발
 	"spell_fall_volt": [240, 264, 8, 48, 30, false, 120, 228],  # lightning/lightning-strike
-	"spell_fall_arcane": [232, 172, 7, 66, 30, false, 124, 150],  # arcane/star-fall
+	"spell_fall_arcane": [232, 172, 10, 114, 30, false, 124, 150, 96],  # arcane/star-fall, 앞 96칸은 초당 60장
 	# 리젤 영창 (K 오래 누르기): 모으는 빛 · 커진 탄 · 터짐 · 월이 남기는 방어벽
 	"spell_charge_fire": [120, 86, 6, 48, 30, true, 58, 57],  # arcane/spell-charge
 	"spell_charge_ice": [120, 86, 6, 48, 30, true, 58, 57],  # arcane/spell-charge
@@ -3413,13 +3415,14 @@ static func fx_frames(id: String) -> SpriteFrames:
 	var sf: SpriteFrames = SpriteFrames.new()
 	sf.set_animation_speed(&"default", float(m[4]))
 	sf.set_animation_loop(&"default", bool(m[5]))
+	var fast: int = int(m[8]) if m.size() > 8 else 0   # 앞의 이만큼은 두 배 촘촘한 칸 (반 칸 길이)
 	for i in range(int(m[3])):
 		var at: AtlasTexture = AtlasTexture.new()
 		at.atlas = tex
 		var col: int = i % cols
 		var row: int = int(float(i) / float(cols))
 		at.region = Rect2(float(col * w), float(row * h), float(w), float(h))
-		sf.add_frame(&"default", at)
+		sf.add_frame(&"default", at, 0.5 if i < fast else 1.0)
 	_fx_cache[id] = sf
 	return sf
 
@@ -3429,7 +3432,7 @@ static func fx_frames(id: String) -> SpriteFrames:
 # 방에 들어갈 때·장비를 바꿀 때 곧 쓸 시트를 미리 읽어 둔다 (main.gd _warm_fx, player.gd fx_ids_for).
 # PC 는 뒤쪽 스레드에서 두 장씩, 스레드가 없는 웹은 그 자리에서 (화면이 까만 방 이동 중이라 안 보인다)
 const FX_WARM_COMMON := ["hit_spark", "hit_magic", "crit_hit", "weak_hit", "enemy_death", "status_burn", "status_poison", "status_frost",
-	"level_up", "dex_toast", "ach_unlock", "coin", "heart", "obj_break", "pickup", "parry", "deflect", "guard_hit", "ricochet", "crusher_dust", "blink"]
+	"level_up", "dex_toast", "ach_unlock", "coin", "heart", "obj_break", "pickup", "parry", "deflect", "guard_hit", "ricochet", "crusher_dust", "blink", "item_potion", "item_ether"]
 const FX_WARM_BOSS := ["boss_intro", "boss_rage", "boss_death", "boss_sigil", "boss_crash", "warn_floor", "warn_lane", "warn_mark", "proj_orb"]
 # 적 종류 → MOB_FX·SHOT_LOOK 밖에서 쓰는 큰 시트
 const FX_WARM_ENEMY := {"dread_knight": ["dread_slam", "dread_flame"], "harpy": ["harpy_feathers"], "shade": ["mob_blink"], "shieldbearer": ["shield_block"]}
@@ -3582,6 +3585,14 @@ const SFX_MAX_VOICES := 16         # 동시에 울리는 효과음 최대 개수
 static var _sfx_cache: Dictionary = {}
 static var sfx_user_db: float = 0.0   # 설정 화면의 효과음 크기 (0 = 기본, 음수 = 작게). main.gd 가 정한다
 static var _sfx_last: Dictionary = {}
+
+
+# 자주 쓰는 소리를 미리 읽어 둔다 (처음 울리는 순간 파일을 읽지 않게)
+static func sfx_warm(ids: Array) -> void:
+	for id in ids:
+		var path: String = SFX_DIR + String(id) + ".wav"
+		if not _sfx_cache.has(id) and ResourceLoader.exists(path):
+			_sfx_cache[id] = load(path) as AudioStream
 
 
 static func sfx(id: String, pitch: float = 1.0, volume_db: float = 0.0) -> void:

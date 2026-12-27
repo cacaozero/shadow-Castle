@@ -164,6 +164,12 @@ func _ready() -> void:
 			_font.fallbacks = [web_font]
 			ThemeDB.fallback_font = web_font
 			ThemeDB.get_default_theme().default_font = web_font
+	else:
+		# 기본 글꼴에는 한글이 없어, 한글을 쓸 때마다 낱말 하나하나 윈도우에 "이 글자가 든 글꼴"을 물었다.
+		# 그 때문에 첫 처치·약점·레벨업 글이 뜨는 순간 멈칫해서, 한글 글꼴을 곧바로 잇는다
+		for bf in [ThemeDB.fallback_font, ThemeDB.get_default_theme().default_font]:
+			if bf != null and not (_font in bf.fallbacks):
+				bf.fallbacks = [_font] + bf.fallbacks
 
 	# 카메라는 살아 있는 플레이어들의 가운데를 따라간다
 	cam = Camera2D.new()
@@ -828,6 +834,49 @@ func _warm_fx() -> void:
 		if _ng_level() > 0:
 			ids.append_array(RoomScript.FX_WARM_SKILL.get(String(BossScript.NG_SKILLS.get(room.boss_id, "")), []))
 	RoomScript.fx_warm(ids)
+	_warm_text()
+	if _sfx_warmed:
+		return
+	_sfx_warmed = true
+	RoomScript.sfx_warm(["slam", "hit", "enemy_die", "level_up", "magic", "crit", "pickup", "strike", "hurt"])
+
+
+# 처음 쓰는 글자는 글꼴에서 뽑아 그리는 데 시간이 걸려, 첫 처치·첫 약점·레벨업 알림이 뜨는 순간 화면이 멈칫했다.
+# 그 알림에 쓸 글자를 방에 들어올 때 화면 밖에 한 번 그려 둔다 (한 번 그린 말은 다시 안 그린다)
+var _warm_said: Dictionary = {}
+var _sfx_warmed: bool = false
+
+func _warm_text() -> void:
+	var toast: String = ""
+	var msg: String = ""
+	for sp in room.enemy_spawns:
+		var v: String = String(sp["variant"])
+		if _warm_said.has(v):
+			continue
+		_warm_said[v] = true
+		toast += _dex_name(v)
+		msg += _dex_name(v) + String(EnemyScript.WEAK_NAMES.get(_dex_weak_of(v), ""))
+	if not _warm_said.has(""):
+		_warm_said[""] = true
+		toast += "몬스터 도감에 기록   (N 키로 보기)"
+		msg += "약점 발견!  →  (피해 증가)도감: 의 약점이 밝혀졌다LEVEL UP!  Lv 0123456789   (HP/MP restored)힘 체질 지능 정신력 행운 +이 구역 적정 레벨을 채워서 여기서 얻는 경험치가 % 로 줄어요"
+	if msg == "":
+		return
+	var layer := CanvasLayer.new()
+	add_child(layer)
+	for i in 2:
+		var lb := Label.new()
+		lb.text = toast if i == 0 else msg
+		lb.position = Vector2(0.0, -400.0)
+		if i == 0:   # _ach_show_one 과 같은 글꼴·크기·테두리
+			lb.add_theme_font_override("font", _font)
+			lb.add_theme_font_size_override("font_size", 17)
+			lb.add_theme_constant_override("outline_size", 6)
+			lb.add_theme_color_override("font_outline_color", Color(0.02, 0.01, 0.05))
+		else:        # _msg_label
+			lb.add_theme_font_size_override("font_size", 20)
+		layer.add_child(lb)
+	get_tree().create_timer(0.3).timeout.connect(layer.queue_free)
 
 
 # 살아 있는 플레이어들을 입구 근처에 나란히 세운다
@@ -3601,8 +3650,8 @@ func _item_name(id: String) -> String:
 
 
 func _refresh_status() -> void:
-	if _status_label == null:
-		return
+	if _status_label == null or not _status_panel.visible:
+		return   # 닫혀 있으면 안 쓴다 (적이 죽거나 체력이 바뀔 때마다 긴 글을 다시 짜느라 멈칫했다). 열 때 다시 채운다
 	var lines := PackedStringArray()
 	lines.append("STATUS   (Tab to close)     I : Inventory / Equipment     B : 왕의 일기  %d / %d     %s" % [_diary_count(), DIARY_PAGES.size(), _trial_summary()])
 	var count := 0
