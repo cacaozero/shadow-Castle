@@ -56,7 +56,7 @@
 - 몬스터 고유 전리품 (ITEMS 키 `monster` = KINDS 이름, drop 0): 몬스터 25종마다 1개, 일반 3%·정예 25%(player.gd `UNIQUE_DROP_CHANCE`/`UNIQUE_DROP_ELITE`), main `_on_enemy_unique_drop`(killed 신호에 bind). 설명용 이름 `MONSTER_NAMES`, 아이콘 make_items.py `MONSTER_ITEMS`. 새 몬스터를 KINDS에 넣으면 여기에도 추가
 - 마법 피해(마법탄, 보스 비접지 투사체)는 MDEF 적용
 - 상태 이상(독 poison/화상 burn/빙결 freeze): 규칙 room.gd `STATUS_INFO`와 `status_*` 정적 함수. player/enemy/boss 모두 `apply_status(kind, 시간, 한 번 피해)`, `clear_status(kind)`, `has_status(kind)`, 변수 `statuses`. 적 KINDS·보스 BOSSES·탄의 "status"/"status_time", 무기 ITEMS "status", RANGED "status"/"stun_hit". 플레이어 take_damage 5·6번째 인자로 상태 이상 전달. 이펙트 status_burn/poison/frost (pixelfx overlay)
-- 원거리(K): 아르덴 활, 보르크 투척 도끼(직선), 리젤 마탄, 이안 단검. 오브 반지(lightning/flame/frost_orb) 착용 시 교체
+- 원거리(K): 아르덴 활, 보르크 투척 도끼(직선), 리젤 마탄, 이안 단검. 오브 반지(lightning/flame/frost_orb) 착용 시 교체(리젤은 지팡이 속성이 먼저)
 - 능력 게이트: 보스 보상 dash(boss2)→double_jump(boss3)→air_dash→seal_break→key→glide. rest2의 아래 문은 그림자 장막(Z) 안(대시 필요), rest3의 아래 문은 5칸 기둥 위(이단 점프 필요). tut2/tut3(이단 점프), hall1/loop0a(대시)에 재방문 숨은 상자. 높이 게이트는 5칸(160px): 일반 점프 최대 약 144px, 이단 점프 약 206px 이상
 - 탐색 능력(오브): 벽 타기 `wall_climb`(clock2 U, 모두 이안처럼 벽에 붙고 벽 점프), 슬라이드 `slide`(lib2 V, 땅에서 S+회피, 몸 높이 24px로 낮아져 1칸 높이 통로 통과, 일어설 자리가 없으면 기어감 `_crouched`/`_can_stand`). 게이트: tut1·rest1 천장 굴뚝(벽 타기), hall2·cata1 바닥 아래 통로(슬라이드), 모두 숨은 상자. 먼지 이펙트 `dust_kick`(pixelfx impacts/dust-kick, 벽 차기는 90도 돌려 씀). 새 숨은 상자 T는 기존 T보다 지도 뒤쪽(행 우선 순서)에 둬야 세이브 키가 안 밀림
 - 갈고리 사슬 `grapple`(2026-12-18, 7~8시간 확장 계획 1번): 방 문자 `o` 고리(room.gd `hook_points`/`_build_hooks`/`HookNode`, 그룹 "grapple_hooks", 2배 도트). player.gd "갈고리 사슬" 구역: 공중에서 E(Enter/RB)로 `GRAPPLE_RANGE` 230px 안·몸보다 위·사이에 벽 없는 고리에 걸기(금빛 조준 표시), A/D 흔들기(`GRAPPLE_PUMP`, 사슬 길이 밖으로 못 나가는 원 운동), W/S 감기/풀기, 점프로 놓으면 위로 튀고 기세 유지(`_fling`), 이단 점프·공중 대시 되돌려 줌. 걸 때 pixelfx `hook_latch`(impacts/hit-spark 강철 색). 얻는 곳은 아직 없음(2막 9구역 보스 보상 예정, `Q` 오브 문자는 준비됨), main `ABILITIES_NOT_YET`이 업적 "모든 능력"에서 뺌 — 얻는 곳을 넣으면 지울 것. 테스트: F6 켜고 끄기(main `_test_toggle_ability`). 연습 고리 5개: 은신처(haven) 천장
@@ -251,7 +251,7 @@
 - 이펙트: `python3 tools/boss_fx.py [이름]`(pixelfx 새 효과 projectiles/boss-throw·impacts/warn-mark + 기존 효과 색 바꾸기, pixelfx를 저장소 옆에 클론), 이펙트 팩에서 king_rend·solar_beam·chain_bolt(`tools/skill_fx.py`)
 
 ## 리젤 지팡이 속성 기술 (2026-12-27)
-- 리젤의 K·위+K·아래+K는 든 지팡이·완드의 속성(불·얼음·번개·비전)에 따라 바뀜. player.gd `STAFF_ELEMENT`(지팡이 → 속성. 없으면 ITEMS "ranged" → "status" → 비전 차례로 정함, **새 지팡이를 넣으면 여기에도 추가**), `ELEMENT_SKILLS`(속성 → k 탄 / upk 떨어지는 마법 / downk 앞으로 달리는 벽), `weapon_element`/`element_of`/`element_text`. 오브 반지를 끼면 반지 속성이 먼저
+- 리젤의 K·위+K·아래+K는 든 지팡이·완드의 속성(불·얼음·번개·비전)에 따라 바뀜. player.gd `STAFF_ELEMENT`(지팡이 → 속성. 없으면 ITEMS "ranged" → "status" → 비전 차례로 정함, **새 지팡이를 넣으면 여기에도 추가**), `ELEMENT_SKILLS`(속성 → k 탄 / upk 떨어지는 마법 / downk 앞으로 달리는 벽), `weapon_element`/`element_of`/`element_text`. 든 지팡이 속성이 늘 먼저, 오브 반지 속성은 지팡이를 안 들었을 때만(2026-12-27 사용자: 번개만 나가던 것). 서브웨폰(번개 책 등)은 K와 상관없음
 - 내부 클래스 `SpellFall`(가까운 적 자리로 떨어짐, "hits" 초마다 원 안 피해, 번개는 "strikes" 마리), `SpellWall`(바닥을 따라 달림, 벽에 닿으면 사라짐, 숨은 룬 벽을 엶. 옆방으로 이어진 방 끝(벽 칸 없음)도 `_room_edge`로 벽처럼 부딪혀 `_crash`)
 - 예전 위+K 순간이동은 위+회피(`updodge`), 아래+K 회복은 위+서브웨폰(`upsub`)으로 옮김
 - 이펙트 `spell_wall_*`·`spell_fall_*`(room.gd FX_SHEETS): `python3 tools/element_fx.py <pixelfx 폴더>`, 벽은 pixelfx 새 효과 `tools/pixelfx/projectiles/element-wall.js`
