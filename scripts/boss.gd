@@ -1957,12 +1957,12 @@ func _sig_prepare(skill_name: String) -> void:
 			for i in range(2):
 				_haz(Vector2(_room_width() * 0.5, ky - [32.0, 118.0][i]), Rect2(-_room_width() * 0.5, -16.0, _room_width(), 32.0), lead + 0.75 * float(i), 0.28, 15,
 					{"mode": "beam", "drop": "shadow_beam", "drop_mul": 0.8, "lane": f, "lane_len": _room_width(), "lane_mid": true, "magic": true, "snd": "magic"})
-		"tidalwave":   # 거대어: 방을 덮는 큰 물결. 맨 위 줄 발판만 안전하다
+		"tidalwave":   # 거대어: 방을 덮는 큰 물결. 물속과 아래 발판은 모두 맞고 맨 위 줄 발판만 안전하다
 			_windup_dur = FLOOD_WARN * tempo
 			var wt: float = _water_top()
 			_haz(Vector2(0.0, wt), Rect2(0.0, -FLOOD_UP, _room_width(), FLOOD_UP + 400.0), FLOOD_WARN, FLOOD_SWEEP + FLOOD_HOLD + 0.6, 22,
 				{"mode": "flood", "dir": 1.0 if global_position.x < _room_width() * 0.5 else -1.0, "strict": true, "snd": "boss_roar"})
-			_msg("해일이 밀려온다! 맨 위 발판으로 올라가라!")
+			_msg("해일이 밀려온다! 물속도 휩쓸린다. 맨 위 발판으로 올라가라!")
 		"volley":   # 흑기사 단장: 궁병대의 화살비가 한쪽 끝에서 밀려온다
 			var w: float = _room_width()
 			var cols: int = int((w - 120.0) / 118.0)
@@ -2930,6 +2930,7 @@ class Hazard extends Node2D:
 			# 물이 끓어오르며 조금씩 차오른다
 			var rise: float = 26.0 * k * k
 			_water_body(0.0, w, -rise, 0.45)
+			_draw_flood_deep(col, k)
 			return
 		var front: float = _flood_front()
 		var left: float = 0.0 if dir > 0.0 else front
@@ -2937,12 +2938,63 @@ class Hazard extends Node2D:
 		var y: float = _flood_y()
 		if right > left:
 			_water_body(clampf(left, 0.0, w), clampf(right, 0.0, w), y, 0.62)
+		_draw_flood_deep(col, 1.0)
 		var fr: SpriteFrames = RoomFx.fx_frames("tide_wave")
 		if fr != null and front > -50.0 and front < w + 50.0:
 			var ft: Texture2D = fr.get_frame_texture(&"default", int(t * 15.0) % fr.get_frame_count(&"default"))
 			draw_set_transform(Vector2(front - dir * 40.0, 0.0), 0.0, Vector2(dir * 3.4, 3.4))
 			draw_texture(ft, Vector2(-72.0, -58.0))
 			draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+	# 해일은 물속도 휩쓴다: 예고 동안 물 전체가 물들며 물살 방향이 흐르고, 물마루와 함께 거센 물살이 바닥까지 지나간다
+	func _draw_flood_deep(col: Color, k: float) -> void:
+		var wr: Rect2 = boss._water_rect()
+		if wr.size.x <= 0.0:
+			return
+		var x0: float = wr.position.x - global_position.x
+		var x1: float = wr.end.x - global_position.x
+		var deep: float = wr.size.y
+		if t < warn:
+			draw_rect(Rect2(x0, 0.0, x1 - x0, deep), Color(1.0, 0.32, 0.26, (0.05 + 0.13 * k) * (0.75 + 0.25 * sin(t * (8.0 + 14.0 * k)))))
+			for i in range(4):
+				Warn.warn_lane(self, Rect2(x0, deep * (float(i) + 0.5) / 4.0 - 12.0, x1 - x0, 24.0), dir, t + float(i) * 0.2, Color(col.r, col.g, col.b, col.a * (0.35 + 0.4 * k)))
+			Warn.warn_floor(self, x0, x1, deep, t, col)
+			return
+		var front: float = _flood_front()
+		var gone: float = clampf((t - warn - FLOOD_SWEEP - FLOOD_HOLD) / 0.6, 0.0, 1.0)   # 물이 빠지면 물살도 잦아든다
+		var a: float = x0 if dir > 0.0 else clampf(front, x0, x1)
+		var b: float = clampf(front, x0, x1) if dir > 0.0 else x1
+		if b <= a:
+			return
+		draw_rect(Rect2(a, 0.0, b - a, deep), Color(0.35, 0.75, 0.95, 0.30 * (1.0 - gone)))
+		# 물살 줄기와 거품: 4px 도트가 물결 방향으로 빠르게 흐른다
+		var span: float = x1 - x0
+		for i in range(64):
+			var sp: float = 620.0 + float(i * 53 % 7) * 70.0
+			var sx: float = x0 + fposmod(float(i * 197) + dir * t * sp, span)
+			var sl: float = 24.0 + float(i * 31 % 5) * 14.0
+			if sx < a or sx + sl > b:
+				continue
+			var sy: float = roundf((8.0 + fposmod(float(i) * 73.0, deep - 16.0) + sin(t * 9.0 + float(i)) * 6.0) / 2.0) * 2.0
+			var sc := Color(0.85, 0.97, 1.0, 0.75 * (1.0 - gone)) if i % 3 == 0 else Color(0.45, 0.82, 0.98, 0.6 * (1.0 - gone))
+			draw_rect(Rect2(roundf(sx / 2.0) * 2.0, sy, sl, 2.0 if i % 3 else 4.0), sc)
+		# 앞머리: 수면에서 바닥까지 닿는 거품 벽 (pixelfx water/undertow). 물 칸 밖(둑)으로는 잘라 그린다
+		var fr: SpriteFrames = RoomFx.fx_frames("undertow")
+		if fr == null:
+			return
+		var ft: Texture2D = fr.get_frame_texture(&"default", int(t * 15.0) % fr.get_frame_count(&"default"))
+		var pv := Vector2(float(RoomFx.FX_SHEETS["undertow"][6]), float(RoomFx.FX_SHEETS["undertow"][7]))
+		var m := Vector2(2.0, deep / 158.0)
+		var tw: float = float(ft.get_width())
+		# 그림 안에서 물 칸에 드는 가로 범위
+		var u0: float = clampf(((x0 - front) if dir > 0.0 else (front - x1)) / m.x + pv.x, 0.0, tw)
+		var u1: float = clampf(((x1 - front) if dir > 0.0 else (front - x0)) / m.x + pv.x, 0.0, tw)
+		if u1 - u0 < 1.0:
+			return
+		var src := Rect2(u0, pv.y, u1 - u0, minf(158.0, float(ft.get_height()) - pv.y))
+		draw_set_transform(Vector2(front, 0.0), 0.0, Vector2(dir * m.x, m.y))
+		draw_texture_rect_region(ft, Rect2(src.position - pv, src.size), src)
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 	func _water_body(x0: float, x1: float, y: float, alpha: float) -> void:
 		if y >= 0.0:

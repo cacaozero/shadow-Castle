@@ -46,13 +46,14 @@ JOBS = {
     "gaze_eye": ("critters/eyeball", {"iris": ["#2c0418", "#7a1450", "#e02c80", "#ff8ac0", "#ffe8f4"], "flesh": ["#16060f", "#3c0f28", "#6c1c44", "#a03464", "#e070a0"]}, (0, 96, 4), 7.5, True, None),
     "reap": ("melee/scythe-reap", {}, (5, 46, 1), 36, False, None),
     "tide_wave": ("water/wave-crash", {}, (22, 36, 1), 15, True, None),
+    "undertow": ("water/undertow", {}, (0, 12, 1), 15, True, None),   # 거대어 해일의 물속 쪽 (tools/pixelfx/water/undertow.js)
     "fire_cone": ("fire/fire-breath", {}, (0, 45, 3), 10, True, None),
 }
 
 
 def build(name, tmp):
     fx, opts, (a, b, step), fps, loop, box = JOBS[name]
-    rfps = 20 if fx.endswith("boss-throw") else (15 if fx.endswith("warn-mark") else 30)
+    rfps = 20 if fx.endswith("boss-throw") else (15 if fx.endswith(("warn-mark", "undertow")) else 30)
     subprocess.run(["node", "tools/render.mjs", fx, "--sheet", "--no-actor", "--fps", str(rfps), "--opts", json.dumps(opts), "--out", tmp], cwd=PFX, check=True, stdout=subprocess.DEVNULL)
     base = os.path.join(tmp, fx, fx.split("/")[1])
     sheet = Image.open(base + ".png").convert("RGBA")

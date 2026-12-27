@@ -2935,6 +2935,7 @@ const FX_SHEETS := {
 	"gaze_eye": [86, 100, 8, 24, 7.5, true, 43, 93],  # 혼돈: 떠 있는 눈
 	"reap": [129, 71, 8, 41, 36, false, 59, 62],  # 금서의 묘지기 낫 베기
 	"tide_wave": [132, 63, 8, 26, 15, true, 72, 58],  # 거대어: 큰 물결 마루
+	"undertow": [146, 161, 8, 12, 15, true, 123, 3],  # water/undertow (새 효과, 원본 tools/pixelfx/water/undertow.js) 거대어 해일의 물속 물살
 	"fire_cone": [156, 113, 8, 15, 10, true, 12, 70],  # 비룡: 화염 숨결
 	"king_rend": [203, 135, 8, 17, 40, false, 111, 110],  # 왕의 월식 베기 (이펙트 팩 M1)
 	"solar_beam": [243, 131, 8, 30, 30, false, 40, 65],  # 비룡: 태양 광선, 7번 칸부터 나간다 (R3)

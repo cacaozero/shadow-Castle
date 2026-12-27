@@ -224,7 +224,7 @@
 - `Hazard` 내부 클래스(`_haz`, 그룹 "boss_hazards"): 예고 → 판정 → 사라짐. mode: swing 시계추 / hand 시곗바늘 / tether 철구 / orbit / beam / gaze / ring 종소리 / flood 해일. 시간은 실제 초(`_real`). 포효·쓰러짐 때 `_clear_hazards`. 던지는 물건은 `_throw`(Projectile art·fall·hang·orbit·back_at·bounces·pool)
 - 예고 그림은 `Warn` 내부 클래스(warn_floor 바닥 띠 / warn_lane 갈매기 / warn_shaft / warn_mark 느낌표 / warn_ring / draw_chain, 시트 `warn_*`). 붉은 네모(draw_rect)로 예고하지 말 것. 고유 기술의 최소 예고 `SIG_LEAD` 0.62초·붙어 치기 0.45초
 - 페이즈 전환 포효 뒤에는 보스마다 "rage_skill"
-- 거대어 해일(사용자가 그림에 표시한 규칙): 수면에서 `FLOOD_UP` 176px까지 덮음 = 아래 줄 발판은 맞고 **맨 위 줄 발판에서만 피함**, 구르기·점프로 못 넘김(`strict`). 예고 `FLOOD_WARN` 4.5초(실제 초). 방의 발판 높이를 바꾸면 FLOOD_UP도 고칠 것
+- 거대어 해일(사용자가 그림에 표시한 규칙): 수면에서 `FLOOD_UP` 176px까지 덮음 = 아래 줄 발판은 맞고 **맨 위 줄 발판에서만 피함**, 구르기·점프로 못 넘김(`strict`). 예고 `FLOOD_WARN` 4.5초(실제 초). 방의 발판 높이를 바꾸면 FLOOD_UP도 고칠 것 물속도 바닥까지 모두 맞음(2026-12-27): 물속 예고·물살은 `_draw_flood_deep`, 앞머리는 pixelfx 새 효과 `undertow`(원본 tools/pixelfx/water/undertow.js)
 - 이펙트: `python3 tools/boss_fx.py [이름]`(pixelfx 새 효과 projectiles/boss-throw·impacts/warn-mark + 기존 효과 색 바꾸기, pixelfx를 저장소 옆에 클론), 이펙트 팩에서 king_rend·solar_beam·chain_bolt(`tools/skill_fx.py`)
 
 ## 리젤 지팡이 속성 기술 (2026-12-27)
