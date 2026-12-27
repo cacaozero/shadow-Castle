@@ -3293,6 +3293,8 @@ const FX_SHEETS := {
 	"guard_whirl": [255, 133, 8, 29, 36, false, 128, 114],  # 보르크 W+K 핏빛 기세
 	"riposte": [121, 100, 8, 12, 36, false, 30, 41],  # 받아치기 반격
 	"smoke_vortex": [245, 193, 8, 30, 36, false, 122, 86],  # 이안 W+K 연막 소용돌이
+	"venom_trap": [96, 72, 7, 49, 30, true, 48, 60],  # traps/venom-trap (이안 독 함정. 칸은 player.gd Trap 이 고른다)
+	"venom_bite": [96, 72, 7, 14, 30, false, 48, 60],  # traps/venom-trap kind bite (독 함정이 적을 찌를 때)
 	"cast_circle": [64, 90, 8, 17, 36, false, 40, 44],  # 마법을 쏘는 손앞 마법진 (코드에서 색을 입힘)
 	"bolt_arcane": [70, 29, 8, 8, 24, true, 58, 14],  # 리젤 마탄
 	"hit_magic": [121, 94, 8, 14, 36, false, 60, 47],  # 마법탄이 터지는 자리 (코드에서 색을 입힘)

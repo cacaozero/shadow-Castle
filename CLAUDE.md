@@ -283,6 +283,10 @@
 - boss.gd `ACT_SKILL`(기술 → [줄, 방식]): hit 한 번 치기 / hold 치고 버티기(12~15 되풀이) / run 달리기 / beat 연속 타격. 새 기술은 여기에 한 줄. `_act_frame`이 칸을 고름. 비룡 입 자리 `_mouth`. 피해·범위·예고 시간은 그대로(비룡 숨결·불덩이가 나오는 자리만 입으로 옮김)
 - `pixellab_hd.py boss <번호>`로 다시 만들면 덮어쓰니 주의. sprite_cleanup.py·boss_rig.py unshadow는 폭 4096 시트를 건너뜀
 
+## 이안 독 함정 도트 (2026-12-27)
+- 아래+K 함정(player.gd `Trap`): 시트 `venom_trap`(0~11 펼치기 / 12~35 끓는 고리 / 36~47 접기, 칸은 `_frame()`이 고름)과 적을 찌를 때 `venom_bite`. 둘 다 1배(size_mul 0.5). pixelfx 새 효과 `tools/pixelfx/traps/venom-trap.js`(`kind` trap / bite, bite는 앞 14장만 잘라 씀)
+- 공중에서 쓰면 바닥까지 떨어진 뒤 펼쳐지고, 계단에서는 비탈에 맞춰 기운다. 피해·범위·시간은 그대로
+
 ## 미완료 / 다음 후보
 - 하트/서브웨폰/부술 수 있는 장식: 구현됨 (아래 "하트·골드·장식" 참고). 원거리 K는 MP, 서브웨폰은 하트
 - 상점: 휴식처 두 석상 사이 상인(main.gd `_place_merchant`, `ShopMenu`, `Merchant`). 판매 목록 `_shop_stock`(소모품 → 이 구역 한정 상품 → 공통 장비. 공통은 구역별 점수 상한, 한정 상품은 ITEMS의 `"shop_zone": 구역`(drop 0, 구역마다 3개, 목록에 ★, `ShopMenu.is_local`)), 값 `ShopMenu.price_of`, 되팔기 1/4. 골드 `gold`/`add_gold`
