@@ -2583,7 +2583,7 @@ const BOSS_DECOR := {
 
 # 장식 한 칸을 그린다. at = 기준점 자리. 화면 2픽셀 칸에 맞춰서 움직여도 도트가 고르게 보인다
 func _decor(id: String, at: Vector2, frame: int = 0, flip: bool = false, tint: Color = Color(1, 1, 1, 1)) -> void:
-	var tex: Texture2D = _decor_tex(id)
+	var tex: Texture2D = _boss_decor_tex(id)
 	if tex == null:
 		return
 	var d: Array = BOSS_DECOR[id]
@@ -2602,7 +2602,7 @@ func _decor(id: String, at: Vector2, frame: int = 0, flip: bool = false, tint: C
 var _decor_cache: Dictionary = {}
 
 
-func _decor_tex(id: String) -> Texture2D:
+func _boss_decor_tex(id: String) -> Texture2D:
 	if not _decor_cache.has(id):
 		var path: String = BOSS_DECOR_DIR + id + ".png"
 		_decor_cache[id] = load(path) if ResourceLoader.exists(path) else null
@@ -2751,7 +2751,7 @@ func _decor_loot(id: String, foot: Vector2) -> void:
 
 # 왕좌의 방 기둥: 머리 24줄 / 몸통 32줄 되풀이 / 받침 20줄
 func _draw_king_column(x: float, floor_y: float) -> void:
-	var tex: Texture2D = _decor_tex("king_column")
+	var tex: Texture2D = _boss_decor_tex("king_column")
 	if tex == null:
 		return
 	var x0: float = roundf(x / 2.0) * 2.0 - 34.0
