@@ -6790,6 +6790,8 @@ class TitleScreen extends CanvasLayer:
 
 	# 주인공 4명이 절벽 끝에서 성을 바라보는 뒷모습 (32x40 칸, 4프레임: 망토·머리카락·목도리가 바람에 흔들림)
 	func _add_party() -> void:
+		if _add_party_hd():
+			return
 		var path: String = ART_DIR + "title_party.png"
 		if not ResourceLoader.exists(path):
 			return
@@ -6819,6 +6821,45 @@ class TitleScreen extends CanvasLayer:
 			add_child(spr)
 			spr.play("wind")
 			spr.frame = r
+
+	# 게임 속 새 그림체(assets/sprites/hd/player_<캐릭터>.png) 서기 동작으로 절벽 끝에 선 일행. 오른쪽(성)을 바라봄
+	# 시트: 96칸 8열, 0행 = 서기 4장, 발 y78. 넷 다 있어야 씀(하나라도 없으면 옛 뒷모습 그림)
+	const PARTY_HD := ["arden", "borg", "lisel", "ian"]
+	const PARTY_HD_SCALE := 1.0
+	func _add_party_hd() -> bool:
+		var texs: Array = []
+		for c in PARTY_HD:
+			var path: String = "res://assets/sprites/hd/player_%s.png" % c
+			if not ResourceLoader.exists(path):
+				return false
+			texs.append(load(path))
+		# 그림(384x216) 칸 기준 발밑 x, y. 화면에서는 3배. 뒤(왼쪽)부터 앞(절벽 끝)으로
+		var spots: Array = [Vector2(150, 148), Vector2(166, 149), Vector2(183, 148), Vector2(200, 149)]
+		for r in range(PARTY_HD.size()):
+			var sf := SpriteFrames.new()
+			sf.add_animation("idle")
+			sf.set_animation_loop("idle", true)
+			sf.set_animation_speed("idle", 5.0 + float(r) * 0.4)   # 넷이 똑같이 숨쉬지 않게
+			for i in range(4):
+				var at := AtlasTexture.new()
+				at.atlas = texs[r]
+				at.region = Rect2(float(i) * 96.0, 0.0, 96.0, 96.0)
+				sf.add_frame("idle", at)
+			if sf.has_animation("default"):
+				sf.remove_animation("default")
+			var spr := AnimatedSprite2D.new()
+			spr.sprite_frames = sf
+			spr.centered = false
+			spr.offset = Vector2(-48.0, -78.0)   # 발밑
+			spr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+			spr.scale = Vector2(PARTY_HD_SCALE, PARTY_HD_SCALE)
+			spr.modulate = Color(0.82, 0.8, 0.92)   # 어두운 저녁빛에 맞춰 살짝 어둡게
+			var spot: Vector2 = spots[r]
+			spr.position = Vector2(spot.x * ART_SCALE, (spot.y + 1.0) * ART_SCALE)
+			add_child(spr)
+			spr.play("idle")
+			spr.frame = r
+		return true
 
 	# 도트 글꼴 (안티에일리어싱 끔). 없으면 null
 	func _pixel_font() -> Font:
