@@ -1,0 +1,207 @@
+{
+ "frames": [
+  {
+   "filename": "wind_cut 0",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 338,
+    "h": 52
+   },
+   "duration": 33
+  },
+  {
+   "filename": "wind_cut 1",
+   "frame": {
+    "x": 338,
+    "y": 0,
+    "w": 338,
+    "h": 52
+   },
+   "duration": 33
+  },
+  {
+   "filename": "wind_cut 2",
+   "frame": {
+    "x": 676,
+    "y": 0,
+    "w": 338,
+    "h": 52
+   },
+   "duration": 33
+  },
+  {
+   "filename": "wind_cut 3",
+   "frame": {
+    "x": 1014,
+    "y": 0,
+    "w": 338,
+    "h": 52
+   },
+   "duration": 33
+  },
+  {
+   "filename": "wind_cut 4",
+   "frame": {
+    "x": 1352,
+    "y": 0,
+    "w": 338,
+    "h": 52
+   },
+   "duration": 33
+  },
+  {
+   "filename": "wind_cut 5",
+   "frame": {
+    "x": 1690,
+    "y": 0,
+    "w": 338,
+    "h": 52
+   },
+   "duration": 33
+  },
+  {
+   "filename": "wind_cut 6",
+   "frame": {
+    "x": 0,
+    "y": 52,
+    "w": 338,
+    "h": 52
+   },
+   "duration": 33
+  },
+  {
+   "filename": "wind_cut 7",
+   "frame": {
+    "x": 338,
+    "y": 52,
+    "w": 338,
+    "h": 52
+   },
+   "duration": 33
+  },
+  {
+   "filename": "wind_cut 8",
+   "frame": {
+    "x": 676,
+    "y": 52,
+    "w": 338,
+    "h": 52
+   },
+   "duration": 33
+  },
+  {
+   "filename": "wind_cut 9",
+   "frame": {
+    "x": 1014,
+    "y": 52,
+    "w": 338,
+    "h": 52
+   },
+   "duration": 33
+  },
+  {
+   "filename": "wind_cut 10",
+   "frame": {
+    "x": 1352,
+    "y": 52,
+    "w": 338,
+    "h": 52
+   },
+   "duration": 33
+  },
+  {
+   "filename": "wind_cut 11",
+   "frame": {
+    "x": 1690,
+    "y": 52,
+    "w": 338,
+    "h": 52
+   },
+   "duration": 33
+  },
+  {
+   "filename": "wind_cut 12",
+   "frame": {
+    "x": 0,
+    "y": 104,
+    "w": 338,
+    "h": 52
+   },
+   "duration": 33
+  },
+  {
+   "filename": "wind_cut 13",
+   "frame": {
+    "x": 338,
+    "y": 104,
+    "w": 338,
+    "h": 52
+   },
+   "duration": 33
+  },
+  {
+   "filename": "wind_cut 14",
+   "frame": {
+    "x": 676,
+    "y": 104,
+    "w": 338,
+    "h": 52
+   },
+   "duration": 33
+  },
+  {
+   "filename": "wind_cut 15",
+   "frame": {
+    "x": 1014,
+    "y": 104,
+    "w": 338,
+    "h": 52
+   },
+   "duration": 33
+  },
+  {
+   "filename": "wind_cut 16",
+   "frame": {
+    "x": 1352,
+    "y": 104,
+    "w": 338,
+    "h": 52
+   },
+   "duration": 33
+  },
+  {
+   "filename": "wind_cut 17",
+   "frame": {
+    "x": 1690,
+    "y": 104,
+    "w": 338,
+    "h": 52
+   },
+   "duration": 33
+  }
+ ],
+ "meta": {
+  "image": "wind_cut.png",
+  "format": "RGBA8888",
+  "size": {
+   "w": 2028,
+   "h": 156
+  },
+  "source": "pixelfx melee/cut-line",
+  "pixelfx": {
+   "fps": 30,
+   "loop": false,
+   "frame": {
+    "w": 338,
+    "h": 52
+   },
+   "columns": 6,
+   "count": 18,
+   "pivot": {
+    "x": 5,
+    "y": 26
+   }
+  }
+ }
+}

@@ -1,0 +1,37 @@
+{
+ "frames": [
+  {
+   "filename": "boss_cannonball 0",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 28,
+    "h": 28
+   },
+   "duration": 50
+  }
+ ],
+ "meta": {
+  "image": "boss_cannonball.png",
+  "format": "RGBA8888",
+  "size": {
+   "w": 28,
+   "h": 28
+  },
+  "source": "pixelfx projectiles/boss-throw",
+  "pixelfx": {
+   "fps": 20,
+   "loop": true,
+   "frame": {
+    "w": 28,
+    "h": 28
+   },
+   "columns": 1,
+   "count": 1,
+   "pivot": {
+    "x": 14,
+    "y": 14
+   }
+  }
+ }
+}

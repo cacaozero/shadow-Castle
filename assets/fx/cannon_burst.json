@@ -1,0 +1,327 @@
+{
+ "frames": [
+  {
+   "filename": "cannon_burst 0",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 252,
+    "h": 214
+   },
+   "duration": 50
+  },
+  {
+   "filename": "cannon_burst 1",
+   "frame": {
+    "x": 252,
+    "y": 0,
+    "w": 252,
+    "h": 214
+   },
+   "duration": 50
+  },
+  {
+   "filename": "cannon_burst 2",
+   "frame": {
+    "x": 504,
+    "y": 0,
+    "w": 252,
+    "h": 214
+   },
+   "duration": 50
+  },
+  {
+   "filename": "cannon_burst 3",
+   "frame": {
+    "x": 756,
+    "y": 0,
+    "w": 252,
+    "h": 214
+   },
+   "duration": 50
+  },
+  {
+   "filename": "cannon_burst 4",
+   "frame": {
+    "x": 1008,
+    "y": 0,
+    "w": 252,
+    "h": 214
+   },
+   "duration": 50
+  },
+  {
+   "filename": "cannon_burst 5",
+   "frame": {
+    "x": 1260,
+    "y": 0,
+    "w": 252,
+    "h": 214
+   },
+   "duration": 50
+  },
+  {
+   "filename": "cannon_burst 6",
+   "frame": {
+    "x": 1512,
+    "y": 0,
+    "w": 252,
+    "h": 214
+   },
+   "duration": 50
+  },
+  {
+   "filename": "cannon_burst 7",
+   "frame": {
+    "x": 1764,
+    "y": 0,
+    "w": 252,
+    "h": 214
+   },
+   "duration": 50
+  },
+  {
+   "filename": "cannon_burst 8",
+   "frame": {
+    "x": 0,
+    "y": 214,
+    "w": 252,
+    "h": 214
+   },
+   "duration": 50
+  },
+  {
+   "filename": "cannon_burst 9",
+   "frame": {
+    "x": 252,
+    "y": 214,
+    "w": 252,
+    "h": 214
+   },
+   "duration": 50
+  },
+  {
+   "filename": "cannon_burst 10",
+   "frame": {
+    "x": 504,
+    "y": 214,
+    "w": 252,
+    "h": 214
+   },
+   "duration": 50
+  },
+  {
+   "filename": "cannon_burst 11",
+   "frame": {
+    "x": 756,
+    "y": 214,
+    "w": 252,
+    "h": 214
+   },
+   "duration": 50
+  },
+  {
+   "filename": "cannon_burst 12",
+   "frame": {
+    "x": 1008,
+    "y": 214,
+    "w": 252,
+    "h": 214
+   },
+   "duration": 50
+  },
+  {
+   "filename": "cannon_burst 13",
+   "frame": {
+    "x": 1260,
+    "y": 214,
+    "w": 252,
+    "h": 214
+   },
+   "duration": 50
+  },
+  {
+   "filename": "cannon_burst 14",
+   "frame": {
+    "x": 1512,
+    "y": 214,
+    "w": 252,
+    "h": 214
+   },
+   "duration": 50
+  },
+  {
+   "filename": "cannon_burst 15",
+   "frame": {
+    "x": 1764,
+    "y": 214,
+    "w": 252,
+    "h": 214
+   },
+   "duration": 50
+  },
+  {
+   "filename": "cannon_burst 16",
+   "frame": {
+    "x": 0,
+    "y": 428,
+    "w": 252,
+    "h": 214
+   },
+   "duration": 50
+  },
+  {
+   "filename": "cannon_burst 17",
+   "frame": {
+    "x": 252,
+    "y": 428,
+    "w": 252,
+    "h": 214
+   },
+   "duration": 50
+  },
+  {
+   "filename": "cannon_burst 18",
+   "frame": {
+    "x": 504,
+    "y": 428,
+    "w": 252,
+    "h": 214
+   },
+   "duration": 50
+  },
+  {
+   "filename": "cannon_burst 19",
+   "frame": {
+    "x": 756,
+    "y": 428,
+    "w": 252,
+    "h": 214
+   },
+   "duration": 50
+  },
+  {
+   "filename": "cannon_burst 20",
+   "frame": {
+    "x": 1008,
+    "y": 428,
+    "w": 252,
+    "h": 214
+   },
+   "duration": 50
+  },
+  {
+   "filename": "cannon_burst 21",
+   "frame": {
+    "x": 1260,
+    "y": 428,
+    "w": 252,
+    "h": 214
+   },
+   "duration": 50
+  },
+  {
+   "filename": "cannon_burst 22",
+   "frame": {
+    "x": 1512,
+    "y": 428,
+    "w": 252,
+    "h": 214
+   },
+   "duration": 50
+  },
+  {
+   "filename": "cannon_burst 23",
+   "frame": {
+    "x": 1764,
+    "y": 428,
+    "w": 252,
+    "h": 214
+   },
+   "duration": 50
+  },
+  {
+   "filename": "cannon_burst 24",
+   "frame": {
+    "x": 0,
+    "y": 642,
+    "w": 252,
+    "h": 214
+   },
+   "duration": 50
+  },
+  {
+   "filename": "cannon_burst 25",
+   "frame": {
+    "x": 252,
+    "y": 642,
+    "w": 252,
+    "h": 214
+   },
+   "duration": 50
+  },
+  {
+   "filename": "cannon_burst 26",
+   "frame": {
+    "x": 504,
+    "y": 642,
+    "w": 252,
+    "h": 214
+   },
+   "duration": 50
+  },
+  {
+   "filename": "cannon_burst 27",
+   "frame": {
+    "x": 756,
+    "y": 642,
+    "w": 252,
+    "h": 214
+   },
+   "duration": 50
+  },
+  {
+   "filename": "cannon_burst 28",
+   "frame": {
+    "x": 1008,
+    "y": 642,
+    "w": 252,
+    "h": 214
+   },
+   "duration": 50
+  },
+  {
+   "filename": "cannon_burst 29",
+   "frame": {
+    "x": 1260,
+    "y": 642,
+    "w": 252,
+    "h": 214
+   },
+   "duration": 50
+  }
+ ],
+ "meta": {
+  "image": "cannon_burst.png",
+  "format": "RGBA8888",
+  "size": {
+   "w": 2016,
+   "h": 856
+  },
+  "source": "pixelfx explosions/dirt-explosion",
+  "pixelfx": {
+   "fps": 20,
+   "loop": false,
+   "frame": {
+    "w": 252,
+    "h": 214
+   },
+   "columns": 8,
+   "count": 30,
+   "pivot": {
+    "x": 127,
+    "y": 181
+   }
+  }
+ }
+}

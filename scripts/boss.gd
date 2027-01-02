@@ -96,6 +96,33 @@ const SKILL_DEFS := {
 	"shove": {"base": 0.0, "cooldown": 7.0, "windup": 0.5},          # 모든 보스 공통: 붙어서 계속 맞으면 기운을 터뜨려 밀쳐 낸다 (맞딜 막기, 아래 PRESS_*)
 	"gaze": {"base": 26.0, "cooldown": 10.0, "windup": 1.3},         # 혼돈: 허공의 눈이 노려보고 광선을 쏜다
 	"tendrils": {"base": 26.0, "cooldown": 14.0, "windup": 1.1},    # 혼돈: 양옆에서 조여 오는 촉수, 가운데가 안전
+	# --- 2027-01-03 보스마다 둘씩 더 (_sig2_* 구역) ---
+	"shieldpush": {"base": 24.0, "cooldown": 9.0, "windup": 0.8},   # 문지기 기사: 방패를 앞세워 밀고 들어온다 (앞에서 때리면 막힌다)
+	"keyturn": {"base": 28.0, "cooldown": 12.0, "windup": 1.0},     # 문지기 기사: 큰 열쇠가 꽂혀 세 번 돌아가고 불티가 사방으로 터진다
+	"bladefan": {"base": 26.0, "cooldown": 8.0, "windup": 0.5},     # 도적 대장: 뛰어올라 공중에서 단검을 부채꼴로 뿌린다
+	"deathmark": {"base": 28.0, "cooldown": 13.0, "windup": 0.7},   # 도적 대장: 쫓아오는 처형 표식, 멈춘 자리가 X자로 갈라진다
+	"skullroll": {"base": 26.0, "cooldown": 9.0, "windup": 0.9},    # 묘지기: 거대한 해골이 굴러가 벽에 튕겨 돌아온다
+	"tombs": {"base": 26.0, "cooldown": 12.0, "windup": 1.0},       # 묘지기: 묘비가 솟고 잠시 뒤 양옆으로 원혼이 낮게 튀어나온다
+	"steamvents": {"base": 26.0, "cooldown": 11.0, "windup": 1.1},  # 시계탑: 똑딱 박자에 맞춰 바닥 틈이 번갈아 김을 뿜는다
+	"gearwall": {"base": 28.0, "cooldown": 13.0, "windup": 0.9},    # 시계탑: 톱니 벽이 밀려온다. 낮은 벽은 뛰고 높은 벽은 서서 피한다
+	"bookpress": {"base": 28.0, "cooldown": 9.0, "windup": 1.2},    # 사서: 거대한 책이 양옆에 펼쳐졌다가 덮인다
+	"pagecage": {"base": 28.0, "cooldown": 12.0, "windup": 0.8},    # 사서: 낱장이 플레이어를 둘러싸고 돌다가 한 장씩 꽂힌다
+	"shackles": {"base": 22.0, "cooldown": 14.0, "windup": 0.7},    # 간수장: 족쇄 덫을 깐다. 밟으면 발이 묶인다
+	"chainnet": {"base": 28.0, "cooldown": 13.0, "windup": 1.1},    # 간수장: 천장과 바닥을 비스듬히 잇는 사슬 그물
+	"heatwind": {"base": 26.0, "cooldown": 11.0, "windup": 0.9},    # 비룡: 날갯짓 열풍에 떠밀리는 사이 불티가 위아래로 날아온다
+	"firewall": {"base": 26.0, "cooldown": 18.0, "windup": 1.2},    # 비룡: 방 양 끝에서 불길이 조여 와 한동안 싸울 자리가 좁아진다
+	"swordline": {"base": 28.0, "cooldown": 10.0, "windup": 0.9},   # 그림자 왕: 양쪽 벽에서 검이 낮게, 높게 번갈아 날아든다
+	"judgement": {"base": 28.0, "cooldown": 15.0, "windup": 1.5},   # 그림자 왕: 방의 반쪽이 차례로 무너진다
+	"whirlpool": {"base": 26.0, "cooldown": 12.0, "windup": 0.9},   # 거대어: 물속 소용돌이가 끌어당긴다 (발판 위는 안전)
+	"bubblemines": {"base": 24.0, "cooldown": 11.0, "windup": 0.7}, # 거대어: 바닥에서 떠오르는 거품 기뢰
+	"bombard": {"base": 26.0, "cooldown": 11.0, "windup": 1.0},     # 흑기사 단장: 서 있는 자리를 뒤쫓는 포격. 계속 움직여야 한다
+	"earthbreak": {"base": 30.0, "cooldown": 13.0, "windup": 1.1},  # 흑기사 단장: 온 바닥이 박자에 맞춰 흔들린다. 그때마다 뛴다
+	"windcut": {"base": 28.0, "cooldown": 9.0, "windup": 0.8},      # 폭풍의 여왕: 비스듬한 바람 칼날이 잇따라 공간을 가른다
+	"stormeye": {"base": 28.0, "cooldown": 18.0, "windup": 1.5},    # 폭풍의 여왕: 움직이는 폭풍의 눈. 그 안만 안전하다
+	"scythewheel": {"base": 26.0, "cooldown": 11.0, "windup": 0.9}, # 금서의 묘지기: 낫이 소용돌이치며 바깥으로 퍼진다
+	"requiem": {"base": 28.0, "cooldown": 15.0, "windup": 1.9},     # 금서의 묘지기: 혼불이 바닥을 덮는다. 혼불이 켜진 촛대 둘레만 안전하다
+	"implode": {"base": 26.0, "cooldown": 11.0, "windup": 1.0},     # 혼돈: 멀리 맺힌 별이 혼돈에게로 빨려 들어간다 (등 뒤에서 온다)
+	"mimic": {"base": 28.0, "cooldown": 18.0, "windup": 0.9},       # 혼돈: 플레이어가 지나온 길을 그대로 밟는 그림자. 멈추면 잡힌다
 	# --- 2회차 전용 특수 패턴 (NG_SKILLS, 보스마다 하나. 예고 때 공중에 저주 문양 pixelfx ng_omen) ---
 	"ng_blades": {"base": 30.0, "cooldown": 11.0, "windup": 1.0},      # 기사: 검기 3연발 (낮게-높게-낮게: 뛰고, 서고, 뛰고)
 	"ng_shadowstep": {"base": 30.0, "cooldown": 12.0, "windup": 0.9},  # 도적 대장: 등 뒤 순간이동 베기 3연속 (좌우를 번갈아)
@@ -152,61 +179,61 @@ const STATUS_RESIST := 0.5      # 보스는 빙결 감속이 절반만, 지속 �
 const BOSSES := {
 	"knight": {"name": "Gatekeeper Knight", "style": "knight", "hp": 520, "tempo": 1.4, "scale": 1.0, "dmg": 1.0, "xp": 200, "walk": 90.0,
 		"color": Color(0.42, 0.47, 0.62), "rage": Color(0.55, 0.42, 0.55), "orb": Color(0.6, 0.9, 1.0), "phases": [0.5],
-		"skills": [["charge", 1], ["smash", 1], ["counter", 1], ["wave", 1], ["gatefall", 1], ["frenzy", 2]], "rage_skill": "gatefall",
+		"skills": [["charge", 1], ["smash", 1], ["counter", 1], ["wave", 1], ["gatefall", 1], ["frenzy", 2], ["shieldpush", 1], ["keyturn", 2]], "rage_skill": "gatefall",
 		"drop": "knight_blade", "reward": ""},
 	# 도적: 작고 빠르다. 사라졌다가 등 뒤에 나타나고 단검을 던진다
 	"captain": {"name": "Crimson Shadow Captain", "style": "rogue", "hp": 480, "tempo": 1.7, "scale": 0.92, "dmg": 1.1, "xp": 300, "walk": 150.0, "approach": 80.0,
 		"color": Color(0.55, 0.16, 0.24), "rage": Color(0.9, 0.2, 0.3), "orb": Color(0.9, 0.9, 1.0), "phases": [0.5],
-		"skills": [["slash_dash", 1], ["dagger", 1], ["backstab", 1], ["evade", 1], ["smokebomb", 1], ["clonedance", 2]], "rage_skill": "clonedance",
+		"skills": [["slash_dash", 1], ["dagger", 1], ["backstab", 1], ["evade", 1], ["smokebomb", 1], ["clonedance", 2], ["bladefan", 1], ["deathmark", 2]], "rage_skill": "clonedance",
 		"drop": "knight_armor", "reward": "dash", "status": "poison", "status_time": 4.0},
 	# 사령술사: 거대한 묘지기. 땅에서 손이 솟고 해골을 부른다
 	"gravekeeper": {"name": "Gravekeeper", "style": "necro", "hp": 700, "tempo": 1.2, "scale": 1.4, "dmg": 1.3, "xp": 420, "walk": 70.0,
 		"size": Vector2(90.0, 190.0), "sprite_scale": 1.0,   # 관절 시트가 있으면 hd/ 그림을 쓴다 (tools/gravekeeper_rig.py). 배율은 옛 거상 그림용
 		"color": Color(0.55, 0.62, 0.48), "rage": Color(0.75, 0.55, 0.45), "orb": Color(0.6, 1.0, 0.55), "phases": [0.5],
-		"skills": [["boneslam", 1], ["gravehands", 1], ["bonerain", 1], ["miasma", 1], ["ribs", 2], ["summon", 2]], "rage_skill": "gravehands",
+		"skills": [["boneslam", 1], ["gravehands", 1], ["bonerain", 1], ["miasma", 1], ["ribs", 2], ["summon", 2], ["skullroll", 1], ["tombs", 2]], "rage_skill": "gravehands",
 		"drop": "grave_charm", "reward": "double_jump", "status": "poison", "status_time": 6.0},
 	# 기계: 순간이동과 탄막, 바닥을 구르는 톱니바퀴
 	"clockwarden": {"name": "Clock Warden", "style": "machine", "hp": 1150, "tempo": 1.8, "scale": 1.0, "dmg": 1.35, "xp": 520, "walk": 120.0,
 		"color": Color(0.75, 0.60, 0.25), "rage": Color(1.0, 0.8, 0.3), "orb": Color(1.0, 0.9, 0.4), "phases": [0.5],
-		"skills": [["gear", 1], ["piston", 1], ["pendulum", 1], ["timebomb", 1], ["rewind", 1], ["clockhands", 2]], "rage_skill": "clockhands",
+		"skills": [["gear", 1], ["piston", 1], ["pendulum", 1], ["timebomb", 1], ["rewind", 1], ["clockhands", 2], ["steamvents", 1], ["gearwall", 2]], "rage_skill": "clockhands",
 		"drop": "clock_gear", "reward": "air_dash"},
 	# 마법사: 공중에 떠서 거리를 벌리고 원거리 마법만 쓴다
 	"librarian": {"name": "Tome Librarian", "style": "mage", "hp": 850, "tempo": 1.5, "scale": 1.0, "dmg": 1.4, "xp": 640, "walk": 95.0,
 		"approach": 420.0, "retreat": 230.0, "hover": 26.0,
 		"color": Color(0.50, 0.35, 0.70), "rage": Color(0.75, 0.3, 0.95), "orb": Color(0.8, 0.5, 1.0), "phases": [0.5],
-		"skills": [["bookorbit", 1], ["pagestorm", 1], ["runeseal", 1], ["frostverse", 1], ["teleport", 1], ["summon", 2]], "rage_skill": "bookorbit",
+		"skills": [["bookorbit", 1], ["pagestorm", 1], ["runeseal", 1], ["frostverse", 1], ["teleport", 1], ["summon", 2], ["bookpress", 1], ["pagecage", 2]], "rage_skill": "bookorbit",
 		"drop": "arcane_staff", "reward": "seal_break", "status": "freeze", "status_time": 2.5},
 	# 간수: 느리고 단단하다. 사슬로 끌어당긴 뒤 내려찍는다
 	"warden": {"name": "Prison Warden", "style": "jailer", "hp": 1150, "tempo": 1.3, "scale": 1.45, "dmg": 1.6, "xp": 780, "walk": 80.0,
 		"color": Color(0.40, 0.45, 0.50), "rage": Color(0.65, 0.4, 0.4), "orb": Color(0.9, 0.7, 0.4), "phases": [0.5],
-		"skills": [["chain", 1], ["macecombo", 1], ["ironball", 1], ["cagefall", 1], ["quake", 1], ["ballspin", 2]], "rage_skill": "cagefall",
+		"skills": [["chain", 1], ["macecombo", 1], ["ironball", 1], ["cagefall", 1], ["quake", 1], ["ballspin", 2], ["shackles", 1], ["chainnet", 2]], "rage_skill": "cagefall",
 		"drop": "guardian_plate", "reward": "key"},
 	# 용: 화염 숨결과 불덩이
 	"wyrm": {"name": "Shadow Wyrm", "style": "dragon", "hp": 900, "tempo": 1.6, "scale": 1.5, "dmg": 1.7, "xp": 920, "walk": 110.0,
 		"color": Color(0.20, 0.40, 0.35), "rage": Color(0.3, 0.7, 0.5), "orb": Color(1.0, 0.6, 0.25), "phases": [0.5],
-		"skills": [["breath", 1], ["tailsweep", 1], ["clawrush", 1], ["firebombs", 1], ["flyby", 1], ["sunbeam", 2]], "rage_skill": "flyby",
+		"skills": [["breath", 1], ["tailsweep", 1], ["clawrush", 1], ["firebombs", 1], ["flyby", 1], ["sunbeam", 2], ["heatwind", 1], ["firewall", 2]], "rage_skill": "flyby",
 		"drop": "dragon_fang", "reward": "glide", "status": "burn", "status_time": 3.0},
 	"king": {"name": "The Shadow King", "style": "king", "hp": 1800, "tempo": 1.5, "scale": 1.3, "dmg": 1.9, "xp": 0, "walk": 100.0,
 		"color": Color(0.30, 0.25, 0.45), "rage": Color(0.55, 0.2, 0.65), "orb": Color(0.7, 0.4, 1.0), "phases": [0.66, 0.33],
-		"skills": [["kingrend", 1], ["kingdash", 1], ["counter", 1], ["shadowswords", 1], ["darkbeam", 2], ["starfall", 2], ["teleport", 2], ["nova", 2], ["summon", 3]], "rage_skill": ["shadowswords", "starfall"],
+		"skills": [["kingrend", 1], ["kingdash", 1], ["counter", 1], ["shadowswords", 1], ["darkbeam", 2], ["starfall", 2], ["teleport", 2], ["nova", 2], ["summon", 3], ["swordline", 1], ["judgement", 2]], "rage_skill": ["shadowswords", "starfall"],
 		"drop": "", "reward": ""},
 	# 거대어 (지하 수로): 물속을 헤엄치며 공격하고, 물 밖으로 솟구칠 때가 가장 노리기 좋다. 물속에서도 맞지만 플레이어는 물속에서 느리다
 	"leviathan": {"name": "Abyssal Leviathan", "style": "fish", "hp": 820, "tempo": 1.4, "scale": 1.4, "size": Vector2(320.0, 116.0),
 		"dmg": 1.45, "xp": 600, "walk": 110.0, "approach": 50.0,
 		"color": Color(0.18, 0.36, 0.42), "rage": Color(0.25, 0.55, 0.7), "orb": Color(0.55, 0.85, 1.0), "phases": [0.5],
-		"skills": [["breach", 1], ["fishdash", 1], ["spit", 1], ["pillar", 1], ["tidalwave", 2]], "rage_skill": "tidalwave",
+		"skills": [["breach", 1], ["fishdash", 1], ["spit", 1], ["pillar", 1], ["tidalwave", 2], ["whirlpool", 1], ["bubblemines", 1]], "rage_skill": "tidalwave",
 		"drop": "cloth3_armor", "reward": "", "status": "freeze", "status_time": 1.5},
 	# 흑기사 단장 (버려진 병영): 흑기사들의 우두머리. 내려찍기 충격파, 3페이즈에 방패병을 부른다
 	"commander": {"name": "Dread Commander", "style": "knight", "hp": 1400, "tempo": 1.5, "scale": 1.5, "dmg": 1.7, "xp": 820, "walk": 105.0,
 		"color": Color(0.20, 0.18, 0.28), "rage": Color(0.5, 0.15, 0.6), "orb": Color(0.7, 0.45, 1.0), "phases": [0.6, 0.3],
-		"skills": [["cleave", 1], ["greatsweep", 1], ["execute", 1], ["volley", 1], ["ghostcharge", 2], ["summon", 3]], "rage_skill": "volley",
+		"skills": [["cleave", 1], ["greatsweep", 1], ["execute", 1], ["volley", 1], ["ghostcharge", 2], ["summon", 3], ["bombard", 1], ["earthbreak", 2]], "rage_skill": "volley",
 		"drop": "doom_greatsword", "reward": ""},
 	# 폭풍의 여왕 (7구역 곁가지 "폭풍 둥지"의 선택 보스, skyboss 방): 큰 하피. 떠 있다가 활강해 내려오고, 낙뢰와 회오리를 부른다
 	# 본편 길이 아니라서 능력 보상은 없고, 전용 귀걸이(tempest_plume)와 경험치·재료를 준다
 	"tempest": {"name": "Tempest Queen", "style": "mage", "hp": 1200, "tempo": 1.55, "scale": 1.3, "dmg": 1.6, "xp": 900, "walk": 130.0,
 		"approach": 300.0, "retreat": 170.0, "hover": 44.0,
 		"color": Color(0.30, 0.42, 0.62), "rage": Color(0.45, 0.75, 1.0), "orb": Color(0.75, 0.9, 1.0), "phases": [0.5],
-		"skills": [["swoop", 1], ["thunder", 1], ["gust", 1], ["cyclone", 1], ["featherfall", 1], ["chainbolt", 2]], "rage_skill": "cyclone",
+		"skills": [["swoop", 1], ["thunder", 1], ["gust", 1], ["cyclone", 1], ["featherfall", 1], ["chainbolt", 2], ["windcut", 1], ["stormeye", 2]], "rage_skill": "cyclone",
 		"drop": "tempest_plume", "reward": "",
 		# 2026-12-16 보상 추가: 생명의 결정 하나 + 8구역 장비 굴림 2번 (bonus_maxup / bonus_loot, main _on_boss_defeated)
 		"bonus_maxup": "hp_up", "bonus_loot": 2},
@@ -214,7 +241,7 @@ const BOSSES := {
 	# 낫과 조종, 관과 원혼을 다룬다. 능력 보상은 없고 전용 귀걸이와 마나의 결정·장비 굴림
 	"undertaker": {"name": "Forbidden Undertaker", "style": "necro", "hp": 1000, "tempo": 1.35, "scale": 1.4, "dmg": 1.45, "xp": 720, "walk": 80.0,
 		"color": Color(0.42, 0.40, 0.55), "rage": Color(0.65, 0.45, 0.85), "orb": Color(0.75, 0.6, 1.0), "phases": [0.5],
-		"skills": [["reap", 1], ["scythe", 1], ["belltoll", 1], ["coffins", 1], ["wisps", 1], ["summon", 2]], "rage_skill": "belltoll",
+		"skills": [["reap", 1], ["scythe", 1], ["belltoll", 1], ["coffins", 1], ["wisps", 1], ["summon", 2], ["scythewheel", 1], ["requiem", 2]], "rage_skill": "belltoll",
 		"drop": "undertaker_bell", "reward": "", "status": "poison", "status_time": 6.0,
 		"song": "boss_gravekeeper", "bonus_maxup": "mp_up", "bonus_loot": 2},
 	# 혼돈의 목소리 (숨겨진 진보스): 왕실 묘지 밑 옛 우물에 사는 목소리. 왕과 계약한 존재.
@@ -222,7 +249,7 @@ const BOSSES := {
 	"chaos": {"name": "Voice of Chaos", "style": "mage", "hp": 2100, "tempo": 1.5, "scale": 1.5, "dmg": 1.8, "xp": 2400, "walk": 95.0,
 		"approach": 340.0, "retreat": 200.0, "hover": 40.0,
 		"color": Color(0.30, 0.06, 0.24), "rage": Color(0.75, 0.15, 0.5), "orb": Color(1.0, 0.4, 0.7), "phases": [0.66, 0.33],
-		"skills": [["maw", 1], ["echo", 1], ["gaze", 1], ["teleport", 1], ["voidpull", 2], ["tendrils", 2], ["summon", 3]], "rage_skill": ["voidpull", "gaze"],
+		"skills": [["maw", 1], ["echo", 1], ["gaze", 1], ["teleport", 1], ["voidpull", 2], ["tendrils", 2], ["summon", 3], ["implode", 1], ["mimic", 2]], "rage_skill": ["voidpull", "gaze"],
 		"drop": "chaos_heart", "reward": ""},
 }
 const MAW_ERUPT := 0.5          # chaos_maw 시트에서 촉수가 가장 높이 솟는 시각 (초). 예고가 끝나는 순간에 맞춰 중간부터 재생한다
@@ -1409,7 +1436,7 @@ func _fish_move(delta: float) -> void:
 			_shock_timer = 0.2
 		return
 	var ty: float = _home_y + sin(_anim * 1.5) * 12.0
-	if (skill == "spit" or skill == "ng_maelstrom" or skill == "tidalwave") and state in ["windup", "active", "recover"]:
+	if (skill in ["spit", "ng_maelstrom", "tidalwave"]) and state in ["windup", "active", "recover"]:
 		ty = _water_top() - body_size.y * 0.1   # 수면 위로 머리를 내민다 (이때 물 밖에서도 때리기 쉽다)
 	elif skill == "breach" and state == "windup":
 		ty = _home_y + 30.0   # 깊이 가라앉아 힘을 모은다
@@ -1601,6 +1628,12 @@ func take_damage(amount: int, _knock: Vector2) -> void:
 		_melee_fx("slash_shadow", false)   # 막은 직후 반격 베기
 		return
 
+	# 문지기 기사의 방패 밀기: 앞에서 때리면 막힌다 (반격은 없다). 뒤로 돌아가면 그대로 맞는다
+	if stance and attacked_from_front and skill == "shieldpush" and state == "active":
+		RoomFx.sfx("parry", 0.9, -4.0)
+		RoomFx.fx_spawn_centered(get_parent(), "guard_hit", global_position + Vector2(float(facing) * body_size.x * 0.5, -6.0), facing < 0, 0.7)
+		return
+
 	hp = maxi(hp - amount, 0)
 	if _player != null and not (state in ["recover", "sleep"]) and absf(_player.global_position.x - global_position.x) < body_size.x * 0.5 + PRESS_NEAR:
 		_press += float(amount)   # 빈틈(recover)에 때리는 것은 쌓이지 않는다: 피하고 때리면 밀쳐 내지 않는다
@@ -1743,6 +1776,12 @@ func _draw() -> void:
 				_warn_front(360.0, pulse, true)
 				if skill == "cyclone" and phase >= 2:
 					Warn.warn_floor(self, minf(0.0, -f * 360.0), maxf(0.0, -f * 360.0), gy, state_time, red)
+			"shieldpush":
+				_warn_front(330.0, pulse, true)
+			"skullroll", "heatwind":
+				_warn_front(420.0, pulse, true)
+			"earthbreak":
+				pass   # 바닥 전체를 Hazard 가 예고한다
 			"chain":
 				_warn_front(380.0, pulse, true)
 			"quake":
@@ -1862,9 +1901,17 @@ const SIG_RANGE := {"gatefall": [120.0, 900.0], "smokebomb": [100.0, 600.0], "cl
 	"tidalwave": [0.0, 900.0], "greatsweep": [0.0, 150.0], "execute": [140.0, 700.0], "volley": [150.0, 900.0], "ghostcharge": [100.0, 900.0],
 	"featherfall": [100.0, 900.0], "chainbolt": [60.0, 420.0],
 	"reap": [0.0, 130.0], "scythe": [120.0, 480.0], "belltoll": [0.0, 400.0], "coffins": [120.0, 900.0], "wisps": [160.0, 900.0],
-	"gaze": [100.0, 900.0], "tendrils": [0.0, 900.0]}
+	"gaze": [100.0, 900.0], "tendrils": [0.0, 900.0],
+	"shieldpush": [60.0, 320.0], "keyturn": [0.0, 900.0], "bladefan": [0.0, 260.0], "deathmark": [0.0, 900.0], "skullroll": [110.0, 900.0], "tombs": [0.0, 900.0],
+	"steamvents": [0.0, 900.0], "gearwall": [0.0, 900.0], "bookpress": [0.0, 900.0], "pagecage": [120.0, 900.0], "shackles": [100.0, 900.0], "chainnet": [0.0, 900.0],
+	"heatwind": [0.0, 420.0], "firewall": [0.0, 900.0], "swordline": [80.0, 900.0], "judgement": [0.0, 900.0], "whirlpool": [0.0, 900.0], "bubblemines": [0.0, 900.0],
+	"bombard": [140.0, 900.0], "earthbreak": [0.0, 420.0], "windcut": [80.0, 900.0], "stormeye": [0.0, 900.0], "scythewheel": [0.0, 260.0], "requiem": [0.0, 900.0],
+	"implode": [80.0, 420.0], "mimic": [0.0, 900.0]}
 
 const SIG_LEAD := 0.62           # 고유 기술 예고의 최소 시간 (실제 초). 페이즈가 올라도 보고 피할 틈은 남긴다
+# 안전한 자리까지 달려가야 하는 기술은 예고를 더 길게 남긴다 (실제 초)
+const SIG_LEAD_OF := {"judgement": 1.7, "requiem": 1.9, "stormeye": 1.3, "earthbreak": 0.95, "steamvents": 0.9, "bookpress": 1.05, "chainnet": 1.0,
+	"keyturn": 0.8, "tombs": 0.8, "whirlpool": 0.85, "swordline": 0.9, "gearwall": 0.9, "implode": 0.9, "firewall": 1.0}
 const SIG_LEAD_MELEE := 0.45     # 붙어서 치는 고유 기술의 최소 예고
 const SIG_MELEE := ["boneslam", "piston", "macecombo", "tailsweep", "clawrush", "kingrend", "greatsweep", "reap"]
 
@@ -1968,7 +2015,7 @@ func _msg(text: String) -> void:
 # 예고가 시작될 때
 func _sig_prepare(skill_name: String) -> void:
 	if SIG_RANGE.has(skill_name):
-		_windup_dur = maxf(_windup_dur, (SIG_LEAD_MELEE if skill_name in SIG_MELEE else SIG_LEAD) * tempo)
+		_windup_dur = maxf(_windup_dur, float(SIG_LEAD_OF.get(skill_name, SIG_LEAD_MELEE if skill_name in SIG_MELEE else SIG_LEAD)) * tempo)
 	var lead: float = _real(_windup_dur)
 	var f := float(facing)
 	match skill_name:
@@ -2094,6 +2141,7 @@ func _sig_prepare(skill_name: String) -> void:
 				for sd in [-1.0, 1.0]:
 					_haz_column(_px() + sd * (440.0 - 105.0 * float(i)), 62.0, 145.0, lead + 0.22 * float(i), 0.25, 11,
 						{"fx": "chaos_maw", "fx_lead": MAW_ERUPT, "fx_mul": 0.75, "magic": true, "snd": "slam" if sd > 0.0 else ""})
+	_sig2_prepare(skill_name, lead)
 
 
 # 발동하는 순간
@@ -2218,6 +2266,7 @@ func _sig_start(skill_name: String) -> void:
 			RoomFx.sfx("magic", 0.7)
 		"volley":
 			RoomFx.sfx("boss_roar", 1.2, -4.0)
+	_sig2_start(skill_name)
 
 
 # 발동 중 (state_time 은 보스 시간)
@@ -2406,6 +2455,365 @@ func _sig_active(skill_name: String) -> void:
 			_hold(1.3, 1.0)
 		"wisps":
 			_hold(0.5, 1.0)
+		_:
+			_sig2_active(skill_name)
+
+
+# ---------------------------------------------------------------- 보스마다 둘씩 더한 기술 (2027-01-03)
+# 피하는 방법이 서로 다르게: 뒤로 돌기 / 계속 달리기 / 박자에 맞춰 뛰기 / 안전한 띠 찾기 / 줄 사이에 서기 / 걸어온 길에서 벗어나기.
+# _sig_prepare·_sig_start·_sig_active 끝에서 불린다. 오래 남는 것(덫·불길·분신·소용돌이)은 보스가 다른 기술을 쓰는 동안에도 남는다
+
+# 예고가 시작될 때
+func _sig2_prepare(skill_name: String, lead: float) -> void:
+	var w: float = _room_width()
+	var mid_floor := Vector2(w * 0.5, _ground_under(w * 0.5))
+	match skill_name:
+		"keyturn":   # 문지기 기사: 큰 열쇠가 플레이어 옆에 꽂힌다
+			var kx: float = clampf(_px(), 90.0, w - 90.0)
+			_path = [kx]
+			_haz_column(kx, 60.0, 90.0, lead, 0.16, 12, {"drop": "boss_key", "drop_mul": 0.75, "drop_up": 62.0, "stay": 2.0, "land_fx": "gate_slam", "land_mul": 0.4, "snd": "slam"})
+		"tombs":   # 묘지기: 묘비 셋
+			var tx: Array = _around(3, 215.0)
+			for i in range(3):
+				_haz_column(float(tx[i]), 52.0, 78.0, lead + 0.3 * float(i), 0.16, 13,
+					{"mode": "rise", "drop": "boss_tomb", "drop_mul": 0.55, "drop_up": 43.0, "stay": 0.8, "souls": true, "land_fx": "crusher_dust", "land_mul": 0.4, "snd": "slam"})
+		"steamvents":
+			_vent_row(0, lead)
+		"gearwall":   # 시계탑: 낮은 줄과 높은 줄이 번갈아 온다
+			var side: float = 1.0 if _px() < w * 0.5 else -1.0   # 플레이어에게서 먼 벽에서
+			var sx: float = w - 50.0 if side > 0.0 else 50.0
+			var high: bool = randf() < 0.5
+			for i in range(3 + phase - 1):
+				high = not high if randf() < 0.7 else high
+				var hold: float = lead + 0.95 * float(i)
+				for g in range(1 if not high else 4):
+					var gy: float = mid_floor.y - (24.0 if not high else 104.0 + 44.0 * float(g))
+					_throw(Vector2(sx, gy), Vector2.ZERO, 13, 20.0, "boss_gear", 0.4, {"hang": hold, "aim_at": Vector2(sx - side * 2000.0, gy), "aim_speed": 400.0, "life": hold + 4.0, "pass_wall": true, "phys": true})
+		"bookpress":   # 사서: 펼쳐진 책이 쫓아오다 멈춘 자리에서 덮인다
+			_press_book(lead)
+		"chainnet":
+			_chain_rows(lead, _px())
+		"firewall":   # 비룡: 방 양 끝에서 불길이 조여 온다
+			_haz(mid_floor, Rect2(), lead, 6.0, 9, {"mode": "zone", "half": w * 0.29, "half_from": w * 0.5, "tile": "wave_ember", "tile_mul": 0.62, "tile_gap": 52.0, "repeat": 1.0,
+				"status": "burn", "status_time": 2.0, "magic": true, "tint": Color(1.0, 0.4, 0.15), "safe_col": Color(1.0, 0.85, 0.45), "snd": "boss_roar"})
+		"swordline":   # 그림자 왕: 검의 대열
+			for i in range(4 + phase):
+				var from_r: bool = i % 2 == 0
+				var up: float = 24.0 if (i % 3 != 2) else 88.0   # 낮게 - 낮게 - 높게
+				var ex: float = w - 46.0 if from_r else 46.0
+				var ey: float = mid_floor.y - up
+				var dsg: float = -1.0 if from_r else 1.0
+				var wait: float = lead + 0.75 * float(i)
+				_throw(Vector2(ex, ey), Vector2.ZERO, 12, 10.0, "boss_sword", 0.62, {"hang": wait, "aim_at": Vector2(ex + dsg * 2000.0, ey), "aim_speed": 640.0, "life": wait + 3.0, "pass_wall": true, "art_rot": -PI * 0.5})
+		"judgement":   # 그림자 왕: 플레이어가 선 쪽부터. 가운데에서 멀면 반대쪽부터 (달려서 닿을 수 있게)
+			var left: bool = _px() < w * 0.5
+			if absf(_px() - w * 0.5) > 330.0:
+				left = not left
+			_judge_half(left, lead)
+			_path = [not left]
+		"whirlpool":   # 거대어: 소용돌이
+			var wr: Rect2 = _water_rect()
+			if wr.size.x > 0.0:
+				var vx: float = clampf(_px(), wr.position.x + 90.0, wr.end.x - 90.0)
+				if absf(vx - _px()) < 120.0:
+					vx = clampf(vx + (170.0 if vx < wr.get_center().x else -170.0), wr.position.x + 60.0, wr.end.x - 60.0)
+				_haz(Vector2(vx, wr.end.y), Rect2(-34.0, -wr.size.y, 68.0, wr.size.y), lead, 3.4, 12,
+					{"mode": "pull", "drop": "water_vortex", "drop_mul": wr.size.y / 330.0, "reach": 430.0, "repeat": 1.1, "snd": "warp"})
+		"earthbreak":
+			_quake_all(lead)
+		"stormeye":   # 폭풍의 여왕: 폭풍의 눈. 여왕 쪽으로 흘러가니 따라가면 때릴 수 있다
+			var ecx: float = clampf(_px(), 190.0, w - 190.0)
+			_haz(Vector2(ecx, mid_floor.y), Rect2(), lead, 4.6, 12, {"mode": "zone", "half": 125.0, "vel": Vector2(92.0 * (1.0 if global_position.x > ecx else -1.0), 0.0), "strike": 0.16, "repeat": 1.0,
+				"magic": true, "tint": Color(0.5, 0.75, 1.0), "safe_col": Color(1.0, 0.95, 0.6), "snd": "slam"})
+		"scythewheel":   # 금서의 묘지기: 낫이 몸 둘레에서 바깥으로
+			var n: int = 1 + phase
+			for i in range(n):
+				_haz(Vector2(global_position.x, global_position.y), Rect2(0.0, 0.0, 0.0, body_size.y * 0.5 - 24.0), lead, 2.9, 12,
+					{"mode": "spiral", "drop": "boss_scythe", "drop_mul": 0.5, "ang": TAU * float(i) / float(n), "dir": float(facing), "reach": 440.0, "repeat": 0.9, "snd": "dodge" if i == 0 else ""})
+		"requiem":   # 금서의 묘지기: 촛대 다섯 가운데 혼불이 켜진 하나만 안전하다
+			var spots: Array = []
+			for i in range(5):
+				spots.append(w * (0.12 + 0.19 * float(i)))
+			var near: Array = spots.filter(func(x): return absf(float(x) - _px()) > 110.0 and absf(float(x) - _px()) < 430.0)
+			var pick: float = float(near[randi() % near.size()]) if not near.is_empty() else w * 0.5
+			for x in spots:
+				if x != pick:
+					_haz(Vector2(float(x), _ground_under(float(x))), Rect2(), lead, 0.1, 0, {"mode": "bell", "drop": "candle", "drop_mul": 0.8, "no_floor": true})
+			_haz(Vector2(pick, _ground_under(pick)), Rect2(), lead, 1.5, 15, {"mode": "zone", "half": 82.0, "tile": "soul_flame", "tile_mul": 0.55, "tile_gap": 50.0, "drop": "bg_wisp", "drop_mul": 0.7,
+				"magic": true, "tint": Color(0.3, 0.9, 0.7), "safe_col": Color(0.5, 0.8, 1.0), "snd": "magic"})
+		"implode":   # 혼돈: 별이 둥글게 맺힌다
+			var m: int = 7 + 2 * phase
+			for i in range(m):
+				var a: float = -PI * float(i) / float(m - 1)
+				var at: Vector2 = Vector2(global_position.x, _floor_y() - 26.0) + Vector2(cos(a) * 520.0, sin(a) * 300.0)
+				if at.x < 30.0 or at.x > w - 30.0:
+					continue
+				_throw(at, Vector2.ZERO, 11, 11.0, "", 1.0, {"hang": lead + 0.12 * float(i % 3), "aim_at": Vector2(global_position.x, _floor_y() - 40.0), "aim_speed": 330.0, "life": lead + 0.12 * float(i % 3) + maxf(at.distance_to(Vector2(global_position.x, _floor_y() - 40.0)) / 330.0, 0.1), "pass_wall": true})
+		"mimic":   # 혼돈: 그림자 분신
+			_haz(Vector2(_px(), 0.0), Rect2(-12.0, -26.0, 24.0, 52.0), maxf(lead, 1.3), 5.0, 12, {"mode": "mimic", "repeat": 1.4, "magic": true, "no_floor": true, "snd": "warp"})
+
+
+# 시계탑: 바닥 틈 한 줄 (짝수 칸 / 홀수 칸)
+func _vent_row(beat: int, warn_t: float) -> void:
+	var w: float = _room_width()
+	var n: int = int((w - 80.0) / 128.0)
+	var x0: float = (w - 128.0 * float(n - 1)) * 0.5
+	for i in range(n):
+		if i % 2 == beat % 2:
+			_haz_column(x0 + 128.0 * float(i), 76.0, 140.0, warn_t, 0.4, 12, {"fx": "steam_vent", "fx_lead": 0.12, "fx_mul": 0.5, "fx_cut": true, "snd": "dodge" if i < 2 else ""})
+	RoomFx.sfx("parry", 1.5 if beat % 2 == 0 else 1.15, -8.0)   # 똑, 딱
+
+
+func _press_book(warn_t: float) -> void:
+	_haz(Vector2(_px(), _ground_under(_px())), Rect2(-88.0, -124.0, 176.0, 124.0), warn_t, 0.16, 16,
+		{"mode": "press", "drop": "boss_jaw", "drop_mul": 0.5, "track": 0.58, "stay": 0.4, "magic": true, "snd": "slam", "land_fx": "rune_burst", "land_mul": 0.4})
+
+
+# 간수장: 천장에서 바닥까지 비스듬한 사슬. at 을 지나는 것부터 양옆으로
+func _chain_rows(warn_t: float, at: float) -> void:
+	for i in range(-2, 3):
+		var x: float = at + 230.0 * float(i)
+		if x < 30.0 or x > _room_width() - 30.0:
+			continue
+		var a: float = deg_to_rad(-62.0 if i % 2 == 0 else -118.0)
+		_haz(Vector2(x, _ground_under(x)), Rect2(), warn_t, 0.9, 13, {"mode": "line", "ang": a, "reach": 470.0, "chain": true, "stay": 0.15, "snd": "parry" if i == 0 else ""})
+
+
+func _judge_half(left: bool, warn_t: float) -> void:
+	var w: float = _room_width()
+	# 안전한 반쪽의 가운데에 띠를 둔다
+	_haz(Vector2(w * (0.75 if left else 0.25), _ground_under(w * 0.5)), Rect2(), warn_t, 0.3, 18,
+		{"mode": "zone", "half": w * 0.25, "burst_fx": "boss_pillar", "burst_gap": 74.0, "burst_mul": 0.75, "magic": true, "stay": 0.1, "tint": Color(0.65, 0.3, 1.0), "safe_col": Color(1.0, 0.85, 0.45), "snd": "slam"})
+
+
+# 흑기사 단장: 온 바닥. 땅에 서 있으면 맞는다
+func _quake_all(warn_t: float) -> void:
+	var w: float = _room_width()
+	_haz(Vector2(w * 0.5, _ground_under(w * 0.5)), Rect2(-w * 0.5 + 32.0, -20.0, w - 64.0, 20.0), warn_t, 0.16, 13,
+		{"burst_fx": "crusher_dust", "burst_gap": 170.0, "burst_mul": 0.5, "tile": "dread_flame", "tile_mul": 0.34, "tile_gap": 54.0, "stay": 0.22, "snd": "slam"})
+
+
+# 발동하는 순간
+func _sig2_start(skill_name: String) -> void:
+	var f := float(facing)
+	match skill_name:
+		"shieldpush":
+			stance = true
+			RoomFx.fx_spawn_at(get_parent(), "dust_kick", Vector2(global_position.x - f * 14.0, _floor_y()), facing < 0, 0.8)
+			RoomFx.sfx("dodge", 0.6)
+		"keyturn":
+			_knight_fx("plant")
+		"bladefan":   # 도적 대장: 높이 뛰어오른다
+			_ng_mark = -1
+			velocity = Vector2(-f * 60.0, -sqrt(2.0 * gravity * 175.0) * tempo)
+			RoomFx.fx_spawn_at(get_parent(), "dust_kick", Vector2(global_position.x, _floor_y()), facing < 0, 0.8)
+			RoomFx.sfx("dodge", 1.1)
+		"skullroll":
+			_throw(Vector2(global_position.x + f * (body_size.x * 0.5 + 20.0), _floor_y() - 31.0), Vector2(f * (270.0 + 40.0 * float(phase)), 0.0), 15, 27.0, "boss_bigskull", 0.5,
+				{"gear": true, "ground": true, "bounces": 1, "life": 7.0, "spin_fixed": true})
+			RoomFx.sfx("wall_break", 0.5)
+		"pagecage":   # 사서: 낱장이 플레이어를 둘러싼다
+			var n: int = 5 + phase
+			for i in range(n):
+				_throw(Vector2(_px(), global_position.y), Vector2.ZERO, 9, 9.0, "boss_page", 0.7,
+					{"hang": 1.0 + 0.5 * float(i), "orbit": TAU * float(i) / float(n), "orbit_on": _player, "aim_speed": 400.0, "life": 8.0, "pass_wall": true})
+			RoomFx.sfx("magic", 1.2)
+		"shackles":   # 간수장: 덫을 흩뿌린다
+			for i in range(3 + phase):
+				var x: float = clampf(_px() + [150.0, -150.0, 330.0, -330.0, 510.0][i % 5] + randf_range(-25.0, 25.0), 60.0, _room_width() - 60.0)
+				_haz(Vector2(x, _ground_under(x)), Rect2(-22.0, -14.0, 44.0, 14.0), 0.9, 7.0, 7,
+					{"mode": "rise", "drop": "boss_trap", "drop_mul": 0.55, "drop_up": 9.0, "stay": 0.2, "status": "freeze", "status_time": 1.4, "repeat": 2.5, "snd": "parry" if i == 0 else ""})
+			RoomFx.sfx("dodge", 0.8)
+		"heatwind":   # 비룡: 날개로 열풍을 일으킨다
+			_drop_cone()
+			_cone = RoomFx.fx_make("heat_gust", f < 0.0, 1.5)
+			if _cone != null:
+				_cone.z_index = 4
+				_cone.position = Vector2(f * body_size.x * 0.4, 8.0)
+				add_child(_cone)
+				_cone.play()
+			RoomFx.sfx("dodge", 0.35)
+		"bubblemines":   # 거대어: 거품 기뢰가 바닥에서 떠오른다
+			var wr: Rect2 = _water_rect()
+			if wr.size.x > 0.0:
+				var m: int = 6 + 2 * phase
+				for i in range(m):
+					var bx: float = wr.position.x + wr.size.x * (float(i) + 0.5) / float(m) + randf_range(-26.0, 26.0)
+					_throw(Vector2(bx, wr.end.y - 16.0), Vector2(0.0, -randf_range(70.0, 115.0)), 11, 17.0, "boss_bubble", 0.5, {"life": (wr.size.y + 190.0) / 92.0, "pass_wall": true, "spin_fixed": true})
+			RoomFx.sfx("dodge", 0.4)
+
+
+# 발동 중
+func _sig2_active(skill_name: String) -> void:
+	var f := float(facing)
+	var s := _s()
+	match skill_name:
+		"shieldpush":   # 밀고 나가다 방패로 후려친다
+			if _stage == 0:
+				velocity.x = f * 210.0 * tempo
+				if not _hit_done:
+					_try_hit(20.0 * s, 70.0 * s, _d(12), Vector2(f * 420.0, -220.0))
+				if state_time >= 1.35 or (state_time > 0.15 and is_on_wall()):
+					_stage = 1
+					state_time = 0.0
+					_hit_done = false
+					stance = false
+					velocity.x = 0.0
+					_knight_fx("charge")
+					RoomFx.sfx("swing", 0.7)
+			else:
+				velocity.x = move_toward(velocity.x, 0.0, 40.0)
+				if state_time <= 0.2 and not _hit_done:
+					_try_hit(70.0 * s, 74.0 * s, _d(14), Vector2(f * 420.0, -260.0))
+				if state_time >= 0.35:
+					_to_recover(1.0)
+		"keyturn":   # 열쇠가 세 번 돌아가고(똑 똑 똑) 불티가 터진다
+			velocity.x = 0.0
+			var real: float = _real(state_time)
+			if _stage < 3 and real >= 0.35 + 0.3 * float(_stage):
+				_stage += 1
+				RoomFx.sfx("parry", 0.7 + 0.2 * float(_stage), -4.0)
+				var kat := Vector2(float(_path[0]), _ground_under(float(_path[0])))
+				_haz(kat, Rect2(-60.0, -110.0, 120.0, 110.0), 0.28, 0.02, 0, {"ring": true, "no_floor": true})
+			elif _stage == 3 and real >= 1.35:
+				_stage = 4
+				var kc := Vector2(float(_path[0]), _ground_under(float(_path[0])) - 46.0)
+				for i in range(10):   # 위와 옆으로만: 낮은 것은 뛰고, 비스듬한 것 사이에 선다
+					_throw(kc, Vector2.from_angle(-PI * float(i) / 9.0) * 270.0, 11, 9.0, "", 1.0, {"life": 2.2, "color": Color(1.0, 0.8, 0.35)})
+				RoomFx.fx_spawn_centered(get_parent(), "time_burst", kc, false, 0.3)
+				RoomFx.sfx("slam", 1.2)
+			if real >= 1.7:
+				_to_recover(0.9)
+		"bladefan":
+			if _stage == 0:
+				if state_time > 0.15 and velocity.y >= -40.0 or state_time > 0.9:
+					_stage = 1
+					state_time = 0.0
+			elif _stage == 1:
+				velocity = Vector2.ZERO   # 꼭대기에서 잠깐 떠 있다
+				var volley: int = _ng_mark if _ng_mark > 0 else 0
+				if volley < phase and state_time >= 0.2 + 0.42 * float(volley):
+					_ng_mark = volley + 1
+					for i in range(6):
+						var a: float = deg_to_rad(28.0 + 24.8 * (float(i) + (0.5 if volley == 1 else 0.0)))
+						_throw(global_position + Vector2(0.0, 10.0), Vector2.from_angle(a) * 430.0, 9, 9.0, "mob_knife", 0.42, {"phys": true, "status": "poison", "status_time": 2.0, "life": 2.0})
+					RoomFx.sfx("shoot", 1.2)
+				if state_time >= 0.3 + 0.42 * float(phase):
+					_stage = 2
+					state_time = 0.0
+			elif is_on_floor() or state_time > 2.0:
+				velocity.x = 0.0
+				_ng_mark = -1
+				_to_recover(0.7)
+		"deathmark":   # 도적 대장: 표식 두 개(2페이즈)가 차례로 쫓아온다
+			velocity.x = 0.0
+			if _stage < 2 and _real(state_time) >= 0.85 * float(_stage):
+				_stage += 1
+				_haz(Vector2(_px(), _ground_under(_px())), Rect2(-64.0, -112.0, 128.0, 112.0), 1.25, 0.14, 15,
+					{"track": 0.68, "ring": true, "fx": "x_slash", "fx_lead": 0.16, "fx_mul": 0.85, "fx_at": Vector2(-80.0, 6.0), "snd": "swing"})
+				RoomFx.sfx("magic", 1.5, -6.0)
+			if _real(state_time) >= 1.6:
+				_to_recover(0.9)
+		"skullroll":
+			_hold(0.5, 0.9)
+		"tombs":
+			_hold(1.3, 0.9)
+		"steamvents":   # 시계탑: 네 박자
+			velocity.x = 0.0
+			if _stage < 2 + phase and _real(state_time) >= 0.62 * float(_stage):
+				_stage += 1
+				_vent_row(_stage, 0.78)
+			if _real(state_time) >= 0.62 * float(1 + phase) + 0.7:
+				_to_recover(0.9)
+		"gearwall":
+			_hold((0.95 * float(2 + phase) - 0.3) * tempo, 1.0)
+		"bookpress":
+			velocity.x = 0.0
+			if phase >= 2 and _stage == 0 and _real(state_time) >= 0.35:
+				_stage = 1
+				_press_book(1.05)
+			if _real(state_time) >= (1.3 if phase >= 2 else 0.5):
+				_to_recover(0.9)
+		"pagecage":
+			_hold(1.6, 1.0)
+		"shackles":
+			_hold(0.4, 0.7)
+		"chainnet":   # 한 번 더, 이번에는 선 자리를 지나게
+			velocity.x = 0.0
+			if _stage == 0 and _real(state_time) >= 0.7:
+				_stage = 1
+				_chain_rows(1.0, _px())
+			if _real(state_time) >= 2.3:
+				_to_recover(1.1)
+		"heatwind":
+			velocity.x = 0.0
+			var dt: float = get_physics_process_delta_time()
+			var rt: float = _real(state_time)
+			if rt < 1.9:
+				for pl in get_tree().get_nodes_in_group("players"):
+					var off: float = pl.global_position.x - global_position.x
+					if off * f > 0.0 and not pl.is_down and not pl.dodges_shots():
+						pl.move_and_collide(Vector2(f * 150.0 * dt, 0.0))   # 앞쪽으로 떠밀린다. 등 뒤는 바람이 없다
+				if rt >= 0.3 * float(_stage) + 0.15:
+					var up: float = 22.0 if _stage % 3 != 1 else 92.0
+					_throw(Vector2(global_position.x + f * body_size.x * 0.5, _floor_y() - up), Vector2(f * 400.0, 0.0), 10, 10.0, "proj_fire", 0.38, {"status": "burn", "status_time": 2.0, "color": Color(1.0, 0.5, 0.2)})
+					_stage += 1
+			else:
+				_drop_cone()
+				_to_recover(1.1)
+		"firewall":
+			_hold(0.6, 0.6)
+		"swordline":
+			_hold(0.7 * float(3 + phase) * tempo, 1.0)
+		"judgement":
+			velocity.x = 0.0
+			if _stage == 0:
+				_stage = 1
+				_judge_half(bool(_path[0]), 1.7)
+			if _real(state_time) >= 2.1:
+				_to_recover(1.2)
+		"whirlpool", "bubblemines":
+			_hold(0.5, 0.9)
+		"bombard":   # 흑기사 단장: 포탄이 발자국을 뒤쫓는다
+			velocity.x = 0.0
+			if _stage < 5 + phase and _real(state_time) >= 0.36 * float(_stage):
+				_stage += 1
+				_haz_column(_px(), 84.0, 62.0, 0.8, 0.14, 13, {"drop": "boss_cannonball", "drop_mul": 0.75, "drop_up": 12.0, "drop_from": 460.0, "land_fx": "cannon_burst", "land_mul": 0.36, "snd": "slam"})
+			if _real(state_time) >= 0.36 * float(5 + phase) + 0.5:
+				_to_recover(1.0)
+		"earthbreak":   # 온 바닥: 세 박자
+			velocity.x = 0.0
+			if _stage < 2 and _real(state_time) >= 0.95 * float(_stage):
+				_stage += 1
+				_quake_all(0.95)
+			if _real(state_time) >= 2.1:
+				_to_recover(1.3)
+		"windcut":   # 폭풍의 여왕: 선 자리를 지나는 바람 칼날
+			velocity.x = 0.0
+			if _stage < 3 + phase and _real(state_time) >= 0.34 * float(_stage):
+				var ca: float = deg_to_rad([-32.0, 28.0, -62.0, 8.0, 58.0][_stage % 5])
+				var through: Vector2 = Vector2(_px(), _ground_under(_px()) - 40.0)
+				_haz(through - Vector2.from_angle(ca) * 320.0, Rect2(), 0.72, 0.13, 12, {"mode": "line", "ang": ca, "reach": 640.0, "fx": "wind_cut", "fx_lead": 0.05, "fx_mul": 1.0, "stay": 0.1, "snd": "swing"})
+				_stage += 1
+			if _real(state_time) >= 0.34 * float(3 + phase) + 0.5:
+				_to_recover(1.0)
+		"stormeye":   # 눈이 움직이는 동안 여왕은 깃털만 하나씩 던진다
+			velocity.x = 0.0
+			if _real(state_time) >= 1.1 * float(_stage) + 0.6 and _stage < 4:
+				_stage += 1
+				if _player != null:
+					_throw(global_position, (_player.global_position - global_position).normalized() * 330.0, 9, 9.0, "boss_feather", 0.5, {"life": 3.0})
+					RoomFx.sfx("dodge", 1.6, -6.0)
+			if _real(state_time) >= 4.7:
+				_to_recover(1.2)
+		"scythewheel":
+			_hold(2.2 * tempo, 1.0)
+		"requiem":
+			_hold(1.5 * tempo, 1.2)
+		"implode":
+			_hold(1.5, 1.0)
+		"mimic":
+			_hold(0.5, 0.6)
 		_:
 			_to_recover(0.5)
 
@@ -2671,7 +3079,22 @@ class Hazard extends Node2D:
 	var sigil := false
 	var ring := false
 	var no_floor := false
-	var mode := ""              # swing hand tether orbit beam flood ring gaze bell
+	var mode := ""              # swing hand tether orbit beam flood ring gaze bell / zone line spiral press rise pull mimic
+	var track := 0.0            # 예고 시간의 이 비율까지 플레이어를 쫓아다니다 멈춘다 (0 = 안 쫓음)
+	var half := 100.0           # zone: 안전한 띠의 반폭 (띠 밖이 모두 맞는 자리)
+	var half_from := 0.0        # zone: 0 보다 크면 이 폭에서 half 까지 1.2초 동안 조여 온다
+	var tile := ""              # 맞는 바닥에 깔리는 되풀이 시트
+	var tile_mul := 0.5
+	var tile_gap := 60.0
+	var burst_fx := ""          # 판정이 시작될 때 맞는 바닥에 줄지어 한 번 터지는 시트
+	var burst_mul := 0.5
+	var burst_gap := 90.0
+	var strike := 0.0           # zone: 이 간격(초)으로 띠 밖에 낙뢰를 내린다 (그림)
+	var ang := 0.0              # line, spiral: 처음 각도
+	var chain := false          # line: 쇠사슬로 그린다
+	var fx_cut := false         # 맞는 시간이 끝나면 그림도 곧바로 사라진다 (김이 남아 아직 아픈 것처럼 보이지 않게)
+	var souls := false          # rise: 잠시 뒤 양옆으로 원혼이 낮게 튀어나온다
+	var safe_col := Color(0.45, 1.0, 0.85)
 	var reach := 300.0
 	var dir := 1.0
 
@@ -2683,7 +3106,11 @@ class Hazard extends Node2D:
 	var _fx_node = null
 	var _ang := 0.0
 	var _origin := Vector2.ZERO
+	var _tiles: Array = []      # [그림, x]
+	var _strike_t := 0.0
+	var _trail: Array = []      # mimic: 플레이어가 지나온 자리와 그림
 
+	const MIMIC_LAG := 0.95     # 그림자가 따라오는 늦음 (초)
 	const DROP_T := 0.22        # 떨어지는 데 걸리는 시간
 
 	func _ready() -> void:
@@ -2692,8 +3119,8 @@ class Hazard extends Node2D:
 		_origin = position
 		var id: String = drop if drop != "" else rest
 		if id != "":
-			for i in range(3 if mode == "beam" else drop_n):
-				var sp: AnimatedSprite2D = RoomFx.fx_make(id, false, drop_mul if drop != "" else rest_mul)
+			for i in range(3 if mode == "beam" else 2 if mode == "press" else drop_n):
+				var sp: AnimatedSprite2D = RoomFx.fx_make(id, mode == "press" and i == 1, drop_mul if drop != "" else rest_mul)
 				if sp == null:
 					continue
 				add_child(sp)
@@ -2716,6 +3143,26 @@ class Hazard extends Node2D:
 			g.modulate.a = 0.0
 			add_child(g)
 			_parts.append(g)
+		_ang = ang
+		if tile != "":
+			var sp0: Array = _span()
+			var tx: float = float(sp0[0]) + tile_gap * 0.5
+			while tx < float(sp0[1]):
+				var tl: AnimatedSprite2D = RoomFx.fx_make(tile, _tiles.size() % 2 == 1, tile_mul)
+				if tl == null:
+					break
+				add_child(tl)
+				tl.play()
+				tl.frame = (_tiles.size() * 5) % maxi(tl.sprite_frames.get_frame_count(&"default"), 1)
+				tl.visible = false
+				_tiles.append([tl, tx])
+				tx += tile_gap
+		if mode == "mimic":
+			var mg := Sprite2D.new()
+			mg.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+			mg.visible = false
+			add_child(mg)
+			_parts.append(mg)
 		if sigil:
 			var sg: AnimatedSprite2D = RoomFx.fx_make("boss_sigil", false, 0.7)
 			if sg != null:
@@ -2729,6 +3176,9 @@ class Hazard extends Node2D:
 		if boss == null or not is_instance_valid(boss):
 			queue_free()
 			return
+		if track > 0.0 and t < warn * track and boss._player != null and is_instance_valid(boss._player):
+			position.x = move_toward(position.x, clampf(boss._player.global_position.x, 50.0, boss._room_width() - 50.0), 560.0 * delta)
+			position.y = boss._ground_under(position.x)
 		if fx != "" and not _fx_on and t >= warn - fx_lead:
 			_fx_on = true
 			_play_fx()
@@ -2747,6 +3197,10 @@ class Hazard extends Node2D:
 						af.play()
 				if release and boss.has_method("_throw"):
 					_release_later()
+				if souls:
+					_souls_later()
+				if burst_fx != "":
+					_burst_row()
 			if damage > 0:
 				_check(delta)
 		if t >= warn + live + stay:
@@ -2758,6 +3212,37 @@ class Hazard extends Node2D:
 		await get_tree().create_timer(0.5, false).timeout
 		if is_instance_valid(self) and is_instance_valid(boss) and boss.state != "dead":
 			boss._throw(global_position + Vector2(0.0, -60.0), Vector2(0.0, -160.0), 9, 11.0, "boss_skull", 0.4, {"homing": 1.3, "slow_home": 200.0, "life": 2.8, "pass_wall": true})
+
+	# 묘비: 금이 간 뒤 양옆으로 원혼이 바닥을 스치며 튀어나온다 (뛰어넘는다)
+	func _souls_later() -> void:
+		await get_tree().create_timer(0.85, false).timeout
+		if not is_instance_valid(self) or not is_instance_valid(boss) or boss.state in ["dead", "rage"]:
+			return
+		RoomFx.sfx("wall_break", 1.1, -5.0)
+		RoomFx.fx_spawn_at(get_parent(), "crusher_dust", global_position, false, 0.4)
+		for sd in [-1.0, 1.0]:
+			boss._throw(global_position + Vector2(sd * 24.0, -22.0), Vector2(sd * 290.0, 0.0), 10, 11.0, "boss_skull", 0.42, {"life": 1.1})
+
+	# 맞는 바닥의 좌우 끝 (이 노드 기준). zone 은 방 전체
+	func _span() -> Array:
+		if mode == "zone":
+			return [-position.x, boss._room_width() - position.x]
+		return [box.position.x, box.end.x]
+
+	func _half_now() -> float:
+		if half_from <= 0.0:
+			return half
+		return lerpf(half_from, half, clampf((t - warn) / 1.2, 0.0, 1.0))
+
+	func _burst_row() -> void:
+		var sp: Array = _span()
+		var x: float = float(sp[0]) + burst_gap * 0.5
+		while x < float(sp[1]):
+			if mode != "zone" or absf(x) > half + 20.0:
+				var b: AnimatedSprite2D = RoomFx.fx_spawn_at(get_parent(), burst_fx, global_position + Vector2(x, 0.0), int(x / burst_gap) % 2 == 0, burst_mul)
+				if b != null and burst_fx == "boss_pillar":
+					b.self_modulate = tint.lightened(0.25)
+			x += burst_gap
 
 	func _play_fx() -> void:
 		var sheet: Array = RoomFx.FX_SHEETS.get(fx, [])
@@ -2775,6 +3260,12 @@ class Hazard extends Node2D:
 		var sp: AnimatedSprite2D = RoomFx.fx_spawn_at(get_parent(), fx, global_position + at, fx_flip, fx_mul)
 		if sp != null:
 			sp.frame = clampi(int((fx_lead - (warn - t)) * float(sheet[4])), 0, int(sheet[3]) - 1)
+			if mode == "line":
+				sp.rotation = _ang
+			if fx_cut:
+				var tw: Tween = sp.create_tween()
+				tw.tween_interval(maxf(warn - t, 0.0) + live - 0.05)
+				tw.tween_property(sp, "modulate:a", 0.0, 0.14)
 
 	# 그림과 판정이 움직이는 방식
 	func _move(delta: float) -> void:
@@ -2822,17 +3313,109 @@ class Hazard extends Node2D:
 						_fx_node.play()
 			"bell":
 				_place(0, Vector2.ZERO, sin(t * 16.0) * 0.45 * (1.0 - k))
-			"flood", "ring":
+			"flood", "ring", "line":
 				pass
+			"zone":
+				if vel != Vector2.ZERO and t >= warn:
+					position += vel * delta
+					var rw: float = boss._room_width()
+					if (position.x < 170.0 and vel.x < 0.0) or (position.x > rw - 170.0 and vel.x > 0.0):
+						vel.x = -vel.x
+					for e in _tiles:
+						e[1] = float(e[1]) - vel.x * delta   # 불길은 방에 붙어 있고 띠만 움직인다
+				if strike > 0.0 and t >= warn - 0.1 and t < warn + live:
+					_strike_t -= delta
+					if _strike_t <= 0.0:
+						_strike_t = strike
+						_strike_outside()
+				if not _parts.is_empty():
+					_parts[0].visible = true
+					_parts[0].position = Vector2.ZERO
+			"spiral":   # 낫: 처음 자리 둘레를 돌며 바깥으로 퍼진다. 바닥 아래로는 내려가지 않는다
+				_ang = ang + dir * t * 4.6
+				_place(0, _bob(), t * 12.0)
+			"press":    # 책: 양옆에 서 있다가 마지막 순간에 덮인다
+				var q: float = clampf((t - warn + 0.12) / 0.12, 0.0, 1.0)
+				var gap2: float = lerpf(box.size.x * 0.5 + 14.0 + sin(t * 30.0) * 1.5, 15.0, q * q)
+				for i in range(_parts.size()):
+					_place(i, Vector2(-gap2 if i == 0 else gap2, -66.0 * 2.0 * drop_mul), 0.0)
+					if t > warn + live:
+						_parts[i].modulate.a = clampf((warn + live + stay - t) / 0.25, 0.0, 1.0)
+			"rise":     # 묘비: 땅에서 솟는다
+				if not _parts.is_empty():
+					var up: float = clampf((t - warn + 0.1) / 0.16, 0.0, 1.0)
+					_parts[0].visible = up > 0.0
+					_parts[0].scale = Vector2(2.0, 2.0 * maxf(up, 0.05)) * drop_mul
+					_parts[0].position = Vector2(sin(t * 60.0) * 1.5 if t > warn + 0.5 else 0.0, -drop_up * up)
+					if t > warn + live:
+						_parts[0].modulate.a = clampf((warn + live + stay - t) / 0.25, 0.0, 1.0)
+			"pull":     # 소용돌이: 물속에 있으면 끌려간다
+				var wr: Rect2 = boss._water_rect()
+				_place(0, Vector2(0.0, 0.0), 0.0)
+				if t > warn + live - 0.3 and not _parts.is_empty():
+					_parts[0].modulate.a = clampf((warn + live - t) / 0.3, 0.0, 1.0)
+				if t >= warn * 0.6:
+					for pl in get_tree().get_nodes_in_group("players"):
+						var off: float = global_position.x - pl.global_position.x
+						if absf(off) > 14.0 and absf(off) < reach and wr.has_point(pl.global_position + Vector2(0.0, 10.0)) and not pl.dodges_shots():
+							pl.move_and_collide(Vector2(signf(off) * 80.0 * delta, 0.0))
+			"mimic":
+				_mimic_step()
 			_:
 				if vel != Vector2.ZERO and t >= warn:
 					position += vel * delta
 				_move_parts(delta)
 
+	func _strike_outside() -> void:
+		var rw: float = boss._room_width()
+		for i in range(2):
+			var x: float = randf_range(40.0, rw - 40.0)
+			if absf(x - position.x) < half + 50.0:
+				x = position.x + (half + 60.0 + randf() * 90.0) * (1.0 if randf() < 0.5 else -1.0)
+			if x < 30.0 or x > rw - 30.0:
+				continue
+			var b: AnimatedSprite2D = RoomFx.fx_spawn_at(get_parent(), "storm_strike", Vector2(x, position.y), randf() < 0.5, 0.75)
+			if b != null:
+				b.frame = 20
+		RoomFx.sfx("magic", randf_range(0.5, 0.8), -9.0)
+
+	# 그림자 분신: 플레이어의 자리와 그림을 적어 두었다가 MIMIC_LAG 초 뒤에 그대로 따라 한다
+	func _mimic_step() -> void:
+		var pl = boss._player
+		if pl != null and is_instance_valid(pl):
+			var e: Dictionary = {"t": t, "p": pl.global_position}
+			if pl._spr != null and pl._spr.texture != null:
+				e["s"] = [pl._spr.texture, pl._spr.hframes, pl._spr.vframes, pl._spr.frame, pl._spr.flip_h, pl._spr.offset, pl._spr.scale, pl._spr.position]
+			_trail.append(e)
+		while _trail.size() > 1 and float(_trail[1]["t"]) <= t - MIMIC_LAG:
+			_trail.pop_front()
+		if _trail.is_empty() or float(_trail[0]["t"]) > t - MIMIC_LAG + 0.05:
+			return
+		global_position = _trail[0]["p"]
+		var mg: Sprite2D = _parts[0]
+		if _trail[0].has("s"):
+			var d: Array = _trail[0]["s"]
+			mg.hframes = 1
+			mg.vframes = 1
+			mg.texture = d[0]
+			mg.hframes = int(d[1])
+			mg.vframes = int(d[2])
+			mg.frame = mini(int(d[3]), mg.hframes * mg.vframes - 1)
+			mg.flip_h = bool(d[4])
+			mg.offset = d[5]
+			mg.scale = d[6]
+			mg.position = d[7]
+			mg.visible = true
+		var a: float = clampf((t - MIMIC_LAG) / 0.4, 0.0, 1.0) * clampf((warn + live - t) / 0.4, 0.0, 1.0)
+		mg.modulate = Color(0.55, 0.08, 0.38, a * (0.9 if t >= warn else 0.5))
+
 	func dir_lane() -> float:
 		return lane if lane != 0.0 else 1.0
 
 	func _bob() -> Vector2:
+		if mode == "spiral":
+			var sr: float = lerpf(64.0, reach, clampf((t - warn) / maxf(live, 0.01), 0.0, 1.0))
+			return Vector2(cos(_ang) * sr, minf(sin(_ang) * sr * 0.8, box.size.y))
 		if mode == "orbit":
 			return Vector2(cos(_ang) * reach, sin(_ang) * 26.0 + 10.0)
 		return Vector2(sin(_ang) * reach, cos(_ang) * reach - reach - 24.0)   # 가장 낮을 때 바닥에서 24px 위
@@ -2883,6 +3466,18 @@ class Hazard extends Node2D:
 		match mode:
 			"swing", "orbit":
 				return Rect2(global_position + _bob() + box.position, box.size).intersects(pr)
+			"spiral":
+				return Rect2(global_position + _bob() - Vector2(24.0, 24.0), Vector2(48.0, 48.0)).intersects(pr)
+			"zone":
+				return absf(pr.get_center().x - global_position.x) > _half_now() and pr.end.y > global_position.y - 260.0
+			"line":
+				var la: Vector2 = global_position
+				var ld: Vector2 = Vector2.from_angle(_ang)
+				var ln: int = int(reach / 14.0)
+				for i in range(ln + 1):
+					if pr.grow(4.0).has_point(la + ld * 14.0 * float(i)):
+						return true
+				return false
 			"hand":
 				for i in range(2, 9):
 					if pr.grow(5.0).has_point(global_position + Vector2.from_angle(_ang) * reach * float(i) / 8.0):
@@ -2935,10 +3530,76 @@ class Hazard extends Node2D:
 				kx = 1.0
 			pl.take_damage(damage, Vector2(kx * 280.0, -300.0), magic, status, status_time)
 
+	# 바닥에 깔린 불길: 맞는 동안만, 띠 안쪽은 끈다
+	func _show_tiles() -> void:
+		var on: float = clampf((t - warn + 0.08) / 0.12, 0.0, 1.0) * clampf((warn + live + stay - t) / 0.25, 0.0, 1.0)
+		for e in _tiles:
+			var x: float = float(e[1])
+			e[0].visible = on > 0.0 and (mode != "zone" or absf(x) > _half_now() + 8.0)
+			e[0].position = Vector2(x, 0.0)
+			e[0].modulate.a = on
+
 	func _draw() -> void:
 		var pulse: float = 0.62 + 0.2 * sin(t * 18.0)
 		var col := Color(WARN_RED.r, WARN_RED.g, WARN_RED.b, pulse * clampf(t / 0.12, 0.0, 1.0))
+		if not _tiles.is_empty():
+			_show_tiles()
 		match mode:
+			"zone":
+				if t >= warn + live:
+					return
+				var sp: Array = _span()
+				var hw: float = half if t < warn else _half_now()
+				var x0: float = float(sp[0])
+				var x1: float = float(sp[1])
+				if t < warn or tile == "":
+					Warn.warn_floor(self, x0, maxf(-hw, x0), 0.0, t, col)
+					Warn.warn_floor(self, minf(hw, x1), x1, 0.0, t, col)
+				# 맞는 쪽은 붉게, 안전한 띠는 가장자리를 밝게
+				var da: float = (0.05 + 0.07 * clampf(t / warn, 0.0, 1.0)) if t < warn else 0.10
+				for i in range(4):
+					var hh: float = 260.0 * float(4 - i) / 4.0
+					for r in [[x0, -hw], [hw, x1]]:
+						var ra: float = clampf(float(r[0]), x0, x1)
+						var rb: float = clampf(float(r[1]), x0, x1)
+						if rb > ra:
+							draw_rect(Rect2(ra, -hh, rb - ra, hh), Color(tint.r, tint.g, tint.b, da))
+				var sc := Color(safe_col.r, safe_col.g, safe_col.b, 0.75 + 0.2 * sin(t * 10.0))
+				Warn.warn_floor(self, clampf(-hw, x0, x1), clampf(hw, x0, x1), 0.0, t, sc)
+				for e in [-hw, hw]:
+					if e > x0 + 4.0 and e < x1 - 4.0:
+						for k in range(22):
+							var y: float = -float(k) * 12.0 - fposmod(t * 30.0, 12.0)
+							draw_rect(Rect2(roundf(e) - 1.0, roundf(y), 2.0, 6.0), Color(sc.r, sc.g, sc.b, sc.a * (1.0 - float(k) / 22.0)))
+				return
+			"line":
+				var ld: Vector2 = Vector2.from_angle(_ang)
+				if t < warn:
+					var k2: float = clampf(t / warn, 0.0, 1.0)
+					for i in range(int(reach / 12.0)):
+						if (i + int(t * 16.0)) % 3 == 0 and k2 < 0.7:
+							continue
+						var q: Vector2 = (ld * 12.0 * float(i)).round()
+						var hs: float = 1.0 if k2 < 0.7 else 2.0
+						draw_rect(Rect2(q - Vector2(hs, hs) * 2.0, Vector2(hs, hs) * 4.0), Color(col.r, col.g, col.b, col.a * 0.35))
+						draw_rect(Rect2(q - Vector2(hs, hs), Vector2(hs, hs) * 2.0), col)
+				elif chain and t < warn + live + stay:
+					var shk: Vector2 = ld.orthogonal() * sin(t * 90.0) * 3.0 * clampf(1.0 - (t - warn) / 0.25, 0.0, 1.0)
+					if t < warn + live:   # 어두운 방에서도 맞는 줄이 보이게 붉은 빛을 깐다
+						draw_line(shk, ld * reach + shk, Color(WARN_RED.r, WARN_RED.g, WARN_RED.b, 0.22 + 0.08 * sin(t * 24.0)), 16.0)
+						draw_line(shk, ld * reach + shk, Color(1.0, 0.6, 0.45, 0.35), 8.0)
+					Warn.draw_chain(self, shk, ld * reach + shk)
+				return
+			"spiral", "mimic":
+				return
+			"pull":
+				var deep: float = boss._water_rect().size.y
+				for sd in [-1.0, 1.0]:
+					for i in range(3):
+						Warn.warn_lane(self, Rect2(0.0 if sd > 0.0 else -reach, -deep * (float(i) + 0.5) / 3.0 - 12.0, reach, 24.0), -sd, t, Color(0.5, 0.9, 1.0, col.a * 0.5))
+				if t < warn:
+					Warn.warn_floor(self, box.position.x, box.end.x, 0.0, t, col)
+				return
 			"swing":
 				if t < warn:
 					Warn.warn_floor(self, -reach * 0.55, reach * 0.55, 0.0, t, col)
@@ -3607,10 +4268,10 @@ const RIG_COLS := 16
 const RIG_ROWS := 6
 # 기술 → 줄 (없으면 2)
 const RIG_ROW := {
-	"warden": {"chain": 3, "ng_chainprison": 3, "ironball": 3, "cagefall": 3, "ballspin": 4, "macecombo": 4},
+	"warden": {"chain": 3, "ng_chainprison": 3, "ironball": 3, "cagefall": 3, "ballspin": 4, "macecombo": 4, "shackles": 4, "chainnet": 3},
 	# 망자의 묘지기 (tools/gravekeeper_rig.py): 2 내려치기 · 3 영혼 등불 들기 · 4 퍼 올려 던지기
-	"gravekeeper": {"gravehands": 3, "ribs": 3, "summon": 3, "ng_gravefield": 3, "bonerain": 4, "miasma": 4},
-	"librarian": {"bookorbit": 3, "runeseal": 3, "summon": 3, "ng_tomestorm": 3, "frostverse": 4, "pagestorm": 4, "teleport": 5},
+	"gravekeeper": {"gravehands": 3, "ribs": 3, "summon": 3, "ng_gravefield": 3, "bonerain": 4, "miasma": 4, "skullroll": 4, "tombs": 3},
+	"librarian": {"bookorbit": 3, "runeseal": 3, "summon": 3, "ng_tomestorm": 3, "frostverse": 4, "pagestorm": 4, "teleport": 5, "bookpress": 3, "pagecage": 4},
 }
 var _rig := false
 
@@ -3662,7 +4323,7 @@ func _rig_frame() -> int:
 # 8 거두기: 내려찍기 + 돌진 · 9 거두기: 가로 베기 + 검 꽂기 · 10 거두기: 올려 베기
 const KNIGHT_ROWS := 11
 const KNIGHT_TALL := 288
-const KNIGHT_ROW := {"smash": 2, "charge": 3, "counter": 5, "gatefall": 6, "wave": 7, "frenzy": 4, "ng_blades": 4}
+const KNIGHT_ROW := {"smash": 2, "charge": 3, "counter": 5, "gatefall": 6, "wave": 7, "frenzy": 4, "ng_blades": 4, "shieldpush": 5, "keyturn": 6}
 const KNIGHT_FRENZY := [4, 7, 2]        # 연속 베기: 가로 베기 → 올려 베기 → 내려찍기
 const KNIGHT_BLADES := [4, 7, 4]        # 2회차 검기 3연발: 낮게 - 높게 - 낮게
 const KNIGHT_BACK := {2: 128, 3: 136, 4: 144, 6: 152, 7: 160}   # 타격 줄 → 거두기 8장의 첫 칸
@@ -3731,7 +4392,9 @@ func _knight_frame() -> int:
 					return _knight_chain(KNIGHT_FRENZY, 0.4)
 				"ng_blades":
 					return _knight_chain(KNIGHT_BLADES, 0.32)
-				"gatefall":
+				"shieldpush":
+					return 5 * RIG_COLS + 4 + int(_anim * 9.0) % 4 if _stage == 0 else _knight_swing(4, state_time)   # 방패 뒤에서 밀고 나가다 후려친다
+				"gatefall", "keyturn":
 					if state_time < KNIGHT_HIT * 4.0:
 						return _knight_swing(6, state_time)
 					return 6 * RIG_COLS + 12 + int(_anim * 7.0) % 4   # 검을 꽂은 채 버틴다
@@ -3740,6 +4403,8 @@ func _knight_frame() -> int:
 			if skill == "counter":
 				if _stage == 0:
 					return 5 * RIG_COLS + 4 - mini(int(state_time / 0.05), 4) if state_time < 0.25 else int(_anim * 14.0) % RIG_COLS
+				row = 4
+			elif skill == "shieldpush":
 				row = 4
 			elif skill == "frenzy":
 				row = 2
@@ -3769,16 +4434,24 @@ const ACT_ATTACKS := {"captain": 6, "commander": 5, "king": 6, "undertaker": 6, 
 #  beat 이어서 여러 번: [첫 줄, "beat", 간격, 횟수, 간격 안에서 때리는 때, (있으면) 차례대로 쓰는 줄들]
 const ACT_SKILL := {
 	"captain": {"slash_dash": [3, "run"], "backstab": [4, "hit"], "ng_shadowstep": [4, "beat", 0.6, 3, 0.3], "dagger": [5, "beat", 0.14, 3, 0.03],
-		"smokebomb": [6, "hit"], "clonedance": [7, "hold"], "evade": [8, "hit"]},
+		"smokebomb": [6, "hit"], "clonedance": [7, "hold"], "evade": [8, "hit"],
+		"bladefan": [8, "hit"], "deathmark": [7, "hold"]},
 	"commander": {"cleave": [3, "hit"], "ng_legion": [3, "hit"], "greatsweep": [4, "beat", 0.6, 2, 0.13], "execute": [5, "hit"], "volley": [6, "hold"],
-		"ghostcharge": [7, "hold"], "summon": [7, "hold"]},
+		"ghostcharge": [7, "hold"], "summon": [7, "hold"],
+		"bombard": [6, "hold"], "earthbreak": [3, "beat", 1.0, 3, 0.02]},
 	"king": {"kingrend": [5, "hit"], "kingdash": [4, "run"], "counter": [3, "hit"], "shadowswords": [6, "hold"], "darkbeam": [7, "hold"],
-		"starfall": [8, "hold"], "nova": [8, "hold"], "summon": [8, "hold"], "ng_eclipse": [8, "hold"], "teleport": [8, "hit"]},
-	"undertaker": {"reap": [3, "hit"], "scythe": [4, "hit"], "belltoll": [5, "hold"], "coffins": [6, "hold"], "wisps": [7, "hold"], "summon": [8, "hit"], "ng_gravefield": [8, "hit"]},
-	"clockwarden": {"gear": [3, "hit"], "piston": [4, "hit"], "pendulum": [5, "hold"], "timebomb": [6, "hit"], "rewind": [7, "hold"], "ng_timestop": [7, "hold"], "clockhands": [8, "hold"]},
-	"tempest": {"swoop": [3, "run"], "thunder": [4, "hit"], "ng_tempest": [4, "hit"], "gust": [5, "hit"], "cyclone": [6, "hit"], "featherfall": [7, "hold"], "chainbolt": [8, "hold"]},
-	"wyrm": {"breath": [3, "hold"], "tailsweep": [4, "hit"], "clawrush": [5, "beat", 0.45, 2, 0.02], "firebombs": [6, "hold"], "ng_meteor": [6, "hold"], "flyby": [7, "hold"], "sunbeam": [8, "hold"]},
-	"chaos": {"maw": [3, "hit"], "echo": [4, "hold"], "gaze": [5, "hold"], "voidpull": [6, "hold"], "tendrils": [7, "hold"], "summon": [7, "hold"], "ng_chaos": [7, "hold"], "teleport": [3, "hit"]},
+		"starfall": [8, "hold"], "nova": [8, "hold"], "summon": [8, "hold"], "ng_eclipse": [8, "hold"], "teleport": [8, "hit"],
+		"swordline": [6, "hold"], "judgement": [8, "hold"]},
+	"undertaker": {"reap": [3, "hit"], "scythe": [4, "hit"], "belltoll": [5, "hold"], "coffins": [6, "hold"], "wisps": [7, "hold"], "summon": [8, "hit"], "ng_gravefield": [8, "hit"],
+		"scythewheel": [4, "hit"], "requiem": [7, "hold"]},
+	"clockwarden": {"gear": [3, "hit"], "piston": [4, "hit"], "pendulum": [5, "hold"], "timebomb": [6, "hit"], "rewind": [7, "hold"], "ng_timestop": [7, "hold"], "clockhands": [8, "hold"],
+		"steamvents": [5, "hold"], "gearwall": [8, "hold"]},
+	"tempest": {"swoop": [3, "run"], "thunder": [4, "hit"], "ng_tempest": [4, "hit"], "gust": [5, "hit"], "cyclone": [6, "hit"], "featherfall": [7, "hold"], "chainbolt": [8, "hold"],
+		"windcut": [5, "beat", 0.5, 4, 0.05], "stormeye": [8, "hold"]},
+	"wyrm": {"breath": [3, "hold"], "tailsweep": [4, "hit"], "clawrush": [5, "beat", 0.45, 2, 0.02], "firebombs": [6, "hold"], "ng_meteor": [6, "hold"], "flyby": [7, "hold"], "sunbeam": [8, "hold"],
+		"heatwind": [7, "hold"], "firewall": [6, "hold"]},
+	"chaos": {"maw": [3, "hit"], "echo": [4, "hold"], "gaze": [5, "hold"], "voidpull": [6, "hold"], "tendrils": [7, "hold"], "summon": [7, "hold"], "ng_chaos": [7, "hold"], "teleport": [3, "hit"],
+		"implode": [6, "hold"], "mimic": [5, "hold"]},
 }
 const ACT_WALK := {"captain": 34.0, "tempest": 18.0, "wyrm": 22.0, "chaos": 16.0}   # 걷기 초당 장수 (없으면 24)
 const ACT_VANISH := ["captain", "undertaker", "chaos"]   # 덤 8장이 사라지기인 보스
@@ -4188,6 +4861,8 @@ class Projectile extends Node2D:
 	var bounces: int = 0       # 벽에 튕기는 횟수
 	var pass_wall: bool = false
 	var stop_y: float = 0.0    # 이 높이에 닿으면 부딪힌 것으로 친다
+	var orbit_on = null        # 떠 있는 동안 보스 대신 이 사람 둘레를 돈다 (사서의 낱장 감옥)
+	var art_rot: float = 0.0   # 그림의 앞이 오른쪽이 아닐 때 더 돌리는 각도 (검은 아래가 앞)
 	var slow_home: float = 300.0   # homing 일 때 쫓아오는 빠르기
 	var _age: float = 0.0
 	var _wave_y: float = 0.0
@@ -4320,8 +4995,8 @@ class Projectile extends Node2D:
 	func _turn() -> void:
 		if _fx == null or spin_fixed:
 			return
-		_fx.rotation = velocity.angle()
-		if art != "":
+		_fx.rotation = velocity.angle() + art_rot
+		if art != "" and art_rot == 0.0:
 			_fx.scale.y = absf(_fx.scale.y) * (-1.0 if velocity.x < 0.0 else 1.0)
 
 	# 떠 있는 동안: 보스 둘레를 돌거나 제자리에서 떨다가, 때가 되면 겨눈 곳으로 날아간다
@@ -4330,7 +5005,17 @@ class Projectile extends Node2D:
 		if boss != null and (not is_instance_valid(boss) or boss.state in ["dead", "rage"]):
 			queue_free()   # 부리던 보스가 끊겼다
 			return
-		if orbit >= 0.0 and boss != null:
+		if orbit_on != null:
+			if not is_instance_valid(orbit_on):
+				queue_free()
+				return
+			orbit += delta * 1.7
+			# 머리 위 반원을 오간다 (한 바퀴 돌리면 바닥 쪽에서 몸에 닿아 버린다)
+			var arc: float = -PI * (0.5 + 0.5 * cos(orbit))
+			global_position = orbit_on.global_position + Vector2(cos(arc) * 190.0, sin(arc) * 150.0 + 4.0)
+			if _fx != null and hang < 0.35:
+				_fx.self_modulate = Color(1.0, 0.55, 0.45)   # 곧 날아올 낱장은 붉어진다
+		elif orbit >= 0.0 and boss != null:
 			orbit += delta * 3.2
 			global_position = boss.global_position + Vector2(cos(orbit) * 92.0, sin(orbit) * 34.0 - 14.0)
 			z_index = 5 if sin(orbit) > 0.0 else -1
@@ -4349,7 +5034,7 @@ class Projectile extends Node2D:
 			_fx.modulate.a = clampf(_age / 0.3, 0.0, 1.0)
 			if orbit < 0.0:
 				_fx.position = Vector2(randf_range(-1.0, 1.0), randf_range(-1.0, 1.0)) if hang < 0.25 else Vector2.ZERO
-				_fx.rotation = dir.angle()
+				_fx.rotation = dir.angle() + art_rot
 		if hang <= 0.0:
 			velocity = dir * aim_speed
 			z_index = 0

@@ -25,12 +25,19 @@ CHAOS = ["#12030e", "#3c0a2c", "#7a1450", "#c82878", "#ff64a4", "#ffb0d0", "#fff
 GOLD = ["#1c0f08", "#4a2a12", "#8a5418", "#cf8f2c", "#f0c25c", "#fce9ac", "#fffdf0"]
 TOXIC = ["#07130c", "#12301c", "#1e4c2a", "#33703a", "#4f9444", "#86c254", "#c4ea78", "#f4ffc8"]
 
+STEAM = ["#2c2a30", "#4a4750", "#6e6a72", "#96919a", "#b8b2b6", "#d8d2d0", "#ece8e2"]
+BLOOD = ["#16040a", "#4a0a1a", "#8e1428", "#d42c3c", "#ff7a70", "#ffd8c8", "#ffffff"]
+SOUL = ["#06181a", "#0c3a3c", "#14685c", "#2ba88c", "#7cecc0", "#dcfff0", "#ffffff"]
+EMBER = ["#2a0a08", "#6a1c0c", "#b0401a", "#ee7c2c", "#ffb85c", "#ffe8a8", "#ffffff"]
+WATER = ["#081a34", "#123c68", "#2068a0", "#3c9cd0", "#84d4f0", "#d8f6ff", "#ffffff"]
+SKY = ["#14244a", "#2c5090", "#4c8cd0", "#8cccf4", "#d4f2ff", "#ffffff"]
+
 # 이름: (효과, 옵션, 쓸 프레임(시작, 끝, 건너뛰기), fps, 되풀이, 자를 칸(기준점에서 x0 y0 x1 y1) 또는 None)
 JOBS = {
     # 던지고 떨어뜨리는 것 (tools/pixelfx/projectiles/boss-throw.js)
     **{"boss_" + k: ("projectiles/boss-throw", {"kind": k}, (0, 16, 1), 20, True, None) for k in
-       ["bone", "book", "page", "ironball", "sword", "bomb", "gear", "scythe", "feather", "skull", "star", "flask"]},
-    **{"boss_" + k: ("projectiles/boss-throw", {"kind": k}, (0, 1, 1), 20, True, None) for k in ["gate", "cage", "coffin", "bell", "pendulum", "clockhand"]},
+       ["bone", "book", "page", "ironball", "sword", "bomb", "gear", "scythe", "feather", "skull", "star", "flask", "bigskull", "bubble"]},
+    **{"boss_" + k: ("projectiles/boss-throw", {"kind": k}, (0, 1, 1), 20, True, None) for k in ["gate", "cage", "coffin", "bell", "pendulum", "clockhand", "key", "tomb", "trap", "cannonball", "jaw"]},
     # 예고 표시 (tools/pixelfx/impacts/warn-mark.js), 코드에서 색을 입힌다
     "warn_floor": ("impacts/warn-mark", {"kind": "floor"}, (0, 12, 1), 15, True, (0, -29, 32, 3)),
     "warn_lane": ("impacts/warn-mark", {"kind": "lane"}, (0, 12, 1), 15, True, (0, -12, 32, 12)),
@@ -47,6 +54,14 @@ JOBS = {
     "reap": ("melee/scythe-reap", {}, (5, 46, 1), 36, False, None),
     "tide_wave": ("water/wave-crash", {}, (22, 36, 1), 15, True, None),
     "undertow": ("water/undertow", {}, (0, 12, 1), 15, True, None),   # 거대어 해일의 물속 쪽 (tools/pixelfx/water/undertow.js)
+    # 2027-01-03 새 기술
+    "steam_vent": ("water/geyser", {"palette": STEAM}, (30, 96, 2), 20, False, None),   # 시계탑: 바닥 틈에서 뿜는 김
+    "x_slash": ("melee/double-slash", {"palette": BLOOD}, (0, 24, 1), 30, False, None),   # 도적 대장: 처형 표식
+    "soul_flame": ("shadow/shadow-flames", {"palette": SOUL}, (0, 72, 4), 15, True, None),   # 금서의 묘지기: 혼불 바닥
+    "heat_gust": ("ice/frost-breath", {"palette": EMBER}, (0, 36, 2), 15, True, None),   # 비룡: 열풍
+    "water_vortex": ("nature/tornado", {"palette": WATER, "height": 130, "dust": WATER[1:6], "leaves": WATER[2:7]}, (0, 60, 4), 15, True, None),   # 거대어: 물속 소용돌이
+    "cannon_burst": ("explosions/dirt-explosion", {}, (0, 60, 2), 20, False, None),   # 단장: 포탄이 터짐
+    "wind_cut": ("melee/cut-line", {}, (0, 18, 1), 30, False, None),   # 폭풍의 여왕: 바람 칼날 (tools/pixelfx/melee/cut-line.js)
     "fire_cone": ("fire/fire-breath", {}, (0, 45, 3), 10, True, None),
 }
 
