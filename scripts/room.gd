@@ -3431,6 +3431,21 @@ const FX_SHEETS := {
 	"king_rend": [203, 135, 8, 17, 40, false, 111, 110],  # 왕의 월식 베기 (이펙트 팩 M1)
 	"solar_beam": [243, 131, 8, 30, 30, false, 40, 65],  # 비룡: 태양 광선, 7번 칸부터 나간다 (R3)
 	"chain_bolt": [258, 167, 8, 26, 30, false, 24, 130],  # 폭풍의 여왕: 연쇄 번개 (R6)
+	# 보스 새 기술 (2027-01-03, tools/boss_fx.py)
+	"boss_key": [70, 88, 1, 1, 20, true, 35, 45],  # projectiles/boss-throw
+	"boss_tomb": [60, 82, 1, 1, 20, true, 30, 41],  # projectiles/boss-throw
+	"boss_bigskull": [62, 65, 8, 16, 20, true, 31, 34],  # projectiles/boss-throw
+	"boss_trap": [56, 22, 1, 1, 20, true, 28, 13],  # projectiles/boss-throw
+	"boss_cannonball": [28, 28, 1, 1, 20, true, 14, 14],  # projectiles/boss-throw
+	"boss_jaw": [32, 134, 1, 1, 20, true, 16, 67],  # projectiles/boss-throw
+	"boss_bubble": [46, 46, 8, 16, 20, true, 23, 23],  # projectiles/boss-throw
+	"steam_vent": [157, 154, 8, 33, 20, false, 84, 133],  # water/geyser
+	"x_slash": [126, 98, 8, 24, 30, false, 15, 83],  # melee/double-slash
+	"soul_flame": [92, 100, 8, 18, 15, true, 46, 90],  # shadow/shadow-flames
+	"heat_gust": [172, 74, 8, 18, 15, true, 11, 33],  # ice/frost-breath
+	"water_vortex": [149, 165, 8, 15, 15, true, 76, 151],  # nature/tornado
+	"cannon_burst": [252, 214, 8, 30, 20, false, 127, 181],  # explosions/dirt-explosion
+	"wind_cut": [338, 52, 6, 18, 30, false, 5, 26],  # melee/cut-line
 	# 몬스터 공격 (2026-12-26). arc_*_bone 은 색 없는 베기로, enemy.gd MOB_FX 가 종류마다 색을 입힌다
 	"arc_h_bone": [138, 52, 8, 12, 40, false, 42, 25],
 	"arc_v_bone": [102, 115, 8, 13, 40, false, 17, 75],
@@ -3531,6 +3546,11 @@ const FX_WARM_SKILL := {
 	"swoop": ["claw"], "thunder": ["storm_strike"], "gust": ["harpy_feathers", "boss_feather"], "cyclone": ["storm_cyclone"], "featherfall": ["boss_feather"], "chainbolt": ["chain_bolt"],
 	"reap": ["reap"], "scythe": ["boss_scythe"], "belltoll": ["boss_bell"], "coffins": ["boss_coffin"], "wisps": ["boss_skull"],
 	"maw": ["chaos_maw"], "gaze": ["gaze_eye", "gaze_beam"], "tendrils": ["chaos_maw"], "voidpull": ["chaos_vortex", "chaos_burst"],
+	"shieldpush": ["arc_h_steel"], "keyturn": ["boss_key", "proj_orb"], "bladefan": ["mob_knife"], "deathmark": ["x_slash"], "skullroll": ["boss_bigskull"], "tombs": ["boss_tomb", "boss_skull"],
+	"steamvents": ["steam_vent"], "gearwall": ["boss_gear"], "bookpress": ["boss_jaw", "rune_burst"], "pagecage": ["boss_page"], "shackles": ["boss_trap"],
+	"heatwind": ["heat_gust", "proj_fire"], "firewall": ["wave_ember"], "swordline": ["boss_sword"], "judgement": ["boss_pillar"], "whirlpool": ["water_vortex"], "bubblemines": ["boss_bubble"],
+	"bombard": ["boss_cannonball", "cannon_burst"], "earthbreak": ["dread_flame", "crusher_dust"], "windcut": ["wind_cut"], "stormeye": ["storm_strike", "boss_feather"],
+	"scythewheel": ["boss_scythe"], "requiem": ["candle", "soul_flame"], "implode": ["proj_orb"],
 	"echo": ["dread_flame", "storm_cyclone", "bone_hand", "boss_sword", "boss_gear"],
 	"ng_blades": ["ng_omen"], "ng_shadowstep": ["ng_omen"], "ng_tomestorm": ["ng_omen"], "ng_chainprison": ["ng_omen"], "ng_meteor": ["ng_omen"], "ng_maelstrom": ["ng_omen"],
 	"ng_gravefield": ["ng_omen", "ng_hands"], "ng_timestop": ["ng_omen", "ng_timestop"], "ng_legion": ["ng_omen", "dread_slam", "dread_flame"],

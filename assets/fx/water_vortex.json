@@ -1,0 +1,177 @@
+{
+ "frames": [
+  {
+   "filename": "water_vortex 0",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 149,
+    "h": 165
+   },
+   "duration": 67
+  },
+  {
+   "filename": "water_vortex 1",
+   "frame": {
+    "x": 149,
+    "y": 0,
+    "w": 149,
+    "h": 165
+   },
+   "duration": 67
+  },
+  {
+   "filename": "water_vortex 2",
+   "frame": {
+    "x": 298,
+    "y": 0,
+    "w": 149,
+    "h": 165
+   },
+   "duration": 67
+  },
+  {
+   "filename": "water_vortex 3",
+   "frame": {
+    "x": 447,
+    "y": 0,
+    "w": 149,
+    "h": 165
+   },
+   "duration": 67
+  },
+  {
+   "filename": "water_vortex 4",
+   "frame": {
+    "x": 596,
+    "y": 0,
+    "w": 149,
+    "h": 165
+   },
+   "duration": 67
+  },
+  {
+   "filename": "water_vortex 5",
+   "frame": {
+    "x": 745,
+    "y": 0,
+    "w": 149,
+    "h": 165
+   },
+   "duration": 67
+  },
+  {
+   "filename": "water_vortex 6",
+   "frame": {
+    "x": 894,
+    "y": 0,
+    "w": 149,
+    "h": 165
+   },
+   "duration": 67
+  },
+  {
+   "filename": "water_vortex 7",
+   "frame": {
+    "x": 1043,
+    "y": 0,
+    "w": 149,
+    "h": 165
+   },
+   "duration": 67
+  },
+  {
+   "filename": "water_vortex 8",
+   "frame": {
+    "x": 0,
+    "y": 165,
+    "w": 149,
+    "h": 165
+   },
+   "duration": 67
+  },
+  {
+   "filename": "water_vortex 9",
+   "frame": {
+    "x": 149,
+    "y": 165,
+    "w": 149,
+    "h": 165
+   },
+   "duration": 67
+  },
+  {
+   "filename": "water_vortex 10",
+   "frame": {
+    "x": 298,
+    "y": 165,
+    "w": 149,
+    "h": 165
+   },
+   "duration": 67
+  },
+  {
+   "filename": "water_vortex 11",
+   "frame": {
+    "x": 447,
+    "y": 165,
+    "w": 149,
+    "h": 165
+   },
+   "duration": 67
+  },
+  {
+   "filename": "water_vortex 12",
+   "frame": {
+    "x": 596,
+    "y": 165,
+    "w": 149,
+    "h": 165
+   },
+   "duration": 67
+  },
+  {
+   "filename": "water_vortex 13",
+   "frame": {
+    "x": 745,
+    "y": 165,
+    "w": 149,
+    "h": 165
+   },
+   "duration": 67
+  },
+  {
+   "filename": "water_vortex 14",
+   "frame": {
+    "x": 894,
+    "y": 165,
+    "w": 149,
+    "h": 165
+   },
+   "duration": 67
+  }
+ ],
+ "meta": {
+  "image": "water_vortex.png",
+  "format": "RGBA8888",
+  "size": {
+   "w": 1192,
+   "h": 330
+  },
+  "source": "pixelfx nature/tornado",
+  "pixelfx": {
+   "fps": 15,
+   "loop": true,
+   "frame": {
+    "w": 149,
+    "h": 165
+   },
+   "columns": 8,
+   "count": 15,
+   "pivot": {
+    "x": 76,
+    "y": 151
+   }
+  }
+ }
+}

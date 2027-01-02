@@ -312,6 +312,13 @@
 - 보스 체력: 기사 320→520, 시계탑 620→1150, 사서 680→850, 간수장 950→1150, 단장 1050→1400, 폭풍의 여왕 880→1200, 금서의 묘지기 820→1000
 - 시험 기준: 구역 적정 레벨 + 그 구역 상점·드롭 최고 장비로 가만히 서서 공격만 누르는 봇이 보스를 잡는 동안 잃는 체력(최대 체력 배수). 바꾸기 전 평균 0.5 안팎 → 바꾼 뒤 대부분 1 이상(물약 없이 쓰러짐). 보스 수치를 바꾸면 이 기준을 다시 볼 것
 
+## 보스 새 기술 26개 (2027-01-03)
+- 보스 13명에 둘씩 더함(앞 = 처음부터, 뒤 = 2페이즈부터, 거대어는 둘 다 처음부터). 피하는 방법이 서로 다르다
+  - 기사 shieldpush 방패 밀기(앞에서 때리면 막힘, 뒤로 돌기)·keyturn 열쇠가 세 번 돌고 불티 / 도적 대장 bladefan 공중 단검 부채·deathmark 쫓아오는 표식 / 묘지기 skullroll 벽에 튕기는 해골·tombs 묘비에서 원혼 / 시계탑 steamvents 번갈아 뿜는 김·gearwall 낮은/높은 톱니 벽 / 사서 bookpress 덮이는 책·pagecage 낱장 감옥 / 간수장 shackles 족쇄 덫·chainnet 비스듬한 사슬 / 비룡 heatwind 밀어내는 열풍·firewall 조여 오는 불길 / 왕 swordline 좌우 검·judgement 방 반쪽씩 / 거대어 whirlpool 소용돌이·bubblemines 거품 기뢰 / 단장 bombard 뒤쫓는 포격·earthbreak 온 바닥 세 박자 / 폭풍의 여왕 windcut 바람 칼날·stormeye 움직이는 안전지대 / 금서의 묘지기 scythewheel 나선 낫·requiem 혼불 촛대 둘레만 안전 / 혼돈 implode 등 뒤에서 모이는 별·mimic 지나온 길을 밟는 그림자
+- 코드는 boss.gd `_sig2_prepare`/`_sig2_start`/`_sig2_active`(각각 `_sig_*` 끝에서 부름). `Hazard` 새 mode: zone(가운데 띠만 안전, `half`/`half_from`/`vel`) line(비스듬한 줄) spiral press rise pull mimic, 옵션 track(예고 중 쫓아옴)·tile(바닥에 까는 시트)·burst_fx·fx_cut. `Projectile.orbit_on`(플레이어 머리 위 반원)·`art_rot`
+- 달려가야 피하는 기술의 최소 예고는 `SIG_LEAD_OF`(실제 초). 예고를 줄이지 말 것: judgement·requiem은 이 시간이 있어야 안전한 쪽까지 닿는다
+- 이펙트 14장은 `python3 tools/boss_fx.py <이름>`(pixelfx, 새 효과 tools/pixelfx/melee/cut-line.js, projectiles/boss-throw.js에 모양 7개 추가)
+
 ## 미완료 / 다음 후보
 - 하트/서브웨폰/부술 수 있는 장식: 구현됨 (아래 "하트·골드·장식" 참고). 원거리 K는 MP, 서브웨폰은 하트
 - 상점: 휴식처 두 석상 사이 상인(main.gd `_place_merchant`, `ShopMenu`, `Merchant`). 판매 목록 `_shop_stock`(소모품 → 이 구역 한정 상품 → 공통 장비. 공통은 구역별 점수 상한, 한정 상품은 ITEMS의 `"shop_zone": 구역`(drop 0, 구역마다 3개, 목록에 ★, `ShopMenu.is_local`)), 값 `ShopMenu.price_of`, 되팔기 1/4. 골드 `gold`/`add_gold`

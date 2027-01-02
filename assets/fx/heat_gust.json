@@ -1,0 +1,207 @@
+{
+ "frames": [
+  {
+   "filename": "heat_gust 0",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 172,
+    "h": 74
+   },
+   "duration": 67
+  },
+  {
+   "filename": "heat_gust 1",
+   "frame": {
+    "x": 172,
+    "y": 0,
+    "w": 172,
+    "h": 74
+   },
+   "duration": 67
+  },
+  {
+   "filename": "heat_gust 2",
+   "frame": {
+    "x": 344,
+    "y": 0,
+    "w": 172,
+    "h": 74
+   },
+   "duration": 67
+  },
+  {
+   "filename": "heat_gust 3",
+   "frame": {
+    "x": 516,
+    "y": 0,
+    "w": 172,
+    "h": 74
+   },
+   "duration": 67
+  },
+  {
+   "filename": "heat_gust 4",
+   "frame": {
+    "x": 688,
+    "y": 0,
+    "w": 172,
+    "h": 74
+   },
+   "duration": 67
+  },
+  {
+   "filename": "heat_gust 5",
+   "frame": {
+    "x": 860,
+    "y": 0,
+    "w": 172,
+    "h": 74
+   },
+   "duration": 67
+  },
+  {
+   "filename": "heat_gust 6",
+   "frame": {
+    "x": 1032,
+    "y": 0,
+    "w": 172,
+    "h": 74
+   },
+   "duration": 67
+  },
+  {
+   "filename": "heat_gust 7",
+   "frame": {
+    "x": 1204,
+    "y": 0,
+    "w": 172,
+    "h": 74
+   },
+   "duration": 67
+  },
+  {
+   "filename": "heat_gust 8",
+   "frame": {
+    "x": 0,
+    "y": 74,
+    "w": 172,
+    "h": 74
+   },
+   "duration": 67
+  },
+  {
+   "filename": "heat_gust 9",
+   "frame": {
+    "x": 172,
+    "y": 74,
+    "w": 172,
+    "h": 74
+   },
+   "duration": 67
+  },
+  {
+   "filename": "heat_gust 10",
+   "frame": {
+    "x": 344,
+    "y": 74,
+    "w": 172,
+    "h": 74
+   },
+   "duration": 67
+  },
+  {
+   "filename": "heat_gust 11",
+   "frame": {
+    "x": 516,
+    "y": 74,
+    "w": 172,
+    "h": 74
+   },
+   "duration": 67
+  },
+  {
+   "filename": "heat_gust 12",
+   "frame": {
+    "x": 688,
+    "y": 74,
+    "w": 172,
+    "h": 74
+   },
+   "duration": 67
+  },
+  {
+   "filename": "heat_gust 13",
+   "frame": {
+    "x": 860,
+    "y": 74,
+    "w": 172,
+    "h": 74
+   },
+   "duration": 67
+  },
+  {
+   "filename": "heat_gust 14",
+   "frame": {
+    "x": 1032,
+    "y": 74,
+    "w": 172,
+    "h": 74
+   },
+   "duration": 67
+  },
+  {
+   "filename": "heat_gust 15",
+   "frame": {
+    "x": 1204,
+    "y": 74,
+    "w": 172,
+    "h": 74
+   },
+   "duration": 67
+  },
+  {
+   "filename": "heat_gust 16",
+   "frame": {
+    "x": 0,
+    "y": 148,
+    "w": 172,
+    "h": 74
+   },
+   "duration": 67
+  },
+  {
+   "filename": "heat_gust 17",
+   "frame": {
+    "x": 172,
+    "y": 148,
+    "w": 172,
+    "h": 74
+   },
+   "duration": 67
+  }
+ ],
+ "meta": {
+  "image": "heat_gust.png",
+  "format": "RGBA8888",
+  "size": {
+   "w": 1376,
+   "h": 222
+  },
+  "source": "pixelfx ice/frost-breath",
+  "pixelfx": {
+   "fps": 15,
+   "loop": true,
+   "frame": {
+    "w": 172,
+    "h": 74
+   },
+   "columns": 8,
+   "count": 18,
+   "pivot": {
+    "x": 11,
+    "y": 33
+   }
+  }
+ }
+}

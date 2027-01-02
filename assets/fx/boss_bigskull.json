@@ -1,0 +1,187 @@
+{
+ "frames": [
+  {
+   "filename": "boss_bigskull 0",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 62,
+    "h": 65
+   },
+   "duration": 50
+  },
+  {
+   "filename": "boss_bigskull 1",
+   "frame": {
+    "x": 62,
+    "y": 0,
+    "w": 62,
+    "h": 65
+   },
+   "duration": 50
+  },
+  {
+   "filename": "boss_bigskull 2",
+   "frame": {
+    "x": 124,
+    "y": 0,
+    "w": 62,
+    "h": 65
+   },
+   "duration": 50
+  },
+  {
+   "filename": "boss_bigskull 3",
+   "frame": {
+    "x": 186,
+    "y": 0,
+    "w": 62,
+    "h": 65
+   },
+   "duration": 50
+  },
+  {
+   "filename": "boss_bigskull 4",
+   "frame": {
+    "x": 248,
+    "y": 0,
+    "w": 62,
+    "h": 65
+   },
+   "duration": 50
+  },
+  {
+   "filename": "boss_bigskull 5",
+   "frame": {
+    "x": 310,
+    "y": 0,
+    "w": 62,
+    "h": 65
+   },
+   "duration": 50
+  },
+  {
+   "filename": "boss_bigskull 6",
+   "frame": {
+    "x": 372,
+    "y": 0,
+    "w": 62,
+    "h": 65
+   },
+   "duration": 50
+  },
+  {
+   "filename": "boss_bigskull 7",
+   "frame": {
+    "x": 434,
+    "y": 0,
+    "w": 62,
+    "h": 65
+   },
+   "duration": 50
+  },
+  {
+   "filename": "boss_bigskull 8",
+   "frame": {
+    "x": 0,
+    "y": 65,
+    "w": 62,
+    "h": 65
+   },
+   "duration": 50
+  },
+  {
+   "filename": "boss_bigskull 9",
+   "frame": {
+    "x": 62,
+    "y": 65,
+    "w": 62,
+    "h": 65
+   },
+   "duration": 50
+  },
+  {
+   "filename": "boss_bigskull 10",
+   "frame": {
+    "x": 124,
+    "y": 65,
+    "w": 62,
+    "h": 65
+   },
+   "duration": 50
+  },
+  {
+   "filename": "boss_bigskull 11",
+   "frame": {
+    "x": 186,
+    "y": 65,
+    "w": 62,
+    "h": 65
+   },
+   "duration": 50
+  },
+  {
+   "filename": "boss_bigskull 12",
+   "frame": {
+    "x": 248,
+    "y": 65,
+    "w": 62,
+    "h": 65
+   },
+   "duration": 50
+  },
+  {
+   "filename": "boss_bigskull 13",
+   "frame": {
+    "x": 310,
+    "y": 65,
+    "w": 62,
+    "h": 65
+   },
+   "duration": 50
+  },
+  {
+   "filename": "boss_bigskull 14",
+   "frame": {
+    "x": 372,
+    "y": 65,
+    "w": 62,
+    "h": 65
+   },
+   "duration": 50
+  },
+  {
+   "filename": "boss_bigskull 15",
+   "frame": {
+    "x": 434,
+    "y": 65,
+    "w": 62,
+    "h": 65
+   },
+   "duration": 50
+  }
+ ],
+ "meta": {
+  "image": "boss_bigskull.png",
+  "format": "RGBA8888",
+  "size": {
+   "w": 496,
+   "h": 130
+  },
+  "source": "pixelfx projectiles/boss-throw",
+  "pixelfx": {
+   "fps": 20,
+   "loop": true,
+   "frame": {
+    "w": 62,
+    "h": 65
+   },
+   "columns": 8,
+   "count": 16,
+   "pivot": {
+    "x": 31,
+    "y": 34
+   }
+  }
+ }
+}

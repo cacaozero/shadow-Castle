@@ -156,11 +156,76 @@ const SHAPES = {
     if (u > 8 && a <= 3 && hypot(u - 120, y) > 7.5) return ["gold", y < -1 ? 4 : y < 1 ? 3 : 1];
     return null;
   },
+  // --- 2027-01-03 보스 새 기술 ---
+  key(x, y) { // 문지기의 큰 열쇠: 이가 아래
+    const r = hypot(x, y + 28);
+    if (r <= 15 && r > 8) return ["gold", lit(x + y + 28, -11, 2, 13)];
+    if (r <= 8 && r > 6.4) return ["gold", 1];
+    if (abs(y + 11) <= 3 && abs(x) <= 7) return ["gold", x < -2 ? 4 : 2];
+    if (abs(x) <= 3.2 && y > -13 && y < 42) return ["gold", x < -1.2 ? 4 : x < 1.4 ? 3 : 1];
+    if (x > 2 && x < 17 && y > 18 && y < 40 && !(y > 26 && y < 31) && !(x > 11 && y > 34)) return ["gold", y < 20 || (y > 31 && y < 33) ? 4 : x > 14 ? 1 : 2];
+    return null;
+  },
+  tomb(x, y) { // 묘비: 바닥이 +40
+    const a = abs(x), w = y < -18 ? Math.sqrt(max(0, 22 * 22 - pow2(y + 18))) : 22;
+    if (y > 34 && y <= 40 && a <= 27) return ["iron", y < 36 ? 4 : 2];
+    if (y < -40 || y > 34 || a > w) return null;
+    if ((a < 2.4 && y > -28 && y < 2) || (a < 9 && abs(y + 18) < 2.4)) return ["soul", x + y < -16 ? 4 : 3];
+    if (abs(y - 12) < 1 && a < 13 || abs(y - 19) < 1 && a < 10) return ["iron", 0];
+    if (abs(x - 9 - 3 * sin(y / 4)) < 0.9 && y > 4 && y < 34) return ["iron", 0];
+    if (a > w - 3) return ["iron", x < 0 ? 4 : 1];
+    return ["iron", (floor(x * 0.37 + 50) * 7 + floor(y * 0.3 + 50) * 13) % 11 === 0 ? 2 : 3];
+  },
+  bigskull(x, y) { // 굴러오는 거대한 해골: 넓은 머리통과 좁은 턱
+    const a = abs(x), dome = hypot(x / 28, (y + 7) / 22) <= 1, cheek = y > 2 && y <= 13 && a <= 22 - (y - 2) * 0.55, jaw = y > 13 && y <= 27 && a <= 15.5 - max(0, y - 23);
+    if (!dome && !cheek && !jaw) return null;
+    if (hypot((a - 11.5) / 8, (y + 1) / 6.8) < 1) return hypot(a - 11, y + 1) < 2.8 ? ["soul", 4] : hypot(a - 11, y + 1) < 4.2 ? ["soul", 2] : ["bone", 0];
+    if (y > 5 && y < 12 && a < (y - 4) * 0.55) return ["bone", 0];
+    if (y > 14.5 && y < 25) return abs(y - 19.5) < 1 || floor(x + 42) % 6 < 1 ? ["bone", 0] : ["bone", y < 19 ? 4 : 3];
+    if (y < -8 && abs(x - 7 - 4 * sin(y / 3.4)) < 1) return ["bone", 0];
+    if (hypot(x + 16, y + 16) < 3) return ["bone", 1];
+    return ["bone", lit(x * 0.55 + y, -23, -3, 10)];
+  },
+  trap(x, y) { // 벌어진 족쇄 덫: 바닥이 +8
+    const a = abs(x);
+    if (y > 4 && y <= 8 && a <= 27) return ["iron", y < 5.5 ? 4 : 1];
+    const e = hypot(x / 25, (y - 6) / 18);
+    if (y < 5 && e <= 1 && e > 0.78) return ["iron", x < 0 ? 4 : 2];
+    if (y < 5 && e <= 0.78 && e > 0.78 - 0.26 * max(0, 1 - abs(((Math.atan2(y - 6, x) / PI * 9 + 18) % 1) - 0.5) * 2.6)) return ["steel", 4];
+    if (hypot(x, y - 3) < 4.5) return ["red", x + y < 2 ? 4 : 2];
+    return null;
+  },
+  cannonball(x, y) {
+    const r = hypot(x, y);
+    if (r > 13) return null;
+    if (hypot(x + 5, y + 5) < 2.6) return ["steel", 4];
+    return ["iron", lit(x + y, -9, 0, 10)];
+  },
+  jaw(x, y) { // 세워진 거대한 마도서의 한쪽 표지: 오른쪽이 안쪽(책장), 바닥이 +66
+    if (abs(y) > 66 || x < -15 || x > 15) return null;
+    if (x > 2) return abs(y) > 61 ? null : x > 12.5 ? ["page", 4] : floor(x + 40) % 3 === 0 ? ["page", 1] : ["page", 3];
+    if (x > 0) return ["violet", 0];
+    if (abs(abs(y) - 58) < 7.5 && x < -6 || x < -12.5) return ["gold", y < -50 || x < -13.6 ? 4 : 2];
+    if (abs(y) < 13 && x < -7 && abs(y) > 9 - (x + 12)) return ["gold", 3];
+    if (abs(y) < 8 && x < -8) return ["red", y < -2 ? 4 : 2];
+    return ["violet", x < -9 ? 3 : floor(y + 80) % 13 === 0 ? 1 : 2];
+  },
+  bubble(x, y, ph) { // 거품 기뢰: 가운데 가시 돋은 씨
+    const q = 1 + 0.05 * sin(ph * TAU), r = hypot(x / q, y * q);
+    if (r > 20) return null;
+    if (r > 18) return ["sky", x + y < -6 ? 4 : 3];
+    if (hypot(x + 9, y + 9) < 3.4) return ["sky", 4];
+    if (r > 15.5) return x + y > 8 ? ["sky", 2] : ["sky", 1];
+    const t = Math.atan2(y, x), s = abs(((t / TAU * 6 + 6.5) % 1) - 0.5) * TAU / 6 * r;
+    if (r < 5.5) return ["red", x + y < -1 ? 4 : 3];
+    if (r < 11 && s < (11 - r) * 0.45) return ["red", 2];
+    return ["sky", 0];
+  },
 };
 function pow2(v) { return v * v; }
-const SPIN = { bone: 1, gear: 1, scythe: 1, ironball: 0.25 };   // 되풀이 한 번에 도는 바퀴 수 (모양이 겹치는 만큼)
+const SPIN = { bone: 1, gear: 1, scythe: 1, ironball: 0.25, bigskull: 1 };   // 되풀이 한 번에 도는 바퀴 수 (모양이 겹치는 만큼)
 const TRAIL = { bone: "bone", book: "violet", page: "page", feather: "sky", skull: "soul", scythe: "soul", sword: "violet", ironball: "iron", gear: "gold" };
-const HALF = { gate: [32, 40], cage: [40, 66], coffin: [30, 50], pendulum: [48, 58], clockhand: [100, 16], sword: [18, 50], scythe: [46, 46] };
+const HALF = { gate: [32, 40], cage: [40, 66], coffin: [30, 50], pendulum: [48, 58], clockhand: [100, 16], sword: [18, 50], key: [20, 46], tomb: [30, 44], bigskull: [34, 34], trap: [30, 16], jaw: [18, 70], scythe: [46, 46] };
 
 export function draw(p, t, o) {
   const ph = (t / meta.duration) % 1, k = o.kind;
@@ -184,6 +249,9 @@ export function draw(p, t, o) {
   } else if (k === "book") p.glow(0, 0, 34, tr[2], 0.55);
   else if (k === "bomb") p.glow(0, 0, 30, C.red[3], 0.25 + 0.4 * (ph < 0.25 || (ph > 0.5 && ph < 0.75) ? 1 : 0));
   else if (k === "gear" || k === "clockhand" || k === "bell") p.glow(0, 0, 40, C.gold[2], 0.25);
+  else if (k === "tomb" || k === "bigskull") p.glow(0, -4, 34, C.soul[2], 0.45);
+  else if (k === "bubble") p.glow(0, 0, 26, C.sky[2], 0.35);
+  else if (k === "key") p.glow(0, -10, 40, C.gold[2], 0.35);
   else if (k === "bone") p.glow(0, 0, 24, C.venom[2], 0.35);
   if (["bone", "book", "scythe", "skull", "gear"].includes(k)) for (let i = 0; i < 9; i++) { // 흩날리는 조각
     const off = rng.next(), y0 = rng.range(-14, 14), len = rng.range(24, 52), u = (ph + off) % 1, x = -10 - u * len, y = y0 * (1 + 0.4 * u), c = tr[u < 0.35 ? 4 : u < 0.7 ? 3 : 2];
