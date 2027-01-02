@@ -1,5 +1,5 @@
 extends Node2D
-## 9단계 최종 빌드 메인: 로컬 코옵(최대 4인) + 캐릭터 4종 + 22개 방 + 보스 8종 + 대화/스토리 + 엔딩
+## 9단계 최종 빌드 메인: 혼자 하는 게임(2P 참가는 2027-01-03에 뺌) + 캐릭터 4종(Q로 교체) + 22개 방 + 보스 8종 + 대화/스토리 + 엔딩
 
 const PlayerScript := preload("res://scripts/player.gd")
 const EnemyScript := preload("res://scripts/enemy.gd")
@@ -10,10 +10,6 @@ const BossScript := preload("res://scripts/boss.gd")
 const START_ROOM := "room1"
 const SAVE_PATH := "user://savegame.json"   # 세이브 파일 (윈도우: %APPDATA%/Godot/app_userdata/<프로젝트 이름>/)
 const SAVE_VERSION := 1
-const MAX_PLAYERS := 4
-const REVIVE_TIME := 3.0          # 쓰러진 동료가 되살아나기까지 시간
-const ENEMY_HP_PER_EXTRA := 0.5   # 인원이 1명 늘 때마다 적 체력이 늘어나는 비율
-const BOSS_HP_PER_EXTRA := 0.8    # 인원이 1명 늘 때마다 보스 체력이 늘어나는 비율 (2026-12-15 밸런스 0.6 -> 0.8, 4명이면 3.4배)
 const SHARD_TOTAL := 5            # 그림자 조각 개수 (모두 모으면 진 엔딩)
 const DJ_GATE_ROOMS := ["rest3", "tut2", "tut3"]   # 지도에 "이단 점프 필요" 표시를 할 방 (높은 기둥/천장 구멍은 지도 문자로 알 수 없어서 직접 적는다)
 # 벽 타기(높은 굴뚝)와 슬라이드(바닥 아래 낮은 통로)가 필요한 방도 지도 문자로 알 수 없어서 직접 적는다
@@ -55,14 +51,13 @@ const CREDITS := [
 	["엔진", "Godot Engine"],
 ]
 
-var players: Array = [null, null, null, null]  # 1~4번 플레이어 (인덱스 0~3)
+var players: Array = [null]  # 플레이어 한 명 (2P 참가는 2027-01-03에 뺌)
 var cam: Camera2D
 var room = null
 var current_room_id: String = ""
 
 var _font: SystemFont
 var _dialogue = null
-var _body_colors: Array = [Color(0.85, 0.85, 0.9), Color(1.0, 0.6, 0.6), Color(0.6, 1.0, 0.65), Color(0.6, 0.8, 1.0)]
 var _huds: Dictionary = {}       # 번호별 체력/MP 바와 서브웨폰 액자
 var _xp_bar: Dictionary = {}
 var _name_label1: Label
@@ -414,8 +409,8 @@ func _party_level() -> int:
 	return best
 
 
-func _tag(slot: int) -> String:
-	return "P%d: " % slot if _actives().size() > 1 else ""
+func _tag(_slot: int) -> String:
+	return ""   # 여럿이 할 때 메시지 앞에 붙던 "P1: " 자리 (혼자 하는 게임이라 늘 비어 있다)
 
 
 func _unlock_char(id: String) -> void:
@@ -458,13 +453,8 @@ func _switch_char(p) -> void:
 
 
 func _set_name(p) -> void:
-	var slot: int = p.player_id
-	if slot == 1:
-		_name_label1.text = p.char_name()
-		_name_label1.modulate = p.body_color
-	else:
-		_huds[slot]["name"].text = "P%d  %s" % [slot, p.char_name()]
-		_huds[slot]["name"].modulate = p.body_color
+	_name_label1.text = p.char_name()
+	_name_label1.modulate = p.body_color
 
 
 func _spawn_player(slot: int) -> Node:
@@ -493,35 +483,9 @@ func _spawn_player(slot: int) -> Node:
 	p.position = start
 	add_child(p)
 	players[slot - 1] = p
-	if slot > 1:
-		_huds[slot]["root"].visible = true
 	_set_name(p)
 	_refresh_status()
 	return p
-
-
-func _try_join(slot: int) -> void:
-	if slot < 2 or slot > MAX_PLAYERS or players[slot - 1] != null:
-		return
-	if _transitioning or room == null or _alive().is_empty():
-		return
-	var p = _spawn_player(slot)
-	_show_message("P%d joined as %s  (Lv %d)" % [slot, p.char_name(), p.level])
-
-
-func _leave(slot: int) -> void:
-	if slot < 2 or slot > MAX_PLAYERS:
-		return
-	var p = players[slot - 1]
-	if p == null:
-		return
-	p.queue_free()
-	players[slot - 1] = null
-	_huds[slot]["root"].visible = false
-	_show_message("P%d left" % slot)
-	_refresh_status()
-	if _alive().is_empty() and not _actives().is_empty():
-		_party_wipe()
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -531,9 +495,6 @@ func _unhandled_input(event: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 		elif event.keycode == KEY_I:
 			_open_inventory(1)
-			get_viewport().set_input_as_handled()
-		elif event.keycode == KEY_BRACKETLEFT:
-			_open_inventory(2)
 			get_viewport().set_input_as_handled()
 		elif event.keycode == KEY_H:
 			_open_achievements()   # 업적 목록
@@ -561,23 +522,14 @@ func _unhandled_input(event: InputEvent) -> void:
 		elif event.keycode == KEY_N:
 			_open_dex()   # 몬스터 도감
 			get_viewport().set_input_as_handled()
-		elif event.keycode == KEY_ENTER or event.keycode == KEY_KP_ENTER:
-			_try_join(2)   # 2번: 키보드 오른쪽 영역(방향키)
-		elif event.keycode == KEY_BACKSPACE:
-			_leave(2)
 	elif event is InputEventJoypadButton and event.pressed:
-		var slot: int = event.device + 1  # 패드 1번 = 2번 플레이어 ...
-		if event.button_index == JOY_BUTTON_BACK and slot == 1:
-			_open_pause()   # 1번 패드의 Back = 일시정지 메뉴 (2번 이후 패드의 Back 은 나가기)
-		elif event.button_index == JOY_BUTTON_START and players[slot - 1] != null:
+		# 어느 패드를 잡아도 같은 플레이어를 움직인다
+		if event.button_index == JOY_BUTTON_BACK:
+			_open_pause()
+		elif event.button_index == JOY_BUTTON_START:
 			_open_map()
-		elif event.button_index == JOY_BUTTON_RIGHT_STICK and players[slot - 1] != null:
-			_open_inventory(slot)
-		elif slot >= 2 and slot <= MAX_PLAYERS:
-			if event.button_index == JOY_BUTTON_BACK:
-				_leave(slot)
-			elif players[slot - 1] == null:
-				_try_join(slot)
+		elif event.button_index == JOY_BUTTON_RIGHT_STICK:
+			_open_inventory(1)
 
 
 # ---------------------------------------------------------------- 매 프레임
@@ -599,7 +551,6 @@ func _physics_process(_delta: float) -> void:
 		return
 
 	_update_camera(alive)
-	_constrain_players(alive)
 	_update_res_hud()   # 서브웨폰을 던지면 하트가 줄어든다
 	if current_room_id == MAZE_ROOM and _maze_tick(alive, _delta):
 		return   # 그림자 미궁: 층을 비웠는지 보고, 가장자리로 나가면 아래층으로
@@ -637,9 +588,9 @@ func _physics_process(_delta: float) -> void:
 			if cur_sid == String(spk.id):
 				_prompt_label.text = "%s (already equipped)" % _sub_label(String(spk.id))
 			elif cur_sid == "":
-				_prompt_label.text = "Press E (Enter / RB) to take %s" % _sub_label(String(spk.id))
+				_prompt_label.text = "Press E (RB) to take %s" % _sub_label(String(spk.id))
 			else:
-				_prompt_label.text = "Press E (Enter / RB) to swap %s -> %s" % [_sub_label(cur_sid), _sub_label(String(spk.id))]
+				_prompt_label.text = "Press E (RB) to swap %s -> %s" % [_sub_label(cur_sid), _sub_label(String(spk.id))]
 			if p.wants_interact() and cur_sid != String(spk.id):
 				_take_sub(p, spk)
 				break
@@ -647,26 +598,26 @@ func _physics_process(_delta: float) -> void:
 		var sp := _save_stand_near(p)
 		if sp != Vector2.INF:
 			near_any = true
-			_prompt_label.text = "Press E (Enter / RB) to save"
+			_prompt_label.text = "Press E (RB) to save"
 			if p.wants_interact():
 				_save_game(sp)
 				break
 		elif _warp_stand_near(p) != Vector2.INF:
 			near_any = true
-			_prompt_label.text = "Press E (Enter / RB) to warp"
+			_prompt_label.text = "Press E (RB) to warp"
 			if p.wants_interact() and Time.get_ticks_msec() >= _warp_block_until:
 				_open_warp_menu()
 				break
 		elif _shop_near(p):
 			near_any = true
-			_prompt_label.text = "Press E (Enter / RB) to shop"
+			_prompt_label.text = "Press E (RB) to shop"
 			if p.wants_interact() and Time.get_ticks_msec() >= _warp_block_until:
 				_open_shop(p)
 				break
 		elif _npc_near(p) != null:
 			near_any = true
 			var npc = _npc_near(p)
-			_prompt_label.text = "Press E (Enter / RB) to talk" if not npc.cower else "Press E (Enter / RB) to help"
+			_prompt_label.text = "Press E (RB) to talk" if not npc.cower else "Press E (RB) to help"
 			if p.wants_interact() and Time.get_ticks_msec() >= _warp_block_until:
 				_talk_npc(p, npc)
 				break
@@ -678,7 +629,7 @@ func _physics_process(_delta: float) -> void:
 				break
 		elif _maze_rift_near(p):
 			near_any = true
-			_prompt_label.text = "Press E (Enter / RB) - 아래층으로 / 미궁 나가기"
+			_prompt_label.text = "Press E (RB) - 아래층으로 / 미궁 나가기"
 			if p.wants_interact() and Time.get_ticks_msec() >= _warp_block_until:
 				_maze_open_menu()
 				break
@@ -686,7 +637,7 @@ func _physics_process(_delta: float) -> void:
 			var dg := _door_near(p)
 			if dg != "":
 				near_any = true
-				_prompt_label.text = "Press E (Enter / RB) to enter the door"
+				_prompt_label.text = "Press E (RB) to enter the door"
 				if p.wants_interact() and Time.get_ticks_msec() >= _warp_block_until:
 					_use_door(dg)
 					break
@@ -698,29 +649,6 @@ func _update_camera(alive: Array) -> void:
 	for p in alive:
 		sum += p.global_position
 	cam.global_position = sum / float(alive.size())
-
-
-# 둘 이상일 때는 화면 밖으로 혼자 멀리 가지 못하게 화면 안으로 붙잡아 둔다
-func _constrain_players(alive: Array) -> void:
-	if alive.size() < 2:
-		return
-	var c := cam.get_screen_center_position()
-	var half := get_viewport_rect().size * 0.5 / cam.zoom
-	var left := c.x - half.x
-	var right := c.x + half.x
-	for p in alive:
-		var gp: Vector2 = p.global_position
-		var v: Vector2 = p.velocity
-		if gp.x < left:
-			gp.x = left
-			v.x = maxf(v.x, 0.0)
-		elif gp.x > right:
-			gp.x = right
-			v.x = minf(v.x, 0.0)
-		else:
-			continue
-		p.global_position = gp
-		p.velocity = v
 
 
 # ---------------------------------------------------------------- 방 불러오기
@@ -896,10 +824,7 @@ func _spawn_enemy(data: Dictionary) -> void:
 	enemy.variant = data["variant"]
 	enemy.elite = bool(data["elite"])
 	enemy.zone = _ng_zone(room.zone)   # 2회차면 더 깊은 구역처럼 세다
-	# 인원이 많을수록 적 체력이 늘어난다
-	var extra := float(maxi(_actives().size() - 1, 0))
-	enemy.hp_scale = 1.0 + ENEMY_HP_PER_EXTRA * extra
-	enemy.hp_scale *= PlayerScript.diff("enemy_hp")   # 난이도 (쉬움 0.75 / 어려움 1.3)
+	enemy.hp_scale = PlayerScript.diff("enemy_hp")   # 난이도 (쉬움 0.75 / 어려움 1.3)
 	enemy.killed.connect(_on_enemy_killed)
 	enemy.killed.connect(_on_enemy_unique_drop.bind(String(data["variant"]), bool(data["elite"])))   # 몬스터 고유 전리품
 	enemy.killed.connect(_on_enemy_mat_drop.bind(String(data["variant"]), bool(data["elite"])))   # 대장간 재료
@@ -916,8 +841,7 @@ func _spawn_boss(pos: Vector2) -> void:
 	boss.boss_id = room.boss_id
 	boss.zone = _ng_zone(room.zone)   # 구역이 깊을수록 기술 피해가 세진다 (2회차면 더)
 	boss.position = pos
-	var extra := float(maxi(_actives().size() - 1, 0))
-	boss.hp_scale = (1.0 + BOSS_HP_PER_EXTRA * extra) * (1.0 + NG_BOSS_HP * float(_ng_level()))
+	boss.hp_scale = (1.0 + NG_BOSS_HP * float(_ng_level()))
 	boss.hp_scale *= PlayerScript.diff("boss_hp")   # 난이도 (쉬움 0.75 / 어려움 1.3)
 	boss.ng = _ng_level()   # 2회차면 보스마다 특수 패턴 (boss.gd NG_SKILLS)
 	boss.fight_started.connect(_on_boss_fight_started)
@@ -1163,10 +1087,6 @@ func _on_boss_defeated(pos: Vector2) -> void:
 		_spawn_drop("gold", pos + Vector2(0, -20), _gold_amount(15, 30))
 	_drop_boss_mats(pos)   # 대장간 재료 (그 구역 재료 여러 개)
 	_show_message("%s Defeated!   처치 시간 %s%s" % [cfg["name"], _fmt_clock(fight_time), record_msg])
-	if _actives().size() >= 2:
-		_ach_unlock("COOP_BOSS")
-	if _actives().size() >= 4:
-		_ach_unlock("FULL_PARTY_BOSS")
 	_ach_check()
 
 	await get_tree().create_timer(1.6).timeout
@@ -2649,25 +2569,7 @@ func _on_player_died(slot: int) -> void:
 	if p == null:
 		return
 	p.down()
-	if _alive().is_empty():
-		_party_wipe()
-	else:
-		_revive_later(slot)
-
-
-# 동료가 살아 있으면 잠시 뒤 그 옆에서 절반 체력으로 되살아난다
-func _revive_later(slot: int) -> void:
-	await get_tree().create_timer(REVIVE_TIME).timeout
-	while _transitioning:
-		await get_tree().process_frame
-	var p = players[slot - 1]
-	if p == null or not p.is_down:
-		return
-	var alive: Array = _alive()
-	if alive.is_empty():
-		return
-	p.revive_at(alive[0].global_position + Vector2(0, -10), 0.5)
-	_show_message("P%d revived" % slot)
+	_party_wipe()
 
 
 # 귀환 두루마리 (player.gd CONSUMABLES "return_scroll"): 파티 모두 마지막 세이브 지점(휴식처)으로.
@@ -3239,7 +3141,7 @@ func _load_settings() -> void:
 		_opt_win = clampi(int(cf.get_value("video", "window_size", 0)), 0, WINDOW_SIZES.size() - 1)
 		_opt_diff = clampi(int(cf.get_value("game", "difficulty", 1)), 0, PlayerScript.DIFFICULTIES.size() - 1)
 		# 바꾼 키 (예: p1_jump = 물리 키코드)
-		for pid in [1, 2]:
+		for pid in [1]:   # 예전에 저장된 2P 키(p2_)는 읽지 않는다
 			for act in PlayerScript.KEY_ACTIONS:
 				var k: String = "p%d_%s" % [pid, act]
 				if cf.has_section_key("keys", k):
@@ -3360,11 +3262,6 @@ func _make_hud() -> void:
 	layer.add_child(frame1)
 	_huds[1]["sub"] = frame1
 
-	# 2~4번 플레이어용 작은 바 (합류하면 나타난다)
-	_huds[2] = _make_compact_hud(layer, "P2", Vector2(940, 14), _body_colors[1])
-	_huds[3] = _make_compact_hud(layer, "P3", Vector2(16, 536), _body_colors[2])
-	_huds[4] = _make_compact_hud(layer, "P4", Vector2(940, 536), _body_colors[3])
-
 	# 화면 위 조작법 글씨는 2026-12-19에 뺐음: Esc 일시정지 메뉴의 "조작법"에서 본다
 
 	_room_label = Label.new()
@@ -3377,7 +3274,7 @@ func _make_hud() -> void:
 	_room_banner.font = _font
 	layer.add_child(_room_banner)
 
-	# 미니맵 (오른쪽 위, 2번 플레이어 체력 바 아래)
+	# 미니맵 (오른쪽 위)
 	_minimap = MiniMap.new()
 	_minimap.game = self
 	layer.add_child(_minimap)
@@ -3424,7 +3321,7 @@ func _make_hud() -> void:
 
 	_prompt_label = Label.new()
 	_prompt_label.position = Vector2(480, 560)
-	_prompt_label.text = "Press E (Enter / RB) to save"
+	_prompt_label.text = "Press E (RB) to save"
 	_prompt_label.visible = false
 	layer.add_child(_prompt_label)
 
@@ -3505,32 +3402,6 @@ func _make_boss_bar(parent: Control) -> Dictionary:
 		"phases": [], "seg": 0}
 
 
-func _make_compact_hud(layer: CanvasLayer, title: String, pos: Vector2, color: Color) -> Dictionary:
-	var root := Control.new()
-	root.position = pos
-	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	root.visible = false
-	layer.add_child(root)
-
-	var name_label := Label.new()
-	name_label.text = title
-	name_label.modulate = color
-	root.add_child(name_label)
-
-	var hp := _make_bar(root, Vector2(0, 26), Color(0.85, 0.25, 0.3), 150.0)
-	var mp := _make_bar(root, Vector2(0, 42), Color(0.3, 0.55, 0.95), 150.0)
-	for b in [hp, mp]:
-		b["label"].visible = false
-	# 작은 서브웨폰 액자 (바 오른쪽, 밑에 하트 개수)
-	var frame := SubFrame.new()
-	frame.game = self
-	frame.slot = title.substr(1).to_int()
-	frame.small = true
-	frame.position = Vector2(158, 4)
-	root.add_child(frame)
-	return {"root": root, "name": name_label, "hp": hp, "mp": mp, "sub": frame}
-
-
 func _make_bar(parent: Node, pos: Vector2, color: Color, width: float = 200.0) -> Dictionary:
 	var bg := ColorRect.new()
 	bg.position = pos
@@ -3571,16 +3442,16 @@ func _update_res_hud() -> void:
 					sel = String(cid)
 					break
 		if sel == "":
-			parts.append("P%d 물약 -" % pp.player_id)
+			parts.append("물약 -")
 		else:
-			parts.append("P%d %s x%d" % [pp.player_id, String(PlayerScript.CONSUMABLES[sel]["name"]), PlayerScript.pouch_count(sel)])
+			parts.append("%s x%d" % [String(PlayerScript.CONSUMABLES[sel]["name"]), PlayerScript.pouch_count(sel)])
 	if PlayerScript.pouch_count("elixir") > 0:
 		parts.append("영약 x%d" % PlayerScript.pouch_count("elixir"))
 	for p in _actives():
 		if not p.statuses.is_empty():
-			parts.append("P%d [%s]" % [p.player_id, RoomScript.status_text(p.statuses)])   # 상태 이상과 남은 초
+			parts.append("[%s]" % RoomScript.status_text(p.statuses))   # 상태 이상과 남은 초
 		if not p.buffs.is_empty():
-			parts.append("P%d <%s>" % [p.player_id, p.buff_text()])   # 물약 강화와 남은 초
+			parts.append("<%s>" % p.buff_text())   # 물약 강화와 남은 초
 	var t: String = "    ".join(parts)
 	if t != _res_text:
 		_res_text = t
@@ -3658,8 +3529,8 @@ func _refresh_status() -> void:
 	for p in _actives():
 		count += 1
 		lines.append("")
-		lines.append("P%d  %s   Lv %d   XP %d/%d   HP %d/%d   MP %d/%d" % [
-			p.player_id, p.char_name(), p.level, p.xp, p.xp_needed(), p.hp, p.max_hp, p.mp, p.max_mp])
+		lines.append("%s   Lv %d   XP %d/%d   HP %d/%d   MP %d/%d" % [
+			p.char_name(), p.level, p.xp, p.xp_needed(), p.hp, p.max_hp, p.mp, p.max_mp])
 		lines.append("      STR %d  CON %d  INT %d  MND %d  LCK %d      ATK %d  MAG %d  DEF %d  MDEF %d" % [
 			p.stats["str"], p.stats["con"], p.stats["int"], p.stats["mnd"], p.stats["lck"], p.atk, p.mag, p.defense, p.mdef])
 		lines.append("      %s  /  %s  /  %s" % [
@@ -3728,8 +3599,6 @@ const ACH_FAST_CLEAR := 3.0 * 3600.0   # 빠른 클리어 업적: 플레이 시�
 # [번호, 이름, 설명]  보스별 업적(BOSS_<보스 번호>)은 _ach_defs 가 BossScript.BOSSES 를 보고 앞에 붙인다 (새 보스도 자동)
 const ACH_LIST := [
 	["ALL_BOSSES", "성의 주인들을 넘어", "모든 보스를 쓰러뜨렸다"],
-	["COOP_BOSS", "함께라면", "2명 이상이 함께 보스를 쓰러뜨렸다"],
-	["FULL_PARTY_BOSS", "네 개의 칼날", "4명이 함께 보스를 쓰러뜨렸다"],
 	["PARTY_FULL", "모두 모였다", "네 영웅이 모두 파티에 합류했다"],
 	["ALL_ABILITIES", "그림자를 걷는 자", "모든 이동 능력을 얻었다"],
 	["FIRST_SECRET", "벽 너머의 비밀", "숨은 상자를 처음 찾았다"],
@@ -4728,7 +4597,7 @@ class InvMenu extends CanvasLayer:
 					dir = Vector2i(1, 0)
 				KEY_ENTER, KEY_KP_ENTER, KEY_SPACE, KEY_J, KEY_Z:
 					ok = true
-				KEY_ESCAPE, KEY_BACKSPACE, KEY_I, KEY_BRACKETLEFT, KEY_TAB:
+				KEY_ESCAPE, KEY_BACKSPACE, KEY_I, KEY_TAB:
 					cancel = true
 				KEY_X, KEY_DELETE:
 					discard = true
@@ -7405,7 +7274,7 @@ class TitleScreen extends CanvasLayer:
 # ---------------------------------------------------------------- 설정 / 일시정지 메뉴
 # 타이틀의 "설정"과 게임 중 Esc(패드 1번 Back)에서 함께 쓰는 메뉴
 #   일시정지: 계속하기 / 설정 / 타이틀로 / 게임 종료
-#   설정: 배경 음악, 효과음, 전체 화면, 창 크기, 1P·2P 키 설정 (user://settings.cfg 에 저장)
+#   설정: 배경 음악, 효과음, 전체 화면, 창 크기, 키 설정 (user://settings.cfg 에 저장)
 #   키 설정: 동작을 고르고 Enter 를 누른 뒤 새 키를 누른다. 같은 플레이어의 다른 동작과 겹치면 서로 바꾼다
 class OptionsMenu extends CanvasLayer:
 	const RS := preload("res://scripts/room.gd")
@@ -7426,7 +7295,7 @@ class OptionsMenu extends CanvasLayer:
 		"interact": "상호작용 / 저장", "switch": "캐릭터 전환",
 	}
 	# 메뉴·시스템에 쓰는 키는 동작 키로 고를 수 없다
-	const RESERVED := [KEY_ESCAPE, KEY_M, KEY_TAB, KEY_I, KEY_BRACKETLEFT, KEY_F9, KEY_F4, KEY_F6, KEY_F7, KEY_BACKSPACE]
+	const RESERVED := [KEY_ESCAPE, KEY_M, KEY_TAB, KEY_I, KEY_F9, KEY_F4, KEY_F6, KEY_F7, KEY_BACKSPACE]
 	var _font: Font
 	var _root: Control
 	var _panel: ColorRect
@@ -7541,11 +7410,10 @@ class OptionsMenu extends CanvasLayer:
 				_rows.append(["full", "전체 화면"])
 				_rows.append(["win", "창 크기"])
 				_rows.append(["diff", "난이도"])
-				_rows.append(["keys1", "1P 키 설정"])
-				_rows.append(["keys2", "2P 키 설정"])
+				_rows.append(["keys1", "키 설정"])
 				_rows.append(["back", "돌아가기"])
 			"keys":
-				_title.text = "%dP 키 설정" % _key_pid
+				_title.text = "키 설정"
 				for act in PS.KEY_ACTIONS:
 					_rows.append(["k:" + String(act), String(ACT_NAMES.get(act, act))])
 				_rows.append(["reset", "기본 키로 되돌리기"])
@@ -7587,7 +7455,7 @@ class OptionsMenu extends CanvasLayer:
 			_msg.text = ""
 		_refresh()
 
-	# 조작법 표 (동작 | 1P 키 | 2P 키 | 패드). 바꾼 키도 그대로 보여 준다. 만든 글씨는 _names 에 넣어 쪽을 바꿀 때 지운다
+	# 조작법 표 (동작 | 키보드 | 패드). 바꾼 키도 그대로 보여 준다. 만든 글씨는 _names 에 넣어 쪽을 바꿀 때 지운다
 	const PAD_NAMES := {
 		"left": "왼쪽 스틱", "right": "왼쪽 스틱", "up": "왼쪽 스틱", "down": "왼쪽 스틱",
 		"jump": "A", "attack": "X", "skill": "Y", "sub": "RT", "dodge": "B",
@@ -7595,25 +7463,25 @@ class OptionsMenu extends CanvasLayer:
 	}
 	const CONTROL_EXTRA := [
 		"위 + 공격 올려베기    공중에서 아래 + 공격 내려찍기 (MP)",
-		"I 인벤토리 (2P [, 패드 R3)   Tab 상태창   M 지도 (패드 Start)",
+		"I 인벤토리 (패드 R3)   Tab 상태창   M 지도 (패드 Start)",
 		"N 몬스터 도감   B 왕의 일기   H 업적   Esc 일시정지 (패드 Back)",
-		"2P 참가: Enter 또는 패드 아무 버튼    F9 두 번: 새 게임",
+		"F9 두 번: 새 게임",
 		"리젤: K / 위+K / 아래+K 속성 마법 (길게: 영창) · 위+회피 순간이동 · 위+서브웨폰 회복",
 	]
 
 	func _build_controls() -> void:
-		var xs: Array = [60.0, 250.0, 370.0, 490.0]
-		var heads: Array = ["동작", "1P", "2P", "패드"]
+		var xs: Array = [90.0, 290.0, 450.0]
+		var heads: Array = ["동작", "키보드", "패드"]
 		var y: float = 66.0
-		for c in range(4):
+		for c in range(3):
 			var h := _label(_panel, Vector2(float(xs[c]), y), Vector2(180, 22), 15, HORIZONTAL_ALIGNMENT_LEFT)
 			h.text = String(heads[c])
 			h.modulate = SEL_COLOR
 			_names.append(h)
 		y += 24.0
 		for act in PS.KEY_ACTIONS:
-			var cells: Array = [String(ACT_NAMES.get(act, act)), key_name(PS.key_for(1, String(act))), key_name(PS.key_for(2, String(act))), String(PAD_NAMES.get(act, "-"))]
-			for c in range(4):
+			var cells: Array = [String(ACT_NAMES.get(act, act)), key_name(PS.key_for(1, String(act))), String(PAD_NAMES.get(act, "-"))]
+			for c in range(3):
 				var l := _label(_panel, Vector2(float(xs[c]), y), Vector2(180, 20), 14, HORIZONTAL_ALIGNMENT_LEFT)
 				l.text = String(cells[c])
 				l.modulate = ROW_COLOR
@@ -7809,9 +7677,9 @@ class OptionsMenu extends CanvasLayer:
 				match key:
 					"full", "win", "diff":
 						_adjust(1)
-					"keys1", "keys2":
+					"keys1":
 						RS.sfx("ui_ok")
-						_key_pid = 1 if key == "keys1" else 2
+						_key_pid = 1
 						_set_page("keys", 0)
 					"back":
 						_back()
@@ -7825,7 +7693,7 @@ class OptionsMenu extends CanvasLayer:
 						PS.KEY_BINDS.erase(_key_pid)
 					keys_changed.emit()
 					RS.sfx("ui_ok")
-					_show_msg("%dP 키를 기본값으로 되돌렸습니다." % _key_pid)
+					_show_msg("키를 기본값으로 되돌렸습니다.")
 					_refresh()
 				elif key.begins_with("k:"):
 					RS.sfx("ui_ok")

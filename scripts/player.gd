@@ -2,7 +2,7 @@ extends CharacterBody2D
 ## 플레이어 (8단계): 캐릭터 4종(아르덴, 보르크, 리젤, 이안)이 각자의 기본 콤보·방향 기술·특수 기술을 가진다.
 ## 입력: 공격 / W+공격(올려베기) / 방향키를 막 누르며 공격(돌진) / 공중에서 S+공격(내려찍기)
 ##       K(1번 특수) / W+K(2번 특수) / S+K(3번 특수) / Q(캐릭터 교체)
-## 최대 4인 코옵을 고려해 player_id별로 입력을 따로 만든다.
+## 혼자 하는 게임이다 (2P 참가는 2027-01-03에 뺌). 키보드와 연결된 모든 패드가 같은 플레이어를 움직인다.
 
 signal hp_changed(current: int, maximum: int)
 signal mp_changed(current: int, maximum: int)
@@ -543,7 +543,7 @@ static func add_hearts(n: int) -> void:
 
 
 # ---------------------------------------------------------------- 소모품 (회복 물약 등) / 최대치 증가 (생명·마나의 결정)
-# 물약 주머니는 하트처럼 파티 공용 (static). 사용 R (P2 ', 패드 LT), 고르기 F (P2 \, 패드 L3)
+# 물약 주머니는 하트처럼 파티 공용 (static). 사용 R (패드 LT), 고르기 F (패드 L3)
 # hp/mp: 최대치의 비율만큼 회복 (최소 *_min), cure: 상태 이상 치료, revive: 쓰러질 때 저절로 쓰여 되살아남
 # fx: 마실 때 이펙트 (room.gd FX_SHEETS), icon: 떨어진 물약 이펙트 시트
 const CONSUMABLES := {
@@ -1266,7 +1266,7 @@ static func set_effect_text(mat: String, tier: int, part: String) -> String:
 #   taken 플레이어가 받는 피해, enemy_hp 적 체력, boss_hp 보스 체력, xp 얻는 경험치
 const DIFFICULTIES := [
 	{"name": "쉬움", "taken": 0.6, "enemy_hp": 0.75, "boss_hp": 0.75, "xp": 1.0,
-		"desc": "받는 피해 -40%, 적·보스 체력 -25%. 함께 가볍게 즐기는 코옵에 알맞아요"},
+		"desc": "받는 피해 -40%, 적·보스 체력 -25%. 이야기를 가볍게 즐기고 싶을 때 알맞아요"},
 	{"name": "보통", "taken": 1.0, "enemy_hp": 1.0, "boss_hp": 1.0, "xp": 1.0,
 		"desc": "기본 난이도"},
 	{"name": "어려움", "taken": 1.4, "enemy_hp": 1.3, "boss_hp": 1.3, "xp": 1.2, "gold": 1.3, "drop": 1.25,
@@ -1368,14 +1368,11 @@ static func rarity_color(id: String) -> Color:
 @export var base_mp: int = 50    # 1레벨 기본 마나
 @export var body_color: Color = Color(0.85, 0.85, 0.9)
 
-# 플레이어별 키 설정 (3, 4번은 게임패드 전용)
+# 기본 키 설정
 const KEYS := {
 	1: {"left": KEY_A, "right": KEY_D, "jump": KEY_SPACE, "attack": KEY_J,
 		"interact": KEY_E, "up": KEY_W, "down": KEY_S, "dodge": KEY_SHIFT, "skill": KEY_K, "switch": KEY_Q, "sub": KEY_L,
 		"item": KEY_R, "item_next": KEY_F},
-	2: {"left": KEY_LEFT, "right": KEY_RIGHT, "jump": KEY_CTRL, "attack": KEY_PERIOD,
-		"interact": KEY_ENTER, "up": KEY_UP, "down": KEY_DOWN, "dodge": KEY_SLASH, "skill": KEY_COMMA,
-		"switch": KEY_BRACKETRIGHT, "sub": KEY_SEMICOLON, "item": KEY_APOSTROPHE, "item_next": KEY_BACKSLASH},
 }
 # 설정 메뉴에서 바꾼 키 (플레이어 번호 -> {동작: 물리 키코드}). 없는 동작은 KEYS 기본값을 쓴다
 static var KEY_BINDS: Dictionary = {}
@@ -1413,7 +1410,7 @@ static func reset_keys() -> void:
 	KEY_BINDS.clear()
 
 
-# 게임패드: 1번 = 패드 0, 2번 = 패드 1, 3번 = 패드 2, 4번 = 패드 3
+# 게임패드: 연결된 패드 모두
 # A 점프, X 공격, B 회피, Y 특수기(K), RB 저장/상호작용, LB 캐릭터 교체, 십자키/왼쪽 스틱 이동 (위/아래 = W/S)
 
 # ---------------------------------------------------------------- 캐릭터 정의
@@ -1687,10 +1684,10 @@ var _act_down: StringName
 var _act_dodge: StringName
 var _act_skill: StringName
 var _act_switch: StringName
-var _act_sub: StringName      # 서브웨폰 (P1 L, P2 ;, 패드 RT)
+var _act_sub: StringName      # 서브웨폰 (L, 패드 RT)
 var _sub_cd: float = 0.0      # 서브웨폰 재사용 대기
-var _act_item: StringName     # 소모품 사용 (P1 R, P2 ', 패드 LT)
-var _act_item_next: StringName   # 소모품 고르기 (P1 F, P2 \, 패드 L3)
+var _act_item: StringName     # 소모품 사용 (R, 패드 LT)
+var _act_item_next: StringName   # 소모품 고르기 (F, 패드 L3)
 var _item_cd: float = 0.0
 var pouch_sel: String = "potion"   # 이 플레이어가 고른 소모품 (HUD 에 보인다)
 static var _reg_done: Dictionary = {}  # 입력 등록이 끝난 플레이어 번호
@@ -1797,8 +1794,8 @@ func _register_actions() -> void:
 		mev.button_index = MOUSE_BUTTON_LEFT
 		InputMap.action_add_event(_act_attack, mev)
 
-	# 게임패드 (번호 순서대로 패드를 하나씩 쓴다)
-	var dev := player_id - 1
+	# 게임패드: 연결된 패드 모두 (-1 = 모든 장치)
+	var dev := -1
 	_pad_button(_act_jump, dev, JOY_BUTTON_A)
 	_pad_button(_act_attack, dev, JOY_BUTTON_X)
 	_pad_button(_act_dodge, dev, JOY_BUTTON_B)
@@ -1852,6 +1849,7 @@ func _physics_process(delta: float) -> void:
 	if not statuses.is_empty() or not _status_fx.is_empty():
 		_update_status(delta)
 	stun = maxf(stun - delta, 0.0)
+	_tick_trade(delta)
 	if _charge != "" and (stun > 0.0 or dodge_time > 0.0 or attacking or _crouched or is_down or hp <= 0):
 		_end_charge()   # 맞거나 구르거나 휘두르면 영창이 끊긴다 (MP 는 아직 쓰지 않았다)
 	invincible = maxf(invincible - delta, 0.0)
@@ -2079,14 +2077,14 @@ func _physics_process(delta: float) -> void:
 		else:
 			_try_special(which)
 
-	# 서브웨폰: L (P2 ;, 패드 RT). 마나 대신 하트를 쓴다
+	# 서브웨폰: L (패드 RT). 마나 대신 하트를 쓴다
 	if has_input and InputMap.has_action(_act_sub) and Input.is_action_just_pressed(_act_sub):
 		if Input.is_action_pressed(_act_up) and (_kit["sp"] as Dictionary).has("upsub"):
 			_try_special("upsub")   # 리젤 위+서브웨폰: 회복
 		else:
 			_try_subweapon()
 
-	# 소모품: R 사용 / F 고르기 (P2 ' / \, 패드 LT / L3)
+	# 소모품: R 사용 / F 고르기 (패드 LT / L3)
 	if has_input and InputMap.has_action(_act_item_next) and Input.is_action_just_pressed(_act_item_next):
 		cycle_pouch()
 	if has_input and InputMap.has_action(_act_item) and Input.is_action_just_pressed(_act_item):
@@ -3838,6 +3836,30 @@ func _shake(strength: float, duration: float) -> void:
 		host.call("_shake_camera", strength, duration)
 
 
+# 맞딜 막기 (2027-01-03): 보스전에서 피하지 않고 맞으면서 계속 때리면 맞을 때마다 더 아프다. 한동안 안 맞으면 풀린다
+const TRADE_MULT := [1.0, 1.25, 1.7, 2.2, 2.7]   # 맞딜로 잇따라 맞은 횟수 → 받는 피해 배율
+const TRADE_RESET := 4.0        # 이 시간(초) 동안 안 맞으면 처음으로
+const TRADE_ATTACK := 0.5       # 마지막으로 공격한 지 이 시간 안에 맞으면 '맞딜'
+# 보스 공격은 최대 체력에 비례한 만큼은 꼭 들어온다: 기술 표의 피해 1마다 최대 체력의 0.45% (18짜리면 약 8%)
+# 레벨을 올려 체력·방어력이 높아져도 보스 공격을 무시하고 서 있을 수 없게 한다
+const BOSS_HIT_RATE := 0.0045
+var _trade_n: int = 0
+var _trade_t: float = 0.0       # 맞딜이 풀릴 때까지 남은 시간
+var _attack_ago: float = 9.0    # 마지막으로 공격한 뒤 지난 시간
+
+
+func _tick_trade(delta: float) -> void:
+	_attack_ago = 0.0 if attacking else _attack_ago + delta
+	if _trade_t > 0.0:
+		_trade_t -= delta
+		if _trade_t <= 0.0:
+			_trade_n = 0
+
+
+func _awake_boss() -> Node:
+	return get_tree().get_first_node_in_group("boss_awake")
+
+
 func take_damage(amount: int, knock: Vector2, magic: bool = false, status: String = "", status_time: float = 0.0) -> void:
 	if god_mode and hp > 0 and invincible <= 0.0 and Time.get_ticks_msec() - _god_hit_ms > 600:
 		_god_hit_ms = Time.get_ticks_msec()   # 무적 모드에서도 맞은 소리는 난다
@@ -3874,6 +3896,18 @@ func take_damage(amount: int, knock: Vector2, magic: bool = false, status: Strin
 	var floor_amount: int = maxi(int(ceil(maxf(diff_amount * floor_rate, float(raw_amount) * MIN_TOTAL_RATE * (guard_mult if guard_time > 0.0 else 1.0)))), 1)
 	var armor_val: float = float(maxi(mdef if magic else defense, 0))
 	var final_amount: int = maxi(int(round(float(amount) * DEF_SCALE / (DEF_SCALE + armor_val))), floor_amount)
+	var foe: Node = _awake_boss()
+	if foe != null:
+		# 난이도·세트·물약·방어 마법은 그대로 듣도록, 줄어든 비율(amount / raw_amount)을 체력 비례 피해에도 곱한다
+		var rate: float = float(raw_amount) / maxf(float(foe.dmg_mult), 0.1) * BOSS_HIT_RATE * float(amount) / float(maxi(raw_amount, 1))
+		final_amount = maxi(final_amount, int(round(float(max_hp) * rate)))
+		if _attack_ago <= TRADE_ATTACK:
+			_trade_n = mini(_trade_n + 1, TRADE_MULT.size())
+		var tm: float = float(TRADE_MULT[maxi(_trade_n - 1, 0)])
+		_trade_t = TRADE_RESET
+		final_amount = int(round(float(final_amount) * tm))
+		if _trade_n >= 2:
+			notice.emit("맞딜! 받는 피해 x%.1f  -  피하고 나서 때리자" % tm)
 	hp = maxi(hp - final_amount, 0)
 	RoomFx.sfx("hurt")   # 효과음
 	RoomFx.sfx("strike", 1.0 if guard_time <= 0.0 else 0.8, -5.0 if guard_time <= 0.0 else -10.0)   # 묵직한 타격음 (방어 마법 중에는 작게)
@@ -3924,7 +3958,7 @@ func touch_swamp(amount: int, tick: float) -> void:
 
 # ---------------------------------------------------------------- 갈고리 사슬 (능력 "grapple")
 # 방의 갈고리 고리(room.gd o 칸, 그룹 "grapple_hooks")에 사슬을 걸어 매달린다.
-#   공중에서 E(Enter / RB): 가까운 고리에 걸기 (걸 수 있는 고리에는 금빛 조준 표시)
+#   공중에서 E(RB): 가까운 고리에 걸기 (걸 수 있는 고리에는 금빛 조준 표시)
 #   매달린 동안: A/D 흔들기, W/S 사슬 감기/풀기, 점프 = 기세를 실어 뛰어오르며 놓기, E/회피 = 그냥 놓기
 #   놓으면 이단 점프·공중 대시를 다시 쓸 수 있어서 고리에서 고리로 이어 갈 수 있다
 const GRAPPLE_RANGE := 230.0        # 고리를 걸 수 있는 거리 (px, 약 7칸)
@@ -4864,10 +4898,6 @@ func _draw() -> void:
 			draw_line(Vector2(-facing * 8.0, -10.0), Vector2(-facing * 22.0, -4.0), Color(0.9, 0.4, 0.4), 4.0)  # 목도리
 		_:
 			draw_rect(Rect2(-facing * 12.0 - 2.0, -8.0, 4.0, 18.0), Color(0.45, 0.55, 0.9))  # 망토
-
-	# 플레이어 번호만큼 머리 위에 점을 찍는다
-	for i in range(player_id):
-		draw_circle(Vector2((float(i) - float(player_id - 1) / 2.0) * 9.0, -50.0), 2.5, body_color)
 
 	# 방어 마법·받아치기 자세의 원은 없앴다 (2026-12-27). 방어는 몸빛(_guard_tint), 받아치기는 칼날 빛(parry_ready)으로 보인다
 	# 이펙트 시트가 없을 때만 칼날 한 줄로 알린다

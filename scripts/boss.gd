@@ -93,6 +93,7 @@ const SKILL_DEFS := {
 	"belltoll": {"base": 28.0, "cooldown": 10.0, "windup": 1.0},    # 금서의 묘지기: 조종 소리의 고리
 	"coffins": {"base": 26.0, "cooldown": 9.0, "windup": 1.1},      # 금서의 묘지기: 떨어지는 관 (2페이즈: 원혼이 나온다)
 	"wisps": {"base": 24.0, "cooldown": 9.0, "windup": 0.8},        # 금서의 묘지기: 쫓아오는 원혼
+	"shove": {"base": 0.0, "cooldown": 7.0, "windup": 0.5},          # 모든 보스 공통: 붙어서 계속 맞으면 기운을 터뜨려 밀쳐 낸다 (맞딜 막기, 아래 PRESS_*)
 	"gaze": {"base": 26.0, "cooldown": 10.0, "windup": 1.3},         # 혼돈: 허공의 눈이 노려보고 광선을 쏜다
 	"tendrils": {"base": 26.0, "cooldown": 14.0, "windup": 1.1},    # 혼돈: 양옆에서 조여 오는 촉수, 가운데가 안전
 	# --- 2회차 전용 특수 패턴 (NG_SKILLS, 보스마다 하나. 예고 때 공중에 저주 문양 pixelfx ng_omen) ---
@@ -133,6 +134,13 @@ const HARD_COOLDOWN := 1.02     # 기술 재사용 대기 배율 (작을수록 �
 const HARD_IDLE := 1.2          # 기술과 기술 사이 쉬는 시간 배율 (2026-12-15 추가, +20%)
 const HARD_RECOVER := 0.8       # 공격 후 빈틈 배율
 const HARD_CHAIN := 0.1         # 연속 공격 확률에 더하는 값
+# 맞딜 막기 (2027-01-03): 제자리에 붙어 서서 계속 때리면 보스가 밀쳐 낸다. 붙어서 맞은 피해가 쌓이고(_press), 떨어지면 빠르게 풀린다
+const PRESS_LIMIT := 0.10       # 최대 체력의 이만큼을 붙어서 맞으면 다음 차례에 밀쳐 내기
+const PRESS_DECAY := 0.04       # 초당 풀리는 양 (최대 체력 비율)
+const PRESS_NEAR := 130.0       # 몸 가장자리에서 이 거리 안에서 때리면 '붙어서 때리는 중'
+const SHOVE_RANGE := 110.0      # 밀쳐 내기가 닿는 거리 (몸 가장자리부터)
+const SHOVE_LEAD := 0.5         # 예고 시간 (실제 초). 페이즈가 올라도 짧아지지 않는다
+var _press: float = 0.0
 # 보스 연출
 const INTRO_TIME := 2.4         # 등장 연출(이름 컷인) 동안 가만히 있는 시간 (실제 초)
 const RAGE_TIME := 1.3          # 2페이즈 돌입 포효 시간 (실제 초). 이 동안은 피해를 받지 않는다
@@ -142,7 +150,7 @@ const NOVA_COUNT := 12          # 탄 고리 한 겹의 탄 개수
 # status / status_time: 이 보스의 탄(구슬)에 맞은 플레이어에게 거는 상태 이상 (poison 독, burn 화상, freeze 빙결)
 const STATUS_RESIST := 0.5      # 보스는 빙결 감속이 절반만, 지속 시간도 절반만 듣는다
 const BOSSES := {
-	"knight": {"name": "Gatekeeper Knight", "style": "knight", "hp": 320, "tempo": 1.4, "scale": 1.0, "dmg": 1.0, "xp": 200, "walk": 90.0,
+	"knight": {"name": "Gatekeeper Knight", "style": "knight", "hp": 520, "tempo": 1.4, "scale": 1.0, "dmg": 1.0, "xp": 200, "walk": 90.0,
 		"color": Color(0.42, 0.47, 0.62), "rage": Color(0.55, 0.42, 0.55), "orb": Color(0.6, 0.9, 1.0), "phases": [0.5],
 		"skills": [["charge", 1], ["smash", 1], ["counter", 1], ["wave", 1], ["gatefall", 1], ["frenzy", 2]], "rage_skill": "gatefall",
 		"drop": "knight_blade", "reward": ""},
@@ -158,18 +166,18 @@ const BOSSES := {
 		"skills": [["boneslam", 1], ["gravehands", 1], ["bonerain", 1], ["miasma", 1], ["ribs", 2], ["summon", 2]], "rage_skill": "gravehands",
 		"drop": "grave_charm", "reward": "double_jump", "status": "poison", "status_time": 6.0},
 	# 기계: 순간이동과 탄막, 바닥을 구르는 톱니바퀴
-	"clockwarden": {"name": "Clock Warden", "style": "machine", "hp": 620, "tempo": 1.8, "scale": 1.0, "dmg": 1.35, "xp": 520, "walk": 120.0,
+	"clockwarden": {"name": "Clock Warden", "style": "machine", "hp": 1150, "tempo": 1.8, "scale": 1.0, "dmg": 1.35, "xp": 520, "walk": 120.0,
 		"color": Color(0.75, 0.60, 0.25), "rage": Color(1.0, 0.8, 0.3), "orb": Color(1.0, 0.9, 0.4), "phases": [0.5],
 		"skills": [["gear", 1], ["piston", 1], ["pendulum", 1], ["timebomb", 1], ["rewind", 1], ["clockhands", 2]], "rage_skill": "clockhands",
 		"drop": "clock_gear", "reward": "air_dash"},
 	# 마법사: 공중에 떠서 거리를 벌리고 원거리 마법만 쓴다
-	"librarian": {"name": "Tome Librarian", "style": "mage", "hp": 680, "tempo": 1.5, "scale": 1.0, "dmg": 1.4, "xp": 640, "walk": 95.0,
+	"librarian": {"name": "Tome Librarian", "style": "mage", "hp": 850, "tempo": 1.5, "scale": 1.0, "dmg": 1.4, "xp": 640, "walk": 95.0,
 		"approach": 420.0, "retreat": 230.0, "hover": 26.0,
 		"color": Color(0.50, 0.35, 0.70), "rage": Color(0.75, 0.3, 0.95), "orb": Color(0.8, 0.5, 1.0), "phases": [0.5],
 		"skills": [["bookorbit", 1], ["pagestorm", 1], ["runeseal", 1], ["frostverse", 1], ["teleport", 1], ["summon", 2]], "rage_skill": "bookorbit",
 		"drop": "arcane_staff", "reward": "seal_break", "status": "freeze", "status_time": 2.5},
 	# 간수: 느리고 단단하다. 사슬로 끌어당긴 뒤 내려찍는다
-	"warden": {"name": "Prison Warden", "style": "jailer", "hp": 950, "tempo": 1.3, "scale": 1.45, "dmg": 1.6, "xp": 780, "walk": 80.0,
+	"warden": {"name": "Prison Warden", "style": "jailer", "hp": 1150, "tempo": 1.3, "scale": 1.45, "dmg": 1.6, "xp": 780, "walk": 80.0,
 		"color": Color(0.40, 0.45, 0.50), "rage": Color(0.65, 0.4, 0.4), "orb": Color(0.9, 0.7, 0.4), "phases": [0.5],
 		"skills": [["chain", 1], ["macecombo", 1], ["ironball", 1], ["cagefall", 1], ["quake", 1], ["ballspin", 2]], "rage_skill": "cagefall",
 		"drop": "guardian_plate", "reward": "key"},
@@ -189,13 +197,13 @@ const BOSSES := {
 		"skills": [["breach", 1], ["fishdash", 1], ["spit", 1], ["pillar", 1], ["tidalwave", 2]], "rage_skill": "tidalwave",
 		"drop": "cloth3_armor", "reward": "", "status": "freeze", "status_time": 1.5},
 	# 흑기사 단장 (버려진 병영): 흑기사들의 우두머리. 내려찍기 충격파, 3페이즈에 방패병을 부른다
-	"commander": {"name": "Dread Commander", "style": "knight", "hp": 1050, "tempo": 1.5, "scale": 1.5, "dmg": 1.7, "xp": 820, "walk": 105.0,
+	"commander": {"name": "Dread Commander", "style": "knight", "hp": 1400, "tempo": 1.5, "scale": 1.5, "dmg": 1.7, "xp": 820, "walk": 105.0,
 		"color": Color(0.20, 0.18, 0.28), "rage": Color(0.5, 0.15, 0.6), "orb": Color(0.7, 0.45, 1.0), "phases": [0.6, 0.3],
 		"skills": [["cleave", 1], ["greatsweep", 1], ["execute", 1], ["volley", 1], ["ghostcharge", 2], ["summon", 3]], "rage_skill": "volley",
 		"drop": "doom_greatsword", "reward": ""},
 	# 폭풍의 여왕 (7구역 곁가지 "폭풍 둥지"의 선택 보스, skyboss 방): 큰 하피. 떠 있다가 활강해 내려오고, 낙뢰와 회오리를 부른다
 	# 본편 길이 아니라서 능력 보상은 없고, 전용 귀걸이(tempest_plume)와 경험치·재료를 준다
-	"tempest": {"name": "Tempest Queen", "style": "mage", "hp": 880, "tempo": 1.55, "scale": 1.3, "dmg": 1.6, "xp": 900, "walk": 130.0,
+	"tempest": {"name": "Tempest Queen", "style": "mage", "hp": 1200, "tempo": 1.55, "scale": 1.3, "dmg": 1.6, "xp": 900, "walk": 130.0,
 		"approach": 300.0, "retreat": 170.0, "hover": 44.0,
 		"color": Color(0.30, 0.42, 0.62), "rage": Color(0.45, 0.75, 1.0), "orb": Color(0.75, 0.9, 1.0), "phases": [0.5],
 		"skills": [["swoop", 1], ["thunder", 1], ["gust", 1], ["cyclone", 1], ["featherfall", 1], ["chainbolt", 2]], "rage_skill": "cyclone",
@@ -204,7 +212,7 @@ const BOSSES := {
 		"bonus_maxup": "hp_up", "bonus_loot": 2},
 	# 금서의 묘지기 (5구역 곁가지 "봉인된 납골당"의 선택 보스, undercrypt 방, 2026-12-18): 예전 묘지기 그림(두건 쓴 해골 사령술사)을 다시 쓴다.
 	# 낫과 조종, 관과 원혼을 다룬다. 능력 보상은 없고 전용 귀걸이와 마나의 결정·장비 굴림
-	"undertaker": {"name": "Forbidden Undertaker", "style": "necro", "hp": 820, "tempo": 1.35, "scale": 1.4, "dmg": 1.45, "xp": 720, "walk": 80.0,
+	"undertaker": {"name": "Forbidden Undertaker", "style": "necro", "hp": 1000, "tempo": 1.35, "scale": 1.4, "dmg": 1.45, "xp": 720, "walk": 80.0,
 		"color": Color(0.42, 0.40, 0.55), "rage": Color(0.65, 0.45, 0.85), "orb": Color(0.75, 0.6, 1.0), "phases": [0.5],
 		"skills": [["reap", 1], ["scythe", 1], ["belltoll", 1], ["coffins", 1], ["wisps", 1], ["summon", 2]], "rage_skill": "belltoll",
 		"drop": "undertaker_bell", "reward": "", "status": "poison", "status_time": 6.0,
@@ -339,6 +347,7 @@ func _physics_process(delta: float) -> void:
 	for k in cooldowns.keys():
 		cooldowns[k] = maxf(cooldowns[k] - dt, 0.0)
 
+	_press = maxf(_press - PRESS_DECAY * float(max_hp) * delta, 0.0)
 	_anim += delta
 	_chain_time = maxf(_chain_time - delta, 0.0)
 	if style == "fish" and state != "dead":
@@ -363,6 +372,7 @@ func _physics_process(delta: float) -> void:
 			if _player != null and absf(_player.global_position.x - global_position.x) < wake_range:
 				state = "intro"
 				state_time = 0.0
+				add_to_group("boss_awake")   # 보스전이 시작됐다 (player.gd 맞딜 규칙)
 				fight_started.emit()
 				RoomFx.sfx("boss_roar")   # 효과음 (보스가 깨어난다)
 				# 발밑에 어둠의 균열이 열린다 (pixelfx)
@@ -474,6 +484,8 @@ func _state_windup() -> void:
 
 func _on_active_start() -> void:
 	match skill:
+		"shove":
+			_shove_hit()
 		"charge":
 			velocity.x = facing * 520.0 * tempo
 			if _knight_rig:
@@ -575,6 +587,10 @@ func _on_active_start() -> void:
 func _state_active() -> void:
 	var s := _s()
 	match skill:
+		"shove":
+			velocity.x = 0.0
+			if state_time >= 0.3:
+				_to_recover(0.7)
 		"smash":
 			velocity.x = 0.0
 			if state_time <= 0.18 and not _hit_done:
@@ -853,6 +869,10 @@ func _choose_skill() -> void:
 		return
 	var dx: float = _player.global_position.x - global_position.x
 	var dy: float = _player.global_position.y - global_position.y
+	if _press >= PRESS_LIMIT * float(max_hp) and style != "fish" and cooldowns.get("shove", 0.0) <= 0.0 and absf(dx) < body_size.x * 0.5 + PRESS_NEAR:
+		_press = 0.0
+		_start_skill("shove")
+		return
 
 	var names: Array = []
 	var weights: Array = []
@@ -1082,6 +1102,8 @@ func _start_skill(skill_name: String) -> void:
 	elif phase >= 3:
 		time_scale = 0.7
 	_windup_dur = float(SKILL_DEFS[skill_name]["windup"]) * time_scale
+	if skill_name == "shove":
+		_shove_prepare()
 	if skill_name == "pillar" and style == "fish":
 		# 물기둥 (pixelfx water/geyser): 바닥이 끓어오르다 예고가 끝나는 순간 솟도록 중간부터 재생
 		var lead: float = _windup_dur / maxf(tempo, 0.1)
@@ -1191,6 +1213,40 @@ func _rage_blast() -> void:
 			if kdir == 0.0:
 				kdir = 1.0
 			pl.take_damage(_d(8), Vector2(kdir * 520.0, -320.0))
+
+
+# 밀쳐 내기: 발밑에 문양이 뜨고 몸 둘레 바닥이 붉게 물든 뒤 기운이 터진다. 구르기·뒤로 물러나기·점프로 피한다
+func _shove_reach() -> float:
+	return body_size.x * 0.5 + SHOVE_RANGE
+
+
+func _shove_prepare() -> void:
+	_stage = 0
+	_windup_dur = SHOVE_LEAD * tempo
+	RoomFx.sfx("boss_roar", 1.5, -8.0)
+	var at: Vector2 = global_position + Vector2(0.0, body_size.y / 2.0 + _hover_gap())
+	var sg: AnimatedSprite2D = RoomFx.fx_spawn_at(get_parent(), "boss_sigil", at, false, _shove_reach() / 66.0)
+	if sg != null:
+		sg.self_modulate = Color(1.0, 0.45, 0.35)
+		sg.speed_scale = 1.2 / SHOVE_LEAD
+
+
+func _shove_hit() -> void:
+	_stage = 1
+	var w: float = _shove_reach()
+	var at: Vector2 = global_position + Vector2(0.0, body_size.y / 2.0 + _hover_gap())
+	RoomFx.fx_spawn_at(get_parent(), "boss_crash", at, facing < 0, w / 200.0)
+	RoomFx.sfx("slam", 0.9)
+	if get_parent().get_parent() != null and get_parent().get_parent().has_method("_shake_camera"):
+		get_parent().get_parent().call("_shake_camera", 7.0, 0.3)
+	var top: float = minf(global_position.y - body_size.y * 0.5, at.y - 70.0)
+	var box := Rect2(at.x - w, top, w * 2.0, at.y - top)
+	for pl in get_tree().get_nodes_in_group("players"):
+		if box.intersects(pl.hurt_rect()):
+			var kdir := signf(pl.global_position.x - global_position.x)
+			if kdir == 0.0:
+				kdir = 1.0
+			pl.take_damage(_d(18), Vector2(kdir * 620.0, -300.0))
 
 
 # 땅을 따라 양옆으로 번지는 낮은 충격파: 점프로 피한다
@@ -1546,6 +1602,8 @@ func take_damage(amount: int, _knock: Vector2) -> void:
 		return
 
 	hp = maxi(hp - amount, 0)
+	if _player != null and not (state in ["recover", "sleep"]) and absf(_player.global_position.x - global_position.x) < body_size.x * 0.5 + PRESS_NEAR:
+		_press += float(amount)   # 빈틈(recover)에 때리는 것은 쌓이지 않는다: 피하고 때리면 밀쳐 내지 않는다
 	flash = 0.08
 	hp_changed.emit(hp, max_hp)
 	# 맞은 자리 불꽃 (pixelfx): 때린 플레이어 쪽에서 날아온 방향으로
@@ -1578,6 +1636,7 @@ func _enter_rage() -> void:
 	skill = ""
 	stance = false
 	_hit_done = false
+	_press = 0.0
 	_clear_hazards()
 	_chain_time = 0.0
 	if _vortex != null:
@@ -1595,6 +1654,7 @@ func _die() -> void:
 	stance = false
 	velocity.x = 0.0
 	remove_from_group("enemies")
+	remove_from_group("boss_awake")
 	defeated.emit(global_position)
 	RoomFx.sfx("boss_die")   # 효과음
 	RoomFx.fx_spawn_at(get_parent(), "boss_death", global_position + Vector2(0.0, body_size.y / 2.0), false, maxf(_s(), 1.0))   # 어둠의 폭발 (pixelfx)
@@ -1745,6 +1805,9 @@ func _draw() -> void:
 	if stance and _spr == null:   # 그림이 있으면 막기 자세는 몸빛으로 보인다 (_update_sprite)
 		draw_arc(Vector2.ZERO, 54.0 * _s(), 0.0, TAU, 32, Color(0.4, 0.7, 1.0, 0.8), 4.0)
 	# 페이즈 전환 포효: 붉은 고리가 퍼져 나간다
+	if state == "windup" and skill == "shove":
+		var sw: float = _shove_reach()
+		Warn.warn_floor(self, -sw, sw, body_size.y / 2.0 + _hover_gap(), state_time, Color(WARN_RED.r, WARN_RED.g, WARN_RED.b, 0.9))
 	if state == "rage" and _stage == 1:
 		var k := clampf((state_time / tempo - 0.35) / 0.5, 0.0, 1.0)
 		Warn.warn_ring(self, Vector2.ZERO, lerpf(30.0, RAGE_PUSH_RANGE, k) * _s(), Color(1.0, 0.25, 0.2, 0.9 * (1.0 - k)))
@@ -3517,6 +3580,11 @@ func _draw_ng_columns(row: int, col: Color) -> void:
 
 # ---------------------------------------------------------------- 도트 스프라이트
 # assets/sprites/boss_<보스 id>.png 가 있으면 도형 대신 그린다 (tools/make_sprites.py 로 생성)
+# 그림을 고를 때의 상태: 밀쳐 내기는 포효 그림을 쓴다 (_stage 0 모으기, 1 터뜨리기)
+func _look_state() -> String:
+	return "rage" if skill == "shove" and state in ["windup", "active", "recover"] else state
+
+
 # 시트: 96x96 프레임, 4열 x 4행 (서기 4, 걷기 4, 예고 2, 공격 2). 그림은 오른쪽을 본다. 2배 x 크기 배율
 const SPRITE_COLS := 4
 const SPRITE_ROWS := 4
@@ -3550,7 +3618,7 @@ var _rig := false
 # 예고는 8장을 예고 시간에 맞춰 넘기고, 때리는 순간 빠르게 8→12, 쉬는 동안 13~15를 거쳐 선 자세로 돌아온다
 func _rig_frame() -> int:
 	var row: int = int((RIG_ROW.get(boss_id, {}) as Dictionary).get(skill, 2))
-	match state:
+	match _look_state():
 		"windup":
 			var u: float = clampf(state_time / maxf(_windup_dur, 0.01), 0.0, 0.999)
 			return row * RIG_COLS + mini(int(u * 10.0), 7)
@@ -3647,7 +3715,7 @@ func _knight_chain(rows: Array, gap: float) -> int:
 
 func _knight_frame() -> int:
 	var row: int = int(KNIGHT_ROW.get(skill, 2))
-	match state:
+	match _look_state():
 		"windup":
 			var u: float = clampf(state_time / maxf(_windup_dur, 0.01), 0.0, 0.999)
 			return row * RIG_COLS + mini(int(u * 10.0), 7)
@@ -3747,7 +3815,7 @@ func _act_frame() -> int:
 	var def: Array = (ACT_SKILL[boss_id] as Dictionary).get(skill, [3, "hit"])
 	var row: int = int(def[0])
 	var first: int = row * RIG_COLS
-	match state:
+	match _look_state():
 		"windup":
 			var u: float = clampf(state_time / maxf(_windup_dur, 0.01), 0.0, 0.999)
 			if skill == "teleport" and boss_id in ACT_VANISH:
@@ -3856,7 +3924,7 @@ func _update_sprite() -> void:
 		return
 	var row := 0
 	var col := int(_anim * 5.0) % 4
-	match state:
+	match _look_state():
 		"windup":
 			row = 2
 			col = int(_anim * 10.0) % 2

@@ -3,7 +3,7 @@
 새 세션은 이 파일과 `DEVLOG.md`, `README.md`를 먼저 읽고 이어서 작업하세요.
 
 ## 프로젝트
-- 4인 코옵 PC 2D 메트로바니아 (악마성 + 이스 + 테일즈), 다크 판타지 도트 스타일(현재는 코드로 그린 도형 플레이스홀더), 스팀 출시 목표
+- 혼자 하는 PC 2D 메트로바니아(주인공 4명을 Q로 바꿔 가며 씀. 2P 참가·코옵은 2027-01-03에 뺌) (악마성 + 이스 + 테일즈), 다크 판타지 도트 스타일(현재는 코드로 그린 도형 플레이스홀더), 스팀 출시 목표
 - 엔진: Godot 4.7, GDScript. 사용자는 한국어 사용, 바이브 코딩(고도 에디터를 직접 다루지 않음)
 - 사용자 PC 프로젝트 경로: `C:\Users\USER\OneDrive\Desktop\sexfolder\goy\새-게임-프로젝트` (이 저장소와 같은 구조)
 
@@ -39,14 +39,14 @@
   - 맵 확장 몬스터: shieldbearer(ai shield, 정면 공격 1/6 피해, 4번 막으면 방패가 튕겨 나감, 느리게 돌아섬), bat(ai bat, 천장에 매달렸다 내리꽂음, 시트 예고 행 = 매달림), specter(ai specter, 벽 통과·`_fade`로 흐려지면 무적), dread_knight(ai dread, 정예용, 내려찍기 + 땅 타는 충격파 `Bolt.ground`, 돌진). `sprite_scale` 키로 그림 크기. 이펙트 shield_block/dread_slam/dread_flame (pixelfx)
 - `scripts/boss.gd`: 보스 AI와 8가지 스타일. 상단 튜닝 상수 HP_MULT 1.9, COOLDOWN_MULT 0.7, RECOVER_MULT, PHASE_TEMPO, CHAIN_CHANCE. 첫 보스(`EASY_BOSSES` knight)를 뺀 보스는 강화 배율 HARD_HP 1.3·HARD_DMG 1.25·HARD_TEMPO 1.1·HARD_COOLDOWN 1.02(2026-12-15 0.85에서 늘림)·HARD_IDLE 1.2(기술 사이 쉬는 시간)·HARD_RECOVER 0.8·HARD_CHAIN +0.1 (구역별 비율 `HARD_RAMP`만큼만). 연출: 등장 컷인 `INTRO_TIME`, 2페이즈 포효 `RAGE_TIME`(state "rage", `phase_changed` 신호), 포효 뒤 보스별 "rage_skill". 보스 체력 바는 main.gd `_make_boss_bar`(화면 아래), 컷인 `_play_boss_cutin`, 흔들림 `_shake_camera`
 - `scripts/main.gd`: 게임 흐름, HUD, 지도(M), 상태창(Tab), 워프 메뉴, 인벤토리 UI(InvMenu/InvCanvas 내부 클래스)
-  - HUD: 체력·MP 바 두 줄 + 경험치(기력 바 없음). 이름 아래 고딕 사각 액자 `SubFrame` 내부 클래스(서브웨폰 아이콘 `assets/items/sub_<id>.png`, 밑에 하트 개수와 `assets/items/heart.png`, 파일 없으면 도형). 2~4번은 작은 액자. `_res_label`은 골드·물약·상태 이상만
+  - HUD: 체력·MP 바 두 줄 + 경험치(기력 바 없음). 이름 아래 고딕 사각 액자 `SubFrame` 내부 클래스(서브웨폰 아이콘 `assets/items/sub_<id>.png`, 밑에 하트 개수와 `assets/items/heart.png`, 파일 없으면 도형). `_res_label`은 골드·물약·상태 이상만
   - 지도: MapPainter(큰 지도와 미니맵 공통 그리기), MiniMap(HUD 오른쪽 위), `_build_room_info`(방별 상자/숨은 상자/벽/능력 게이트 키), `DJ_GATE_ROOMS`(이단 점프 게이트 방 목록, 새 게이트 방을 만들면 추가), `ABILITY_GATE_ROOMS`(벽 타기/슬라이드 게이트 방 목록)
   - 지도 핀·메모(2026-12-16): 큰 지도(M)에서 방향키로 방 고르기 → Enter 핀 창(←→ 아이콘 6종 `MapPainter.PIN_KINDS`, Enter 다음 메모 LineEdit 최대 `PIN_NOTE_MAX` 24자, 패드 A는 아이콘만 저장) / Del·X·패드 Y 지우기. 저장 `_map_pins`(방 → {icon, note}), `_set_map_pin`, 세이브 키 "map_pins"(세이브 지점에서 저장). 방 칸 왼쪽 위에 아이콘(메모만 있으면 쪽지), 미니맵은 색 점(`MapPainter._paint_pin`). PIN_KINDS 순서는 세이브 번호라 뒤에만 추가
 
 ## 시스템 요약
 - 직업: 아르덴=기사(검/대검, 가죽/사슬, 방패 O), 보르크=전사(대검/도끼/둔기, 사슬/판금, 방패 O), 리젤=마법사(지팡이/완드, 천, 방패 X), 이안=도적(단검/검, 천/가죽, 방패 X)
 - 레벨업 성장: player.gd CHARS의 "grow"(레벨당), "key"(직업 중요 능력치). 기사 힘·체질 2.0, 전사 힘·체질 2.5, 마법사 지능 2.5·정신력 2.0, 도적 힘 1.8·행운 2.0. 오른 수치는 `level_gains` → main `_on_level_up` 안내문
-- 레벨·구역 밸런스(2026-12-12): MAX_LEVEL 30, xp_needed = 40 + 30n + 1.5n²(n = 레벨-1), 한 번 훑으면 구역 1~8 들어갈 때 Lv 약 1·5·8·10·15·17·21·23. 적 enemy.gd 상단 ZONE_HP_GROWTH 0.5·CONTACT 12+10zf·SHOT 8+6zf·XP_GROWTH 0.5, 보스 기술 피해 x(1+0.2zf)(boss.gd ZONE_DMG, main이 boss.zone 지정), 플레이어가 받는 피해 최소 25%(player.gd MIN_DAMAGE_RATE). 2026-12-13: 받는 피해 = 피해x80/(80+방어)(`DEF_SCALE`), 장비 방어 1/3이 MDEF에(`ARMOR_MDEF_RATE`), 2단계 드롭 2구역·3단계 4구역부터(`drop_zone_min`), 골드 구역 배율 1.0(`GOLD_PER_ZONE`), 값 점수² 0.25(`PRICE_CURVE`), 리젤 hp 0.85. 2026-12-15: 코옵 인원당 보스 체력 +80%(main `BOSS_HP_PER_EXTRA` 0.8), 5·7구역 본편 방에 적 8마리 추가(lib2·loop3a·loop3b·wall2·loop5a·loop5b)
+- 레벨·구역 밸런스(2026-12-12): MAX_LEVEL 30, xp_needed = 40 + 30n + 1.5n²(n = 레벨-1), 한 번 훑으면 구역 1~8 들어갈 때 Lv 약 1·5·8·10·15·17·21·23. 적 enemy.gd 상단 ZONE_HP_GROWTH 0.5·CONTACT 12+10zf·SHOT 8+6zf·XP_GROWTH 0.5, 보스 기술 피해 x(1+0.2zf)(boss.gd ZONE_DMG, main이 boss.zone 지정), 플레이어가 받는 피해 최소 25%(player.gd MIN_DAMAGE_RATE). 2026-12-13: 받는 피해 = 피해x80/(80+방어)(`DEF_SCALE`), 장비 방어 1/3이 MDEF에(`ARMOR_MDEF_RATE`), 2단계 드롭 2구역·3단계 4구역부터(`drop_zone_min`), 골드 구역 배율 1.0(`GOLD_PER_ZONE`), 값 점수² 0.25(`PRICE_CURVE`), 리젤 hp 0.85. 2026-12-15: 5·7구역 본편 방에 적 8마리 추가(lib2·loop3a·loop3b·wall2·loop5a·loop5b)
 - 구역 적정 레벨(2026-12-27): player.gd `ZONE_LEVELS`(구역 1~8 = 6·9·11·14·17·20·23·26), `xp_rate(레벨, 구역)`: 닿으면 경험치 50%, +3 25%, +6 10%(`XP_OVER_RATES`). `gain_xp(양, 구역)`의 구역 0 = 안 줄어듦(보스 첫 처치, 2회차, 미궁; main `_xp_zone`). 워프 메뉴에 적정 레벨, 경험치 바에 받는 비율 표시
 - 보스 강화 비율(2026-12-27): boss.gd `HARD_RAMP`(구역 1~8 = 0·0.3·0.45·0.6·0.7·0.8·0.9·1.0)만큼만 HARD_* 배율이 걸림(`hard_rate`, `_hard(배율)`). 예전 `hard` 변수는 없어짐
 - 능력치: STR/CON/INT/MND/LCK. ATK=STR/2+무기, MAG=INT/2+무기, DEF=CON/2+직업+방어구, MDEF=MND/2+장비 방어x0.34, 치명타=min(0.3, LCK*0.004) 피해 x1.5, 드롭 확률=0.15+운*0.005
@@ -186,7 +186,7 @@
 - 난이도: player.gd `DIFFICULTIES`(쉬움 taken 0.6·enemy_hp 0.75·boss_hp 0.75 / 보통 1 / 어려움 1.4·1.3·1.3·xp 1.2), `static var DIFFICULTY`, `diff(key)`, `diff_name`. 적용: take_damage·hazard_dot(받는 피해), gain_xp, main `_spawn_enemy`/`_spawn_boss`의 hp_scale에 곱함(다른 배율 위에 얹기). 타이틀 새 게임/N회차 → `TitleScreen` "difficulty" 단계, 설정 메뉴 "난이도" 줄(게임 중 바꾸면 바로, 적 체력은 다음 방부터). 저장: 세이브 키 "difficulty", settings.cfg [game] difficulty(`_opt_diff`, 새 게임 기본값)
 
 ## 모바일(안드로이드) 테스트 빌드 (2026-12-18)
-- 터치 조작: main.gd 끝 `TouchPad` 내부 클래스(CanvasLayer 70). 휴대폰에서만 보이고(PC는 화면을 터치하면 나타남), 버튼이 1번 플레이어 키(`PlayerScript.key_for(1, 동작)`)와 메뉴 키(Esc/M/I/Tab/B/N/H)를 `Input.parse_input_event`로 보냄. 그래서 게임과 모든 메뉴가 키보드와 똑같이 움직임(메뉴 확인 = 공격 J, 뒤로 = 원거리 K). Enter는 2P 참가라 쓰지 않음. 새 단축키를 만들면 `_buttons()`의 위쪽 메뉴 줄에 넣을 것
+- 터치 조작: main.gd 끝 `TouchPad` 내부 클래스(CanvasLayer 70). 휴대폰에서만 보이고(PC는 화면을 터치하면 나타남), 버튼이 1번 플레이어 키(`PlayerScript.key_for(1, 동작)`)와 메뉴 키(Esc/M/I/Tab/B/N/H)를 `Input.parse_input_event`로 보냄. 그래서 게임과 모든 메뉴가 키보드와 똑같이 움직임(메뉴 확인 = 공격 J, 뒤로 = 원거리 K). 새 단축키를 만들면 `_buttons()`의 위쪽 메뉴 줄에 넣을 것
 - project.godot: 가로 화면 `window/handheld/orientation=4`, 안드로이드에서 터치→마우스 흉내 끔(마우스 클릭 = 공격이라서), 모바일은 `gl_compatibility` 렌더러, ETC2/ASTC 가져오기 켬
 - `export_presets.cfg` "Android" 프리셋(그래들 없음, arm64, 서명 끔). AI 빌드: 고도 4.8 리눅스 + 내보내기 템플릿, 가짜 SDK 폴더(platform-tools/adb, build-tools/36.1.0/apksigner, platforms/android-36 빈 파일)를 editor settings `android_sdk_path`에 넣고 `--headless --export-debug "Android" build/ShadowCastle.apk` → uber-apk-signer로 디버그 서명
 
@@ -199,9 +199,8 @@
 - H 업적 목록 (게임 중), N 몬스터 도감
 - 장비 프리셋(2026-12-16): 인벤토리에서 1·2 입기, Shift+1·2 저장(다른 게 있으면 두 번), 프리셋 칸 왼쪽 클릭 입기·오른쪽 클릭 저장, 패드 L3 다음 프리셋 입기·LT/RT 1·2 저장. player.gd "장비 프리셋" 구역 `PRESETS`/`PRESET_LAST`/`preset_wear`(가방+그 캐릭터 장비에서 찾음, 강화로 번호가 바뀐 것도 원래 번호로, 없으면 지금 것 유지), 캐릭터별 `PRESET_COUNT` 2벌. 세이브·2회차 키 "presets"
 - P1: A/D 이동, Space 점프, J 공격, K 원거리(MP), L 서브웨폰(하트), R 물약 마시기, F 물약 고르기, Shift 회피, E 상호작용, Q 전환, W/S, I 인벤토리
-- P2: 방향키, Ctrl, `.`, `,`, `;` 서브웨폰, `'` 물약, `\` 물약 고르기, `/`, Enter, `]`, `[` 인벤토리
 - 패드: A 점프, X 공격, Y 특수, RT 서브웨폰, LT 물약, L3 물약 고르기, B 회피, RB 상호작용, LB 전환, R3 인벤토리, Start 지도
-- Esc(패드 1번 Back) 일시정지 메뉴(계속하기/설정/타이틀로/게임 종료). M 지도, Tab 상태창, F9 두 번 새 게임(세이브 삭제). 인벤토리: Q/E 캐릭터, Enter/J/A 착용, X/Del 버리기(두 번), T/Y 정렬, C/패드 Back 캐릭터 색
+- Esc(패드 Back) 일시정지 메뉴(계속하기/설정/타이틀로/게임 종료). M 지도, Tab 상태창, F9 두 번 새 게임(세이브 삭제). 인벤토리: Q/E 캐릭터, Enter/J/A 착용, X/Del 버리기(두 번), T/Y 정렬, C/패드 Back 캐릭터 색
 
 ## 도전 요소 (보스 재도전·타임어택·수집률)
 - 보스 재도전: 워프 석상 메뉴 맨 아래 "★ 보스 재도전"(id "@rematch", 보스를 하나라도 잡으면 보임) → `_rematch_menu`(WarpMenu 재사용, `set_title`). 한 보스 또는 "보스 연속 도전"(쓰러뜨린 보스 전부, 사이에 회복 없음). main.gd `_rematch` 사전, `_load_room`의 `cleared_now`(재도전 방이면 보스가 다시 나옴), `_rematch_defeated`(경험치 REMATCH_XP 0.5 + 골드, 아이템·능력·엔딩 없음, 출발한 방으로 돌아온 뒤 자동 저장). 전멸하면 `_party_wipe`가 재도전을 끝냄(잃는 것 없음). 다른 방에서 열려면 `_open_rematch_menu()`
@@ -307,11 +306,17 @@
 - 보스: boss.gd `contact_damage` 10에 기술처럼 `_d()` 배율. 판정은 몸 크기 x `CONTACT_BOX`. `_contact_on()`: 잠듦·등장·포효·쓰러짐·backstab으로 사라진 동안·끌어당기는 기술(`CONTACT_PULLS`) 발동 중에는 없음. 새 끌어당기기 기술은 여기에 추가
 - 플레이어: 구르기 무적이면 통과, 내려찍는 중과 착지 뒤 `PLUNGE_SAFE` 0.35초는 player.gd `contact_safe()`로 안 맞음
 
+## 혼자 하는 게임 · 맞딜 막기 (2027-01-03)
+- 2P 참가를 뺌: main.gd `players`는 한 칸, 참가·나가기·P2~P4 체력 바·2P 키·인원 체력 배율·동료 부활·인원 업적(COOP_BOSS, FULL_PARTY_BOSS)이 없음. 연결된 모든 패드(device -1)가 같은 플레이어를 움직임. Enter는 메뉴 확인에만 씀. 캐릭터 4명과 협동 금고(Q로 바꿔 가며 열기)는 그대로
+- 맞딜 막기: ① boss.gd `PRESS_*` 붙어서 계속 맞으면(최대 체력 10%, 빈틈 recover에 맞은 것은 안 셈) 다음 차례에 공통 기술 `shove` 밀쳐 내기(예고 0.5초 `SHOVE_LEAD`, 그림은 포효 `_look_state`, 거대어 제외) ② player.gd `TRADE_MULT` 때리다가 잇따라 맞으면 받는 피해 x1 → 1.25 → 1.7 → 2.2 → 2.7, 4초(`TRADE_RESET`) 안 맞으면 풀림 ③ `BOSS_HIT_RATE` 보스전 피해는 최대 체력 비례 바닥값(기술 피해 1마다 0.45%). 보스전인지는 그룹 "boss_awake"로 앎
+- 보스 체력: 기사 320→520, 시계탑 620→1150, 사서 680→850, 간수장 950→1150, 단장 1050→1400, 폭풍의 여왕 880→1200, 금서의 묘지기 820→1000
+- 시험 기준: 구역 적정 레벨 + 그 구역 상점·드롭 최고 장비로 가만히 서서 공격만 누르는 봇이 보스를 잡는 동안 잃는 체력(최대 체력 배수). 바꾸기 전 평균 0.5 안팎 → 바꾼 뒤 대부분 1 이상(물약 없이 쓰러짐). 보스 수치를 바꾸면 이 기준을 다시 볼 것
+
 ## 미완료 / 다음 후보
 - 하트/서브웨폰/부술 수 있는 장식: 구현됨 (아래 "하트·골드·장식" 참고). 원거리 K는 MP, 서브웨폰은 하트
 - 상점: 휴식처 두 석상 사이 상인(main.gd `_place_merchant`, `ShopMenu`, `Merchant`). 판매 목록 `_shop_stock`(소모품 → 이 구역 한정 상품 → 공통 장비. 공통은 구역별 점수 상한, 한정 상품은 ITEMS의 `"shop_zone": 구역`(drop 0, 구역마다 3개, 목록에 ★, `ShopMenu.is_local`)), 값 `ShopMenu.price_of`, 되팔기 1/4. 골드 `gold`/`add_gold`
 - 파일 세이브: `user://savegame.json` (main.gd `_write_save_file`/`_read_save_file`), 세이브 지점에서 저장, F9 두 번 = 새 게임(타이틀 건너뜀). 플레이 시간 `play_time`도 저장
-- 설정 메뉴: main.gd `OptionsMenu`(타이틀 "설정"과 게임 중 Esc 공용). 배경 음악·효과음 0~10, 전체 화면, 창 크기 `WINDOW_SIZES`, 1P·2P 키 바꾸기(같은 플레이어 안에서 겹치면 서로 바꿈, 메뉴 키 `RESERVED` 금지). 바꾼 키는 player.gd `KEY_BINDS`/`key_for`/`set_key`(InputMap 키보드 입력만 교체, 패드 고정), settings.cfg [keys] p1_jump=물리 키코드
+- 설정 메뉴: main.gd `OptionsMenu`(타이틀 "설정"과 게임 중 Esc 공용). 배경 음악·효과음 0~10, 전체 화면, 창 크기 `WINDOW_SIZES`, 키 바꾸기(겹치면 서로 바꿈, 메뉴 키 `RESERVED` 금지). 바꾼 키는 player.gd `KEY_BINDS`/`key_for`/`set_key`(InputMap 키보드 입력만 교체, 패드 고정), settings.cfg [keys] p1_jump=물리 키코드
 - 타이틀 화면: main.gd `TitleScreen`(이어하기/새 게임/설정/종료, 밤하늘·횃불 pixelfx 시트 `title_sky`/`title_torch`). 2026-12-19 도트 타이틀: `tools/make_title.py`(PIL)가 `assets/title/`에 배경 title_bg(384x216, 3배로 그림. 2026-12-27 다시: 사용자 참고 그림 분위기의 보랏빛 노을 골짜기. 안개 낀 호수·숲, 오른쪽 바위 언덕 위 성(왼쪽 노을빛을 받음), 단풍나무, 앞 절벽에 선 일행. numpy로 칠하고 바이어 디더 72색으로 줄임, 주인공 테두리는 노을빛 오른쪽). 같은 날 다시: 배경은 PixelLab(generate-image-v2, 참고 그림 구도를 글로만 설명)으로 뽑은 그림 `tools/hd_src/title/pixellab_v31.png`를 어둡고 암울하게 색만 바꾸고 성 창문 불빛만 살린 것(`title_bg_dark.png`와 같음). **make_title.py를 돌리면 title_bg가 옛 그림으로 덮이니 그 뒤 title_bg_dark.png를 다시 복사할 것.** 일행은 성을 바라보는 뒷모습 `assets/title/party_back.png`(64칸 2열 4행 아르덴·보르크·리젤·이안, 숨쉬기 2장, 발 y61, 2배, `_add_party_back`/`BACK_SPOTS`). 게임 속 새 도트 기준 그림(tools/hd_src/<캐릭터>/base.png)을 PixelLab generate-8-rotations-v3로 돌린 것(원본 tools/hd_src/title/back/, 이름의 방향이 한 칸 어긋나 nw_ = 완전 뒷모습). 없으면 HD 시트 옆모습(`_add_party_hd`), 그것도 없으면 옛 title_party(`_add_party`)·로고 title_logo(왼쪽 위)·메뉴 액자 title_panel(NinePatch 16, 메뉴는 로고 아래 왼쪽 칸 `PIX_MENU_CX`)·칼 커서 title_cursor·주인공 4명 뒷모습 title_party(32x40 칸 4행x4프레임, 바람에 망토 흔들림, `_add_party`) 생성(`python3 tools/make_title.py`). 글꼴 갈무리11 Bold `assets/fonts/Galmuri11-Bold.ttf`(OFL, 12·24 크기만). 이펙트 pixelfx `title_embers`(새 효과 weather/ember-drift, 원본 tools/pixelfx/weather/ember-drift.js)·`title_bat`(critters/bat). 그림이 없으면 옛 도형 타이틀(`_pix` false) 설정은 `user://settings.cfg`(음악·효과음 0~10, 전체 화면), room.gd `bgm_user_db`/`sfx_user_db`로 적용
 - 엔딩: 왕 처치 → 엔딩 대화 → `EndScreen` 크레딧(main.gd `CREDITS` 상수, 보스 목록, 기록) → THE END + 불꽃놀이(`end_firework`) → 타이틀로
 - 문 도트(2026-12-15): `python3 tools/make_tiles.py doors`로 `assets/tiles/door_zone<N>.png`(방 사이 문 28x40, 보스 창살 닫힘/열림, 봉인 M, 자물쇠 L, 열린 틀, 각 16x64를 2배). room.gd `DOOR_ART`/`_door_tex`/`_draw_gate_doors`(세로 줄 `_gate_columns`, 4칸이 아니면 위·가운데·아래로 잘라 씀). 문이 닫히고 열릴 때 `set_gate`가 pixelfx `gate_slam`/`gate_rise`(impacts/gate-slam, 원본 tools/pixelfx). 재질은 make_tiles.py `DOOR_THEMES`
@@ -331,7 +336,6 @@
 - 휴식처 석상 도트: `tools/make_statues.py`(PIL)로 `assets/sprites/statue_save.png`(여신상 96x136), `statue_pillar.png`(기둥 32x48, 가운데 16줄 되풀이), `statue_warp.png`(아치 문 64x92), `statue_griffin.png`(40x56). room.gd `_draw_statue`/`_draw_statue_pillar`(2배), 빛은 `_place_hub_fx`의 pixelfx `save_orb`(arcane-orb 푸른 색)·`warp_portal`(arcane/portal). 그림이 없으면 옛 도형
 - 아이템 아이콘 도트: `tools/make_items.py`(PIL, make_sprites.py 붓 재사용)로 `assets/items/<ITEMS 번호>.png`, `use_<소모품>.png`, `sub_<서브웨폰>.png`, HUD 하트 `heart.png`(20x20, 123장) 생성. room.gd `item_icon(id)`/`draw_item_icon(ci, id, 가운데, 정수 배, 색)`(없으면 false → 옛 도형). 인벤토리 2~3배, 상점 1배(설명 3배), 바닥 드롭·서브웨폰 2배. 새 아이템을 ITEMS에 넣으면 make_items.py에도 그림을 추가할 것
 - 인벤토리 설명 칸(2026-12-27): 새 설명 줄은 InvMenu.paint의 `notes`에 [글, 색]을 더하기만 하면 간격이 저절로 맞음. draw_string을 자리 고정으로 따로 넣지 말 것(맨 아래 비교 줄과 겹침)
-- 온라인 코옵 미구현
 - 효과음: `assets/sfx/*.wav` 24종(합성, `tools/make_sfx.py`), 재생은 `RoomFx.sfx("이름", 음높이, dB)` (room.gd 맨 아래, 전체 볼륨 `SFX_VOLUME_DB`)
 - 배경 음악(zone1·zone2·zone3·zone7·zone8·boss·ruins2·fortress는 악마성·이스 풍 록/오케스트라로 새로 작곡, `Tune` 클래스에 음 이름으로 멜로디 작성, 배치는 make_bgm.py `TRACKS`, 방 데이터 "bgm" 키로 방별 곡 지정 가능): `assets/bgm/*.ogg` 11곡(zone1~8, hub, boss, boss_final, 합성, `tools/make_bgm.py`, numpy+scipy+ffmpeg), 재생은 `RoomScript.bgm("이름")` 크로스페이드(room.gd 맨 아래, `BGM_VOLUME_DB`). main.gd `_load_room` 끝에서 방에 맞는 곡, 보스전 시작/처치 때 전환. 보스 곡은 `boss_<boss_id>.ogg`(make_bgm.py `BOSS_TRACKS`, `boss_tune` 뼈대), 없으면 `boss.ogg`
 - 사용자 플레이 후 밸런스 조정 (보스 난이도, 드롭률 등)
